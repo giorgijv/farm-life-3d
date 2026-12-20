@@ -48,7 +48,7 @@ import { buildHighStreet, FRONT } from './highstreet.js';
 import { buildCivic } from './civic.js';
 import { buildStreetscape } from './streetscape.js';
 import { buildInterior, lampsLit, DISPLAY_LAYER } from './interiors.js';
-import { buildShopWindow, VANTAGE, VANTAGE_NEAR } from './windows.js';
+import { buildShopWindow, buildDarkroom, photoSizeFor, VANTAGE, VANTAGE_NEAR } from './windows.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   buildStable, STABLE_WIDTH, STABLE_DEPTH,
@@ -6983,6 +6983,15 @@ ${lit}`;
     pharmacy: VANTAGE_NEAR,
   };
   const shopWindows = new Map();
+  /* Where every window's photographs are taken, one at a time (windows.js):
+     its buffers are held only while there is a photograph to take. */
+  const darkroom = buildDarkroom();
+  /* A photograph has a texel for each pixel of its window seen at its
+     largest, in a picture the height this one is when it is taken: on a
+     desktop at 1280 by 800 that is the full 512, and a phone held upright
+     needs as many, its picture being as tall (ART_BIBLE section 57). */
+  const pictureSize = new THREE.Vector2();
+  const photoSize = () => photoSizeFor(renderer.getDrawingBufferSize(pictureSize).y);
   function makeShopWindow(id) {
     if (shopWindows.has(id)) return true;
     const f = shopFrame(id);
@@ -6990,7 +6999,7 @@ ${lit}`;
     if (!f || !spec) return false;
     try {
       const win = buildShopWindow({
-        unit: f.unit, panes: f.built.glass, room: spec.room, vantage: WINDOWED[id] ?? VANTAGE,
+        unit: f.unit, panes: f.built.glass, room: spec.room, vantage: WINDOWED[id] ?? VANTAGE, size: photoSize,
       });
       /* The glass inside a group of its own, which is what the town's
          detail range shows and hides — so that the glass's own visibility
@@ -7005,7 +7014,10 @@ ${lit}`;
       const out = new THREE.Vector3(f.out.x, 0, f.out.z);
       const face = new THREE.Vector3(f.unit.x, 0, f.unit.z);
       const facing = (p) => out.x * (p.x - face.x) + out.z * (p.z - face.z) > 0;
-      shopWindows.set(id, { win, holder, shows: null, facing });
+      /* `shaders`: whether the shaders its photographs are drawn with
+         are still 'wanted', 'compiling' in the background, 'warming' in
+         the darkroom, or 'ready'. */
+      shopWindows.set(id, { win, holder, shows: null, facing, shaders: 'wanted' });
       return true;
     } catch (err) {
       console.warn(`farm: the ${f.unit.name}'s window did not build`, err);
@@ -7029,11 +7041,12 @@ ${lit}`;
   const windowView = new THREE.Frustum();
   const windowViewMatrix = new THREE.Matrix4();
   /* Each frame: the glass's lamps set by the same clock as the room's, and
-     at most one piece of work towards a photograph — building a room, or
-     taking one of its pairs of pictures — so the town coming into view is
-     never one long frame. The work goes to the nearest window the camera
-     can see that still wants it, and to no other: a window off the edge of
-     the picture, or past the town's detail range, waits until it is in it.
+     at most one piece of work towards a photograph — building a room,
+     warming one of its shaders, or taking one of its pairs of pictures —
+     so the town coming into view is never one long frame. The work goes
+     to the nearest window the camera can see that still wants it, and to
+     no other: a window off the edge of the picture, or past the town's
+     detail range, waits until it is in it.
      A page that never leaves the farm never pays for a room it cannot see,
      and a walk up High Street builds the rooms it passes, not all six at
      once. Nothing is done while she is in a shop either, when the street
@@ -7061,7 +7074,7 @@ ${lit}`;
       const { win, holder } = entry;
       win.setLit(lit);
       win.setStreet(windowStreet);
-      if (inside || !holder.visible || win.ready()) continue;
+      if (inside || !holder.visible || win.ready() || entry.shaders === 'compiling') continue;
       const box = win.mesh.geometry.boundingBox;
       // In the picture, and seen from the street side, not from behind.
       if (!windowView.intersectsBox(box) || !entry.facing(camera.position)) continue;
@@ -7071,19 +7084,50 @@ ${lit}`;
         wantedAt = far;
       }
     }
-    if (wanted === null) return false;
+    // Nothing to photograph this frame: the darkroom's buffers go back.
+    if (wanted === null) {
+      darkroom.release();
+      return false;
+    }
     const entry = shopWindows.get(wanted);
     if (!interiors.has(wanted)) {
       interiorOf(wanted);
       return true;
     }
     const room = interiors.get(wanted);
-    if (!room) return true;
+    /* A room that would not build (interiorOf has said so) leaves its
+       window painted, and out of the running for the work. */
+    if (!room) {
+      shopWindows.delete(wanted);
+      return false;
+    }
+    /* Its shaders made ready before the first photograph, not in it:
+       compiled in the background where the browser can, while the work
+       goes to the next window, and then the room drawn into the darkroom a
+       shader a frame, which finishes each for the darkroom's kind of
+       target (windows.js). The first photograph of a room drew them all at
+       once, and on the software renderer that was the longest frame of
+       the walk up the street, up to 800 ms (ART_BIBLE section 57). */
+    if (entry.shaders === 'wanted') {
+      const pending = darkroom.compile(renderer, room.scene, entry.win.camera);
+      if (pending) {
+        entry.shaders = 'compiling';
+        pending.catch(() => {}).then(() => {
+          if (entry.shaders === 'compiling') entry.shaders = 'warming';
+        });
+        return true;
+      }
+      entry.shaders = 'warming';
+    }
+    if (entry.shaders === 'warming') {
+      if (entry.win.warm(renderer, room, darkroom) === 0) entry.shaders = 'ready';
+      return true;
+    }
     if (shadowsAfforded) renderer.shadowMap.needsUpdate = true;
     try {
       room.stock(upgrades);
       entry.shows = shelvesOf(room);
-      entry.win.photograph(renderer, room, entry.win.next());
+      entry.win.photograph(renderer, room, entry.win.next(), darkroom);
     } catch (err) {
       console.warn(`farm: the ${wanted}'s window could not be photographed`, err);
       shopWindows.delete(wanted);
@@ -7816,9 +7860,12 @@ ${lit}`;
     interior: () => (inside ? { ...inside.report, at: { ...at } } : null),
     /* The shop windows that show their rooms: what each has photographed,
        and whether its glass is being drawn this frame. */
-    shopWindows: () => [...shopWindows.values()].map(({ win, holder }) => ({
-      ...win.report(), shown: win.mesh.visible && holder.visible, roomBuilt: interiors.has(win.id),
+    shopWindows: () => [...shopWindows.values()].map(({ win, holder, shaders }) => ({
+      ...win.report(), shown: win.mesh.visible && holder.visible, roomBuilt: interiors.has(win.id), shaders,
     })),
+    /* Where they are photographed: whether its buffers are held, and what
+       they hold; and the size a photograph taken now would be. */
+    windowDarkroom: () => ({ ...darkroom.report(), photoSize: photoSize() }),
     /* The renders themselves, for a test to count pixels in, in the page:
        { mask, glass, truth, width, height }, bottom row first. */
     windowRender: (id, view = {}) => windowViews(id, view),
@@ -8508,7 +8555,12 @@ ${lit}`;
   canvas.addEventListener('webglcontextlost', () => {
     contextLost = true;
     // Whatever the photographs held went with the context.
-    for (const { win } of shopWindows.values()) win.forget();
+    for (const entry of shopWindows.values()) {
+      entry.win.forget();
+      entry.shaders = 'wanted';
+    }
+    darkroom.release();
+    darkroom.forget();
     restoreDeadline = performance.now() + RESTORE_GRACE_MS;
     showSceneLost('The farm view paused while your browser freed up memory. Trying to bring it back…', false);
   });

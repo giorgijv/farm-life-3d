@@ -216,6 +216,18 @@ moves behind the glass as the camera goes past. Each window costs the
 street one draw call. A window is photographed only when the camera can
 see it from the street; until then the painted window shows.
 
+The six windows hold 13.7 MB of photographs on a desktop and nothing
+else. They used to hold 106 MB, most of it buffers each photograph kept
+from being smoothed at its edges. Now every photograph is taken in one
+shared darkroom, which is given back between photographs. A photograph
+has about one texel for each pixel of the screen it is seen on: 512
+across on a desktop and on a modern phone, whose picture is just as tall,
+and less on a small, low-resolution screen. Before a room is
+photographed it is drawn in pieces, a shader a frame, so arriving in
+town no longer stops on the frame that first draws each room. On the
+software renderer that frame was up to 800 ms; the slowest frame now is
+317.
+
 What stands right behind the glass, the window display, is photographed
 on its own and drawn in front of the room. From the side or from below,
 the display stands where it does in the room instead of smearing across
@@ -655,6 +667,11 @@ through its window by day and after dark, that the Café and the
 Restaurant each show their own side of the wall between them, that a
 window is photographed only when the camera can see it from the street,
 and that the north side of the street pays a draw call a window, that
+the windows keep their photographs and nothing else, with one darkroom
+given back between photographs, that a photograph has a texel for each
+pixel of its window seen at its largest on a phone as on a desktop, and
+that a room is warmed a shader a frame before it is photographed and
+its photographs compile nothing, that
 she can drive the whole way out to each
 property, walk its grounds without being snapped home and still not get
 through its front door, and that neither can be bought until she has been —

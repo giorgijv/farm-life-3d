@@ -9780,4 +9780,135 @@ test.describe('Farm City: through the shop windows', () => {
     expect(r.calls).toBe(north.length);
     expect(r.triangles).toBe(2 * r.panes);
   });
+
+  /* The GPU's own account of the buffers the windows make, taken from the
+     calls that make them: every renderbuffer given storage with windows.js
+     on the stack — what a photograph smoothed at its edges is drawn into —
+     in bytes, while it lives and at the most there were at once. */
+  const tallyBuffers = (page) => page.addInitScript(() => {
+    const P = WebGL2RenderingContext.prototype;
+    const live = new Map();
+    let bound = null;
+    const t = (window.__windowBuffers = { live: 0, peak: 0 });
+    const ours = () => new Error().stack.includes('windows.js');
+    // DEPTH_COMPONENT16 is two bytes a sample; colour and the deeper depths four.
+    const bytes = (fmt) => (fmt === 0x81a5 ? 2 : 4);
+    const keep = (rb, n) => {
+      t.live += n - (live.get(rb) || 0);
+      live.set(rb, n);
+      t.peak = Math.max(t.peak, t.live);
+    };
+    const bind = P.bindRenderbuffer;
+    P.bindRenderbuffer = function (target, rb) { bound = rb; return bind.call(this, target, rb); };
+    const one = P.renderbufferStorage;
+    P.renderbufferStorage = function (target, fmt, w, h) {
+      if (ours()) keep(bound, w * h * bytes(fmt));
+      return one.call(this, target, fmt, w, h);
+    };
+    const many = P.renderbufferStorageMultisample;
+    P.renderbufferStorageMultisample = function (target, n, fmt, w, h) {
+      if (ours()) keep(bound, n * w * h * bytes(fmt));
+      return many.call(this, target, n, fmt, w, h);
+    };
+    const del = P.deleteRenderbuffer;
+    P.deleteRenderbuffer = function (rb) {
+      if (live.has(rb)) {
+        t.live -= live.get(rb);
+        live.delete(rb);
+      }
+      return del.call(this, rb);
+    };
+  });
+
+  test('the windows keep their photographs and nothing else: one darkroom, given back between photographs', async ({ page }) => {
+    await tallyBuffers(page);
+    await load(page, makeSave());
+    await ready(page);
+    await toTown(page);
+    // The first frame with nothing in view left to photograph gives the darkroom's buffers back.
+    await expect.poll(() => page.evaluate(() => window.Farm3DScene.windowDarkroom().held), { timeout: 30_000 }).toBe(false);
+    const r = await page.evaluate(() => ({
+      ...window.__windowBuffers,
+      darkroom: window.Farm3DScene.windowDarkroom(),
+      w: window.Farm3DScene.shopWindows().find((x) => x.id === 'grocer'),
+    }));
+    /* Each photograph had its own, as it was: four samples of colour and
+       four of depth, and a depth for the picture they resolve to, kept for
+       as long as the window — 92 of the 106 MB the six windows held on a
+       desktop. Now one set, the size of the largest photograph, and only
+       while there is a photograph to take. */
+    const [dw, dh] = r.darkroom.size;
+    expect(r.peak).toBeGreaterThan(0);
+    expect(r.peak).toBeLessThanOrEqual(dw * dh * (4 * 4 + 4 * 4 + 4));
+    expect(r.live).toBe(0);
+    expect(r.darkroom.bytes).toBe(0);
+    // What a window holds is its photographs and their mipmaps.
+    const [w, h] = r.w.size;
+    const [sw, sh] = r.w.display.size;
+    expect(r.w.bytes).toBe(Math.round((w * h + sw * sh) * 4 * 2 * (4 / 3)));
+  });
+
+  test('a photograph has a texel for each pixel of its window seen at its largest, on a phone as on a desktop', async ({ page }) => {
+    // A phone held upright, at one pixel to the point: its picture is the shortest a phone's is.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await load(page, makeSave());
+    await ready(page);
+    const r = await page.evaluate(async () => {
+      const { photoSizeFor } = await import('./windows.js');
+      return {
+        // Rows of picture: the desktop measured, the phone measured, very small, very large.
+        rule: [647, 393, 100, 2000].map(photoSizeFor),
+        rows: document.getElementById('farmCanvas').height,
+        size: window.Farm3DScene.windowDarkroom().photoSize,
+        fits: photoSizeFor(document.getElementById('farmCanvas').height),
+      };
+    });
+    /* 0.9 pixels to the texel of a 512 photograph, for the window seen
+       largest — the Pharmacy from its doorstep — in a picture 647 rows
+       tall, so 0.71 texels a row, in steps of 64, from 128 to 512. */
+    expect(r.rule).toEqual([512, 320, 128, 512]);
+    expect(r.size).toBe(r.fits);
+    /* This phone's picture is about four hundred rows: 320 texels a
+       photograph, which seen there measured as close to the room as 512
+       (7.2 out of 255 by day against 7.4) at two-fifths of the memory. */
+    expect(r.size).toBe(320);
+    await toTown(page);
+    const w = await grocer(page);
+    expect(Math.max(...w.size)).toBe(320);
+  });
+
+  test('a room is warmed a shader a frame before it is photographed, and its photographs compile nothing', async ({ page }) => {
+    await load(page, makeSave());
+    await ready(page);
+    // How far the warming went in any one frame.
+    await page.evaluate(() => {
+      const t = (window.__warmed = { step: 0 });
+      let last = 0;
+      const f = () => {
+        const w = window.Farm3DScene.shopWindows().find((x) => x.id === 'grocer');
+        const n = w.warmed ? w.warmed[0] : 0;
+        t.step = Math.max(t.step, n - last);
+        last = n;
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+    await toTown(page);
+    const r = await page.evaluate(() => ({ ...window.__warmed, w: window.Farm3DScene.shopWindows().find((x) => x.id === 'grocer') }));
+    /* The first room on the street: its fourteen materials drawn with four
+       shaders the street has not got, a frame each — on the software
+       renderer the longest of all the frames that warm or photograph the
+       six rooms was 317 ms, where the first photograph of a room, drawing
+       them all at once, was up to 800. */
+    expect(r.w.warmed[0]).toBe(r.w.warmed[1]);
+    expect(r.w.warmed[1]).toBeGreaterThanOrEqual(3);
+    expect(r.step).toBe(1);
+    /* The first room on the street brings shaders the street has not got,
+       and warming compiles them — for the darkroom's kind of target, which
+       is what the photographs draw into — so that the photographs, which
+       compiled them all when they were the first to draw the room, compile
+       none, and the frames they are taken in are frames like any other. */
+    expect(r.w.compiled.warming).toBeGreaterThan(0);
+    expect(r.w.compiled.photographs).toBe(0);
+  });
 });

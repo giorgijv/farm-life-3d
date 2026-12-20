@@ -51,9 +51,195 @@ export const VANTAGE = { x: 0, y: 5.8, z: 14.7 };
    door, which is the view of those two shopfronts a player has. */
 export const VANTAGE_NEAR = { x: 0, y: 3.5, z: 7.8 };
 
-/* The photograph's longer side, in texels. A shopfront seen from the
-   street's camera is about four hundred pixels across on a desktop. */
+/* The photograph's longer side, in texels, at most. */
 export const PHOTO_SIZE = 512;
+
+/* And at least, for a picture too small to need more. */
+export const PHOTO_MIN = 128;
+
+/* Photograph texels wanted per row of the picture, to have one texel for
+   every pixel of the window seen largest. That is the Pharmacy's from its
+   doorstep: 0.9 pixels to the texel of a 512 photograph, in a picture 647
+   rows tall (ART_BIBLE section 57). The camera's field of view is fixed
+   top to bottom, so how large a shopfront is on the screen goes with the
+   picture's height, whatever its width — a phone held upright, its
+   picture tall and narrow, shows it in as many pixels as a desktop
+   picture of the same height. */
+const TEXELS_PER_ROW = (512 * 0.9) / 647;
+
+/* The photograph's longer side for a picture `rows` device pixels tall: a
+   texel to the pixel, in steps of 64, no more than PHOTO_SIZE and no less
+   than PHOTO_MIN. */
+export function photoSizeFor(rows) {
+  return Math.min(PHOTO_SIZE, Math.max(PHOTO_MIN, 64 * Math.ceil((TEXELS_PER_ROW * rows) / 64)));
+}
+
+/* The darkroom: the one multisampled target every photograph is taken in,
+   and from which it is copied into the plain texture the glass reads.
+
+   A render target smoothed at its edges holds, besides its picture, a
+   buffer four samples deep for colour and another for depth, and keeps
+   them for as long as it lives. Given to each photograph, they were
+   seven-eighths of what the windows held on the GPU: 106 MB for the six
+   shops on a desktop, of which the pictures themselves were 13.7
+   (ART_BIBLE section 57). The photographs are taken one at a time, so one set of
+   those buffers will do for all of them, and none at all between
+   photographs: release() gives it back, and the next photograph makes it
+   again. */
+export function buildDarkroom() {
+  const target = new THREE.WebGLRenderTarget(1, 1, {
+    colorSpace: THREE.SRGBColorSpace,
+    samples: 4,
+    generateMipmaps: false,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+  });
+  target.texture.name = 'shop-window:darkroom';
+  // Only the corner being drawn in is cleared.
+  target.scissorTest = true;
+  let held = false;
+  /* The copy: a quad over the photograph, read texel for texel from the
+     corner of the darkroom the picture was taken in. Read as light and
+     written as light, both sides stored as sRGB, so the picture comes
+     through unchanged — and the alpha with it, for a display's. */
+  const copy = new THREE.ShaderMaterial({
+    name: 'shop-window:copy',
+    uniforms: { uFrom: { value: null }, uScale: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: /* glsl */ `
+      uniform vec2 uScale;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv * uScale;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrom;
+      varying vec2 vUv;
+      void main() {
+        gl_FragColor = texture2D(uFrom, vUv);
+      }
+    `,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+  });
+  copy.toneMapped = false;
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copy);
+  quad.frustumCulled = false;
+  const copyScene = new THREE.Scene();
+  copyScene.add(quad);
+  const copyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  /* A target of the darkroom's kind, a texel in size, bound while shaders
+     are compiled for it, without making the darkroom's own buffers to do
+     it: see compile(). */
+  const kind = new THREE.WebGLRenderTarget(1, 1, { colorSpace: THREE.SRGBColorSpace, depthBuffer: false });
+  // The shaders and states the darkroom has drawn with (see warm).
+  const warmed = new Set();
+  return {
+    /* The shaders a photograph of `scene` will be drawn with, compiled in
+       the background, where the browser can do that
+       (KHR_parallel_shader_compile): a promise that settles when they are
+       ready, or null where it cannot, and they are sent to be compiled
+       by shaderKeys(), in the first frame that warms the room, and
+       finished a frame at a time by warm(). Compiled with a target of the
+       darkroom's kind bound, because what a shader is compiled for
+       includes where it draws — a picture on the screen is tone mapped
+       and turned into sRGB by its shaders, a photograph is not — and
+       compiled with nothing bound, every one of a room's shaders was
+       compiled again by its first photograph (ART_BIBLE section 57). The
+       copy's own shader with them. */
+    compile(renderer, scene, camera) {
+      if (!renderer.extensions.has('KHR_parallel_shader_compile')) return null;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(kind);
+      const pending = Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(copyScene, copyCamera)]);
+      renderer.setRenderTarget(prev);
+      return pending;
+    },
+    /* Every shader `scene` will be drawn with into the darkroom sent to be
+       compiled — not waited for — and a key for each material: its shader
+       and the state it is drawn in, which together are what a renderer
+       has to make ready the first time it draws with them. */
+    shaderKeys(renderer, scene, camera) {
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(kind);
+      renderer.compile(scene, camera);
+      renderer.compile(copyScene, copyCamera);
+      renderer.setRenderTarget(prev);
+      return (m) => {
+        const program = renderer.properties.get(m).currentProgram;
+        return [program ? program.id : m.uuid, m.side, m.transparent, m.blending, m.depthTest, m.depthWrite, m.colorWrite].join('/');
+      };
+    },
+    // Whether the darkroom has drawn with this key since it was made, or since the context was lost.
+    isWarm: (key) => warmed.has(key),
+    forget() {
+      warmed.clear();
+    },
+    /* Part of `scene` drawn into a corner of the darkroom a few pixels
+       across: the things in it whose material is one of `materials`, the
+       rest hidden for the draw and put back. What this buys is the first
+       draw with each shader, which is where a renderer finishes it for
+       the target it is drawing into — and on the software renderer, where
+       a first photograph's shaders had been compiled ahead of it, that
+       first draw was still a frame of 300 to 600 ms. A room drawn a shader
+       at a time ahead of its photographs is that cost in pieces (ART_BIBLE
+       section 57). `key` is theirs, from shaderKeys. */
+    warm(renderer, scene, camera, materials, key) {
+      const hidden = [];
+      scene.traverse((o) => {
+        if (!o.visible || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (mats.some((m) => materials.has(m))) return;
+        o.visible = false;
+        hidden.push(o);
+      });
+      const prev = renderer.getRenderTarget();
+      target.viewport.set(0, 0, Math.min(4, target.width), Math.min(4, target.height));
+      target.scissor.copy(target.viewport);
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(prev);
+      for (const o of hidden) o.visible = true;
+      warmed.add(key);
+      held = true;
+    },
+    /* `scene` through `camera` into the plain target `into`, at its size. */
+    develop(renderer, scene, camera, into) {
+      const { width: w, height: h } = into;
+      if (target.width < w || target.height < h) target.setSize(Math.max(target.width, w), Math.max(target.height, h));
+      target.viewport.set(0, 0, w, h);
+      target.scissor.set(0, 0, w, h);
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(scene, camera);
+      copy.uniforms.uFrom.value = target.texture;
+      copy.uniforms.uScale.value.set(w / target.width, h / target.height);
+      renderer.setRenderTarget(into);
+      renderer.render(copyScene, copyCamera);
+      held = true;
+    },
+    release() {
+      if (!held) return;
+      target.dispose();
+      held = false;
+    },
+    report: () => ({
+      held,
+      size: [target.width, target.height],
+      /* While held: colour and depth four samples deep, the picture they
+         resolve to, and the depth three.js gives that picture too. */
+      bytes: held ? target.width * target.height * (4 * 4 + 4 * 4 + 4 + 4) : 0,
+    }),
+    dispose() {
+      target.dispose();
+      kind.dispose();
+      copy.dispose();
+      quad.geometry.dispose();
+    },
+  };
+}
 
 /* How far the glass stands in front of the painted pane it covers. The
    painted pane stays where it was, as what the window shows until its
@@ -321,6 +507,8 @@ function displayPlane({ min, max }) {
  *   unit:  the shopfront, { id, x, z, yaw }
  *   panes: its glass, from highstreet.js's shopGlass
  *   room:  the room behind it, { minX, maxX, back } in the shop's frame
+ *   size:  the photograph's longer side, or a function giving it, asked
+ *          when the first photograph is taken
  */
 export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = PHOTO_SIZE }) {
   const shot = photoCamera(unit, cornersOf([room.minX, 0, room.back], [room.maxX, ROOM.height, 0.16]), vantage);
@@ -328,12 +516,15 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
   const sized = (aspect, long) => (aspect >= 1
     ? [long, Math.max(32, Math.round(long / aspect))]
     : [Math.max(32, Math.round(long * aspect)), long]);
-  const [width, height] = sized(shot.aspect, size);
-  /* Eight bits a channel stored as sRGB, smoothed at the edges and
-     mipmapped. sRGB because the photograph holds the room's light as it
-     is, before it is turned into a picture, and eight bits of that light
-     stored straight band in the dark corners of a room at night; sRGB
-     spends its steps where the eye sees them, and is turned back into
+  let long = 0;
+  let width = 0;
+  let height = 0;
+  /* Eight bits a channel stored as sRGB, and mipmapped; taken in the
+     darkroom, smoothed at the edges there, and kept here without the
+     darkroom's buffers. sRGB because the photograph holds the room's light
+     as it is, before it is turned into a picture, and eight bits of that
+     light stored straight band in the dark corners of a room at night;
+     sRGB spends its steps where the eye sees them, and is turned back into
      light by the GPU when the glass reads it, before the two photographs
      are mixed — so the mix is still a mix of light. Mipmapped because a
      window seen from the far end of the street is a few dozen pixels of a
@@ -342,7 +533,7 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
   const target = (which, w, h) => {
     const rt = new THREE.WebGLRenderTarget(w, h, {
       colorSpace: THREE.SRGBColorSpace,
-      samples: 4,
+      depthBuffer: false,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
@@ -350,7 +541,9 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
     rt.texture.name = `shop-window:${unit.id}:${which}`;
     return rt;
   };
-  const photos = { dark: target('dark', width, height), lamps: target('lamps', width, height) };
+  /* Made when the first photograph is taken, at the size the picture then
+     wants, and kept at that size. */
+  let photos = null;
   const taken = { dark: false, lamps: false };
   /* The window display, if the room has one, has a pair of photographs
      of its own, of the display alone on a clear background, taken with
@@ -393,8 +586,6 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
   u.uPhoto.value.copy(shot.toPhoto);
   u.uBoxMin.value.set(room.minX, 0, room.back);
   u.uBoxMax.value.set(room.maxX, ROOM.height, 1);
-  u.uDark.value = photos.dark.texture;
-  u.uLamps.value = photos.lamps.texture;
   /* The shopfront around the glass: its paint, for the reveal, and its
      awning, whose underside is what the top of the window reflects to a
      camera low enough to see it — the stripes and the white between them,
@@ -413,6 +604,15 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
   // Shown once its photographs are in; the painted window until then.
   mesh.visible = false;
 
+  // The room's pair of photographs, at the size asked for now.
+  function setUpPhotos() {
+    long = typeof size === 'function' ? size() : size;
+    [width, height] = sized(shot.aspect, long);
+    photos = { dark: target('dark', width, height), lamps: target('lamps', width, height) };
+    u.uDark.value = photos.dark.texture;
+    u.uLamps.value = photos.lamps.texture;
+  }
+
   /* The display's camera, plane and pair of photographs, sized so a texel
      covers the same ground as one of the room's. */
   function setUpDisplay(extent) {
@@ -421,7 +621,7 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
     const max = extent.max.map((v) => v + pad);
     const cam = photoCamera(unit, cornersOf(min, max), vantage);
     cam.cam.layers.set(DISPLAY_LAYER);
-    const [w, h] = sized(cam.aspect, Math.min(size, Math.round(size * (cam.span / shot.span) * (shot.cam.near / cam.cam.near))));
+    const [w, h] = sized(cam.aspect, Math.min(long, Math.round(long * (cam.span / shot.span) * (shot.cam.near / cam.cam.near))));
     display = {
       shot: cam,
       size: [w, h],
@@ -435,6 +635,26 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
     u.uDisplayLamps.value = display.photos.lamps.texture;
     u.uHasDisplay.value = 1;
   }
+
+  /* What the photographs draw, a batch for each frame that warms the room
+     ahead of them, and how many of the batches have been drawn. The
+     camera sees the window display's layer as well as the room's, so that
+     one pass warms both photographs. */
+  let batches = null;
+  let warmed = 0;
+  /* How many shaders were compiled warming the room, and how many by its
+     photographs, which once it is warmed should be none. */
+  const compiled = { warming: 0, photographs: 0 };
+  const shaderCount = (renderer) => renderer.info.programs?.length ?? 0;
+  const warmCamera = shot.cam.clone();
+  warmCamera.layers.enable(DISPLAY_LAYER);
+  /* The room as its photographs have it: the street wall gone, and the
+     lamps lit, which is when the most is to be seen (a candle's flame is
+     only there after dark). */
+  const asPhotographed = (built) => {
+    built.forPhoto(true);
+    built.update(1, 0);
+  };
 
   const ready = () => taken.dark && taken.lamps;
   const takeAgain = () => { taken.dark = false; taken.lamps = false; };
@@ -454,20 +674,53 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
     ready,
     /* Which photograph is still to take, or null. */
     next: () => (!taken.dark ? 'dark' : !taken.lamps ? 'lamps' : null),
+    /* The next few of the room's materials drawn in the darkroom, ahead of
+       its photographs (buildDarkroom's warm). Returns how many batches are
+       still to draw after this one. */
+    warm(renderer, built, darkroom) {
+      asPhotographed(built);
+      const before = shaderCount(renderer);
+      if (!batches) {
+        /* The first time: every shader the photographs want sent to be
+           compiled, and the room's materials put together by the shader
+           and the state they will be drawn with, leaving out what the
+           darkroom has drawn with already, for another room. */
+        const keyOf = darkroom.shaderKeys(renderer, built.scene, warmCamera);
+        const groups = new Map();
+        built.scene.traverse((o) => {
+          if (!o.visible || !o.material || !o.layers.test(warmCamera.layers)) return;
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+            const key = keyOf(m);
+            if (darkroom.isWarm(key)) continue;
+            if (!groups.has(key)) groups.set(key, new Set());
+            groups.get(key).add(m);
+          }
+        });
+        batches = [...groups].map(([key, materials]) => ({ key, materials }));
+      } else if (warmed < batches.length) {
+        const { key, materials } = batches[warmed];
+        darkroom.warm(renderer, built.scene, warmCamera, materials, key);
+        warmed += 1;
+      }
+      compiled.warming += shaderCount(renderer) - before;
+      built.forPhoto(false);
+      return batches.length - warmed;
+    },
     /* Takes one of the room's two photographs — 'dark', with its lamps
        off, or 'lamps' — of the room built for this shop, without its
-       window display; and, in the same frame and the same light, the
-       display alone on nothing, which costs only the display's own draw.
-       The room's lamps are left as the photograph had them; whoever next
-       draws the room sets them again. */
-    photograph(renderer, built, which) {
+       window display, in the darkroom given; and, in the same frame and
+       the same light, the display alone on nothing, which costs only the
+       display's own draw. The room's lamps are left as the photograph had
+       them; whoever next draws the room sets them again. */
+    photograph(renderer, built, which, darkroom) {
       const t0 = performance.now();
+      const shadersBefore = shaderCount(renderer);
+      if (!photos) setUpPhotos();
       if (!display && built.display) setUpDisplay(built.display);
       const prev = renderer.getRenderTarget();
       built.forPhoto(true);
       built.update(which === 'lamps' ? 1 : 0, 0);
-      renderer.setRenderTarget(photos[which]);
-      renderer.render(built.scene, shot.cam);
+      darkroom.develop(renderer, built.scene, shot.cam, photos[which]);
       if (display) {
         /* On a clear background: the room's own colour taken away, and
            only the display's layer in the camera, so what is not display
@@ -477,9 +730,7 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
         renderer.getClearColor(clear);
         built.scene.background = null;
         renderer.setClearColor(0x000000, 0);
-        renderer.setRenderTarget(display.photos[which]);
-        renderer.clear();
-        renderer.render(built.scene, display.shot.cam);
+        darkroom.develop(renderer, built.scene, display.shot.cam, display.photos[which]);
         built.scene.background = background;
         renderer.setClearColor(clear, alpha);
       }
@@ -487,6 +738,7 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
       built.forPhoto(false);
       taken[which] = true;
       shots += 1;
+      compiled.photographs += shaderCount(renderer) - shadersBefore;
       ms += performance.now() - t0;
       if (ready()) stale = false;
       mesh.visible = ready() || stale;
@@ -497,10 +749,12 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
       takeAgain();
     },
     /* All its photographs gone — a lost context takes everything a render
-       target held — so the painted window shows until they are taken
-       again. */
+       target held, and every shader with it — so the painted window shows
+       until the room is warmed and photographed again. */
     forget() {
       takeAgain();
+      batches = null;
+      warmed = 0;
       stale = false;
       mesh.visible = false;
     },
@@ -521,7 +775,8 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
       id: unit.id,
       ready: ready(),
       taken: { ...taken },
-      size: [width, height],
+      // Until the first photograph is taken, no size and nothing held.
+      size: photos ? [width, height] : null,
       vantage: { ...vantage },
       box: { minX: room.minX, maxX: room.maxX, back: room.back, height: ROOM.height },
       display: display && {
@@ -538,11 +793,15 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
       ms: Math.round(ms),
       // How many times the room has been photographed, all told.
       shots,
-      // Every photograph and its mipmaps, which add a third.
+      // Of the batches of its materials warmed ahead of the photographs, how many have been drawn.
+      warmed: batches ? [warmed, batches.length] : null,
+      compiled: { ...compiled },
+      /* Every photograph and its mipmaps, which add a third: all a window
+         holds on the GPU, the darkroom's buffers being the darkroom's. */
       bytes: Math.round(((width * height) + (display ? display.size[0] * display.size[1] : 0)) * 4 * 2 * (4 / 3)),
     }),
     dispose() {
-      for (const rt of [photos.dark, photos.lamps, ...(display ? [display.photos.dark, display.photos.lamps] : [])]) rt.dispose();
+      for (const rt of [...(photos ? [photos.dark, photos.lamps] : []), ...(display ? [display.photos.dark, display.photos.lamps] : [])]) rt.dispose();
       mesh.geometry.dispose();
       material.dispose();
     },

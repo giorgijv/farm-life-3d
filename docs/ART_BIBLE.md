@@ -5804,6 +5804,222 @@ Each was checked to fail on the bug it is there for:
 - **The Pharmacy's side shelves,** seen edge-on from in front: past what
   one photograph holds (section 55).
 
+## 57. Through the shop windows, step five: phones, and what the windows cost
+
+The plan for this step was smaller photographs on phones, 256 across
+against a desktop's 512. Measured, a phone needs as many texels as a
+desktop. The costs worth cutting were elsewhere: the GPU memory the
+windows held, which was eight times what section 56 reported, and the
+first photograph of each room, which was the longest frame of the walk
+up the street.
+
+### What the windows held
+
+Counted from the WebGL calls themselves: every texture and renderbuffer
+made with `windows.js` on the stack, and every one deleted, with all six
+shops photographed on a desktop at 1280 by 800.
+
+| | Step 4 | Now |
+|---|---|---|
+| Colour and depth, four samples deep | 82.1 MB | none; 7.0 MB while a photograph is being taken |
+| Depth for the picture those resolve to | 10.3 MB | none; counted in the 7.0 |
+| The photographs and their mipmaps | 13.7 MB | 13.7 MB |
+| All told | 106.1 MB | 13.7 MB |
+
+Section 56's 13.7 MB was the last row only. A render target smoothed at
+its edges keeps its four-sample buffers for as long as it lives, and
+each of the 24 photographs was one: six rooms, the lamps off and on, the
+room and its display.
+
+The photographs are taken one at a time, so now one set of those buffers
+serves them all. The **darkroom** (`buildDarkroom`) is one smoothed
+target, grown to the largest photograph asked of it, 512 by 380 for the
+Café. Each photograph is drawn there and copied, texel for texel, into a
+plain texture with no depth and no samples, which is what the glass
+reads. The first frame with nothing left in view to photograph gives the
+darkroom's buffers back.
+
+The copy loses nothing. From each shop's own camera, by day and at
+midnight, all twelve figures are the same as section 56's to within
+0.01 out of 255.
+
+### How big a photograph needs to be
+
+Screen pixels to a texel of a 512 photograph, over each window's glass,
+with the game's camera as it stands with her at the door:
+
+| Picture | Grocer | Bakery | Café | Hardware | Restaurant | Pharmacy |
+|---|---|---|---|---|---|---|
+| Desktop 1280 by 800 (862 by 647) | 0.33 | 0.47 | 0.44 | 0.69 | 0.47 | 0.90 |
+| Phone 390 by 844, one pixel a point (322 by 407) | 0.23 | 0.30 | 0.28 | 0.43 | 0.30 | 0.56 |
+
+Under 1 everywhere: no screen measured was showing more than one pixel
+for each texel. The Pharmacy from its doorstep is the window seen
+largest.
+
+The camera's field of view is fixed top to bottom, so how big a
+shopfront is on the screen goes with the picture's height. A phone held
+upright has a tall, narrow picture. A Pixel 7-sized phone, at two pixels
+a point (the cap on the renderer's pixel ratio), has a picture 688 by
+800, taller than the desktop's. There a 256 photograph was clearly worse
+for the two windows photographed from their doorsteps. Measured at the
+phone's own picture size, by day and at midnight:
+
+| Pixel 7-sized | 512 | 256 |
+|---|---|---|
+| Greengrocer | 5.17 / 8.71 | 5.90 / 9.44 |
+| Bakery | 5.59 / 6.14 | 6.71 / 7.28 |
+| Café | 4.31 / 5.23 | 4.18 / 5.22 |
+| Restaurant | 3.21 / 3.18 | 7.03 / 6.93 |
+| Hardware & Feed | 2.35 / 2.54 | 3.78 / 4.18 |
+| Pharmacy | 5.04 / 5.93 | 8.74 / 10.71 |
+
+So the size follows the picture, not the kind of device.
+`photoSizeFor(rows)` gives 0.71 texels a row of the picture (512 × 0.9
+over 647, one texel to the pixel for the Pharmacy from its doorstep), in
+steps of 64, from 128 to 512:
+- **A desktop at 1280 by 800** gets 512.
+- **A Pixel 7-sized phone** gets 512.
+- **A phone at one pixel a point**, 390 by 844, has a picture 393 rows
+  tall and gets 320.
+
+At that last phone's own picture size, 320 is as close to the room as
+512, at about two-fifths of the memory:
+
+| One pixel a point | 320 | 512 |
+|---|---|---|
+| Greengrocer | 8.50 / 13.09 | 8.84 / 13.77 |
+| Bakery | 11.12 / 12.12 | 11.26 / 12.12 |
+| Café | 7.28 / 8.72 | 8.11 / 9.49 |
+| Restaurant | 4.97 / 4.51 | 5.12 / 5.00 |
+| Hardware & Feed | 4.25 / 4.77 | 4.23 / 4.47 |
+| Pharmacy | 7.34 / 9.19 | 6.79 / 8.37 |
+| Mean | 7.24 / 8.73 | 7.39 / 8.87 |
+
+These run higher than the desktop's because the picture is small and
+edges count for more of it. That is the same for both sizes.
+
+The size is decided when a window's first photograph is taken, from the
+picture's height then. A page resized afterwards keeps the photographs
+it has.
+
+### The town arriving
+
+On the software renderer, the slowest here and the one CI runs, she was
+put at each of the six doors in turn and the time between frames was
+recorded. From run to run the street alone took 83 to 150 ms a frame
+(median), its slowest frame 117 to 217. In step 4 the first photograph
+of each room took 400 to 800 ms. Three things were found in it:
+
+1. **Every shader compiled twice.** A shader is compiled for where it
+   draws. On the screen it tone maps and turns its light into sRGB; in a
+   photograph it does neither. So the first photograph compiled all of
+   the room's shaders again, at 105 to 175 ms of the main thread.
+   Compiled ahead with a target of the darkroom's kind bound, that
+   became 26 to 37 ms.
+2. **The frame after was still 300 to 580 ms.** Drawing the room once
+   into a 4-by-4 corner of the darkroom, a frame early, moved the whole
+   of that into the early frame (500 to 616), and the photographs' frames
+   came back to the street's. The cost is the first draw with each
+   shader into that kind of target, where the renderer finishes it,
+   not compiling and not pixels.
+
+   The browser's `gl.finish()` returns before the work is done here: a
+   frame "finished" in 2 ms. Only the time between frames measures it.
+3. **Spread out, that first draw is a frame per shader.** The room is
+   now warmed before it is photographed. It is drawn into a corner of
+   the darkroom a shader at a time: its materials grouped by shader and
+   draw state, leaving out what the darkroom has drawn with already for
+   another room.
+
+   | Warming a frame | Slowest frame (ms) | Frames of work, six rooms |
+   |---|---|---|
+   | Three materials | 433 | not counted |
+   | One material | 333 to 367 | 108 |
+   | One shader | 317 | 36 |
+
+   Three materials at a time left the costly ones together wherever they
+   happened to fall. One material at a time was smoother but slow to
+   finish: up to 3.9 s before a window showed its room.
+
+The shaders each room compiled while warming: the Greengrocer 5, the
+Bakery 5, the Café 1, Hardware & Feed 2, the Restaurant 6 and the
+Pharmacy none. Its photographs compiled none.
+
+Before and after, on this machine:
+
+| | Step 4 | Now |
+|---|---|---|
+| Desktop: slowest frame of work | 800 ms | 317 ms |
+| Desktop: 90th percentile | 583 ms | 233 ms |
+| Desktop: the slowest window ready after she arrives | 0.7 s | 1.4 s |
+| Pixel 7-sized, CPU slowed 4×: slowest frame of work | 767 ms | 400 ms |
+| Pixel 7-sized, CPU slowed 4×: 90th percentile | 650 ms | 367 ms |
+| Pixel 7-sized, CPU slowed 4×: the slowest window ready | 1.1 s | 2.9 s |
+
+The price is the frames the warming takes: a window shows its painted
+goods for a second or two longer on this renderer.
+
+Where the browser can compile shaders in the background
+(`KHR_parallel_shader_compile`), they are compiled with `compileAsync`
+first, and the work goes to other windows meanwhile. Chrome on a real
+GPU has that extension; the software renderer here does not, so that
+path is written but not measured. Nor was a real phone measured. The
+"phone" above is a phone's screen and a slowed CPU, drawn by the same
+software renderer.
+
+### Both pavements, on a desktop and a phone
+
+All six doors by day, at dusk and after dark, on a desktop at 1280 by
+800 and on a Pixel 7-sized screen:
+- every window shows its own room;
+- the photographs are 512 on both;
+- nothing is compiled by a photograph;
+- the console is clean.
+
+Two things in those pictures belong to the street's camera, not the
+windows, and were there before:
+- at the Restaurant's door the camera stands behind the Pharmacy block,
+  as section 56 found;
+- at the Pharmacy's doorstep the bunting hangs in front of it.
+
+### The tests
+
+- **The windows keep their photographs and nothing else.** Every
+  renderbuffer made from `windows.js` is tallied from the GL calls.
+  - After the street's photographs, none is left.
+  - At their most, they were one darkroom the size of the largest
+    photograph.
+  - A window holds its photographs and their mipmaps, as its `bytes`
+    says.
+- **A photograph has a texel for each pixel of its window seen at its
+  largest.** The rule gives 512, 320, 128 and 512 for pictures 647, 393,
+  100 and 2000 rows tall. A phone at 390 by 844 takes the Greengrocer's
+  photograph at 320.
+- **A room is warmed a shader a frame before it is photographed:**
+  - all its batches drawn, at least three for the Greengrocer;
+  - never more than one a frame;
+  - shaders compiled while warming;
+  - none compiled by its photographs.
+
+Each was checked to fail on the bug it is there for:
+- the darkroom never given back: 7.0 MB left held;
+- the photographs keeping their own smoothing buffers: 56 MB at the
+  most, against 7.0;
+- every photograph 512: 512 on the small phone;
+- the room warmed in a single frame: one batch;
+- no warming at all;
+- the copy's shader not compiled ahead: one compiled by a photograph;
+- the room's shaders compiled for the screen instead of the darkroom: one
+  compiled by a photograph.
+
+### Still open
+
+- **The Pharmacy's side shelves,** seen edge-on from in front (section
+  55).
+- **The street's camera at the Restaurant's door,** behind the Pharmacy
+  block.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
