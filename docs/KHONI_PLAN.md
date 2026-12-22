@@ -67,10 +67,11 @@ section in the art bible, and green CI.
    street on the map, walking and driving on them, the edge of town, street
    names on screen, and a small map in the corner.
 2. **The houses.** Western Georgian houses (raised, with a balcony across the
-   front and an outside stair), yards, fences, gates, trees and vines.
+   front and an outside stair), yards, fences, gates, trees and vines. The
+   camera learns not to stand inside buildings.
 3. **The centre.** Khoni Park, St. George's, the town hall, the theatre, the
    bazaar and minibus stand, shops, flats, the guest house, and street lamps
-   after dark. The camera learns not to stand inside buildings.
+   after dark.
 4. **The people.** Walkers with somewhere to go, who keep to the pavement,
    cross at corners, sit in the park, stop to talk, go in at night, turn to
    look at her and get out of the way of a car.

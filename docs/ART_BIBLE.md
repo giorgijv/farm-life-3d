@@ -6117,6 +6117,101 @@ every road however short.
 There is nothing in Khoni but its streets: no houses, no people, no
 lamps, so at midnight it is very dark. Those are the next steps.
 
+## 59. Khoni, step two: the houses
+
+119 homes stand along the streets, each with a yard, a fence, a gate that
+is open, and a path to the door. Nobody placed any of them.
+
+### Plots first
+
+`layPlots` in `khonihomes.js` walks both sides of every street and puts
+down the widest, deepest plot that touches no road, landmark, green, road
+sign or neighbour. It goes round twice: once with the plots people would
+rather have (up to 15 by 21), once with smaller ones for the gaps. The
+main road from the park down to the turning is left for shops.
+
+The first version asked the road network about every point of every plot
+and took ten seconds. The distance to the nearest road is now worked out
+once for each half unit of the town and read back from there, and a plot
+asks only round its edge. The layout takes about half a second here with
+the machine busy.
+
+### The house
+
+Three kinds, in the ways western Georgia builds:
+
+- **oda**: one storey, timber or plaster, a metre off the wet ground on
+  stone, a balcony with turned rails across the whole front, a stair up to
+  it from the yard;
+- **two storeys**, with the balcony upstairs on columns and the stair to it
+  outside the house;
+- **a cottage** in brick or plaster, with a gable and a porch.
+
+Roofs are painted metal with wide eaves. Colours, sizes, windows, chimneys
+and what is in the yard come from each plot's own number, so the town is
+the same town every time.
+
+In the yards: grapes over the path, a kitchen garden or maize, a well, a
+woodpile, washing, fruit trees, walnuts, cypresses, a palm. Outside the gate,
+on half of them, a bench. Along the side streets runs the gas, in a yellow
+pipe at fence height that steps up over every gate. Behind the gardens are
+520 more trees and beds of tea.
+
+### One number for two hundred windows
+
+A vertex colour has a fourth part, and nothing here is transparent, so it
+says what a face is made of (`KIND` in `blocks.js`). `townlook.js` reads it:
+
+- **glass** carries a number from 0 to 1 and is lit when more than that
+  share of the town's windows are. None at noon, 78% at eight in the evening,
+  6% at three in the morning. One room in seven has the blue of a television.
+- **leaves** turn in autumn, each tree its own shade, thin to grey-brown
+  in winter, and lean in the wind (not for anyone who has asked for less
+  motion). Fruit trees flower in spring.
+- everything that faces up gathers snow in winter. On the ground the same
+  number says how much: a lane keeps most of it and the highway hardly any.
+
+So there are no extra meshes for lit windows or leaves, and no extra draws.
+
+The shaded side of a wall looked like cellar plaster. The farm's sky light
+comes up from below in the green of a field, which is right on a farm.
+Here the light from below is the colour of pale road.
+
+### The camera has to share the street
+
+On the farm there is hardly ever anything behind her. Here there always is,
+and the first picture taken at a gate, on a phone, was of the inside of a
+tree. So in Khoni the camera is on an arm. Where the player has put it is
+the arm at full length, and the controls go on owning that. The picture
+is taken from as far along it as can see her, past houses, crowns and
+arbours. It comes in fast and goes out slowly.
+
+It also swings round after her as she walks across the picture, so a bend
+can be walked with one thumb. It never does while the player is holding it,
+nor when walking straight away from it or straight at it. It is off for
+reduced motion.
+
+### What it costs
+
+Asked at the same 528 places as step one:
+
+| | Draws | Triangles |
+|---|---|---|
+| Typical | 32 | |
+| Worst | 47 | 76,890 |
+
+The whole town is 208,636 triangles in 224 meshes, 13.9 MB. It takes about
+0.7 seconds to build here, on the first trip only, while the picture is
+black. The farm's own ceilings are 300 draws and 100,000 triangles.
+
+Pickets, balusters, washing and vegetables are in a layer of their own that
+is left out beyond 58 units.
+
+### Not done yet
+
+The middle of the town is still empty grass, and there are no lamps. That
+is the next step.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

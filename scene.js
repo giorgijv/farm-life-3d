@@ -6916,6 +6916,58 @@ ${lit}`;
     camera.position.add(followTmp);
   }
 
+  /* In Khoni there is always something behind her: a house, a walnut, a
+     neighbour's grapes. So the camera there is on an arm. Where the player has
+     put it is the arm at its full length, which the controls go on owning;
+     what is drawn from is as far along that arm as can see her. It comes in
+     quickly, since the other side of a wall is no place to be looking from,
+     and goes back out slowly, so that a row of trees is not a row of jumps. */
+  const ARM_IN = 12;
+  const ARM_OUT = 2.6;
+  const ARM_LEAST = 1.7;
+  const arm = { offset: new THREE.Vector3(), out: false, share: 1 };
+  const armEnd = new THREE.Vector3();
+  let lastArmAt = 0;
+
+  /** Puts the camera back at the end of its arm, for the controls. */
+  function armFull() {
+    if (!arm.out) return;
+    camera.position.copy(controls.target).add(arm.offset);
+    arm.out = false;
+  }
+
+  function armToView(dt) {
+    arm.offset.copy(camera.position).sub(controls.target);
+    armEnd.copy(camera.position);
+    const full = arm.offset.length();
+    const free = Math.max(ARM_LEAST / full, town.view(controls.target, armEnd));
+    const rate = free < arm.share ? ARM_IN : ARM_OUT;
+    arm.share += (free - arm.share) * (1 - Math.exp(-dt * rate));
+    if (Math.abs(arm.share - free) < 0.004) arm.share = free;
+    arm.out = arm.share < 1;
+    if (arm.out) {
+      camera.position.copy(controls.target).addScaledVector(arm.offset, arm.share);
+      camera.lookAt(controls.target);
+    }
+  }
+
+  /* And it swings round after her as she walks, so that a street with a bend
+     in it can be walked with one thumb. Only by how far across the picture she
+     is going: straight up the screen it does not turn, and straight down it,
+     which is somebody coming back towards the camera, it does not either.
+     Never while the player is holding it, nor for a moment after. */
+  const SWING = 1.15;
+  const swingAxis = new THREE.Vector3(0, 1, 0);
+  function swingRound(dt) {
+    if (!driving() || reducedMotion()) return;
+    if (draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS) return;
+    const mag = Math.hypot(drive.x, drive.z);
+    if (mag < 0.05) return;
+    chaseTmp.copy(camera.position).sub(controls.target)
+      .applyAxisAngle(swingAxis, -(drive.x / mag) * Math.min(1, mag) * SWING * Math.min(dt, 0.1));
+    camera.position.copy(controls.target).add(chaseTmp);
+  }
+
   /* -------------------------------------------------------------- */
   /* Inside the shops                                                  */
   /* -------------------------------------------------------------- */
@@ -7567,6 +7619,9 @@ ${lit}`;
     setActiveScene(to);
     townMap?.show(!!town);
 
+    arm.out = false;
+    arm.share = 1;
+    lastArmAt = 0;
     controls.target.set(x + Math.sin(heading) * 3, groundAt(x, z) + 1.1, z + Math.cos(heading) * 3);
     const bx = x - Math.sin(heading) * CHASE_BACK;
     const bz = z - Math.cos(heading) * CHASE_BACK;
@@ -7648,7 +7703,18 @@ ${lit}`;
     const who = inCar ? carAt : at;
     sky.position.copy(camera.position);
     rainMesh.position.set(who.x - VIEW_CX, 0, who.z);
-    town.update({ season: bridge.currentSeason(), night: skyNight, camera, now });
+    town.update({
+      season: bridge.currentSeason(),
+      hour: (12 + bridge.daySkyState().phase * 24) % 24,
+      night: skyNight,
+      camera,
+      now,
+      wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2,
+    });
+    if (townMap && !townMap.built) {
+      townMap.built = true;
+      townMap.drawSheet(town.homes.map((h) => h.house));
+    }
     if (!townMap) return;
     townMap.name(town.placeName(who.x, who.z), now);
     townMap.draw({
@@ -8109,6 +8175,18 @@ ${lit}`;
       };
     },
     khoniGate: () => ({ ...khoniBuilt().gate }),
+    khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
+    /* What stands at a point, if anything does, for something `r` across. */
+    khoniHit: (x, z, r = BODY_RADIUS) => khoniBuilt().solids.hit(x, z, r) || null,
+    /* How much of the way from her to the camera can be seen along, 0 to 1,
+       and how far out the camera is on its arm. */
+    khoniView: () => ({
+      clear: town.view(controls.target, camera.position),
+      share: arm.share,
+      full: arm.out ? arm.offset.length() : camera.position.distanceTo(controls.target),
+      distance: camera.position.distanceTo(controls.target),
+    }),
+    khoniLook: () => khoniBuilt().lookState(),
     khoniOnRoad: (x, z, margin) => khoniBuilt().onRoad(x, z, margin),
     khoniPlaceName: (x, z) => khoniBuilt().placeName(x, z),
     townMap: () => townMap?.state() ?? null,
@@ -9007,6 +9085,9 @@ ${lit}`;
        controls.update() is skipped for the same reason — it is disabled for
        the duration, and calling update on a disabled control is a no-op that
        still costs a matrix. */
+    armFull();
+    const armDt = town && lastArmAt ? Math.min(0.25, (now - lastArmAt) / 1000) : 1;
+    lastArmAt = town ? now : 0;
     if (inCar) followCar(); // which drives controls.update() itself
     else if (inside) {
       // A shop's own camera, and its lamps, by the farm's own clock.
@@ -9016,8 +9097,10 @@ ${lit}`;
       lastInteriorDraw = now;
     } else {
       followFarmer();
+      if (town) swingRound(armDt);
       controls.update();
     }
+    if (town) armToView(armDt);
     /* A frame that built a room or photographed one is not charged to the
        budget: it is a one-off, like the frames that compile the shaders,
        and the budget's average would carry it for the next dozen draws. */

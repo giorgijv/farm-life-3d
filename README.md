@@ -270,8 +270,11 @@ middle of the town, traced and scaled, from the highway down past Khoni
 Park to St. Nino Street. You can drive or walk all of it. A map in the corner
 opens to show the whole town, and turning into a street the real map names
 shows that name in Georgian and English. The snow of the Caucasus stands
-along the north. It is being built in seven steps, and the streets are the
-first; `docs/KHONI_PLAN.md` has the rest.
+along the north. Along the streets are over a hundred houses of the kind
+built there, raised off the ground with a balcony across the front, each with
+a yard and a gate you can walk in at. Their windows light up in the evening,
+and the whole town turns with the seasons. It is being built in seven steps,
+and this is two of them; `docs/KHONI_PLAN.md` has the rest.
 
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
@@ -558,6 +561,10 @@ offline once loaded.
   from, and the network of streets built from it
 - `khoni.js` — Khoni itself: the ground, the streets, what is solid in it
   and what is on the horizon
+- `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
+- `khonisites.js` — where its public buildings stand
+- `townlook.js` — how the town looks at an hour and in a season: lit windows,
+  turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
 - `townmap.js` — the map in the corner, and the name of the street
 - `assets.js` — loads the 3D models, and normalises them to a world scale
@@ -742,7 +749,13 @@ walks round the parked car rather than through it and no further than the
 edge of town, that a job left on the farm waits, that the farm costs
 nothing while she is away, that the ground meets the sky without a stripe
 at noon, dusk or midnight, and that the corner map opens, closes and names
-the street.
+the street. Of the houses: that there are over a hundred, each on its own
+street and none in a road or in another, that every gate can be walked
+through as far as the door while the fence and the wall stop her, that the
+windows are dark by day, lit in the evening and mostly out by three, and that
+autumn and winter show. And of the camera there: that nothing comes between
+it and her, that it goes back to where the player put it, and that it comes
+round after her as she walks.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

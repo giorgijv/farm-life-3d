@@ -362,7 +362,57 @@ export function buildStreets() {
     return false;
   }
 
-  return { nodes, edges, exits, greens, bounds, nearest, onRoad };
+  /* How far (x, z) is from the outer edge of the nearest road, pavement and
+     all; less than nothing on it, and never more than GAP_REACH.
+
+     Laying out the town's plots asks this several hundred thousand times, so
+     it is worked out once for every half unit of the ground, by each leg of
+     each road writing to the squares it is near, and read back from there. */
+  const GAP_REACH = 5;
+  const GAP_STEP = 0.5;
+  const GAP_PAD = 30;
+  const gapW = Math.ceil((half.x + GAP_PAD) * 2 / GAP_STEP) + 1;
+  const gapH = Math.ceil((half.z + GAP_PAD) * 2 / GAP_STEP) + 1;
+  const gaps = new Float32Array(gapW * gapH).fill(GAP_REACH);
+  const gi = (x) => (x + half.x + GAP_PAD) / GAP_STEP;
+  const gj = (z) => (z + half.z + GAP_PAD) / GAP_STEP;
+  for (const e of edges) {
+    const w = e.half + e.pave;
+    const r = w + GAP_REACH;
+    for (let k = 0; k < e.samples.length - 1; k += 1) {
+      const p = e.samples[k];
+      const q = e.samples[k + 1];
+      const dx = q.x - p.x;
+      const dz = q.z - p.z;
+      const l2 = dx * dx + dz * dz || 1;
+      const i0 = Math.max(0, Math.ceil(gi(Math.min(p.x, q.x) - r)));
+      const i1 = Math.min(gapW - 1, Math.floor(gi(Math.max(p.x, q.x) + r)));
+      const j0 = Math.max(0, Math.ceil(gj(Math.min(p.z, q.z) - r)));
+      const j1 = Math.min(gapH - 1, Math.floor(gj(Math.max(p.z, q.z) + r)));
+      for (let j = j0; j <= j1; j += 1) {
+        const z = j * GAP_STEP - half.z - GAP_PAD;
+        for (let i = i0; i <= i1; i += 1) {
+          const x = i * GAP_STEP - half.x - GAP_PAD;
+          const f = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l2));
+          const d = Math.hypot(x - p.x - dx * f, z - p.z - dz * f) - w;
+          if (d < gaps[j * gapW + i]) gaps[j * gapW + i] = d;
+        }
+      }
+    }
+  }
+  function gap(x, z) {
+    const u = Math.max(0, Math.min(gapW - 1.001, gi(x)));
+    const v = Math.max(0, Math.min(gapH - 1.001, gj(z)));
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const fu = u - i;
+    const fv = v - j;
+    const k = j * gapW + i;
+    return (gaps[k] * (1 - fu) + gaps[k + 1] * fu) * (1 - fv)
+      + (gaps[k + gapW] * (1 - fu) + gaps[k + gapW + 1] * fu) * fv;
+  }
+
+  return { nodes, edges, exits, greens, bounds, nearest, onRoad, gap };
 }
 
 /** Where each name goes on a map of the town, and which way it runs: on the

@@ -20,6 +20,8 @@
  */
 import * as THREE from 'three';
 import { Blocks } from './blocks.js';
+import { buildLook } from './townlook.js';
+import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
 import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
@@ -164,6 +166,31 @@ export class Solids {
 }
 const NONE = [];
 
+/** How much of the way from `a` to `b` is clear to see along, 0 to 1, past the
+    houses, crowns and arbours in `views`. Each of those has a bottom, `y0`, as
+    well as a height: the camera may look under a tree. Whatever `a` is itself
+    in the shadow of is let off: a camera cannot get out from under that. */
+export function clearView(views, a, b, r = 0.3) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const steps = Math.max(2, Math.ceil(d / 0.2));
+  const touches = (s, x, y, z) => {
+    if (y < (s.y0 ?? 0) - 0.1 || y > s.h + 0.25) return false;
+    const dx = x - s.x;
+    const dz = z - s.z;
+    if (s.r !== undefined) return dx * dx + dz * dz < (s.r + r) ** 2;
+    return Math.abs(dx * s.c - dz * s.s) < s.hx + r && Math.abs(dx * s.s + dz * s.c) < s.hz + r;
+  };
+  const over = views.near(a.x, a.z).filter((s) => touches(s, a.x, a.y, a.z));
+  for (let i = 1; i <= steps; i += 1) {
+    const f = i / steps;
+    const x = a.x + (b.x - a.x) * f;
+    const y = a.y + (b.y - a.y) * f;
+    const z = a.z + (b.z - a.z) * f;
+    for (const s of views.near(x, z)) if (!over.includes(s) && touches(s, x, y, z)) return (i - 1) / steps;
+  }
+  return 1;
+}
+
 /** Moves the circle at `out` clear of one solid. True if it had to. */
 export function pushOut(s, r, out) {
   const dx = out.x - s.x;
@@ -216,6 +243,7 @@ function layStreets(blocks, streets) {
   /* One length of pavement on one side of a road: the paving, the kerb it
      sits behind, and the three edges that show. */
   function flag(e, side, p, q) {
+    blocks.snow = 0.6;
     const k0 = e.half;
     const k1 = e.half + KERB_W;
     const k2 = e.half + e.pave;
@@ -241,13 +269,17 @@ function layStreets(blocks, streets) {
   for (const e of edges) {
     const y = LAY[e.cls];
     const s = e.samples;
+    // What the snow does: worn off where there is traffic, and lying elsewhere.
+    const shed = { highway: 0.12, main: 0.15, street: 0.35, lane: 0.55 }[e.cls];
     for (let i = 0; i < s.length - 1; i += 1) {
       const p = s[i];
       const q = s[i + 1];
+      blocks.snow = shed;
       blocks.flat('ground', off(p, e.half), off(p, -e.half), off(q, -e.half), off(q, e.half), y, INK[e.cls]);
       if (e.cls === 'street' || e.cls === 'lane') {
         // The worn edge where tarmac gives way to grass.
         const w = e.half + (e.cls === 'lane' ? 0.35 : 0.55);
+        blocks.snow = 0.8;
         blocks.flat('ground', off(p, w), off(p, -w), off(q, -w), off(q, w), LAY.verge, INK.verge);
       }
       if (e.cls === 'lane') {
@@ -279,6 +311,7 @@ function layStreets(blocks, streets) {
       }
     }
 
+    blocks.snow = shed;
     /* The paint: a broken line down the middle of the main road, and a line
        along each edge of the highway. None through a junction. */
     if (e.cls === 'main' || e.cls === 'highway') {
@@ -317,6 +350,7 @@ function layStreets(blocks, streets) {
      wedge two ribbons leave between them. */
   for (const n of Object.values(nodes)) {
     const widest = n.edges.reduce((a, b) => (b.half > a.half ? b : a));
+    blocks.snow = widest.cls === 'lane' ? 0.55 : 0.2;
     blocks.disc('ground', n.x, n.z, widest.half, LAY[widest.cls], INK[widest.cls], 18);
   }
   return { pavement };
@@ -544,6 +578,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
   scene.name = 'khoni';
   scene.fog = new THREE.Fog(0xbfe4f5, HAZE.near, HAZE.far);
   const solids = new Solids();
+  // What a camera cannot see through, which is not what she cannot walk through.
+  const views = new Solids();
   const blocks = new Blocks();
 
   /* The grass. Its colour is repainted when the season turns, so it is a mesh
@@ -586,6 +622,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
   for (const [name, poly] of Object.entries(streets.greens)) {
     const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length;
     const cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
+    blocks.snow = 0.9;
     blocks.fan('ground', [cx, cz], poly, LAY.green, name === 'garden' ? INK.greenDeep : INK.green);
   }
 
@@ -632,13 +669,15 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
   ];
   scene.add(buildBoards(boards, solids, anisotropy));
 
-  const materials = {
-    ground: new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-ground' }),
-    solid: new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-solid' }),
-  };
-  scene.add(blocks.build(materials, (mesh, layer) => {
+  /* The plots along the streets, clear of the signs, and what grows between
+     them. */
+  const homes = layPlots(streets, boards).map((plot) => buildPlot(blocks, solids, views, plot));
+  const planted = plantGaps(blocks, solids, views, streets, homes, boards);
+
+  const townLook = buildLook();
+  scene.add(blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
-    mesh.castShadow = layer !== 'ground';
+    mesh.castShadow = layer === 'solid';
   }));
   grass.receiveShadow = true;
 
@@ -674,7 +713,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
   }
 
   function look(from) {
-    blocks.cull(from, HAZE.far + 2);
+    blocks.cull(from, HAZE.far + 2, { near: 58 });
     horizon.position.set(from.x, from.y * (1 - 99 / HAZE.far), from.z);
   }
 
@@ -704,6 +743,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     solids,
     blocks,
     bounds,
+    homes,
     gate,
     leaving,
     move,
@@ -718,8 +758,12 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     look,
     /** Once a frame drawn: the season on the ground, the haze by the hour,
         and only the squares near the camera. */
-    update({ season: now, night, camera }) {
+    view: (a, b) => clearView(views, a, b),
+    /* The numbers the hour and the season come down to. */
+    lookState: () => Object.fromEntries(Object.entries(townLook.uniforms).map(([k, v]) => [k, v.value])),
+    update({ season: now, hour, night, camera, now: ms, wind }) {
       paintGround(now);
+      townLook.update({ hour, night, season: now, now: ms, wind });
       hazeAt(night, scene.fog.color);
       horizon.material.uniforms.haze.value.copy(scene.fog.color);
       horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
@@ -730,6 +774,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
       roads: streets.edges.filter((e) => !e.beyond).length,
       length: streets.edges.filter((e) => !e.beyond).reduce((a, e) => a + e.length, 0),
       pavement: laid.pavement,
+      homes: homes.length,
+      ...planted,
+      benches: homes.filter((h) => h.bench).length,
       solids: solids.count,
       meshes: blocks.meshes.length,
       triangles: blocks.triangles() + grassGeo.index.count / 3,

@@ -270,6 +270,21 @@ test.describe('Khoni: the road there', () => {
     expect(save.seenHomes?.villa).toBeFalsy();
   });
 
+  test('nor is a plot, on foot', async ({ page }) => {
+    await load(page, makeSave({ coins: 500, selectedSeed: 'wheat' }));
+    const reach = () => page.evaluate(() => window.Farm3DScene.reachable()?.type ?? null);
+    const spots = await page.evaluate(() => Array.from({ length: 8 }, (_, i) => window.Farm3DScene.plotAt(i)));
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    // The first plot whose spot in Khoni is one she can stand on.
+    let on = null;
+    for (const p of spots) if (!on && await page.evaluate(([x, z]) => window.Farm3DScene.putHerAt(x, z), [p.x, p.z])) on = p;
+    expect(on).not.toBeNull();
+    await frames(page);
+    expect(await reach()).toBeNull();
+    // It is only the place that is different: the plot does want sowing.
+    expect(await page.evaluate(() => window.Farm3DBridge.plotIntent(0))).not.toBeNull();
+  });
+
   test('a road out of town stops the car at the edge, and she is told why', async ({ page }) => {
     await arrive(page);
     const s = await page.evaluate(() => window.Farm3DScene.khoniStreets());
@@ -459,5 +474,231 @@ test.describe('Khoni: the picture', () => {
     await page.evaluate(() => window.Farm3DScene.travel('farm'));
     await expect(map).toBeHidden();
     await expect(page.locator('#streetName')).toBeHidden();
+  });
+});
+
+/** Puts her somewhere on foot, and waits for the camera to have settled. */
+const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
+  const s = window.Farm3DScene;
+  if (!s.putHerAt(px, pz)) return null;
+  let last = -1;
+  const t0 = performance.now();
+  for (let i = 0; performance.now() - t0 < 6000; i += 1) {
+    await new Promise((r) => requestAnimationFrame(r));
+    const v = s.khoniView();
+    if (i > 5 && Math.abs(v.distance - last) < 0.002) return v;
+    last = v.distance;
+  }
+  return s.khoniView();
+}, [x, z]);
+
+/** Walks her at a point until she is there or the time is up. */
+const walkTo = (page, x, z, ms = 6000) => page.evaluate(([px, pz, limit]) => new Promise((done) => {
+  const s = window.Farm3DScene;
+  const t0 = performance.now();
+  const tick = () => {
+    const p = s.farmerAt();
+    const dx = px - p.x;
+    const dz = pz - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.35 || performance.now() - t0 > limit) {
+      s.drive(0, 0);
+      done({ x: p.x, z: p.z, left: d });
+      return;
+    }
+    // The stick is read across the screen, so the way there is turned by the camera.
+    const yaw = s.cameraYaw();
+    s.drive((dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d, (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}), [x, z, ms]);
+
+/** The colours of a picture of the town, as numbers. */
+const pixels = (page, from, at) => page.evaluate(async ([p, t]) => {
+  const img = new Image();
+  img.src = window.Farm3DScene.khoniPicture(p, t, 50);
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = 160;
+  c.height = 120;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, 160, 120);
+  const d = g.getImageData(0, 0, 160, 120).data;
+  let warm = 0;
+  const low = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] > 190 && d[i] - d[i + 2] > 60) warm += 1;
+    if (i > d.length * 0.8) for (let k = 0; k < 3; k += 1) low[k] += d[i + k] / (d.length * 0.2 / 4);
+  }
+  return { warm, low: low.map(Math.round) };
+}, [from, at]);
+
+test.describe('Khoni: the houses', () => {
+  test('a hundred and more homes, each on its own street, none in the road or in another', async ({ page }) => {
+    await load(page);
+    const { homes, streets } = await page.evaluate(() => ({
+      homes: window.Farm3DScene.khoniHomes(), streets: window.Farm3DScene.khoniStreets(),
+    }));
+    expect(homes.length).toBeGreaterThan(100);
+    expect(homes.length).toBeLessThan(150);
+    const kinds = homes.reduce((n, h) => ({ ...n, [h.kind]: (n[h.kind] ?? 0) + 1 }), {});
+    for (const k of ['oda', 'twoStorey', 'cottage']) expect(kinds[k], k).toBeGreaterThan(15);
+
+    // The gate gives on to the street the house is on.
+    const far = homes.filter((h) => {
+      const e = streets.edges.find((s) => s.id === h.street);
+      return Math.min(...e.pts.map(([x, z]) => Math.hypot(x - h.gate.x, z - h.gate.z))) > e.half + e.pave + 4;
+    });
+    expect(far.map((h) => h.id)).toEqual([]);
+
+    const corners = ({ x, z, w, d, yaw }) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+      const [u, v] = [(a * w) / 2, (b * d) / 2];
+      return [x + u * Math.cos(yaw) + v * Math.sin(yaw), z - u * Math.sin(yaw) + v * Math.cos(yaw)];
+    });
+    const apart = (a, b) => [a, b].some((poly) => poly.some((p, i) => {
+      const q = poly[(i + 1) % 4];
+      const on = (list) => list.map(([x, z]) => x * (q[1] - p[1]) - z * (q[0] - p[0]));
+      const [s, t] = [on(a), on(b)];
+      return Math.max(...s) <= Math.min(...t) + 0.01 || Math.max(...t) <= Math.min(...s) + 0.01;
+    }));
+    const shapes = homes.map((h) => corners(h.house));
+    const touching = [];
+    shapes.forEach((a, i) => shapes.slice(i + 1).forEach((b, j) => { if (!apart(a, b)) touching.push([i, i + 1 + j]); }));
+    expect(touching).toEqual([]);
+
+    const onRoad = await page.evaluate((list) => list.filter((c) => c.some(([x, z]) => window.Farm3DScene.khoniOnRoad(x, z))).length, shapes);
+    expect(onRoad).toBe(0);
+  });
+
+  test('every gate can be walked through, as far as the door', async ({ page }) => {
+    await load(page);
+    const shut = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      return s.khoniHomes().filter(({ gate, door }) => {
+        const n = Math.ceil(Math.hypot(door.x - gate.x, door.z - gate.z) / 0.1);
+        for (let i = 0; i <= n; i += 1) {
+          if (s.khoniHit(gate.x + ((door.x - gate.x) * i) / n, gate.z + ((door.z - gate.z) * i) / n)) return true;
+        }
+        return false;
+      }).map((h) => h.id);
+    });
+    expect(shut).toEqual([]);
+  });
+
+  test('she goes in at a gate, and neither the fence nor the wall lets her through', async ({ page }) => {
+    await load(page);
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    const h = (await page.evaluate(() => window.Farm3DScene.khoniHomes())).find((k) => k.kind === 'oda' && k.w > 12);
+    const out = [Math.sin(h.yaw), Math.cos(h.yaw)];
+    await standAt(page, h.gate.x + out[0] * 0.4, h.gate.z + out[1] * 0.4);
+    expect((await walkTo(page, h.door.x, h.door.z)).left).toBeLessThan(0.4);
+    // On through the house: she is stopped at the front of it.
+    const wall = await walkTo(page, h.house.x, h.house.z, 1500);
+    expect(wall.left).toBeGreaterThan(h.house.d / 2);
+    /* And out through the fence, at a stretch of it with nothing else near
+       on either side, so that it is the fence that stops her. */
+    const side = [out[1], -out[0]];
+    const at = (along, deep) => [h.x + side[0] * along + out[0] * deep, h.z + side[1] * along + out[1] * deep];
+    const across = (h.gate.x - h.x) * side[0] + (h.gate.z - h.z) * side[1];
+    let spot = null;
+    for (let a = -h.w / 2 + 0.8; a < h.w / 2 - 0.8 && spot === null; a += 0.2) {
+      if (Math.abs(a - across) < 1.6) continue;
+      const pts = [-1.4, -1, -0.6, 0.6, 1, 1.4].map((d) => at(a, h.d / 2 + d));
+      const clear = await page.evaluate(([list, [x, z]]) => window.Farm3DScene.khoniHit(x, z)?.id !== 'gates'
+        && !list.some(([u, v]) => window.Farm3DScene.khoniHit(u, v)), [pts, at(a, h.d / 2)]);
+      if (clear) spot = a;
+    }
+    expect(spot).not.toBeNull();
+    await standAt(page, ...at(spot, h.d / 2 - 1));
+    const p = await walkTo(page, ...at(spot, h.d / 2 + 3), 2000);
+    expect((p.x - h.x) * out[0] + (p.z - h.z) * out[1]).toBeLessThan(h.d / 2);
+  });
+
+  test('its windows are dark by day, lit in the evening, and mostly out by three', async ({ page }) => {
+    const seen = {};
+    for (const [name, hour] of [['noon', 12], ['evening', 20], ['small hours', 3]]) {
+      const p = await page.context().newPage();
+      await load(p, makeSave({ dayElapsedMs: (((hour + 12) % 24) / 24) * DAY_MS }));
+      await p.evaluate(() => window.Farm3DScene.travel('khoni'));
+      await frames(p, 3);
+      const h = (await p.evaluate(() => window.Farm3DScene.khoniHomes())).find((k) => k.kind === 'twoStorey');
+      const from = [h.gate.x + Math.sin(h.yaw) * 5, 3, h.gate.z + Math.cos(h.yaw) * 5];
+      seen[name] = await pixels(p, from, [h.house.x, 2.4, h.house.z]);
+      seen[name].lit = (await p.evaluate(() => window.Farm3DScene.khoniLook())).uLit;
+      await p.close();
+    }
+    expect(seen.noon.lit).toBe(0);
+    expect(seen.evening.lit).toBeGreaterThan(0.6);
+    expect(seen['small hours'].lit).toBeLessThan(0.1);
+    expect(seen.evening.warm).toBeGreaterThan(seen.noon.warm + 40);
+  });
+
+  test('autumn turns the leaves and winter lies on the roofs', async ({ page }) => {
+    const look = {};
+    for (const [season, day] of [['summer', 8], ['autumn', 15], ['winter', 22]]) {
+      const p = await page.context().newPage();
+      await load(p, makeSave({ day }));
+      await p.evaluate(() => window.Farm3DScene.travel('khoni'));
+      await frames(p, 3);
+      look[season] = await p.evaluate(() => window.Farm3DScene.khoniLook());
+      // Straight down on a yard, which is mostly grass.
+      const h = (await p.evaluate(() => window.Farm3DScene.khoniHomes()))[40];
+      look[season].ground = (await pixels(p, [h.x, 26, h.z + 10], [h.x, 0, h.z])).low;
+      await p.close();
+    }
+    expect([look.summer.uAutumn, look.autumn.uAutumn, look.winter.uSnow]).toEqual([0, 1, 1]);
+    /* Measured at 90/117/61 in summer, 104/108/56 in autumn, 158/164/160 in
+       winter: green, then as much red in it as green, then no colour at all. */
+    const green = ([r, g]) => g - r;
+    expect(green(look.summer.ground)).toBeGreaterThan(18);
+    expect(green(look.autumn.ground)).toBeLessThan(12);
+    expect(Math.max(...look.winter.ground) - Math.min(...look.winter.ground)).toBeLessThan(20);
+    expect(look.winter.ground[2]).toBeGreaterThan(look.summer.ground[2] + 50);
+  });
+});
+
+test.describe('Khoni: the camera', () => {
+  test('nothing comes between it and her, and it goes back to where it was put', async ({ page }) => {
+    await load(page);
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    const homes = await page.evaluate(() => window.Farm3DScene.khoniHomes());
+    const spots = homes.filter((_, i) => i % 11 === 4);
+    let pulled = 0;
+    // On the open road she arrives by, with nothing behind her.
+    await frames(page, 4);
+    const { full, share } = await page.evaluate(() => window.Farm3DScene.khoniView());
+    expect(share).toBe(1);
+    expect(full).toBeGreaterThan(8);
+    for (const h of spots) {
+      const v = await standAt(page, h.gate.x + Math.sin(h.yaw) * 0.9, h.gate.z + Math.cos(h.yaw) * 0.9);
+      expect(v, `gate ${h.id}`).not.toBeNull();
+      expect(v.clear, `gate ${h.id}`).toBe(1);
+      // The arm itself is as long as ever, whatever it has been folded to.
+      expect(v.full, `gate ${h.id}`).toBeCloseTo(full, 0);
+      if (v.share < 0.95) pulled += 1;
+    }
+    expect(pulled).toBeGreaterThan(1);
+  });
+
+  test('it comes round after her as she walks across it, not as she walks away', async ({ page }) => {
+    await load(page);
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await frames(page);
+    const turn = (x, z) => page.evaluate(async ([a, b]) => {
+      const s = window.Farm3DScene;
+      const from = s.cameraYaw();
+      s.drive(a, b);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1200) await new Promise((r) => requestAnimationFrame(r));
+      s.drive(0, 0);
+      const d = s.cameraYaw() - from;
+      return Math.atan2(Math.sin(d), Math.cos(d));
+    }, [x, z]);
+    expect(Math.abs(await turn(0, -1))).toBeLessThan(0.12);
+    const right = await turn(1, 0);
+    const left = await turn(-1, 0);
+    expect(right).toBeLessThan(-0.4);
+    expect(left).toBeGreaterThan(0.4);
   });
 });
