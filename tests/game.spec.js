@@ -8803,6 +8803,9 @@ test.describe('Farm City: inside the shops', () => {
   const standOutside = async (page, id) => {
     const d = await doorOf(page, id);
     await page.evaluate((p) => window.Farm3DScene.putFarmerAt(p.x, p.z), d.outside);
+    // The camera comes round to the south side's shops on the next frame, and
+    // which way "up" is comes round with it.
+    await twoFrames(page);
     return d;
   };
   const twoFrames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
