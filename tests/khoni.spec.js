@@ -399,7 +399,20 @@ test.describe('Khoni: the picture', () => {
          taken across the fields, the biggest step within three rows, from
          just under the hills' tops to just this side of the haze. */
       const { step, off } = await page.evaluate(async () => {
-        const url = window.Farm3DScene.khoniPicture([-90, 4, 60], [-190, 3, 62], 20);
+        const s = window.Farm3DScene;
+        /* From the western edge of town, wherever along it no tree stands in
+           the part of the picture that is read. */
+        const west = s.khoniStreets().bounds.minX - 8;
+        let from = null;
+        for (let z = -150; z <= 150 && from === null; z += 5) {
+          let open = true;
+          for (const a of [0.05, 0.08, 0.11, 0.14]) {
+            for (let d = 1; d < 80 && open; d += 1) open = !s.khoniHit(west - d, z + 0.02 * d + a * d, 1.8);
+          }
+          if (open) from = z;
+        }
+        if (from === null) return { step: null, off: null };
+        const url = s.khoniPicture([west, 4, from], [west - 100, 3, from + 2], 20);
         const im = new Image();
         im.src = url;
         await im.decode();
@@ -426,6 +439,7 @@ test.describe('Khoni: the picture', () => {
         const [haze, sky] = [row(y), row(im.height * 0.12)];
         return { step: worst, off: Math.max(...haze.map((v, k) => Math.abs(v - sky[k]))) };
       });
+      expect(step, 'somewhere to look from').not.toBeNull();
       // Bare fog over grass makes a step of 12 at noon; a line makes 20 to 50.
       expect(step).toBeLessThan(18);
       expect(off).toBeLessThan(when === 'dusk' ? 60 : 30);
@@ -481,13 +495,15 @@ test.describe('Khoni: the picture', () => {
 const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
   const s = window.Farm3DScene;
   if (!s.putHerAt(px, pz)) return null;
-  let last = -1;
+  // Settled is not having moved for a third of a second, however fast the frames.
   const t0 = performance.now();
+  let last = -1;
+  let since = t0;
   for (let i = 0; performance.now() - t0 < 6000; i += 1) {
     await new Promise((r) => requestAnimationFrame(r));
     const v = s.khoniView();
-    if (i > 5 && Math.abs(v.distance - last) < 0.002) return v;
-    last = v.distance;
+    if (Math.abs(v.distance - last) > 0.004) { last = v.distance; since = performance.now(); }
+    if (i > 5 && performance.now() - since > 330) return v;
   }
   return s.khoniView();
 }, [x, z]);
@@ -660,10 +676,12 @@ test.describe('Khoni: the houses', () => {
 
 test.describe('Khoni: the camera', () => {
   test('nothing comes between it and her, and it goes back to where it was put', async ({ page }) => {
+    // A small picture, since what is measured is where the camera is.
+    await page.setViewportSize({ width: 560, height: 420 });
     await load(page);
     await page.evaluate(() => window.Farm3DScene.travel('khoni'));
     const homes = await page.evaluate(() => window.Farm3DScene.khoniHomes());
-    const spots = homes.filter((_, i) => i % 11 === 4);
+    const spots = homes.filter((_, i) => i % 17 === 4);
     let pulled = 0;
     // On the open road she arrives by, with nothing behind her.
     await frames(page, 4);

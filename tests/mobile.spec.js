@@ -67,6 +67,10 @@ async function undersizedControls(page) {
   for (const tab of TABS) {
     await page.locator(`button[data-tab="${tab}"]`).tap();
     await page.waitForTimeout(200);
+    /* A panel grows into place over four tenths of a second, and a button
+       measured on the way is a pixel short of what it will be. */
+    await page.waitForFunction(() => document.getAnimations()
+      .every((k) => k.animationName !== 'popIn' || k.playState !== 'running'));
     const small = await page.evaluate(() => {
       const out = [];
       document.querySelectorAll('button:not([disabled]), input[type="range"], a').forEach((el) => {
