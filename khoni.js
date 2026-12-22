@@ -1,0 +1,740 @@
+/* khoni.js — Khoni, as a place: its ground, its streets, and what holds a
+ * person or a car to them.
+ *
+ * The town has a scene of its own. The farm's ground is full from edge to
+ * edge, and a town two hundred units by three hundred and fifty is fourteen
+ * times the size of it, so Khoni is somewhere else, the way the inside of a
+ * shop is: scene.js swaps which scene is drawn when she drives out along the
+ * road that leads here, and carries the sun, the sky, the car and the farmer
+ * across with her. Nothing here costs the farm a draw call, and nothing on
+ * the farm is drawn while she is here.
+ *
+ * The streets come from khonimap.js, which is the traced map. What this file
+ * adds is what a map leaves out: how wide a road is, where the pavement stops
+ * for a side street, which way is open and which is a wall.
+ *
+ * The ground is flat, because Khoni's is: it stands on the plain, with the
+ * hills on the horizon. So there is no terrain height to ask about anywhere
+ * in here, and everything on the ground differs only by the few hundredths of
+ * a unit that keep one surface from fighting another.
+ */
+import * as THREE from 'three';
+import { Blocks } from './blocks.js';
+import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
+
+/* The layers of the ground, lowest first. Far enough apart that they do not
+   flicker at the far end of a street, near enough that none reads as a step. */
+const LAY = { green: 0.012, verge: 0.02, lane: 0.034, street: 0.046, main: 0.058, highway: 0.058, paint: 0.068 };
+const PAVE_Y = 0.075;
+const KERB_Y = 0.12;
+const KERB_W = 0.2;
+
+const INK = {
+  highway: '#6a6b70',
+  main: '#727377',
+  street: '#85837b',
+  lane: '#c0a77d',
+  mend: { highway: '#5f6065', main: '#66676b', street: '#77756e' },
+  worn: { highway: '#73747a', main: '#7d7e81', street: '#918f86' },
+  line: '#f1eee2',
+  pave: '#cbc5b7',
+  kerb: '#e0dbcd',
+  verge: '#93a05c',
+  green: '#7cb255',
+  greenDeep: '#66a24d',
+};
+
+/* How far one can see: past the end of any street she is standing in, and
+   short of the edge of the ground. */
+export const HAZE = { near: 46, far: 122 };
+
+/* What it fades to: the sky's own colour just over the hills, measured off
+   the drawn sky in eight directions at ten hours and averaged. The farm fogs
+   to a bluer colour of its own, which its hills hide; here the ground runs
+   level out to the horizon, and any other colour is a stripe along it. Each
+   is against how far into night it is, from 0 to 1. */
+const HAZE_STOPS = [
+  [0, '#d6e2e8'], [0.1, '#d1dee5'], [0.26, '#c4d4dd'], [0.37, '#b6c6d1'],
+  [0.5, '#747a7e'], [0.63, '#332e2a'], [1, '#2b2723'],
+].map(([at, hex]) => [at, new THREE.Color(hex)]);
+
+function hazeAt(night, out) {
+  let i = 0;
+  while (i < HAZE_STOPS.length - 2 && night > HAZE_STOPS[i + 1][0]) i += 1;
+  const [a, from] = HAZE_STOPS[i];
+  const [b, to] = HAZE_STOPS[i + 1];
+  return out.copy(from).lerp(to, Math.min(1, Math.max(0, (night - a) / (b - a))));
+}
+
+/* A number from 0 to 1 that is always the same for the same place. */
+export function chance(x, z, salt = 0) {
+  const s = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+/* -------------------------------------------------------------------- */
+/* What cannot be walked through                                          */
+/* -------------------------------------------------------------------- */
+
+/* Boxes at any angle, and posts, filed by the eight-unit squares they touch.
+   The farm keeps its solids in a list and looks at all of them; a list is
+   the right thing for sixty and the wrong one for two thousand fences.
+
+   Unlike the farm's, a box here can be turned, because a house stands square
+   to its street and the streets run every way there is. */
+export class Solids {
+  constructor() {
+    this.cell = 8;
+    this.cells = new Map();
+    this.count = 0;
+    this.all = [];
+  }
+
+  file(s, reach) {
+    this.count += 1;
+    this.all.push(s);
+    const x0 = Math.floor((s.x - reach) / this.cell);
+    const x1 = Math.floor((s.x + reach) / this.cell);
+    const z0 = Math.floor((s.z - reach) / this.cell);
+    const z1 = Math.floor((s.z + reach) / this.cell);
+    for (let i = x0; i <= x1; i += 1) {
+      for (let j = z0; j <= z1; j += 1) {
+        const k = i * 4096 + j;
+        if (!this.cells.has(k)) this.cells.set(k, []);
+        this.cells.get(k).push(s);
+      }
+    }
+    return s;
+  }
+
+  /** `w` across and `d` deep about (x, z), turned by `yaw`, `h` high. */
+  box(x, z, w, d, yaw = 0, h = 2, id = 'wall') {
+    return this.file({
+      x, z, hx: w / 2, hz: d / 2, c: Math.cos(yaw), s: Math.sin(yaw), h, id,
+    }, Math.hypot(w, d) / 2 + 1.2);
+  }
+
+  /** A wall from one point to another. */
+  wall(xa, za, xb, zb, t = 0.2, h = 1.2, id = 'fence') {
+    const d = Math.hypot(xb - xa, zb - za);
+    return this.box((xa + xb) / 2, (za + zb) / 2, d, t, Math.atan2(-(zb - za), xb - xa), h, id);
+  }
+
+  post(x, z, r, h = 2, id = 'post') {
+    return this.file({ x, z, r, h, id }, r + 1.2);
+  }
+
+  near(x, z) {
+    return this.cells.get(Math.floor(x / this.cell) * 4096 + Math.floor(z / this.cell)) ?? NONE;
+  }
+
+  /** The first solid a circle at (x, z) overlaps, or null. */
+  hit(x, z, r) {
+    for (const s of this.near(x, z)) {
+      const dx = x - s.x;
+      const dz = z - s.z;
+      if (s.r !== undefined) {
+        if (dx * dx + dz * dz < (s.r + r) ** 2) return s;
+        continue;
+      }
+      const lx = Math.abs(dx * s.c - dz * s.s);
+      const lz = Math.abs(dx * s.s + dz * s.c);
+      if (lx >= s.hx + r || lz >= s.hz + r) continue;
+      // Past a corner, the corner is what there is to touch.
+      if (lx > s.hx && lz > s.hz && (lx - s.hx) ** 2 + (lz - s.hz) ** 2 >= r * r) continue;
+      return s;
+    }
+    return null;
+  }
+
+  /** Moves a circle out of whatever it is in, the shortest way, into `out`.
+      Three times round, since getting out of a wall can be getting into a
+      post. `extra` is one more solid that is not filed here, because it
+      moves: the car. */
+  push(x, z, r, out, extra = null) {
+    out.x = x;
+    out.z = z;
+    for (let turn = 0; turn < 3; turn += 1) {
+      let moved = false;
+      for (const s of this.near(out.x, out.z)) if (pushOut(s, r, out)) moved = true;
+      if (extra && pushOut(extra, r, out)) moved = true;
+      if (!moved) return;
+    }
+  }
+}
+const NONE = [];
+
+/** Moves the circle at `out` clear of one solid. True if it had to. */
+export function pushOut(s, r, out) {
+  const dx = out.x - s.x;
+  const dz = out.z - s.z;
+  if (s.r !== undefined) {
+    const rim = s.r + r;
+    const d = Math.hypot(dx, dz);
+    if (d >= rim) return false;
+    out.x = s.x + (d > 1e-6 ? (dx / d) * rim : rim);
+    out.z = s.z + (d > 1e-6 ? (dz / d) * rim : 0);
+    return true;
+  }
+  let lx = dx * s.c - dz * s.s;
+  let lz = dx * s.s + dz * s.c;
+  const ox = s.hx + r - Math.abs(lx);
+  const oz = s.hz + r - Math.abs(lz);
+  if (ox <= 0 || oz <= 0) return false;
+  const px = Math.abs(lx) - s.hx;
+  const pz = Math.abs(lz) - s.hz;
+  if (px > 0 && pz > 0) {
+    // Past a corner, the corner is what there is to touch.
+    const d = Math.hypot(px, pz);
+    if (d >= r) return false;
+    lx = Math.sign(lx) * (s.hx + (px / d) * r);
+    lz = Math.sign(lz) * (s.hz + (pz / d) * r);
+  } else if (ox < oz) lx = (lx < 0 ? -1 : 1) * (s.hx + r);
+  else lz = (lz < 0 ? -1 : 1) * (s.hz + r);
+  out.x = s.x + lx * s.c + lz * s.s;
+  out.z = s.z - lx * s.s + lz * s.c;
+  return true;
+}
+
+/* The longest piece of a step tried at once: shorter than the thinnest wall
+   and a body's half-width together, so nothing is stepped over. */
+const PIECE = 0.2;
+
+/* -------------------------------------------------------------------- */
+/* The streets, as surfaces                                               */
+/* -------------------------------------------------------------------- */
+
+function layStreets(blocks, streets) {
+  const { edges, nodes } = streets;
+  const off = (q, d) => [q.x + q.nx * d, q.z + q.nz * d];
+  const between = (p, q, f) => ({
+    x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f,
+    nx: p.nx + (q.nx - p.nx) * f, nz: p.nz + (q.nz - p.nz) * f,
+  });
+  let pavement = 0;
+
+  /* One length of pavement on one side of a road: the paving, the kerb it
+     sits behind, and the three edges that show. */
+  function flag(e, side, p, q) {
+    const k0 = e.half;
+    const k1 = e.half + KERB_W;
+    const k2 = e.half + e.pave;
+    const [mx, mz] = off(p, side * k2);
+    blocks.flat('ground', off(p, side * k1), off(p, side * k2), off(q, side * k2), off(q, side * k1), PAVE_Y, INK.pave,
+      0.95 + 0.1 * chance(Math.round(mx * 0.7), Math.round(mz * 0.7), 3));
+    blocks.flat('ground', off(p, side * k0), off(p, side * k1), off(q, side * k1), off(q, side * k0), KERB_Y, INK.kerb);
+    const pen = blocks.at(0, 0).on('ground');
+    pen.target = blocks.part(mx, mz, 'ground');
+    const at = (r, d, h) => { const [x, z] = off(r, side * d); return [x, h, z]; };
+    const face = (d, hi, flip) => {
+      const a = at(p, d, 0.02); const b = at(q, d, 0.02); const c = at(q, d, hi); const f = at(p, d, hi);
+      if (flip) pen.quad(b, a, f, c, INK.kerb); else pen.quad(a, b, c, f, INK.kerb);
+    };
+    // Down to the road on one side of the kerb, to the paving on the other,
+    // and down to the grass at the back of the pavement.
+    face(k0, KERB_Y, side > 0);
+    face(k1, KERB_Y, side < 0);
+    face(k2, PAVE_Y, side < 0);
+    pavement += Math.hypot(q.x - p.x, q.z - p.z);
+  }
+
+  for (const e of edges) {
+    const y = LAY[e.cls];
+    const s = e.samples;
+    for (let i = 0; i < s.length - 1; i += 1) {
+      const p = s[i];
+      const q = s[i + 1];
+      blocks.flat('ground', off(p, e.half), off(p, -e.half), off(q, -e.half), off(q, e.half), y, INK[e.cls]);
+      if (e.cls === 'street' || e.cls === 'lane') {
+        // The worn edge where tarmac gives way to grass.
+        const w = e.half + (e.cls === 'lane' ? 0.35 : 0.55);
+        blocks.flat('ground', off(p, w), off(p, -w), off(q, -w), off(q, w), LAY.verge, INK.verge);
+      }
+      if (e.cls === 'lane') {
+        // Two wheel tracks and the grass that grows between them.
+        blocks.flat('ground', off(p, 0.28), off(p, -0.28), off(q, -0.28), off(q, 0.28), y + 0.008, INK.verge);
+      }
+    }
+
+    /* Pavement and kerb, on both sides, for as long as there is not another
+       road in the way: they stop at a side street and take up again on the
+       far side of it. */
+    if (e.pave) {
+      for (const side of [1, -1]) {
+        const clear = (p) => {
+          const [x, z] = off(p, side * (e.half + e.pave / 2));
+          const other = streets.nearest(x, z, 7, (o) => o === e);
+          return !other || other.distance > other.edge.half + 0.45;
+        };
+        for (let i = 0; i < s.length - 1; i += 1) {
+          const p = s[i];
+          const q = s[i + 1];
+          /* Whole where all of it is clear, and in quarters where some of it
+             is, so that it ends at the side street and not a stride short. */
+          const cuts = [0, 0.25, 0.5, 0.75, 1].map((f) => between(p, q, f));
+          const open = [0, 1, 2, 3].map((k) => clear(cuts[k]) && clear(cuts[k + 1]));
+          if (open.every(Boolean)) flag(e, side, p, q);
+          else open.forEach((ok, k) => { if (ok) flag(e, side, cuts[k], cuts[k + 1]); });
+        }
+      }
+    }
+
+    /* The paint: a broken line down the middle of the main road, and a line
+       along each edge of the highway. None through a junction. */
+    if (e.cls === 'main' || e.cls === 'highway') {
+      const clear = (x, z) => {
+        const o = streets.nearest(x, z, 9, (r) => r === e || r.cls === 'main' || r.cls === 'highway' || r.beyond);
+        return !o || o.distance > o.edge.half + 1.2;
+      };
+      for (let i = 0; i < s.length - 1; i += 1) {
+        const p = s[i];
+        const q = s[i + 1];
+        if (!clear((p.x + q.x) / 2, (p.z + q.z) / 2)) continue;
+        if (i % 3 !== 2) blocks.flat('ground', off(p, 0.07), off(p, -0.07), off(q, -0.07), off(q, 0.07), LAY.paint, INK.line);
+        if (e.cls !== 'highway') continue;
+        for (const side of [1, -1]) {
+          const d = side * (e.half - 0.35);
+          blocks.flat('ground', off(p, d + 0.06), off(p, d - 0.06), off(q, d - 0.06), off(q, d + 0.06), LAY.paint, INK.line);
+        }
+      }
+    }
+
+    /* Mends: squares of newer and older tarmac, a few to a street. */
+    if (e.cls !== 'lane') {
+      for (let i = 2; i < s.length - 3; i += 1) {
+        const q = s[i];
+        const c = chance(q.x, q.z, 11);
+        if (c > 0.12) continue;
+        const d = (chance(q.x, q.z, 12) - 0.5) * (e.half * 1.4);
+        const w = 0.25 + chance(q.x, q.z, 13) * 0.4;
+        const p = s[i - 1];
+        blocks.flat('ground', off(p, d + w), off(p, d - w), off(q, d - w), off(q, d + w), y + 0.005, (c < 0.06 ? INK.mend : INK.worn)[e.cls]);
+      }
+    }
+  }
+
+  /* Junctions: a round of the widest road that meets there, which fills the
+     wedge two ribbons leave between them. */
+  for (const n of Object.values(nodes)) {
+    const widest = n.edges.reduce((a, b) => (b.half > a.half ? b : a));
+    blocks.disc('ground', n.x, n.z, widest.half, LAY[widest.cls], INK[widest.cls], 18);
+  }
+  return { pavement };
+}
+
+/* -------------------------------------------------------------------- */
+/* The horizon                                                           */
+/* -------------------------------------------------------------------- */
+
+/* What stands behind the town: low wooded hills all round, and to the north,
+   a long way behind them, the snow of the Caucasus. A band that goes wherever
+   the camera goes, so it is never any nearer. */
+function buildHorizon() {
+  const STEPS = 240;
+  const R = 100;
+  const north = Math.atan2(MAP.north.x, MAP.north.z);
+  const waves = (t, seed, first, rough) => {
+    let v = 0;
+    let amp = 1;
+    let f = first;
+    for (let k = 0; k < 5; k += 1) {
+      v += amp * Math.sin(t * f + seed * (k + 1) * 1.7);
+      amp *= rough;
+      f = Math.round(f * 2.1);
+    }
+    return v;
+  };
+  // A ridge has points where a wave has humps.
+  const peaks = (t) => {
+    let v = 0;
+    let amp = 1;
+    let f = 9;
+    for (let k = 0; k < 4; k += 1) {
+      v += amp * (1 - Math.abs(Math.sin(t * f + k * 2.3)) * 2);
+      amp *= 0.5;
+      f = Math.round(f * 2.2);
+    }
+    return v;
+  };
+  const away = (t) => Math.abs(Math.atan2(Math.sin(t - north), Math.cos(t - north)));
+  // The mountains stand only across the north.
+  const alps = (t) => {
+    const w = Math.max(0, 1 - away(t) / 1.25);
+    return w <= 0 ? -6 : (11.5 + peaks(t) * 1.9 + waves(t, 3.1, 3, 0.5) * 0.8) * Math.sqrt(w);
+  };
+  const hills = (t) => 3.4 + waves(t, 1.3, 3, 0.5) * 0.7 + Math.max(0, 1 - away(t) / 1.7) * 1.6;
+  const foot = () => -8;
+
+  const pos = [];
+  const col = [];
+  const depth = []; // how much of it the haze has taken
+  /* A band all the way round, from the bottom up: each line has a height, a
+     colour, and how far into the haze it is. */
+  const band = (r, lines) => {
+    for (let i = 0; i < STEPS; i += 1) {
+      const a = (i / STEPS) * Math.PI * 2;
+      const b = ((i + 1) / STEPS) * Math.PI * 2;
+      for (let k = 0; k < lines.length - 1; k += 1) {
+        const at = (t, line) => {
+          pos.push(Math.sin(t) * r, line.y(t), Math.cos(t) * r);
+          col.push(line.c.r, line.c.g, line.c.b);
+          depth.push(line.haze);
+        };
+        const [lo, hi] = [lines[k], lines[k + 1]];
+        // Wound to be seen from inside the ring.
+        at(b, lo); at(a, lo); at(a, hi);
+        at(b, lo); at(a, hi); at(b, hi);
+      }
+    }
+  };
+  const c = (hex) => new THREE.Color(hex);
+  band(R, [
+    { y: foot, c: c('#6f8aa3'), haze: 0.9 },
+    { y: (t) => alps(t) * 0.42, c: c('#6f8aa3'), haze: 0.62 },
+    { y: (t) => alps(t) * 0.6, c: c('#c9d8e6'), haze: 0.4 },
+    { y: alps, c: c('#ffffff'), haze: 0.1 },
+  ]);
+  band(R - 1, [
+    { y: foot, c: c('#6d9067'), haze: 1 },
+    { y: () => 0, c: c('#6d9067'), haze: 1 },
+    { y: hills, c: c('#5d8259'), haze: 0.45 },
+  ]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('depth', new THREE.Float32BufferAttribute(depth, 1));
+  /* Lit by the hour, not by the lights: `light` is how bright the day is. It
+     is drawn a hair in front of the sky, which three.js draws at the far end
+     of everything, and so behind all of the town however far off that is. */
+  const material = new THREE.ShaderMaterial({
+    uniforms: { haze: { value: new THREE.Color() }, light: { value: 1 } },
+    vertexShader: `
+      attribute vec3 color;
+      attribute float depth;
+      varying vec3 vInk;
+      varying float vDepth;
+      void main() {
+        vInk = color;
+        vDepth = depth;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+        gl_Position.z = gl_Position.w * ( length( position.xz ) > ${(R - 0.5).toFixed(1)} ? 0.99999 : 0.9999 );
+      }`,
+    fragmentShader: `
+      uniform vec3 haze;
+      uniform float light;
+      varying vec3 vInk;
+      varying float vDepth;
+      void main() {
+        gl_FragColor = vec4( mix( vInk * light, haze, vDepth ), 1.0 );
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.name = 'horizon';
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/* -------------------------------------------------------------------- */
+/* Signs                                                                 */
+/* -------------------------------------------------------------------- */
+
+/* The boards at the edge of town, lettered on one small canvas: the name in
+   both alphabets, facing whoever is arriving; the way home; and where the
+   main road goes, which is the name the map gives it. */
+const BOARDS = [
+  { id: 'welcome', lines: ['ხონი', 'KHONI'], back: '#f3f1ea', ink: '#1a1a1a' },
+  { id: 'farm', lines: ['ფერმა', 'Farm'], back: '#1d5236', ink: '#ffffff' },
+  { id: 'martvili', lines: ['მათხოჯი · მარტვილი', 'Matkhoji · Martvili'], back: '#1c4c8c', ink: '#ffffff' },
+];
+const GEORGIAN = '"Noto Sans Georgian", "BPG Glaho", "Helvetica Neue", Arial, "DejaVu Sans", sans-serif';
+
+function boardTexture() {
+  const W = 512;
+  const H = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H * 4;
+  const ctx = canvas.getContext('2d');
+  BOARDS.forEach((b, i) => {
+    ctx.save();
+    ctx.translate(0, i * H);
+    ctx.fillStyle = b.back;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = b.ink;
+    ctx.lineWidth = 7;
+    ctx.strokeRect(9, 9, W - 18, H - 18);
+    ctx.fillStyle = b.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    b.lines.forEach((text, k) => {
+      let size = 76;
+      do {
+        ctx.font = `bold ${size}px ${GEORGIAN}`;
+        size -= 2;
+      } while (ctx.measureText(text).width > W - 60 && size > 20);
+      ctx.fillText(text, W / 2, H * (k ? 0.71 : 0.33));
+    });
+    ctx.restore();
+  });
+  ctx.fillStyle = '#8c9196';
+  ctx.fillRect(0, H * 3, W, H);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildBoards(places, solids, anisotropy) {
+  const tex = boardTexture();
+  tex.anisotropy = anisotropy;
+  const W = 3.2;
+  const H = 1.2;
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const quad = (corners, u0, v0, u1, v1) => {
+    const n = pos.length / 3;
+    corners.forEach((p) => pos.push(...p));
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  places.forEach(({ board, x, z, yaw }) => {
+    const row = BOARDS.findIndex((b) => b.id === board);
+    const v1 = 1 - row / 4;
+    const v0 = 1 - (row + 1) / 4;
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    const w = (lx, y, lz) => [x + lx * c + lz * s, y, z - lx * s + lz * c];
+    const y0 = 1.25;
+    quad([w(-W / 2, y0, 0.05), w(W / 2, y0, 0.05), w(W / 2, y0 + H, 0.05), w(-W / 2, y0 + H, 0.05)], 0, v0, 1, v1);
+    quad([w(W / 2, y0, -0.05), w(-W / 2, y0, -0.05), w(-W / 2, y0 + H, -0.05), w(W / 2, y0 + H, -0.05)], 0.1, 0.05, 0.9, 0.2);
+    for (const px of [-W / 2 + 0.35, W / 2 - 0.35]) {
+      // Behind the board, which is bolted to them.
+      for (const [ax, az, bx, bz] of [[-0.05, -0.06, 0.05, -0.06], [0.05, -0.06, 0.05, -0.16], [0.05, -0.16, -0.05, -0.16], [-0.05, -0.16, -0.05, -0.06]]) {
+        quad([w(px + ax, 0, az), w(px + bx, 0, bz), w(px + bx, y0 + H, bz), w(px + ax, y0 + H, az)], 0.1, 0.05, 0.9, 0.2);
+      }
+    }
+    solids.box(x, z, W, 0.3, yaw, 2.4, 'sign');
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  /* A road sign is made to be read whichever side the sun is on, and to throw
+     headlamps back at night: so most of its light is its own. */
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+    map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.6, name: 'khoni-boards',
+  }));
+  mesh.name = 'boards';
+  return mesh;
+}
+
+/* -------------------------------------------------------------------- */
+/* The town                                                              */
+/* -------------------------------------------------------------------- */
+
+/** Builds Khoni. `groundColour(target, x, z, season)` is the farm's own grass,
+    so it is the same season in both places. */
+export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
+  const streets = buildStreets();
+  const { bounds } = streets;
+  const scene = new THREE.Scene();
+  scene.name = 'khoni';
+  scene.fog = new THREE.Fog(0xbfe4f5, HAZE.near, HAZE.far);
+  const solids = new Solids();
+  const blocks = new Blocks();
+
+  /* The grass. Its colour is repainted when the season turns, so it is a mesh
+     of its own rather than part of the blocks. */
+  const STEP = 6;
+  const PAD = 132;
+  const nx = Math.ceil((bounds.maxX - bounds.minX + PAD * 2) / STEP);
+  const nz = Math.ceil((bounds.maxZ - bounds.minZ + PAD * 2) / STEP);
+  const grassGeo = new THREE.PlaneGeometry(nx * STEP, nz * STEP, nx, nz).rotateX(-Math.PI / 2);
+  grassGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(grassGeo.attributes.position.count * 3), 3));
+  const tint = new THREE.Color();
+  let paintedFor = null;
+  function paintGround(now) {
+    if (now === paintedFor) return;
+    paintedFor = now;
+    const p = grassGeo.attributes.position;
+    const c = grassGeo.attributes.color;
+    for (let i = 0; i < p.count; i += 1) {
+      const x = p.getX(i);
+      const z = p.getZ(i);
+      groundColour(tint, x, z, now);
+      // Out of town the fields are hay and maize as well as grass.
+      const out = Math.max(bounds.minX - x, x - bounds.maxX, bounds.minZ - z, z - bounds.maxZ, 0);
+      if (out > 0 && now !== 'winter') {
+        const f = chance(Math.floor(x / 24), Math.floor(z / 30), 5);
+        if (f < 0.55) tint.lerp(new THREE.Color(f < 0.28 ? '#b9b45c' : '#8a9c3c'), 0.4);
+      }
+      c.setXYZ(i, tint.r, tint.g, tint.b);
+    }
+    c.needsUpdate = true;
+  }
+  paintGround(season);
+  const grass = new THREE.Mesh(grassGeo, new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-grass' }));
+  grass.name = 'grass';
+  scene.add(grass);
+
+  const laid = layStreets(blocks, streets);
+
+  /* The green areas, as lawn. */
+  for (const [name, poly] of Object.entries(streets.greens)) {
+    const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length;
+    const cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
+    blocks.fan('ground', [cx, cz], poly, LAY.green, name === 'garden' ? INK.greenDeep : INK.green);
+  }
+
+  /* A place on a road out of town: `along` units in from where it leaves, and
+     `side` units to the right of someone driving in. Off the road's own
+     line, since a road that has just come into town may already be bending. */
+  const onExit = (id, along, side) => {
+    const e = streets.nodes[id].edges.find((k) => !k.beyond);
+    const back = e.b === id;
+    const s = back ? e.length - along : along;
+    const q = e.samples.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a));
+    const f = back ? -1 : 1;
+    // (nx, nz) is to the right of the way the road is drawn.
+    return {
+      x: q.x + q.nx * f * side, z: q.z + q.nz * f * side,
+      dx: q.nz * f, dz: -q.nx * f, half: e.half,
+    };
+  };
+
+  /* The way in from the farm: the first of the exits. Where the car is put
+     down on arriving, on its own side of the road, and how near the edge of
+     town it has to come, on that road, to be on its way home. */
+  const gateExit = streets.exits[0];
+  const down = onExit(gateExit.id, 15, 1.9);
+  const gate = { x: down.x, z: down.z, heading: Math.atan2(down.dx, down.dz) };
+  const leaving = (x, z) => {
+    const along = (x - gateExit.x) * gateExit.dx + (z - gateExit.z) * gateExit.dz;
+    const across = Math.abs((x - gateExit.x) * gateExit.dz - (z - gateExit.z) * gateExit.dx);
+    return along > -3 && across < gateExit.half + 1.5;
+  };
+
+  /* A board beside a road, on the right of whoever it faces: those driving
+     in, or those driving out. */
+  const beside = (id, along, forArrivals) => {
+    const f = forArrivals ? 1 : -1;
+    const q = onExit(id, along, f * (ROADS.highway.half + 3.9));
+    return { x: q.x, z: q.z, yaw: Math.atan2(-q.dx * f, -q.dz * f) };
+  };
+  const boards = [
+    { board: 'welcome', ...beside('hwN', 29, true) },
+    { board: 'farm', ...beside('hwN', 24, false) },
+    { board: 'martvili', ...beside('mE', 14, false) },
+    { board: 'welcome', ...beside('mE', 10, true) },
+  ];
+  scene.add(buildBoards(boards, solids, anisotropy));
+
+  const materials = {
+    ground: new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-ground' }),
+    solid: new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-solid' }),
+  };
+  scene.add(blocks.build(materials, (mesh, layer) => {
+    mesh.receiveShadow = true;
+    mesh.castShadow = layer !== 'ground';
+  }));
+  grass.receiveShadow = true;
+
+  const horizon = buildHorizon();
+  scene.add(horizon);
+  scene.traverse((o) => { if (o.material) o.material.toneMapped = false; });
+
+  /* ---------------------------------------------------------------- */
+  /* Moving about in it                                                 */
+  /* ---------------------------------------------------------------- */
+
+  const step = { x: 0, z: 0 };
+  /** One walker's step from here to there: round what is in the way, along
+      it if it is a wall, and never past the edge of town. */
+  function move(fromX, fromZ, toX, toZ, r, out, extra = null) {
+    const dx = toX - fromX;
+    const dz = toZ - fromZ;
+    const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / PIECE));
+    let x = fromX;
+    let z = fromZ;
+    for (let i = 0; i < pieces; i += 1) {
+      const nx1 = Math.max(bounds.minX, Math.min(bounds.maxX, x + dx / pieces));
+      const nz1 = Math.max(bounds.minZ, Math.min(bounds.maxZ, z + dz / pieces));
+      solids.push(nx1, nz1, r, step, extra);
+      /* Pushed into a corner with nowhere to go: stay put. Unless she was
+         already in something, when moving is the only way out. */
+      if (solids.hit(step.x, step.z, r - 0.01) && !solids.hit(x, z, r - 0.01)) break;
+      x = step.x;
+      z = step.z;
+    }
+    out.x = x;
+    out.z = z;
+  }
+
+  function look(from) {
+    blocks.cull(from, HAZE.far + 2);
+    horizon.position.set(from.x, from.y * (1 - 99 / HAZE.far), from.z);
+  }
+
+  const past = (x, z) => x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ;
+  /** Can a car not be here? */
+  const blocked = (x, z, r) => past(x, z) || solids.hit(x, z, r) !== null;
+
+  /** The road out of town a car is up against, if it is. */
+  function exitAt(x, z) {
+    return streets.exits.find((e) => Math.hypot(x - e.x, z - e.z) < 6) ?? null;
+  }
+
+  /** What to call where someone is standing: a street with a name on the
+      map, or the park. Null where the map has no name for it. */
+  function placeName(x, z) {
+    if (inside(streets.greens.park, x, z)) return { id: 'park', ...PARK_NAME };
+    const n = streets.nearest(x, z, 9);
+    if (!n || n.distance > n.edge.half + n.edge.pave + 1.5 || !n.edge.name) return null;
+    return { id: n.edge.name, ...NAMES[n.edge.name] };
+  }
+
+  return {
+    id: 'khoni',
+    name: 'Khoni',
+    scene,
+    streets,
+    solids,
+    blocks,
+    bounds,
+    gate,
+    leaving,
+    move,
+    blocked,
+    onRoad: (x, z, margin = 0) => streets.onRoad(x, z, margin),
+    exitAt,
+    placeName,
+    /** Everything that depends on where it is seen from: which squares to
+        draw, and the hills. They stand as far off as ever, and at the height
+        where the ground has just gone into the haze, so that they come out
+        of it there: level with that, whatever height the camera is at. */
+    look,
+    /** Once a frame drawn: the season on the ground, the haze by the hour,
+        and only the squares near the camera. */
+    update({ season: now, night, camera }) {
+      paintGround(now);
+      hazeAt(night, scene.fog.color);
+      horizon.material.uniforms.haze.value.copy(scene.fog.color);
+      horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
+      look(camera.position);
+    },
+    report: () => ({
+      junctions: Object.keys(streets.nodes).filter((k) => !k.endsWith('+')).length,
+      roads: streets.edges.filter((e) => !e.beyond).length,
+      length: streets.edges.filter((e) => !e.beyond).reduce((a, e) => a + e.length, 0),
+      pavement: laid.pavement,
+      solids: solids.count,
+      meshes: blocks.meshes.length,
+      triangles: blocks.triangles() + grassGeo.index.count / 3,
+      bytes: blocks.bytes(),
+      boards,
+    }),
+  };
+}

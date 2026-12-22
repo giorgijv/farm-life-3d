@@ -6020,6 +6020,103 @@ Each was checked to fail on the bug it is there for:
 - **The street's camera at the Restaurant's door,** behind the Pharmacy
   block.
 
+## 58. Khoni, step one: the streets, and the road there
+
+A second town, on the street plan of Khoni in Imereti. The plan for all
+seven steps, and how the map was read, is in `docs/KHONI_PLAN.md`. This
+step is the ground: every street on the map, the drive there and back,
+and something to find the way by.
+
+### Somewhere else, rather than further on
+
+The farm's world is 92 units across and full. The piece of Khoni on the
+map is 194 by 347 at the scale chosen for it, so the town has a scene of
+its own, as the shops' rooms do. A seventh road leaves the market road
+where it swings south and runs east off the edge. Within 3.2 units of its
+end, and driving at it, she is in Khoni: `travelTo` moves what there is
+only one of (the light, the sky, the rain, the car, its load, and her)
+into the other scene, and `town` is set.
+
+While it is set, her position and the car's are places in Khoni. The two
+places' numbers overlap: the market square, the villa and every plot all
+have a spot in Khoni with the same coordinates. Everything that compares
+a position with a place on the farm asks first, and a test parks the car
+on the market's numbers in Khoni and sells nothing.
+
+The picture is black until the first frame of the new place is drawn, and
+the time it took to build is not counted as time the car was moving.
+
+### Pixels, not units
+
+`khonimap.js` holds the trace as map pixels, so that it can be checked
+against the map it came from. `buildStreets` scales it, rounds the bends,
+and joins it into a network: 72 junctions and ends, 88 stretches, 2,754
+units of street. No two streets cross where there is no junction, and
+every one can be reached from the road in.
+
+(The plan's table counts 73 and 89. The extra one is a stub half a unit
+long at the very top edge, dropped here.)
+
+### The ground
+
+`blocks.js` writes everything that stands still into one mesh for each
+forty-unit square and kind of surface, with the colour on the vertices.
+Seen from the driving seat at 528 places, both ways along every street,
+the town so far costs:
+
+| | Draws |
+|---|---|
+| Typical | 15 |
+| Worst | 28, with 29,464 triangles |
+
+It takes about 125 ms to build here, on the first trip only.
+
+Surfaces lie a hundredth or two of a unit apart: lanes lowest, then
+streets, then the main road, so a junction sorts itself out and nobody's
+feet leave the ground. Pavements ask what other road is near and stop for
+it, in quarters of a length, so that they reach the corner.
+
+### The far end of the picture
+
+Flat ground runs to the horizon, and showed two things the farm's hills
+hide.
+
+- **The haze was the wrong colour.** The farm fogs to a blue of its own.
+  Here that was a bright stripe along the horizon, 99 out of 255 from the
+  sky above it at noon. The haze is now the sky's own colour just over
+  the hills, measured from the drawn sky at ten hours and eight compass
+  points and averaged. The gap is 12 at noon, 5 at midnight and 3 at
+  dusk.
+- **The hills started in mid-air.** They are a band that goes where the
+  camera goes. Their foot is now at the height where the ground has just
+  gone into the haze, whatever height the camera is at.
+
+Behind the hills to the north stands the snow of the Caucasus. Its north
+is the map's: to the right of the picture and nine degrees down. The sun
+crosses Khoni's south by the same compass.
+
+### Finding the way
+
+The corner of the picture has a small map of the streets round her, and
+pressing it opens the whole town. It is a button in the page, 92 pixels
+square on a phone, with a name and an Escape key. Turning into a street
+the map names shows that name, in Georgian and in English. Streets the
+map leaves unnamed show nothing.
+
+### Fixed on the way: grass in the road
+
+The farm's own roads were ribbons two points wide laid over hills, so
+wherever the ground humped between their edges it came through: there were
+two ragged islands of grass in the carriageway between the villa turning
+and the market, one of them on the way to the new road. They are now seven
+points across, with a rung every six tenths of a unit instead of 320 for
+every road however short.
+
+### Not done yet
+
+There is nothing in Khoni but its streets: no houses, no people, no
+lamps, so at midnight it is very dark. Those are the next steps.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -263,6 +263,16 @@ with them. The two shops are deliberately not the same shop:
   the farm, and **pesticide** that keeps a ripe crop standing 25% a level
   longer before it spoils.
 
+**And there is a second town: Khoni.** Past the villa's turning a road runs
+east off the edge of the farm's map, and at the end of it is Khoni, in the
+west of Georgia, on its real street plan: every street on a map of the
+middle of the town, traced and scaled, from the highway down past Khoni
+Park to St. Nino Street. You can drive or walk all of it. A map in the corner
+opens to show the whole town, and turning into a street the real map names
+shows that name in Georgian and English. The snow of the Caucasus stands
+along the north. It is being built in seven steps, and the streets are the
+first; `docs/KHONI_PLAN.md` has the rest.
+
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
 
@@ -542,6 +552,14 @@ offline once loaded.
 - `interiors.js` — the inside of the shops that open, each a room of its
   own with its own lights, built where the shop stands and drawn instead
   of the world while she is inside
+- `windows.js` — the shops' windows: photographs of the rooms behind them,
+  and the glass that looks them up
+- `khonimap.js` — Khoni's street plan, in the pixels of the map it was traced
+  from, and the network of streets built from it
+- `khoni.js` — Khoni itself: the ground, the streets, what is solid in it
+  and what is on the horizon
+- `blocks.js` — writes a town's worth of small shapes into a few meshes
+- `townmap.js` — the map in the corner, and the name of the street
 - `assets.js` — loads the 3D models, and normalises them to a world scale
 - `assets/` — the models themselves (CC0, from Kenney), and a manifest the
   service worker precaches from
@@ -711,6 +729,20 @@ the worst state the game can reach must stay inside a stated ceiling of draw
 calls and triangles, and a farm behind another tab must draw nothing
 whatever, which is the difference between a phone spending its battery on a
 scene nobody is looking at and not.
+
+`tests/khoni.spec.js` covers the second town: that it is the size of the
+map it was traced from and shows only the names the map prints, that every
+street can be reached from the road in and none crosses another without a
+junction, that nothing solid stands in any of them, that driving off the
+end of the farm's road east arrives there on the right-hand side of the
+highway with the load still in the back and driving back out comes home,
+that a place on the farm is never in reach from the same numbers in Khoni,
+that a road out of town stops the car at the edge and says why, that she
+walks round the parked car rather than through it and no further than the
+edge of town, that a job left on the farm waits, that the farm costs
+nothing while she is away, that the ground meets the sky without a stripe
+at noon, dusk or midnight, and that the corner map opens, closes and names
+the street.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

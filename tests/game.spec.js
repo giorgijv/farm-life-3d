@@ -7116,18 +7116,19 @@ test.describe('the two properties at the ends of the lanes', () => {
     return s.farmerAt();
   }, [tx, tz, ms]);
 
-  test('there are six roads, and every lane branches off the road it leaves',
+  test('there are seven roads, and every lane branches off the road it leaves',
     async ({ page }) => {
       await load(page, makeSave());
       await ready(page);
 
       const roads = await page.evaluate(() => window.Farm3DScene.roads());
-      /* Six ribbons: the market road, three lanes branching off it, and
+      /* Seven ribbons: the market road, four lanes branching off it, and
          Farm City's two — High Street, and the town road that forks off the
          city road and arrives at High Street's east end. The two in town are
-         tested with the signs, below. */
+         tested with the signs, below, and what is at the end of the one to
+         Khoni is in khoni.spec.js. */
       expect(roads.map((r) => r.id).sort())
-        .toEqual(['city', 'high-street', 'house', 'market', 'town-road', 'villa']);
+        .toEqual(['city', 'high-street', 'house', 'khoni', 'market', 'town-road', 'villa']);
 
       const market = roads.find((r) => r.id === 'market');
       const sites = await page.evaluate(() => window.Farm3DScene.dreamSites());
@@ -7147,6 +7148,9 @@ test.describe('the two properties at the ends of the lanes', () => {
         expect(Math.hypot(lane.end.x - site.x, lane.end.z - site.z))
           .toBeLessThan(site.radius);
       }
+      const khoni = roads.find((r) => r.id === 'khoni');
+      expect(Math.min(...market.points.map(([x, z]) => Math.hypot(x - khoni.start.x, z - khoni.start.z))))
+        .toBeLessThan(1);
     });
 
   test('nothing solid stands in any lane', async ({ page }) => {
@@ -8094,8 +8098,8 @@ test.describe('Farm City: the ground, the roads and the signs', () => {
         return { arms: out, unreachable, posts: report.fingerposts.length };
       });
 
-      // Six junctions, and none of them was given up on for want of a corner.
-      expect(result.posts).toBe(6);
+      // Seven junctions, and none of them was given up on for want of a corner.
+      expect(result.posts).toBe(7);
       expect(result.unreachable).toBe(0);
       expect(result.arms.length).toBeGreaterThanOrEqual(18);
       for (const a of result.arms) {

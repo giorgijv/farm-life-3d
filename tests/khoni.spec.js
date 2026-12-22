@@ -1,0 +1,463 @@
+import { test, expect } from '@playwright/test';
+
+/* Khoni: the town at the end of the road east (khonimap.js, khoni.js,
+   townmap.js, blocks.js). It has a scene of its own, so it has a file of its
+   own. Everything here is asked of the running game, through Farm3DScene. */
+
+const SAVE_KEY = 'farmLife3dSave_v1';
+const DAY_MS = 90000;
+
+const makeSave = (overrides = {}) => ({
+  coins: 100,
+  day: 1,
+  dayElapsedMs: 0,
+  selectedSeed: null,
+  unlockedPlots: 8,
+  plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null })),
+  pasture: true,
+  cows: [],
+  chickens: [],
+  sheep: [],
+  nextAnimalId: 1,
+  inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+  stats: { totalHarvested: 0, totalCoinsEarned: 0 },
+  unlockedAchievements: [],
+  upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 },
+  muted: true,
+  musicOn: false,
+  volume: 0.7,
+  onboarded: true,
+  farmer: 'female',
+  farmerFedUntil: Date.now() + 9e8,
+  lastSeenAt: Date.now(),
+  ...overrides,
+});
+
+const readSave = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), SAVE_KEY);
+
+/** The farm, loaded, with every message it announces kept. */
+async function load(page, save = makeSave()) {
+  await page.addInitScript(([k, v]) => {
+    if (sessionStorage.getItem('seeded')) return;
+    localStorage.setItem(k, JSON.stringify(v));
+    sessionStorage.setItem('seeded', '1');
+  }, [SAVE_KEY, save]);
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.Farm3DScene);
+  await page.evaluate(() => window.Farm3DScene.solidsReady());
+  await page.evaluate(() => {
+    window.said = [];
+    const b = window.Farm3DBridge;
+    const say = b.announce;
+    b.announce = (t) => { window.said.push(t); say(t); };
+  });
+}
+
+/** And in Khoni, at the wheel, without the drive. */
+async function arrive(page, save) {
+  await load(page, save);
+  await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); });
+  expect(await page.evaluate(() => window.Farm3DScene.place())).toBe('khoni');
+  await frames(page);
+}
+
+const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => {
+  let i = 0;
+  const tick = () => { i += 1; if (i >= k) done(); else requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}), n);
+
+/** Drives along a list of points with the stick until the last of them, or
+    until she is somewhere else, and says where that left her. */
+const driveAlong = (page, pts, until = null, ms = 40000) => page.evaluate(([path, place, limit]) => new Promise((done) => {
+  const s = window.Farm3DScene;
+  const t0 = performance.now();
+  let i = 0;
+  let top = 0;
+  const tick = () => {
+    const c = s.car();
+    top = Math.max(top, c.speed);
+    while (i < path.length - 1 && Math.hypot(path[i][0] - c.x, path[i][1] - c.z) < 4) i += 1;
+    const there = i === path.length - 1 && Math.hypot(path[i][0] - c.x, path[i][1] - c.z) < 3;
+    if (there || s.place() === place || performance.now() - t0 > limit) {
+      s.drive(0, 0);
+      done({ car: c, place: s.place(), there, top });
+      return;
+    }
+    const e = Math.atan2(path[i][0] - c.x, path[i][1] - c.z) - c.heading;
+    const turn = Math.atan2(Math.sin(e), Math.cos(e));
+    s.drive(Math.max(-1, Math.min(1, -turn * 2.4)), Math.abs(turn) > 0.6 ? -0.3 : -1);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}), [pts, until, ms]);
+
+test.describe('Khoni: the map', () => {
+  test('is the town on the map: its size, its streets, and only the names it prints', async ({ page }) => {
+    await load(page);
+    const s = await page.evaluate(() => window.Farm3DScene.khoniStreets());
+    const streets = s.edges.filter((e) => !e.beyond);
+
+    // 1080 by 1930 pixels of map, at 0.18 of a unit each.
+    expect(s.bounds.maxX - s.bounds.minX).toBeCloseTo(194.4, 1);
+    expect(s.bounds.maxZ - s.bounds.minZ).toBeCloseTo(347.4, 1);
+    const length = (cls) => streets.filter((e) => !cls || e.cls === cls).reduce((a, e) => a + e.length, 0);
+    expect(length()).toBeGreaterThan(2650);
+    expect(length()).toBeLessThan(2850);
+    expect(length('main')).toBeGreaterThan(250);
+
+    /* The map prints three street names. Every other street on it has none,
+       and one with a name here would be one somebody made up. */
+    expect([...new Set(streets.map((e) => e.name))].sort((a, b) => String(a).localeCompare(String(b))))
+      .toEqual(['japaridze', 'main', 'nino', null].sort((a, b) => String(a).localeCompare(String(b))));
+    const names = await page.evaluate(() => {
+      const t = window.Farm3DScene;
+      const mid = (name) => {
+        const e = t.khoniStreets().edges.filter((k) => k.name === name && !k.beyond)
+          .reduce((a, b) => (b.length > a.length ? b : a));
+        return e.pts[Math.floor(e.pts.length / 2)];
+      };
+      return ['main', 'japaridze', 'nino'].map((n) => t.khoniPlaceName(...mid(n)));
+    });
+    expect(names.map((n) => n.ka)).toEqual(['ხონი-მათხოჯი-მარტვილი', 'ალ. ჯაფარიძის ქუჩა', 'წმ. ნინოს ქუჩა']);
+  });
+
+  test('is one network: every street can be driven to from the road in', async ({ page }) => {
+    await load(page);
+    const { nodes, edges, exits } = await page.evaluate(() => window.Farm3DScene.khoniStreets());
+    const at = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    const seen = new Set([exits[0].id]);
+    const next = [exits[0].id];
+    while (next.length) {
+      const id = next.pop();
+      for (const e of edges.filter((k) => k.a === id || k.b === id)) {
+        const other = e.a === id ? e.b : e.a;
+        if (!seen.has(other)) { seen.add(other); next.push(other); }
+      }
+    }
+    expect(nodes.filter((n) => !seen.has(n.id)).map((n) => n.id)).toEqual([]);
+
+    /* And drawn as one: every street ends where its junction is, and no two
+       cross anywhere there is not one. */
+    for (const e of edges) {
+      const [a, b] = [e.pts[0], e.pts[e.pts.length - 1]];
+      expect(Math.hypot(a[0] - at[e.a].x, a[1] - at[e.a].z), `${e.id} starts off its junction`).toBeLessThan(0.01);
+      expect(Math.hypot(b[0] - at[e.b].x, b[1] - at[e.b].z), `${e.id} ends off its junction`).toBeLessThan(0.01);
+    }
+    const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const legs = edges.filter((e) => !e.beyond)
+      .flatMap((e) => e.pts.slice(1).map((q, i) => ({ e, p: e.pts[i], q })));
+    const crossings = [];
+    for (let i = 0; i < legs.length; i += 1) {
+      for (let j = i + 1; j < legs.length; j += 1) {
+        const [m, n] = [legs[i], legs[j]];
+        if (m.e === n.e) continue;
+        if (side(m.p, m.q, n.p) * side(m.p, m.q, n.q) >= 0 || side(n.p, n.q, m.p) * side(n.p, n.q, m.q) >= 0) continue;
+        const shared = [m.e.a, m.e.b].filter((k) => k === n.e.a || k === n.e.b);
+        if (shared.some((k) => Math.hypot(at[k].x - m.p[0], at[k].z - m.p[1]) < 5)) continue;
+        crossings.push(`${m.e.id} x ${n.e.id}`);
+      }
+    }
+    expect(crossings).toEqual([]);
+  });
+
+  test('nothing solid stands in any street', async ({ page }) => {
+    await arrive(page);
+    /* The car's own answer, down the middle of every street and a car's
+       width to either side where the street is wide enough for two. */
+    const stopped = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const out = [];
+      for (const e of s.khoniStreets().edges.filter((k) => !k.beyond)) {
+        e.pts.forEach(([x, z], i) => {
+          const [px, pz] = e.pts[Math.max(0, i - 1)];
+          const [qx, qz] = e.pts[Math.min(e.pts.length - 1, i + 1)];
+          const l = Math.hypot(qx - px, qz - pz);
+          for (const off of [0, e.half - 1.2, 1.2 - e.half]) {
+            const cx = x - ((qz - pz) / l) * off;
+            const cz = z + ((qx - px) / l) * off;
+            const { bounds: b } = s.khoniStreets.box ??= s.khoniStreets();
+            if (cx < b.minX || cx > b.maxX || cz < b.minZ || cz > b.maxZ) continue;
+            if (s.carBlockedAt(cx, cz)) out.push(`${e.id} at ${cx.toFixed(1)}, ${cz.toFixed(1)}`);
+          }
+        });
+      }
+      return out;
+    });
+    expect(stopped).toEqual([]);
+  });
+});
+
+test.describe('Khoni: the road there', () => {
+  test('driving out east past the turning brings her into Khoni, and back up the highway brings her home', async ({ page }) => {
+    test.slow();
+    await load(page, makeSave({ inventory: { wheat: 3, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
+    await page.evaluate(() => window.Farm3DScene.board());
+    const loaded = await page.evaluate(() => window.Farm3DScene.car().cargo);
+    expect(loaded).toBe(1);
+
+    const road = await page.evaluate(() => window.Farm3DScene.roadNetwork().find((r) => r.id === 'khoni').pts);
+    // It branches off the market road, and does not end short of the edge.
+    const edge = await page.evaluate(() => window.Farm3DScene.worldEdge());
+    expect(road[road.length - 1][0]).toBeGreaterThan(edge - 1);
+    await page.evaluate(([x, z]) => window.Farm3DScene.putCarAt(x, z, Math.PI / 2), road[40]);
+    const last = road[road.length - 1];
+    const out = await driveAlong(page, [...road.filter((_, i) => i % 20 === 0 && i > 40), [last[0] + 6, last[1]]], 'khoni');
+    expect(out.place).toBe('khoni');
+
+    /* Put down at the top of the highway, on the right-hand side of it, which
+       is the side Georgia drives on, and heading into town. */
+    const gate = await page.evaluate(() => window.Farm3DScene.khoniGate());
+    const s = await page.evaluate(() => window.Farm3DScene.khoniStreets());
+    const highway = s.edges.find((e) => e.a === s.exits[0].id && !e.beyond);
+    const k = highway.pts.reduce((b, p, i) => (Math.hypot(p[0] - gate.x, p[1] - gate.z)
+      < Math.hypot(highway.pts[b][0] - gate.x, highway.pts[b][1] - gate.z) ? i : b), 0);
+    const [ax, az] = highway.pts[k];
+    const [bx, bz] = highway.pts[k + 1];
+    const l = Math.hypot(bx - ax, bz - az);
+    const [dx, dz] = [(bx - ax) / l, (bz - az) / l];
+    const right = (gate.x - ax) * -dz + (gate.z - az) * dx;
+    expect(right).toBeGreaterThan(1);
+    expect(right).toBeLessThan(highway.half - 1);
+    expect(Math.sin(gate.heading) * dx + Math.cos(gate.heading) * dz).toBeGreaterThan(0.95);
+    // The load is still in the back.
+    expect(await page.evaluate(() => window.Farm3DScene.car().cargo)).toBe(loaded);
+    /* And the time the town took to build was not time the car was moving:
+       one frame credited with it would be a car thrown down the road. */
+    const c = await page.evaluate(() => window.Farm3DScene.car());
+    expect(Math.hypot(c.x - gate.x, c.z - gate.z)).toBeLessThan(6);
+
+    const x = s.exits[0];
+    await page.evaluate(([px, pz, h]) => window.Farm3DScene.putCarAt(px, pz, h),
+      [highway.pts[14][0], highway.pts[14][1], Math.atan2(-dx, -dz)]);
+    const home = await driveAlong(page,
+      [...highway.pts.slice(0, 13).reverse(), [x.x + x.dx * 6, x.z + x.dz * 6]], 'farm');
+    expect(home.place).toBe('farm');
+    const h = await page.evaluate(() => {
+      const f = window.Farm3DScene;
+      const car = f.car();
+      return { car, on: f.onRoute('khoni', car.x, car.z) };
+    });
+    expect(h.on.distance).toBeLessThan(2.5);
+    expect(h.on.along).toBeGreaterThan(0.3);
+    // Facing the farm, which is west, and not the way she just came.
+    expect(Math.sin(h.car.heading)).toBeLessThan(-0.7);
+  });
+
+  test('a place on the farm is not in reach from the same spot in Khoni', async ({ page }) => {
+    await arrive(page, makeSave({
+      coins: 9000, inventory: { wheat: 5, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+    }));
+    /* The two places have their own coordinates and the numbers overlap: the
+       market square, the villa and a ripe plot all have a spot in Khoni with
+       the same numbers. None of them is there. */
+    const got = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const wait = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); });
+      const m = s.market();
+      const put = s.putCarAt(m.x, m.z, 0);
+      await wait();
+      const homes = s.dreamSites();
+      s.putCarAt(homes.villa.x, homes.villa.z, 0);
+      await wait();
+      return { put, reach: s.reachable(), said: window.said };
+    });
+    expect(got.put).toBe(true);
+    expect(got.said.join(' ')).not.toMatch(/market|Sold/);
+    expect(got.reach).toEqual({ type: 'park', distance: 0 });
+    const save = await readSave(page);
+    expect(save.inventory.wheat).toBe(5);
+    expect(save.seenHomes?.villa).toBeFalsy();
+  });
+
+  test('a road out of town stops the car at the edge, and she is told why', async ({ page }) => {
+    await arrive(page);
+    const s = await page.evaluate(() => window.Farm3DScene.khoniStreets());
+    const x = s.exits.find((e) => e.id === 'mE');
+    // The road goes on, to be seen going on; the car does not.
+    expect(s.edges.some((e) => e.beyond && e.a === 'mE' && e.length > 100)).toBe(true);
+    await page.evaluate(([px, pz, h]) => window.Farm3DScene.putCarAt(px, pz, h),
+      [x.x - x.dx * 14, x.z - x.dz * 14, Math.atan2(x.dx, x.dz)]);
+    const r = await driveAlong(page, [[x.x + x.dx * 12, x.z + x.dz * 12]], null, 6000);
+    expect(r.top).toBeGreaterThan(4);
+    expect(r.place).toBe('khoni');
+    expect(r.car.x).toBeLessThanOrEqual(s.bounds.maxX);
+    expect(r.car.x).toBeGreaterThan(s.bounds.maxX - 3);
+    expect((await page.evaluate(() => window.said)).filter((t) => /edge of Khoni/.test(t)).length).toBe(1);
+  });
+});
+
+test.describe('Khoni: on foot', () => {
+  test('she gets out, walks, goes round the car and gets back in', async ({ page }) => {
+    await arrive(page);
+    await page.locator('#actionPrompt').click();
+    const before = await page.evaluate(() => ({ her: window.Farm3DScene.farmerAt(), car: window.Farm3DScene.car() }));
+    expect(Math.hypot(before.her.x - before.car.x, before.her.z - before.car.z)).toBeLessThan(2.2);
+
+    /* Held against the car for a second and a half: she ends up against it,
+       or past it, and never in it. */
+    const nearest = await page.evaluate(() => new Promise((done) => {
+      const s = window.Farm3DScene;
+      const t0 = performance.now();
+      let least = Infinity;
+      const tick = () => {
+        const a = s.farmerAt();
+        const c = s.car();
+        // Into the car's own frame: how far inside its body she is, if at all.
+        const dx = a.x - c.x;
+        const dz = a.z - c.z;
+        const lx = Math.abs(dx * Math.cos(c.heading) - dz * Math.sin(c.heading));
+        const lz = Math.abs(dx * Math.sin(c.heading) + dz * Math.cos(c.heading));
+        least = Math.min(least, Math.max(lx - 0.75, lz - 1.28));
+        const yaw = s.cameraYaw();
+        const d = Math.hypot(dx, dz) || 1;
+        const [wx, wz] = [-dx / d, -dz / d];
+        s.drive(wx * Math.cos(yaw) - wz * Math.sin(yaw), wx * Math.sin(yaw) + wz * Math.cos(yaw));
+        if (performance.now() - t0 < 1500) requestAnimationFrame(tick);
+        else { s.drive(0, 0); done(least); }
+      };
+      requestAnimationFrame(tick);
+    }));
+    expect(nearest).toBeGreaterThan(0.1);
+
+    await frames(page);
+    await expect(page.locator('#actionPrompt')).toHaveText(/Take the car out/);
+    await page.locator('#actionPrompt').click();
+    await frames(page);
+    expect((await page.evaluate(() => window.Farm3DScene.reachable()))?.type).toBe('park');
+  });
+
+  test('the edge of town is as far as she can walk', async ({ page }) => {
+    await arrive(page);
+    await page.evaluate(() => window.Farm3DScene.alight());
+    const { bounds } = await page.evaluate(() => window.Farm3DScene.khoniStreets());
+    // Right up to it, and pushed at it.
+    const r = await page.evaluate((b) => new Promise((done) => {
+      const s = window.Farm3DScene;
+      const put = s.putHerAt(b.maxX - 1, 0);
+      const t0 = performance.now();
+      const tick = () => {
+        const yaw = s.cameraYaw();
+        s.drive(Math.cos(yaw), Math.sin(yaw)); // east, whatever the camera
+        if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+        else { s.drive(0, 0); done({ put, at: s.farmerAt() }); }
+      };
+      requestAnimationFrame(tick);
+    }), bounds);
+    expect(r.put).toBe(true);
+    expect(r.at.x).toBeCloseTo(bounds.maxX, 3);
+  });
+
+  test('a job left waiting on the farm is still waiting, and is not started from here', async ({ page }) => {
+    await load(page, makeSave({ coins: 500, selectedSeed: 'wheat' }));
+    await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); window.Farm3DScene.alight(); });
+    const at = await page.evaluate(() => window.Farm3DScene.farmerAt());
+    await page.locator('#plotsGrid .plot').first().evaluate((el) => el.click());
+    await page.waitForTimeout(600);
+    const now = await page.evaluate(() => ({ at: window.Farm3DScene.farmerAt(), jobs: window.Farm3DScene.pendingActions() }));
+    expect(now.jobs).toBe(1);
+    expect(Math.hypot(now.at.x - at.x, now.at.z - at.z)).toBeLessThan(0.01);
+  });
+});
+
+test.describe('Khoni: the picture', () => {
+  test('the farm is not drawn while she is here, and costs nothing', async ({ page }) => {
+    await arrive(page);
+    await frames(page, 8);
+    const cost = await page.evaluate(() => window.Farm3DScene.drawCost());
+    expect(cost.calls).toBeGreaterThan(5);
+    expect(cost.calls).toBeLessThan(120);
+    // And going home, it is the farm again and not this.
+    await page.evaluate(() => window.Farm3DScene.travel('farm'));
+    await frames(page, 8);
+    const farm = await page.evaluate(() => ({ cost: window.Farm3DScene.drawCost(), place: window.Farm3DScene.place() }));
+    expect(farm.place).toBe('farm');
+    expect(farm.cost.calls).toBeGreaterThan(20);
+  });
+
+  for (const [when, phase] of [['noon', 0], ['dusk', 0.22], ['midnight', 0.5]]) {
+    test(`the ground meets the sky without a stripe along it, at ${when}`, async ({ page }) => {
+      await arrive(page, makeSave({ dayElapsedMs: phase * DAY_MS }));
+      await frames(page, 6);
+      /* Level ground a long way out, against the haze it fades into and the
+         foot of the hills it runs up to: read down one column of a picture
+         taken across the fields, the biggest step within three rows, from
+         just under the hills' tops to just this side of the haze. */
+      const { step, off } = await page.evaluate(async () => {
+        const url = window.Farm3DScene.khoniPicture([-90, 4, 60], [-190, 3, 62], 20);
+        const im = new Image();
+        im.src = url;
+        await im.decode();
+        const c = document.createElement('canvas');
+        c.width = im.width;
+        c.height = im.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(im, 0, 0);
+        const row = (y) => {
+          const d = ctx.getImageData(Math.round(im.width * 0.3), Math.round(y), 40, 1).data;
+          const sum = [0, 0, 0];
+          for (let i = 0; i < 40; i += 1) for (let k = 0; k < 3; k += 1) sum[k] += d[i * 4 + k] / 40;
+          return sum;
+        };
+        const rows = [];
+        for (let y = Math.round(im.height * 0.555); y < im.height * 0.66; y += 1) rows.push(row(y));
+        let worst = 0;
+        for (let i = 3; i < rows.length; i += 1) {
+          worst = Math.max(worst, Math.max(...[0, 1, 2].map((k) => Math.abs(rows[i][k] - rows[i - 3][k]))));
+        }
+        /* And the haze itself, on the line where the ground has gone, against
+           the sky well over the hills. */
+        const y = im.height * (0.5 + Math.tan(0.0225) / (2 * Math.tan(Math.PI / 18)));
+        const [haze, sky] = [row(y), row(im.height * 0.12)];
+        return { step: worst, off: Math.max(...haze.map((v, k) => Math.abs(v - sky[k]))) };
+      });
+      // Bare fog over grass makes a step of 12 at noon; a line makes 20 to 50.
+      expect(step).toBeLessThan(18);
+      expect(off).toBeLessThan(when === 'dusk' ? 60 : 30);
+    });
+  }
+
+  test('the corner map is there only in Khoni, opens to the whole town, and names the street', async ({ page }) => {
+    await load(page);
+    await expect(page.locator('#townMap')).toHaveCount(0);
+    await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); });
+    const map = page.locator('#townMap');
+    await expect(map).toBeVisible();
+    await expect(map).toHaveAccessibleName('Open the map of Khoni');
+    const small = await map.boundingBox();
+    expect(Math.min(small.width, small.height)).toBeGreaterThanOrEqual(44);
+
+    await map.focus();
+    await page.keyboard.press('Enter');
+    await expect(map).toHaveAttribute('aria-expanded', 'true');
+    const big = await map.boundingBox();
+    const scene = await page.locator('#farmScene').boundingBox();
+    expect(big.height).toBeGreaterThan(scene.height * 0.9);
+    // Something is drawn on it, and in more than one colour.
+    await frames(page, 3);
+    const inks = await map.locator('canvas').evaluate((c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set();
+      for (let i = 0; i < d.length; i += 40) seen.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`);
+      return seen.size;
+    });
+    expect(inks).toBeGreaterThan(5);
+    await page.keyboard.press('Escape');
+    await expect(map).toHaveAttribute('aria-expanded', 'false');
+
+    // Onto a street the map names.
+    await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const e = s.khoniStreets().edges.filter((k) => k.name === 'japaridze' && !k.beyond)
+        .reduce((a, b) => (b.length > a.length ? b : a));
+      const p = e.pts[Math.floor(e.pts.length / 2)];
+      s.putCarAt(p[0], p[1], 0);
+    });
+    await expect(page.locator('#streetName')).toContainText('Al. Japaridze Street');
+    await expect(page.locator('#streetName [lang="ka"]')).toHaveText('ალ. ჯაფარიძის ქუჩა');
+
+    await page.evaluate(() => window.Farm3DScene.travel('farm'));
+    await expect(map).toBeHidden();
+    await expect(page.locator('#streetName')).toBeHidden();
+  });
+});

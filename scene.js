@@ -49,6 +49,9 @@ import { buildCivic } from './civic.js';
 import { buildStreetscape } from './streetscape.js';
 import { buildInterior, lampsLit, DISPLAY_LAYER } from './interiors.js';
 import { buildShopWindow, buildDarkroom, photoSizeFor, VANTAGE, VANTAGE_NEAR } from './windows.js';
+import { buildKhoni } from './khoni.js';
+import { mapLabels } from './khonimap.js';
+import { buildTownMap } from './townmap.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   buildStable, STABLE_WIDTH, STABLE_DEPTH,
@@ -491,11 +494,12 @@ function startScene(bridge) {
        one baffling screenshot a year. */
     const angle = phase * Math.PI * 2;
     const elevation = 1 - 2 * nightFactor;
-    sun.position
-      .set(Math.sin(angle) * 11, Math.max(elevation * 7 + 2.2, 0.8), 6.5)
-      .normalize()
-      .multiplyScalar(SUN_DISTANCE)
-      .add(sun.target.position);
+    sun.position.set(Math.sin(angle) * 11, Math.max(elevation * 7 + 2.2, 0.8), 6.5).normalize();
+    if (town) {
+      southOf(sun.position);
+      aimSunInTown();
+    }
+    sun.position.multiplyScalar(SUN_DISTANCE).add(sun.target.position);
     sun.intensity = Math.max(0.05, SUN_PEAK * (1 - nightFactor * 0.94)) * cloud;
     sun.color.copy(sunColorTmp.copy(SUN_STOPS.day).lerp(SUN_STOPS.dusk, Math.min(nightFactor * 2.2, 1)));
 
@@ -515,6 +519,7 @@ function startScene(bridge) {
       Math.sin(elevRad),
       Math.cos(elevRad) * Math.cos(angle),
     ).normalize();
+    if (town) southOf(skySunDir);
     sky.material.uniforms.sunPosition.value.copy(skySunDir);
 
     /* The dome's own clouds, on the same signals everything else in this
@@ -550,6 +555,46 @@ function startScene(bridge) {
        holding the brightness up. */
     skyUniforms.farmCloudLight.value = (1 - nightFactor) ** 0.65;
     skyUniforms.farmCloudSun.value.copy(sun.color);
+  }
+
+  /* In Khoni the sun has to be in Khoni's south, and its map is drawn with
+     north to the right: so its south is -x where the farm's is +z, and its
+     west, where the sun goes down, is -z. */
+  const southOf = (v) => v.set(-v.z, v.y, -v.x);
+
+  /* And there it cannot hang over the middle of the place, as it does on the
+     farm: the town is eight times the length of the box that casts shadows.
+     So the box goes with her, most of it ahead of her, where she is looking.
+
+     Moved in whole steps of the shadow map's own squares, across the light:
+     moved smoothly, the edge of every shadow crawls as she walks. */
+  const TOWN_SHADOW_HALF = 30;
+  const sunX = new THREE.Vector3();
+  const sunY = new THREE.Vector3();
+  const sunAim = new THREE.Vector3();
+  function aimSunInTown() {
+    const yaw = cameraYaw();
+    const who = inCar ? carAt : at;
+    sunAim.set(who.x - Math.sin(yaw) * 14, 0, who.z - Math.cos(yaw) * 14);
+    const texel = (TOWN_SHADOW_HALF * 2) / 2048;
+    sunX.set(0, 1, 0).cross(sun.position).normalize();
+    sunY.copy(sun.position).cross(sunX);
+    for (const axis of [sunX, sunY]) {
+      const d = sunAim.dot(axis);
+      sunAim.addScaledVector(axis, Math.round(d / texel) * texel - d);
+    }
+    sun.target.position.copy(sunAim);
+  }
+
+  /* The size of that box: the farm's, set above, or the town's. */
+  function shadowBox(half) {
+    if (!shadowsAfforded) return;
+    const c = sun.shadow.camera;
+    c.left = -half;
+    c.right = half;
+    c.top = half;
+    c.bottom = -half;
+    c.updateProjectionMatrix();
   }
 
   /* -------------------------------------------------------------- */
@@ -2336,6 +2381,15 @@ ${shader.fragmentShader.replace(
     [16, -7], [19.5, -11.5], [23.5, -16.5], [26.5, -21.5], [28, -26.4], [28.4, -28.4],
   ];
 
+  /* The road to Khoni, and the only one that does not end anywhere on this
+     map. It carries straight on where the market road swings south, and runs
+     east off the edge of the world; what is over that edge is a town with a
+     scene of its own — see the section on Khoni, below. The last point is as
+     far as a car is let go, and driving up to it is what gets her there. */
+  const KHONI_WAYPOINTS = [
+    [24, 29], [28.5, 30.4], [33.5, 29.8], [38.5, 28.2], [44, 27.6],
+  ];
+
   const CITY = { x: 2, z: -30 };
   const CITY_RADIUS = 13;
   const CITY_WALK_RADIUS = CITY_RADIUS - 0.5;
@@ -2411,6 +2465,7 @@ ${shader.fragmentShader.replace(
     makeRoute('city', CITY_WAYPOINTS),
     makeRoute('high-street', HIGH_STREET_WAYPOINTS),
     makeRoute('town-road', TOWN_ROAD_WAYPOINTS),
+    makeRoute('khoni', KHONI_WAYPOINTS),
   ];
   // Kept under their old names: everything that means *the road to market*
   // specifically — how far along the errand is, where the ribbon starts and
@@ -2494,27 +2549,36 @@ ${shader.fragmentShader.replace(
     const position = [];
     const uv = [];
     const index = [];
-    const halves = [ROAD_WIDTH / 2, -ROAD_WIDTH / 2];
-    let run = 0;
-
+    /* Seven points across, not one at each edge. The ground's own squares
+       are 1.28 wide and the road is 4.4: laid from edge to edge in one
+       plank, it went under wherever a hill humped between them, and there
+       were ragged islands of grass in the carriageway at the villa turning.
+       And a rung every six tenths of a unit, however long the road, rather
+       than one at every sample, which on a short road is every six
+       hundredths: so the seven cost about what the two did. */
+    const ACROSS = 7;
     const samples = route.samples;
-    for (let i = 0; i < samples.length; i += 1) {
-      const s = samples[i];
-      if (i > 0) {
-        const p = samples[i - 1];
-        run += Math.hypot(s.x - p.x, s.z - p.z);
-      }
-      for (let k = 0; k < 2; k += 1) {
-        const hx = s.x + s.nx * halves[k];
-        const hz = s.z + s.nz * halves[k];
+    const length = route.curve.getLength();
+    const rungs = Math.min(samples.length - 1, Math.ceil(length / 0.6));
+    for (let i = 0; i <= rungs; i += 1) {
+      const u = Math.round((i / rungs) * (samples.length - 1));
+      const s = samples[u];
+      const run = (u / (samples.length - 1)) * length;
+      for (let k = 0; k < ACROSS; k += 1) {
+        const v = k / (ACROSS - 1);
+        const hx = s.x + s.nx * ROAD_WIDTH * (0.5 - v);
+        const hz = s.z + s.nz * ROAD_WIDTH * (0.5 - v);
         position.push(hx, terrainGridHeight(hx, hz) + ROAD_LIFT, hz);
         // u runs along the road in world units, v across it 0..1, which is
         // what the centre line below is drawn from.
-        uv.push(run, k);
+        uv.push(run, v);
       }
       if (i > 0) {
-        const a = (i - 1) * 2;
-        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        for (let k = 0; k < ACROSS - 1; k += 1) {
+          const a = (i - 1) * ACROSS + k;
+          const b = a + ACROSS;
+          index.push(a, a + 1, b, a + 1, b + 1, b);
+        }
       }
     }
 
@@ -3122,7 +3186,13 @@ ${shader.fragmentShader.replace(
      the room's own furniture and walls are the only things there are, and
      the street outside is as far away as the farm. See enterShop. */
   let inside = null;
-  let activeScene = scene; // the scene drawn: the world's, or a shop's
+  /* The town she has driven to, or null while she is anywhere on this map.
+     It is the same kind of thing as `inside`, one size up: a place with a
+     scene, a ground and solids of its own. While it is set, `at` and `carAt`
+     are places in that town, so anything here that compares them with a
+     place on the farm has to ask first. */
+  let town = null;
+  let activeScene = scene; // the scene drawn: the world's, a shop's, or Khoni's
 
   /* minY/maxY are carried on the boxes although nothing about walking into a
      wall consults them: they are how a test can ask whether the farmhouse is
@@ -3255,6 +3325,7 @@ ${shader.fragmentShader.replace(
     square: { label: 'Town Square', at: routeEnd('city', 'end') },
     high: { label: 'High Street', at: routeEnd('town-road', 'end') },
     hall: { label: 'City Hall', at: routeEnd('high-street', 'end') },
+    khoni: { label: 'Khoni', at: routeEnd('khoni', 'end') },
   };
 
   /* Every junction on the map, and what its arms say. An arm names a place
@@ -3278,8 +3349,14 @@ ${shader.fragmentShader.replace(
       { to: 'farm', route: 'market', dir: -1 },
       { to: 'market', route: 'market', dir: 1 },
     ] },
+    { id: 'khoni-turning', at: routeEnd('khoni', 'start'), arms: [
+      { to: 'khoni', route: 'khoni', dir: 1 },
+      { to: 'market', route: 'market', dir: 1 },
+      { to: 'farm', route: 'market', dir: -1 },
+    ] },
     { id: 'villa-turning', at: routeEnd('villa', 'start'), arms: [
       { to: 'villa', route: 'villa', dir: 1 },
+      { to: 'khoni', route: 'market', dir: 1 },
       { to: 'market', route: 'market', dir: 1 },
       { to: 'farm', route: 'market', dir: -1 },
       { to: 'city', route: 'market', dir: -1 },
@@ -5790,6 +5867,10 @@ ${lit}`;
   }
 
   function moveWithCollision(fromX, fromZ, toX, toZ, out, avoidPond) {
+    if (town) {
+      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, carSolid());
+      return;
+    }
     const dx = toX - fromX;
     const dz = toZ - fromZ;
     const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / MAX_SUBSTEP));
@@ -6025,6 +6106,12 @@ ${lit}`;
      the rule in one place and makes it true of the next place added as
      well. */
   function clampToWalkable(fromX, fromZ, x, z, out) {
+    // Khoni is all open to her; its own edge is in its own move().
+    if (town) {
+      out.x = x;
+      out.z = z;
+      return;
+    }
     clampToRegion(fromX, fromZ, x, z, out);
     out.x = Math.max(-WORLD_EDGE, Math.min(WORLD_EDGE, out.x));
     out.z = Math.max(-WORLD_EDGE, Math.min(WORLD_EDGE, out.z));
@@ -6139,7 +6226,7 @@ ${lit}`;
        walk across the town and the hills, and she would start it by walking
        into the shop's back wall; they are kept, the way they are kept while
        she is at the wheel, and started once she is back out on the street. */
-    if (inside) {
+    if (inside || town) {
       stance = 'idle';
       return;
     }
@@ -6232,13 +6319,30 @@ ${lit}`;
      drive on the route rather than making the route a suggestion. */
   const CAR_OFFROAD_TOP = 5.5;
 
-  const carOnRoad = () => nearestOnAnyRoad(carAt.x, carAt.z).distance <= ROAD_WIDTH / 2 + 0.6;
+  const carOnRoad = () => (town
+    ? town.onRoad(carAt.x, carAt.z, 0.6)
+    : nearestOnAnyRoad(carAt.x, carAt.z).distance <= ROAD_WIDTH / 2 + 0.6);
+
+  // The height of the ground, wherever she is. Khoni's is flat.
+  const groundAt = (x, z) => (town ? 0 : terrainGridHeight(x, z));
+
+  /* The parked car, as something to walk round, in the shape Khoni's solids
+     are kept in: a box turned the way the car is. */
+  const CAR_SOLID = { x: 0, z: 0, hx: 0.75, hz: 1.28, c: 1, s: 0, h: 1.3, id: 'car' };
+  function carSolid() {
+    CAR_SOLID.x = carAt.x;
+    CAR_SOLID.z = carAt.z;
+    CAR_SOLID.c = Math.cos(carHeading);
+    CAR_SOLID.s = Math.sin(carHeading);
+    return CAR_SOLID;
+  }
 
   /* Does the car fit here? Deliberately not keepOutOfSolids, which resolves a
      blocked step by sliding along the obstruction — right for a person's
      shoulder against a wall, wrong for a ton of car, which should stop. So
      this is a plain yes or no and the caller kills the speed on a no. */
   function carBlocked(x, z) {
+    if (town) return town.blocked(x, z, CAR_RADIUS);
     // The edge of the modelled world, before anything in it.
     if (Math.abs(x) > WORLD_EDGE || Math.abs(z) > WORLD_EDGE) return true;
     for (const b of SOLIDS.boxes) {
@@ -6284,6 +6388,7 @@ ${lit}`;
      until a player is standing in one of them wondering why the buttons are
      grey. */
   function atPlace(place, radius) {
+    if (town) return false;
     const carThere = Math.hypot(carAt.x - place.x, carAt.z - place.z) <= radius;
     const sheIsThere = inCar || Math.hypot(at.x - place.x, at.z - place.z) <= radius;
     return carThere && sheIsThere;
@@ -6339,6 +6444,7 @@ ${lit}`;
     const nx = carAt.x + Math.sin(carHeading) * carSpeed * dt;
     const nz = carAt.z + Math.cos(carHeading) * carSpeed * dt;
     if (carBlocked(nx, nz)) {
+      if (town && Math.abs(carSpeed) > 1) sayRoadEnds(nx, nz);
       carSpeed = 0; // a wall is a wall
     } else {
       carAt.x = nx;
@@ -6346,6 +6452,10 @@ ${lit}`;
     }
 
     placeCar();
+    if (takeTheRoad() || town) {
+      animateCar(dt);
+      return;
+    }
     if (!arrived && Math.hypot(carAt.x - MARKET.x, carAt.z - MARKET.z) <= MARKET_RADIUS * 0.55) {
       arrived = true;
       const sold = bridge.sellHaul();
@@ -6545,11 +6655,11 @@ ${lit}`;
     if (!carObject) return;
     const sin = Math.sin(carHeading);
     const cos = Math.cos(carHeading);
-    const y = terrainGridHeight(carAt.x, carAt.z) + ROAD_LIFT;
-    const front = terrainGridHeight(carAt.x + sin * CAR_WHEELBASE, carAt.z + cos * CAR_WHEELBASE);
-    const back = terrainGridHeight(carAt.x - sin * CAR_WHEELBASE, carAt.z - cos * CAR_WHEELBASE);
-    const left = terrainGridHeight(carAt.x + cos * CAR_TRACK, carAt.z - sin * CAR_TRACK);
-    const right = terrainGridHeight(carAt.x - cos * CAR_TRACK, carAt.z + sin * CAR_TRACK);
+    const y = groundAt(carAt.x, carAt.z) + ROAD_LIFT;
+    const front = groundAt(carAt.x + sin * CAR_WHEELBASE, carAt.z + cos * CAR_WHEELBASE);
+    const back = groundAt(carAt.x - sin * CAR_WHEELBASE, carAt.z - cos * CAR_WHEELBASE);
+    const left = groundAt(carAt.x + cos * CAR_TRACK, carAt.z - sin * CAR_TRACK);
+    const right = groundAt(carAt.x - cos * CAR_TRACK, carAt.z + sin * CAR_TRACK);
 
     carObject.position.set(carAt.x, y, carAt.z);
     carObject.rotation.set(0, 0, 0);
@@ -6565,7 +6675,7 @@ ${lit}`;
      is a picture of the errand, not an inventory. */
   function stackCrates(load) {
     if (cargoCrates) {
-      scene.remove(cargoCrates);
+      cargoCrates.removeFromParent();
       cargoCrates.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
       cargoCrates = null;
     }
@@ -6577,14 +6687,18 @@ ${lit}`;
       box.position.set(-0.18 + (i % 2) * 0.36, 0.62 + Math.floor(i / 2) * 0.31, -0.5);
       cargoCrates.add(casts(box));
     });
-    scene.add(cargoCrates);
+    (town ? town.scene : scene).add(cargoCrates);
     placeCar();
   }
 
   function boardCar() {
     if (inCar || !carObject) return false;
-    cargo = bridge.haulable();
-    stackCrates(cargo);
+    /* Loaded from the barn, so only within reach of it. In Khoni she gets
+       back into the car with whatever it already had in it. */
+    if (!town) {
+      cargo = bridge.haulable();
+      stackCrates(cargo);
+    }
     inCar = true;
     carSpeed = 0;
     arrived = false;
@@ -6593,6 +6707,7 @@ ${lit}`;
        chase — see that function for why being unable to look around was the
        worst thing about the drive. */
     lastDragAt = performance.now();
+    if (town) return true;
     bridge.announce(cargo.length
       ? `🚚 Loaded ${cargo.map((c) => c.emoji).join('')} — take the road south.`
       : '🚗 Nothing to sell, but the road is there.');
@@ -6609,6 +6724,8 @@ ${lit}`;
        it. */
     at.x = carAt.x + Math.cos(carHeading) * 1.7;
     at.z = carAt.z - Math.sin(carHeading) * 1.7;
+    // In a street there may be a wall there. Whichever side of it is open.
+    if (town) town.solids.push(at.x, at.z, BODY_RADIUS, at, carSolid());
     facing = carHeading;
     return true;
   }
@@ -6656,7 +6773,7 @@ ${lit}`;
   function followCar() {
     lookTmp.set(
       carAt.x + Math.sin(carHeading) * 3,
-      terrainGridHeight(carAt.x, carAt.z) + 1.1,
+      groundAt(carAt.x, carAt.z) + 1.1,
       carAt.z + Math.cos(carHeading) * 3,
     );
     /* The target is moved rather than lerped toward, minus the same easing —
@@ -6679,7 +6796,7 @@ ${lit}`;
     if (!holding) {
       const bx = carAt.x - Math.sin(carHeading) * CHASE_BACK;
       const bz = carAt.z - Math.cos(carHeading) * CHASE_BACK;
-      chaseTmp.set(bx, terrainGridHeight(bx, bz) + CHASE_UP, bz);
+      chaseTmp.set(bx, groundAt(bx, bz) + CHASE_UP, bz);
       camera.position.lerp(chaseTmp, CHASE_EASE);
     }
     controls.update();
@@ -6717,6 +6834,19 @@ ${lit}`;
       if (d > REACH || (best && d >= best.distance)) return;
       best = { ...candidate, distance: d };
     };
+    const considerCar = () => {
+      if (!carObject) return;
+      const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
+      if (d <= REACH + 1.4 && (!best || d < best.distance)) {
+        best = { type: 'car', distance: d, load: town ? 0 : bridge.haulable().length };
+      }
+    };
+
+    // None of the farm is in reach from Khoni, though its numbers would be.
+    if (town) {
+      considerCar();
+      return best;
+    }
 
     for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
       const intent = bridge.plotIntent(i);
@@ -6746,13 +6876,7 @@ ${lit}`;
        wider than a plot's: she is walking up to a vehicle, not bending over
        a tile, and the sedan is a metre and a half wide before she gets to
        the door handle. */
-    if (carObject) {
-      const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
-      if (d <= REACH + 1.4 && (!best || d < best.distance)) {
-        best = { type: 'car', distance: d, load: bridge.haulable().length };
-      }
-    }
-
+    considerCar();
     return best;
   }
 
@@ -7204,6 +7328,13 @@ ${lit}`;
   fadeEl.className = 'scene-fade';
   fadeEl.setAttribute('aria-hidden', 'true');
   canvas.parentElement?.appendChild(fadeEl);
+  /* The same, but black for as long as it takes: until the first picture of
+     the new place has been drawn, however long the new place took to make. */
+  let blackFor = 0;
+  function blackUntilDrawn() {
+    fadeEl.classList.add('on');
+    blackFor = 2;
+  }
   function fadeThrough() {
     if (reducedMotion()) return;
     fadeEl.classList.add('on');
@@ -7226,7 +7357,7 @@ ${lit}`;
   let outsideView = null;
 
   function enterShop(id) {
-    if (inside || inCar || !ENTERABLE[id]) return false;
+    if (inside || town || inCar || !ENTERABLE[id]) return false;
     const room = interiorOf(id);
     if (!room) return false;
     outsideView = camera.position.clone().sub(controls.target);
@@ -7294,6 +7425,7 @@ ${lit}`;
      same; this is for a player who walks up to a door expecting to walk
      through it, which is everyone. */
   function throughDoor() {
+    if (town) return;
     if (Math.hypot(stickWant.x, stickWant.z) < 0.5) return;
     if (inside) {
       const { door } = inside;
@@ -7375,6 +7507,157 @@ ${lit}`;
     camera.lookAt(controls.target);
   }
 
+  /* -------------------------------------------------------------- */
+  /* Khoni                                                             */
+  /* -------------------------------------------------------------- */
+
+  /* The town at the far end of the road east. It is built by khoni.js into a
+     scene of its own the first time she drives out there, and kept. What this
+     part does is the journey: which scene is drawn, and carrying across the
+     things there is only one of — the light, the sky, the rain, the car, the
+     load in the back of it, and her.
+
+     Nothing about the town is saved, because she is never left in it: a
+     reload puts her and the car back at the farm, as it always has. */
+  let khoni = null;
+  let townMap = null;
+  const khoniRoad = routeById('khoni').samples;
+  const khoniRoadEnd = khoniRoad[khoniRoad.length - 1];
+
+  function khoniBuilt() {
+    if (khoni) return khoni;
+    khoni = buildKhoni({
+      season: bridge.currentSeason(),
+      anisotropy: textureAnisotropy(),
+      // The farm's own grass, on ground with no slope to it.
+      groundColour: (target, x, z, season) => terrainVertexColor(target, x, z, 1, season),
+    });
+    // The same colour object, so it is always the same sky.
+    khoni.scene.background = scene.background;
+    if (canvas.parentElement) {
+      townMap = buildTownMap({
+        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets),
+      });
+    }
+    return khoni;
+  }
+
+  /* From one scene to the other, with the car on the road in the new one and
+     the camera behind it. `place` is the town, or null for the farm. */
+  function travelTo(place, { x, z, heading }) {
+    const to = place ? place.scene : scene;
+    for (const o of [hemi, sun, sun.target, sky, rainMesh, farmer, carObject, cargoCrates]) if (o) to.add(o);
+    town = place;
+    carAt.x = x;
+    carAt.z = z;
+    carHeading = heading;
+    // On foot, which only a test ever is: put down beside the car.
+    if (!inCar) {
+      at.x = x + Math.cos(heading) * 1.7;
+      at.z = z - Math.sin(heading) * 1.7;
+      facing = heading;
+    }
+    placeCar();
+    if (!town) {
+      sky.position.set(0, 0, 0);
+      rainMesh.position.set(0, 0, 0);
+      sun.target.position.set(VIEW_CX, 0, 0);
+    }
+    shadowBox(town ? TOWN_SHADOW_HALF : 22);
+    setActiveScene(to);
+    townMap?.show(!!town);
+
+    controls.target.set(x + Math.sin(heading) * 3, groundAt(x, z) + 1.1, z + Math.cos(heading) * 3);
+    const bx = x - Math.sin(heading) * CHASE_BACK;
+    const bz = z - Math.cos(heading) * CHASE_BACK;
+    camera.position.set(bx, groundAt(bx, bz) + CHASE_UP, bz);
+    controls.update();
+    lastDragAt = 0;
+    arrived = false;
+    /* The time it took to build the town is not time the car was moving, and
+       not a slow frame either. */
+    lastStepAt = 0;
+    lastDrawAt = 0;
+    blackUntilDrawn();
+  }
+
+  function goToKhoni() {
+    if (town || inside) return false;
+    let place = null;
+    try {
+      place = khoniBuilt();
+    } catch (err) {
+      console.warn('farm: Khoni did not build', err);
+      return false;
+    }
+    travelTo(place, place.gate);
+    bridge.announce('🏘️ Khoni — ხონი');
+    return true;
+  }
+
+  function goToFarm() {
+    if (!town) return false;
+    /* On the road she left by, a few lengths in from its end, coming back
+       along it: near enough to see where she is, far enough in that the
+       first bend does not take her straight out again. */
+    const i = Math.round(khoniRoad.length * 0.72);
+    const q = khoniRoad[i];
+    travelTo(null, { x: q.x, z: q.z, heading: Math.atan2(-khoniTangent(i).x, -khoniTangent(i).z) });
+    bridge.announce('🏡 Back on the road to the farm.');
+    return true;
+  }
+  const khoniTangent = (i) => {
+    const a = khoniRoad[Math.max(0, i - 2)];
+    const b = khoniRoad[Math.min(khoniRoad.length - 1, i + 2)];
+    const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { x: (b.x - a.x) / d, z: (b.z - a.z) / d };
+  };
+
+  /* Off the end of the road, either way, if she is driving at it. True if
+     that is where she has just gone. */
+  function takeTheRoad() {
+    if (carSpeed < 0.5) return false;
+    const hx = Math.sin(carHeading);
+    const hz = Math.cos(carHeading);
+    if (town) {
+      const { dx, dz } = town.streets.exits[0];
+      return town.leaving(carAt.x, carAt.z) && hx * dx + hz * dz > 0.2 && goToFarm();
+    }
+    const out = khoniTangent(khoniRoad.length - 1);
+    return Math.hypot(carAt.x - khoniRoadEnd.x, carAt.z - khoniRoadEnd.z) < 3.2
+      && hx * out.x + hz * out.z > 0.2 && goToKhoni();
+  }
+
+  /* Said when the car is stopped by the edge of town rather than by anything
+     that can be seen. */
+  let saidRoadEndsAt = -Infinity;
+  function sayRoadEnds(x, z) {
+    const { minX, maxX, minZ, maxZ } = town.bounds;
+    if (x > minX && x < maxX && z > minZ && z < maxZ) return;
+    const now = performance.now();
+    if (now - saidRoadEndsAt < 5000) return;
+    saidRoadEndsAt = now;
+    bridge.announce(town.exitAt(x, z)
+      ? '🛣️ The road goes on, but this is the edge of Khoni. The farm is back up the highway.'
+      : '🌾 Nothing but fields out here. Khoni is behind you.');
+  }
+
+  /* What a drawn frame does in Khoni in place of the farm's plots, barn and
+     animals. */
+  function syncTown(now) {
+    const who = inCar ? carAt : at;
+    sky.position.copy(camera.position);
+    rainMesh.position.set(who.x - VIEW_CX, 0, who.z);
+    town.update({ season: bridge.currentSeason(), night: skyNight, camera, now });
+    if (!townMap) return;
+    townMap.name(town.placeName(who.x, who.z), now);
+    townMap.draw({
+      x: who.x, z: who.z,
+      heading: inCar ? carHeading : facing,
+      car: inCar ? null : carAt,
+    });
+  }
+
   /* Drawing time, not simulation time: the walk is stepped by advanceFarmer on
      every frame whether or not the field is on screen, but the limbs only need
      to move when someone is looking, and feeding the mixer a gap that spans a
@@ -7449,7 +7732,7 @@ ${lit}`;
     }
 
     body.mixer.update(poseDt);
-    farmer.position.set(at.x, terrainGridHeight(at.x, at.z), at.z);
+    farmer.position.set(at.x, groundAt(at.x, at.z), at.z);
     farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
   }
 
@@ -7810,6 +8093,52 @@ ${lit}`;
       placeCar();
       return true;
     },
+    /* Khoni. Where she is; the journey without the drive; the town as it was
+       built; its streets, to steer by; and what the corner map is showing. */
+    place: () => (town ? town.id : 'farm'),
+    travel: (to) => (to === 'khoni' ? goToKhoni() : goToFarm()),
+    khoni: () => khoniBuilt().report(),
+    khoniStreets: () => {
+      const { nodes, edges, exits, bounds, greens } = khoniBuilt().streets;
+      return {
+        bounds, exits, greens,
+        nodes: Object.values(nodes).map(({ id, x, z, edges: e }) => ({ id, x, z, edges: e.map((k) => k.id) })),
+        edges: edges.map(({ id, a, b, cls, name, half, pave, length, guess, beyond, samples }) => ({
+          id, a, b, cls, name, half, pave, length, guess, beyond, pts: samples.map((q) => [q.x, q.z]),
+        })),
+      };
+    },
+    khoniGate: () => ({ ...khoniBuilt().gate }),
+    khoniOnRoad: (x, z, margin) => khoniBuilt().onRoad(x, z, margin),
+    khoniPlaceName: (x, z) => khoniBuilt().placeName(x, z),
+    townMap: () => townMap?.state() ?? null,
+    /* A picture of Khoni from anywhere, as a data URL, by this frame's
+       light: how the town is looked over, and how a test looks at a part of
+       it she is nowhere near. */
+    khoniPicture: (position, target, fov = camera.fov) => {
+      if (!town) return null;
+      const cam = camera.clone();
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+      cam.position.set(...position);
+      cam.lookAt(...target);
+      cam.updateMatrixWorld();
+      const from = camera.position.clone();
+      town.look(cam.position);
+      sky.position.copy(cam.position);
+      renderer.render(town.scene, cam);
+      const url = canvas.toDataURL('image/png');
+      sky.position.copy(from);
+      town.look(from);
+      return url;
+    },
+    /* Puts her somewhere in Khoni on foot, if she could stand there. */
+    putHerAt: (x, z) => {
+      if (!town || inCar || town.solids.hit(x, z, BODY_RADIUS)) return false;
+      at.x = x;
+      at.z = z;
+      return true;
+    },
     /* The streets, as built, and the town's lights as they are this frame. */
     streetscape: () => streetBuilt.then(() => streetscape && JSON.parse(JSON.stringify(streetscape.report))),
     townLights: () => (streetscape ? {
@@ -7840,11 +8169,13 @@ ${lit}`;
          autoReset is turned off), so this render is measured from a reset
          of its own and the frame's figures are put back after it. */
       const frame = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      syncTownDetail(cam.position);
+      if (town) town.look(cam.position);
+      else syncTownDetail(cam.position);
       renderer.info.reset();
-      renderer.render(scene, cam);
+      renderer.render(town ? town.scene : scene, cam);
       const cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      syncTownDetail();
+      if (town) town.look(camera.position);
+      else syncTownDetail();
       renderer.info.render.calls = frame.calls;
       renderer.info.render.triangles = frame.triangles;
       return cost;
@@ -8657,12 +8988,18 @@ ${lit}`;
     syncSky(now);
     syncWeather(now);
     syncWind(now);
-    syncWater(now); // after syncSky: it reflects the sky that pass just set
-    syncPlots(now);
-    syncAnimals(now);
+    /* The farm's own water, crops, animals and buildings, which nobody in
+       Khoni can see. They have clocks of their own that pick up from here. */
+    if (!town) {
+      syncWater(now); // after syncSky: it reflects the sky that pass just set
+      syncPlots(now);
+      syncAnimals(now);
+    }
     poseFarmer(now);
-    syncBarn();
-    syncStable();
+    if (!town) {
+      syncBarn();
+      syncStable();
+    }
     syncPrompt();
     /* One camera or the other, never both. followFarmer slides the orbit
        target to wherever she is standing, which while she is sitting in a
@@ -8684,7 +9021,8 @@ ${lit}`;
     /* A frame that built a room or photographed one is not charged to the
        budget: it is a one-off, like the frames that compile the shaders,
        and the budget's average would carry it for the next dozen draws. */
-    if (syncShopWindows()) lastDrawAt = 0;
+    if (town) syncTown(now);
+    else if (syncShopWindows()) lastDrawAt = 0;
 
     // Zeroed here rather than by the renderer itself, so what drawCost()
     // reports is this whole frame across every pass — see renderer.info
@@ -8702,6 +9040,13 @@ ${lit}`;
     if (shadowsAfforded) renderer.shadowMap.needsUpdate = true;
     if (post && quality !== QUALITY.PLAIN) post.composer.render();
     else renderer.render(activeScene, camera);
+    if (blackFor > 0) {
+      blackFor -= 1;
+      /* Neither of the first two is a fair measure of the machine: both have
+         shaders to compile and a whole town to hand to the card. */
+      lastDrawAt = 0;
+      if (blackFor === 0) fadeEl.classList.remove('on');
+    }
   }
   requestAnimationFrame(frame);
 }

@@ -818,7 +818,7 @@ body {
     0 12px 22px rgba(46, 26, 8, 0.3);
 }
 
-.farm-scene canvas {
+.farm-scene > canvas {
   position: absolute;
   inset: 0;
   display: block;
@@ -3385,6 +3385,78 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .scene-fade { transition: none; }
+}
+
+/* Khoni's map, in the corner nothing else uses, and the name of the street
+   under it (townmap.js). Shown only while she is there. */
+.town-map {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: 3px solid #fffaf0;
+  border-radius: 14px;
+  background: #e9e4d3;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.35);
+}
+
+.town-map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The whole town: as tall as the picture, in the town's own shape, over the
+   prompt and the stick, since for as long as it is open it is what is being
+   looked at. */
+.town-map.open {
+  z-index: 3;
+  top: 8px;
+  bottom: 8px;
+  right: 8px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 222 / 375;
+  max-width: calc(100% - 16px);
+}
+
+.town-map:focus-visible {
+  outline: 3px solid var(--accent, #d98324);
+  outline-offset: 2px;
+}
+
+.street-name {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  margin: 0;
+  max-width: calc(100% - 160px);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgb(20 60 38 / 0.86);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.street-name span { display: block; }
+.street-name span + span { font-size: 0.82em; font-weight: 600; opacity: 0.88; }
+
+.town-map[hidden],
+.street-name[hidden] {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .town-map:not(.open) { width: 92px; height: 92px; top: 9px; right: 9px; }
+  .street-name { top: 10px; left: 10px; font-size: 0.86rem; max-width: calc(100% - 124px); }
 }
 
 .scene-lost[hidden] {
