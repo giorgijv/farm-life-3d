@@ -13,13 +13,13 @@
  */
 export const SITES = {
   church: { x: -41, z: -83.5, w: 9, d: 13, yaw: 2.985 }, // its door to the west, as they are
-  theatre: { x: -28.8, z: -61.4, w: 12, d: 8, yaw: -0.21 },
-  museum: { x: -45.6, z: -67.3, w: 9, d: 6.4, yaw: 0 },
+  theatre: { x: -26.3, z: -59.9, w: 12, d: 8, yaw: -0.262 },
+  museum: { x: -46.1, z: -70.8, w: 9, d: 6.4, yaw: 1.309 },
   townhall: { x: -88.6, z: -52.2, w: 14, d: 10, yaw: 2.54 },
-  market: { x: -89.5, z: -30, w: 14, d: 10, yaw: Math.PI / 2 },
+  market: { x: -91, z: -32.5, w: 14, d: 8.6, yaw: 1.178 },
   flatsA: { x: -13, z: -15.5, w: 22, d: 8, yaw: 0 },
   flatsB: { x: 12, z: -15.5, w: 22, d: 8, yaw: 0 },
-  guesthouse: { x: 84, z: 137, w: 12, d: 9, yaw: Math.PI },
+  guesthouse: { x: 79.5, z: 140, w: 12, d: 9, yaw: 2.225 },
 };
 
 /* The stretch of the main road that is shops on both sides, from the park to

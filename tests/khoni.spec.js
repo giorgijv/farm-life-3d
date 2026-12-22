@@ -254,15 +254,20 @@ test.describe('Khoni: the road there', () => {
     const got = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       const wait = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); });
-      const m = s.market();
-      const put = s.putCarAt(m.x, m.z, 0);
+      // As near to it as there is room for a car: Khoni has houses of its own.
+      const near = ({ x, z }) => {
+        for (let r = 0; r < 3; r += 0.5) {
+          for (let t = 0; t < 6.2; t += 0.5) if (s.putCarAt(x + Math.sin(t) * r, z + Math.cos(t) * r, 0)) return true;
+        }
+        return false;
+      };
+      const put = [near(s.market())];
       await wait();
-      const homes = s.dreamSites();
-      s.putCarAt(homes.villa.x, homes.villa.z, 0);
+      put.push(near(s.dreamSites().villa));
       await wait();
       return { put, reach: s.reachable(), said: window.said };
     });
-    expect(got.put).toBe(true);
+    expect(got.put).toEqual([true, true]);
     expect(got.said.join(' ')).not.toMatch(/market|Sold/);
     expect(got.reach).toEqual({ type: 'park', distance: 0 });
     const save = await readSave(page);
@@ -638,10 +643,12 @@ test.describe('Khoni: the houses', () => {
       await load(p, makeSave({ dayElapsedMs: (((hour + 12) % 24) / 24) * DAY_MS }));
       await p.evaluate(() => window.Farm3DScene.travel('khoni'));
       await frames(p, 3);
+      // Asked first: an hour here is under four seconds, and the picture takes some.
+      const { uLit } = await p.evaluate(() => window.Farm3DScene.khoniLook());
       const h = (await p.evaluate(() => window.Farm3DScene.khoniHomes())).find((k) => k.kind === 'twoStorey');
       const from = [h.gate.x + Math.sin(h.yaw) * 5, 3, h.gate.z + Math.cos(h.yaw) * 5];
       seen[name] = await pixels(p, from, [h.house.x, 2.4, h.house.z]);
-      seen[name].lit = (await p.evaluate(() => window.Farm3DScene.khoniLook())).uLit;
+      seen[name].lit = uLit;
       await p.close();
     }
     expect(seen.noon.lit).toBe(0);
@@ -718,5 +725,113 @@ test.describe('Khoni: the camera', () => {
     const left = await turn(-1, 0);
     expect(right).toBeLessThan(-0.4);
     expect(left).toBeGreaterThan(0.4);
+  });
+});
+
+test.describe('Khoni: the centre', () => {
+  test('its public buildings and its shops all have a door that can be walked up to', async ({ page }) => {
+    await load(page);
+    const { places, shops } = await page.evaluate(() => window.Farm3DScene.khoniCentre());
+    expect(places.map((p) => p.id).sort()).toEqual(
+      ['church', 'flatsA', 'flatsB', 'guesthouse', 'market', 'museum', 'theatre', 'townhall'],
+    );
+    expect(shops.length).toBeGreaterThan(10);
+    // More than a handful of trades, and each of them written in Georgian first.
+    expect(new Set(shops.map((s) => s.trade)).size).toBeGreaterThan(8);
+    for (const s of shops) expect(s.ka, s.id).toMatch(/^[\u10d0-\u10ff]+$/);
+
+    /* From the street to every door, by any way that is clear: a flood out
+       from the door over half-unit squares until it touches a road. */
+    const shut = await page.evaluate(([list]) => {
+      const s = window.Farm3DScene;
+      return list.filter(({ door }) => {
+        if (s.khoniHit(door.x, door.z)) return true;
+        const seen = new Set(['0,0']);
+        const next = [[0, 0]];
+        while (next.length && seen.size < 6000) {
+          const [i, j] = next.shift();
+          const [x, z] = [door.x + i * 0.4, door.z + j * 0.4];
+          if (s.khoniOnRoad(x, z)) return false;
+          for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const k = `${i + a},${j + b}`;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            if (!s.khoniHit(x + a * 0.4, z + b * 0.4)) next.push([i + a, j + b]);
+          }
+        }
+        return true;
+      }).map((p) => p.id);
+    }, [[...places, ...shops]]);
+    expect(shut).toEqual([]);
+  });
+
+  test('there is somewhere to stand in front of every bench and every stall', async ({ page }) => {
+    await load(page);
+    const { seats, stalls } = await page.evaluate(() => window.Farm3DScene.khoniCentre());
+    expect(seats.length).toBeGreaterThan(12);
+    expect(stalls.length).toBeGreaterThan(8);
+    const blocked = await page.evaluate(([list, tables]) => {
+      const s = window.Farm3DScene;
+      return [
+        ...list.filter((b) => !b.game && s.khoniHit(b.x + Math.sin(b.yaw) * 0.75, b.z + Math.cos(b.yaw) * 0.75)),
+        ...tables.filter((t) => s.khoniHit(t.buyer.x, t.buyer.z) || s.khoniHit(t.seller.x, t.seller.z)),
+      ].map((b) => [b.x, b.z]);
+    }, [seats, stalls]);
+    expect(blocked).toEqual([]);
+  });
+
+  test('the lamps come on at dusk, light the road, and leave no street dark', async ({ page }) => {
+    await load(page, makeSave({ dayElapsedMs: 0 }));
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await frames(page, 3);
+    expect((await page.evaluate(() => window.Farm3DScene.khoniLook())).uLamp).toBe(0);
+
+    // Nowhere on any street is more than a dozen steps from a pool of light.
+    const { lamps } = await page.evaluate(() => window.Farm3DScene.khoniCentre());
+    const { bounds: b, edges } = await page.evaluate(() => window.Farm3DScene.khoniStreets());
+    const furthest = edges.filter((e) => !e.beyond).flatMap((e) => e.pts)
+      .filter(([x, z]) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ)
+      .map(([x, z]) => Math.min(...lamps.map((k) => Math.hypot(k.x - x, k.z - z) - k.r)));
+    expect(Math.max(...furthest)).toBeLessThan(16);
+
+    /* At nine in the evening, the ground at a lamp's foot, and the same
+       ground with the lamps put out. */
+    const p = await page.context().newPage();
+    await load(p, makeSave({ dayElapsedMs: 0.375 * DAY_MS }));
+    await p.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await frames(p, 3);
+    expect((await p.evaluate(() => window.Farm3DScene.khoniLook())).uLamp).toBe(1);
+    const l = lamps.at(-1);
+    const bright = async () => (await pixels(p, [l.x, 4, l.z + 0.4], [l.x, 0, l.z])).low.reduce((x, y) => x + y, 0);
+    const lit = await bright();
+    await p.evaluate(() => window.Farm3DScene.khoniLampsOut(true));
+    expect(lit).toBeGreaterThan((await bright()) * 1.6);
+  });
+
+  test('from anywhere in town, it draws within its budget', async ({ page }) => {
+    await arrive(page);
+    /* Both ways along every street, from behind the wheel. Measured at 52
+       draws and 85,829 triangles at most; the farm's own ceilings are 300 and
+       100,000. */
+    const worst = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const out = { calls: 0, triangles: 0 };
+      for (const e of s.khoniStreets().edges.filter((k) => !k.beyond && k.length > 8)) {
+        const i = Math.floor(e.pts.length / 2);
+        const [x, z] = e.pts[i];
+        const [u, v] = e.pts[i + 1];
+        const l = Math.hypot(u - x, v - z);
+        for (const f of [1, -1]) {
+          const [dx, dz] = [((u - x) / l) * f, ((v - z) / l) * f];
+          const c = s.drawCostFrom([x - dx * 8.5, 3.6, z - dz * 8.5], [x + dx * 3, 1.1, z + dz * 3]);
+          out.calls = Math.max(out.calls, c.calls);
+          out.triangles = Math.max(out.triangles, c.triangles);
+        }
+      }
+      return out;
+    });
+    expect(worst.calls).toBeGreaterThan(20);
+    expect(worst.calls).toBeLessThan(80);
+    expect(worst.triangles).toBeLessThan(100_000);
   });
 });

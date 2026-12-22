@@ -417,7 +417,7 @@ export function buildStreets() {
 
 /** Where each name goes on a map of the town, and which way it runs: on the
     middle of the longest stretch that carries it. */
-export function mapLabels(streets) {
+export function mapLabels(streets, places = []) {
   const out = [];
   for (const [id, name] of Object.entries(NAMES)) {
     const run = streets.edges.filter((e) => e.name === id && !e.beyond)
@@ -433,6 +433,7 @@ export function mapLabels(streets) {
   const cx = park.reduce((a, p) => a + p[0], 0) / park.length;
   const cz = park.reduce((a, p) => a + p[1], 0) / park.length;
   out.push({ text: PARK_NAME.en, x: cx, z: cz, small: true });
+  for (const p of places) out.push({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true });
   return out;
 }
 

@@ -273,8 +273,11 @@ shows that name in Georgian and English. The snow of the Caucasus stands
 along the north. Along the streets are over a hundred houses of the kind
 built there, raised off the ground with a balcony across the front, each with
 a yard and a gate you can walk in at. Their windows light up in the evening,
-and the whole town turns with the seasons. It is being built in seven steps,
-and this is two of them; `docs/KHONI_PLAN.md` has the rest.
+and the whole town turns with the seasons. In the middle are the park with
+its fountain, St. George's church, the theatre, the museum, the town hall, a
+bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
+It is being built in seven steps, and this is three of them;
+`docs/KHONI_PLAN.md` has the rest.
 
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
@@ -563,6 +566,8 @@ offline once loaded.
   and what is on the horizon
 - `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
 - `khonisites.js` — where its public buildings stand
+- `khonicentre.js` — those buildings, the park, the bazaar, the shops and
+  their signs, and the street lamps
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
   turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
@@ -755,7 +760,11 @@ through as far as the door while the fence and the wall stop her, that the
 windows are dark by day, lit in the evening and mostly out by three, and that
 autumn and winter show. And of the camera there: that nothing comes between
 it and her, that it goes back to where the player put it, and that it comes
-round after her as she walks.
+round after her as she walks. Of the centre: that every public building and
+shop has a door that can be reached from the street, that there is room to
+stand at every bench and stall, that the lamps are off at noon, light the
+ground at night and leave no street dark, and that the town draws within its
+budget from anywhere in it.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

@@ -15,6 +15,8 @@ export function buildLook() {
   const u = {
     uLit: { value: 0 }, // the share of the town's windows with a light on
     uGlow: { value: 0 }, // and how much that light shows, against the day
+    uLamp: { value: 0 }, // the street lamps: off, or on
+    uDay: { value: 1 },
     uSnow: { value: 0 },
     uAutumn: { value: 0 },
     uWinter: { value: 0 },
@@ -44,6 +46,7 @@ export function buildLook() {
         varying float vUp;
         uniform float uLit;
         uniform float uGlow;
+        uniform float uLamp;
         uniform float uSnow;
         uniform float uAutumn;
         uniform float uWinter;
@@ -62,14 +65,16 @@ export function buildLook() {
           diffuseColor.rgb = mix( diffuseColor.rgb, kind > 0.72 ? vec3( 0.95, 0.60, 0.70 ) : diffuseColor.rgb * vec3( 1.25, 1.2, 0.95 ),
             uSpring * ( kind > 0.72 ? 0.7 : 1.0 ) );
         }
+        bool isLamp = kind >= 0.95 && kind < 0.99;
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ),
-          isGlass ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 ) );`)
+          isGlass || isLamp ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 ) );`)
       /* The farm's sky lights the shaded side of a thing from below with the
          green of a field. Here there is pale road and pavement at the foot of
          every wall, and that is what it throws back. */
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse *= mix( vec3( 2.0, 1.75, 1.7 ), vec3( 1.2 ), clamp( vUp, 0.0, 1.0 ) );`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if ( isLamp ) totalEmissiveRadiance += vec3( 1.0, 0.72, 0.36 ) * 1.3 * uLamp;
         if ( isGlass ) {
           float v = ( kind - 0.02 ) / 0.4;
           float on = 1.0 - smoothstep( uLit - 0.02, uLit + 0.001, v );
@@ -98,6 +103,8 @@ export function buildLook() {
     /** The town at this hour (0 to 24), this far into night, this season. */
     update({ hour, night, season, now, wind = 1 }) {
       u.uLit.value = windowsLit(hour);
+      u.uLamp.value = THREE.MathUtils.smoothstep(night, 0.34, 0.5);
+      u.uDay.value = 1 - night;
       u.uGlow.value = 0.35 + 0.85 * Math.min(1, night * 1.6);
       u.uSnow.value = season === 'winter' ? 1 : 0;
       u.uWinter.value = season === 'winter' ? 1 : 0;

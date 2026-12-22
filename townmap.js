@@ -12,7 +12,7 @@
  */
 const INK = {
   land: '#e9e4d3', street: '#ffffff', edge: '#c9c1ab', main: '#f4c95d', mainEdge: '#c9982f',
-  green: '#a9d48f', building: '#cdbfa5', her: '#d8433b', car: '#2f6fd0', text: '#4a4232',
+  green: '#a9d48f', building: '#cdbfa5', her: '#d8433b', car: '#2f6fd0', text: '#4a4232', place: '#8a3f2a',
 };
 const PX = 5; // canvas pixels to a unit of the town
 
@@ -126,13 +126,13 @@ export function buildTownMap({ host, streets, labels }) {
       const pz = (vz) => (Z(vz) - cz) * scale + h / 2;
       ctx.drawImage(sheet, w / 2 - cx * scale, h / 2 - cz * scale, sheet.width * scale, sheet.height * scale);
       if (open) {
-        ctx.fillStyle = INK.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (const l of labels) {
           ctx.font = `600 ${Math.round((l.small ? 9.5 : 11.5) * dpr)}px sans-serif`;
+          ctx.fillStyle = l.place ? INK.place : INK.text;
           ctx.save();
-          ctx.translate(px(l.x), pz(l.z));
+          ctx.translate(px(l.x), pz(l.z) - (l.up ?? 0) * dpr);
           ctx.rotate(l.turn ?? 0);
           ctx.lineWidth = 3 * dpr;
           ctx.strokeStyle = 'rgba(255,255,255,0.85)';

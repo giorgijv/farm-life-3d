@@ -6212,6 +6212,66 @@ is left out beyond 58 units.
 The middle of the town is still empty grass, and there are no lamps. That
 is the next step.
 
+## 60. Khoni, step three: the centre, and the lamps
+
+The park with its fountain, St. George's in its garden with a bell tower,
+the theatre, the museum, the town hall with the flag out, a covered bazaar
+and an open one, a minibus stop, fourteen shops, two blocks of flats, a
+guest house. Khoni has all of these. The map does not say where, except for
+the park, so the places are chosen (`khonisites.js`) and the buildings are
+of the kind and not portraits.
+
+### Roads first, again
+
+Four of the eight were first put down by eye from the plan, and four were
+wrong: the market's posts and the guest house stood in the road, and
+the theatre and museum each lay across a lane. The distance to the
+nearest road, worked out for the plots in step two, was asked over each
+footprint and its forecourt, and a search round each spot found the nearest
+one that fits, facing a street. The test that nothing solid stands in any
+street now covers them.
+
+The shops go down before the houses, by the same walk along both sides of
+the road, wherever a front fits against the back of the pavement.
+
+### The buildings
+
+- **The church** is a cross under one roof with a drum and a cone over the
+  crossing, narrow windows in carved arches, yellow stone. Each course of the
+  drum is wider than the one below, because a gap under an eave shows sky.
+- **The flats** are panels, four floors, and balconies that each household
+  has finished in its own way: open with washing, boarded, glazed.
+- **Signs** say it in Georgian first and in English after. One texture
+  holds all 21, and one mesh every sign in town.
+
+### Lamps
+
+157 of them: on arms along the main road and the highway, on the electricity
+poles of the side streets with wires between, on iron posts in the park. No
+part of any street is more than 16 units from a pool of light.
+
+None is a light. A lamp is a face of its own `KIND` that glows by the hour,
+and the light it throws is a disc on the ground, added to the picture. All
+157 discs are one mesh and one draw. They lie above the kerbs, because at the
+height of the pavement they flickered against it.
+
+They come on as the sun goes, all together, and stay on until it is back.
+
+### What it costs
+
+| | Draws | Triangles |
+|---|---|---|
+| Typical | 36 | |
+| Worst | 52 | 85,829 |
+
+Four more draws than step two from a typical spot: the signs, the wires, the
+lamplight and the fountain.
+
+### Not done yet
+
+Nobody is there. The seats, stalls, doors and gates are each filed with a
+place to stand, for the people who come next.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

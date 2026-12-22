@@ -42,6 +42,7 @@ function linear(hex) {
    are, so a window with a low number is the first on and the last off.
    `leaf(v)`: leaves, and which way they turn in autumn, gold to red.
    `fruit(v)`: leaves again, of the trees that flower in spring.
+   `lamp()`: a street lamp's glass, lit from dusk to dawn.
    Anything else is 1, and plain.
 
    On the ground it says something else: how much of the snow it sheds. */
@@ -49,6 +50,7 @@ export const KIND = {
   glass: (v) => 0.02 + 0.4 * v,
   leaf: (v) => 0.5 + 0.2 * v,
   fruit: (v) => 0.75 + 0.15 * v,
+  lamp: () => 0.97,
 };
 
 class Part {

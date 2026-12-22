@@ -53,10 +53,11 @@ function inView({ x, z, yaw }) {
   return { c: corners(keep), x: keep.x, z: keep.z, r: 6.5 };
 }
 
-export function layPlots(streets, signs = []) {
+export function layPlots(streets, signs = [], shops = []) {
   const { bounds, edges, greens } = streets;
   const taken = Object.values(SITES).map((s) => ({ c: corners(s, 2.5), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 4 }));
   taken.push(...signs.map(inView));
+  taken.push(...shops.map((s) => ({ c: corners(s, 0.6), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 1 })));
   const kept = [greens.park, greens.garden, BAZAAR];
   const OUT = 9; // how far past the edge of town the last gardens reach
 
@@ -86,9 +87,9 @@ export function layPlots(streets, signs = []) {
   };
 
   const plots = [];
-  const shops = new Set(HIGH_STREET);
+  const highStreet = new Set(HIGH_STREET);
   const order = { main: 0, street: 1, lane: 2, highway: 3 };
-  const lined = edges.filter((e) => !e.beyond && !shops.has(e.id)).sort((a, b) => order[a.cls] - order[b.cls]);
+  const lined = edges.filter((e) => !e.beyond && !highStreet.has(e.id)).sort((a, b) => order[a.cls] - order[b.cls]);
   for (const { widths, depths, step } of ROUNDS) for (const e of lined) {
     const at = (s) => {
       const f = Math.max(0, Math.min(1, s / e.length)) * (e.samples.length - 1);
@@ -148,9 +149,9 @@ export function layPlots(streets, signs = []) {
 /* What a house is made of                                               */
 /* -------------------------------------------------------------------- */
 
-const PLASTER = ['#f4ead4', '#efe0bf', '#e2e9de', '#d3e3e6', '#f0d6b6', '#f5f1e6', '#e6d3ae', '#d2dfc6', '#ecc9a8', '#e7dccb'];
+export const PLASTER = ['#f4ead4', '#efe0bf', '#e2e9de', '#d3e3e6', '#f0d6b6', '#f5f1e6', '#e6d3ae', '#d2dfc6', '#ecc9a8', '#e7dccb'];
 const TIMBER = ['#a87448', '#8f6240', '#b98a5b', '#7fa39a', '#8fabc0', '#a9b98f', '#c9b28a'];
-const ROOF = ['#b0533f', '#c26646', '#9b4a3c', '#6f8f69', '#a3a9ae', '#b9bcb8', '#6a8596', '#8f5a48', '#7c8f7a'];
+export const ROOF = ['#b0533f', '#c26646', '#9b4a3c', '#6f8f69', '#a3a9ae', '#b9bcb8', '#6a8596', '#8f5a48', '#7c8f7a'];
 const TRIM = ['#f7f3e8', '#ffffff', '#efe6d0', '#dfeaea', '#e9dfc6'];
 const STONE = ['#b9b2a3', '#a8a296', '#c3b9a4', '#b0a79c'];
 const BRICK = ['#b5694c', '#c07a58', '#a95f49'];
@@ -173,7 +174,7 @@ export function glazing(pen, wall, side, u, y, w, h, trim, roll, panes = 2) {
   p.of(1);
 }
 
-function doorway(pen, wall, side, u, y, w, h, trim, leaf) {
+export function doorway(pen, wall, side, u, y, w, h, trim, leaf) {
   const p = wall.x || wall.z ? pen.from(wall.x || 0, wall.z || 0) : pen;
   p.panel(side, wall.w, wall.d, u, y, w + 0.24, h + 0.12, 0.03, trim);
   p.panel(side, wall.w, wall.d, u, y, w, h, 0.05, leaf);
@@ -281,7 +282,7 @@ function oda(pen, near, solids, roll, o) {
 
 /* Two storeys: a plastered or block-built ground floor, and the balcony
    upstairs, on columns, with the stair up to it along the side of the house. */
-function twoStorey(pen, near, solids, roll, o) {
+export function twoStorey(pen, near, solids, roll, o) {
   const { w, d } = o;
   const h0 = 2.35;
   const h1 = 2.45;
@@ -372,7 +373,8 @@ function cottage(pen, near, solids, roll, o) {
 const CROWN = {
   round: [0.38, 0.34], fruit: [0.27, 0.39], cypress: [0.125, 0.1], pine: [0.22, 0.24], magnolia: [0.26, 0.24], poplar: [0.14, 0.16],
 };
-function standing(solids, views, x, z, r, type, h) {
+/** Files a tree: its trunk to walk round, its crown to keep the camera out of. */
+export function standing(solids, views, x, z, r, type, h) {
   solids.post(x, z, r, h, 'tree');
   if (CROWN[type]) views.post(x, z, CROWN[type][0] * h, h, 'crown').y0 = CROWN[type][1] * h;
 }
@@ -718,12 +720,13 @@ export function buildPlot(blocks, solids, views, plot) {
 
 /** Trees for the middles of the blocks, behind the gardens, and rows of tea,
     which is what this country was planted with. */
-export function plantGaps(blocks, solids, views, streets, plots, signs = []) {
+export function plantGaps(blocks, solids, views, streets, plots, signs = [], shops = []) {
   const { bounds, greens } = streets;
   const roll = dice(4242);
   const boxes = [...plots.map((p) => ({ c: corners(p), x: p.x, z: p.z, r: Math.hypot(p.w, p.d) / 2 })),
     ...Object.values(SITES).map((s) => ({ c: corners(s, 1.5), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 2 })),
-    ...signs.map(inView)];
+    ...signs.map(inView),
+    ...shops.map((s) => ({ c: corners(s, 0.8), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 1.2 }))];
   const open = (x, z, r) => streets.gap(x, z) > r + 0.4
     && !inside(greens.park, x, z) && !inside(greens.garden, x, z) && !inside(BAZAAR, x, z)
     && !boxes.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r

@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { Blocks } from './blocks.js';
 import { buildLook } from './townlook.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
+import { layShops, buildCentre } from './khonicentre.js';
 import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
@@ -669,12 +670,16 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
   ];
   scene.add(buildBoards(boards, solids, anisotropy));
 
-  /* The plots along the streets, clear of the signs, and what grows between
-     them. */
-  const homes = layPlots(streets, boards).map((plot) => buildPlot(blocks, solids, views, plot));
-  const planted = plantGaps(blocks, solids, views, streets, homes, boards);
+  /* The shops along the main road, then the plots along the other streets,
+     clear of the shops and the signs, and what grows between them all. */
+  const lots = layShops(streets);
+  const homes = layPlots(streets, boards, lots).map((plot) => buildPlot(blocks, solids, views, plot));
+  const planted = plantGaps(blocks, solids, views, streets, homes, boards, lots);
 
   const townLook = buildLook();
+  const centre = buildCentre({
+    blocks, solids, views, streets, shops: lots, homes, scene, uniforms: townLook.uniforms, anisotropy,
+  });
   scene.add(blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
@@ -744,6 +749,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     blocks,
     bounds,
     homes,
+    centre,
     gate,
     leaving,
     move,
@@ -759,11 +765,13 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     /** Once a frame drawn: the season on the ground, the haze by the hour,
         and only the squares near the camera. */
     view: (a, b) => clearView(views, a, b),
+    lampsOut(out) { scene.getObjectByName('lamplight').visible = !out; },
     /* The numbers the hour and the season come down to. */
     lookState: () => Object.fromEntries(Object.entries(townLook.uniforms).map(([k, v]) => [k, v.value])),
     update({ season: now, hour, night, camera, now: ms, wind }) {
       paintGround(now);
       townLook.update({ hour, night, season: now, now: ms, wind });
+      centre.light(townLook.uniforms.uLamp.value);
       hazeAt(night, scene.fog.color);
       horizon.material.uniforms.haze.value.copy(scene.fog.color);
       horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
@@ -776,7 +784,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
       pavement: laid.pavement,
       homes: homes.length,
       ...planted,
-      benches: homes.filter((h) => h.bench).length,
+      gateBenches: homes.filter((h) => h.bench).length,
+      ...centre.report,
       solids: solids.count,
       meshes: blocks.meshes.length,
       triangles: blocks.triangles() + grassGeo.index.count / 3,

@@ -7588,7 +7588,7 @@ ${lit}`;
     khoni.scene.background = scene.background;
     if (canvas.parentElement) {
       townMap = buildTownMap({
-        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets),
+        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, khoni.centre.landmarks),
       });
     }
     return khoni;
@@ -7713,7 +7713,7 @@ ${lit}`;
     });
     if (townMap && !townMap.built) {
       townMap.built = true;
-      townMap.drawSheet(town.homes.map((h) => h.house));
+      townMap.drawSheet([...town.homes.map((h) => h.house), ...town.centre.shops, ...town.centre.places]);
     }
     if (!townMap) return;
     townMap.name(town.placeName(who.x, who.z), now);
@@ -8176,6 +8176,10 @@ ${lit}`;
     },
     khoniGate: () => ({ ...khoniBuilt().gate }),
     khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
+    khoniCentre: () => {
+      const { places, shops, seats, lamps, stalls, park, stop } = khoniBuilt().centre;
+      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, park, stop }));
+    },
     /* What stands at a point, if anything does, for something `r` across. */
     khoniHit: (x, z, r = BODY_RADIUS) => khoniBuilt().solids.hit(x, z, r) || null,
     /* How much of the way from her to the camera can be seen along, 0 to 1,
@@ -8186,6 +8190,8 @@ ${lit}`;
       full: arm.out ? arm.offset.length() : camera.position.distanceTo(controls.target),
       distance: camera.position.distanceTo(controls.target),
     }),
+    /* Puts the street lamps out, or lets them follow the hour again. */
+    khoniLampsOut: (out) => { khoniBuilt().lampsOut(out); },
     khoniLook: () => khoniBuilt().lookState(),
     khoniOnRoad: (x, z, margin) => khoniBuilt().onRoad(x, z, margin),
     khoniPlaceName: (x, z) => khoniBuilt().placeName(x, z),
