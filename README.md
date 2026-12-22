@@ -276,7 +276,10 @@ a yard and a gate you can walk in at. Their windows light up in the evening,
 and the whole town turns with the seasons. In the middle are the park with
 its fountain, St. George's church, the theatre, the museum, the town hall, a
 bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
-It is being built in seven steps, and this is three of them;
+People walk to the shops, sell from the stalls, play backgammon in the park,
+sit by their gates, stop to talk, look up as the farmer goes by, and get out
+of the way of her car.
+It is being built in seven steps, and this is four of them;
 `docs/KHONI_PLAN.md` has the rest.
 
 Going is optional. You can farm the whole game without ever driving north —
@@ -568,6 +571,9 @@ offline once loaded.
 - `khonisites.js` — where its public buildings stand
 - `khonicentre.js` — those buildings, the park, the bazaar, the shops and
   their signs, and the street lamps
+- `walks.js` — the web of ways to walk about it
+- `people.js` — its people: who they are and what they do
+- `folk.js` — how a crowd of them is drawn in one go
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
   turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
@@ -764,7 +770,12 @@ round after her as she walks. Of the centre: that every public building and
 shop has a door that can be reached from the street, that there is room to
 stand at every bench and stall, that the lamps are off at noon, light the
 ground at night and leave no street dark, and that the town draws within its
-budget from anywhere in it.
+budget from anywhere in it. Of the people: that there is a way on foot to every
+gate and door and none of it goes through anything, that the bazaar is busy by
+day and empty at night, that they sit on seats and stand behind stalls and keep
+off the main road, that none of them appears or vanishes where she could see,
+that they look at her and let her by, that a car driven at them flat out touches
+nobody, and that all of them together are three draws.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

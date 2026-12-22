@@ -8,7 +8,7 @@
  * every older cache.
  */
 
-const CACHE_VERSION = 'farm-life-3d-v50';
+const CACHE_VERSION = 'farm-life-3d-v51';
 
 // Relative so the worker works both at a domain root and under a project
 // path such as /farm-game/ on GitHub Pages.
@@ -29,6 +29,9 @@ const SHELL = [
   './khonihomes.js',
   './khonisites.js',
   './khonicentre.js',
+  './walks.js',
+  './people.js',
+  './folk.js',
   './townlook.js',
   './townmap.js',
   './blocks.js',

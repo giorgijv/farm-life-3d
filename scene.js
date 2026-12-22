@@ -5868,7 +5868,7 @@ ${lit}`;
 
   function moveWithCollision(fromX, fromZ, toX, toZ, out, avoidPond) {
     if (town) {
-      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, carSolid());
+      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, [carSolid()]);
       return;
     }
     const dx = toX - fromX;
@@ -6441,6 +6441,19 @@ ${lit}`;
     const bite = Math.min(1, Math.abs(carSpeed) / CAR_GRIP_SPEED);
     carHeading += steer * CAR_TURN * bite * dt * (carSpeed < 0 ? -1 : 1);
 
+    /* In town the car will not be driven at anybody: however hard the pedal
+       is down, it goes no faster than it could stop from before the nearest
+       person in its way. They are getting out of the way as well, so it is
+       seldom felt as more than a lift of the foot. */
+    if (town && Math.abs(carSpeed) > 0.05) {
+      const back = carSpeed < 0;
+      const from = [carAt.x, carAt.z, carHeading + (back ? Math.PI : 0), CAR_SOLID.hz, CAR_SOLID.hx];
+      const room = town.people.ahead(...from);
+      // And, however long a frame has taken, not past them within it.
+      const safe = Math.min(Math.sqrt(2 * CAR_BRAKE * 0.8 * Math.max(0, room - 0.4)), Math.max(0, room - 0.15) / Math.max(dt, 0.016));
+      carSpeed = back ? Math.max(carSpeed, -safe) : Math.min(carSpeed, safe);
+    }
+
     const nx = carAt.x + Math.sin(carHeading) * carSpeed * dt;
     const nz = carAt.z + Math.cos(carHeading) * carSpeed * dt;
     if (carBlocked(nx, nz)) {
@@ -6725,7 +6738,7 @@ ${lit}`;
     at.x = carAt.x + Math.cos(carHeading) * 1.7;
     at.z = carAt.z - Math.sin(carHeading) * 1.7;
     // In a street there may be a wall there. Whichever side of it is open.
-    if (town) town.solids.push(at.x, at.z, BODY_RADIUS, at, carSolid());
+    if (town) town.solids.push(at.x, at.z, BODY_RADIUS, at, [carSolid()]);
     facing = carHeading;
     return true;
   }
@@ -7611,6 +7624,7 @@ ${lit}`;
     }
     placeCar();
     if (!town) {
+      lampOnHer(0);
       sky.position.set(0, 0, 0);
       rainMesh.position.set(0, 0, 0);
       sun.target.position.set(VIEW_CX, 0, 0);
@@ -7646,6 +7660,8 @@ ${lit}`;
       return false;
     }
     travelTo(place, place.gate);
+    place.people.arrive();
+    lastTownAt = 0;
     bridge.announce('🏘️ Khoni — ხონი');
     return true;
   }
@@ -7699,8 +7715,53 @@ ${lit}`;
 
   /* What a drawn frame does in Khoni in place of the farm's plots, barn and
      animals. */
+  /* The street lamps are not lights (see khonicentre.js), so she is lit by
+     them the way everyone else in town is: by glowing a little. */
+  let lampedBy = 0;
+  let lampedWho = null;
+  function lampOnHer(lit) {
+    if (!farmer || (Math.abs(lit - lampedBy) < 0.01 && lampedWho === farmer)) return;
+    lampedBy = lit;
+    lampedWho = farmer;
+    farmer.traverse((o) => {
+      const m = o.material;
+      if (!m?.emissive || !m.color) return;
+      m.emissive.copy(m.color).multiply(LAMPLIGHT);
+      m.emissiveIntensity = lit;
+    });
+  }
+  const LAMPLIGHT = new THREE.Color().setRGB(1, 0.74, 0.42);
+  /* Only what a camera can see is sent to be drawn, so each camera asks. */
+  function townLook(cam) {
+    town.people.look(cam);
+  }
+  let lastTownAt = 0;
+  const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true };
+  /* Everything on wheels, for whoever has to look out for it. */
+  function townCars() {
+    carSolid();
+    const back = carSpeed < 0;
+    Object.assign(herCar, { x: carAt.x, z: carAt.z, heading: carHeading + (back ? Math.PI : 0), speed: inCar ? Math.abs(carSpeed) : 0 });
+    return [herCar];
+  }
+  /* One step of everybody in Khoni. */
+  function townLife(dt) {
+    const now = {
+      hour: (12 + bridge.daySkyState().phase * 24) % 24,
+      season: bridge.currentSeason(),
+      rain: Math.min(1, bridge.stormProximity()),
+      her: { x: inCar ? carAt.x : at.x, z: inCar ? carAt.z : at.z, foot: !inCar },
+      cars: townCars(),
+      herCar,
+      camera,
+    };
+    town.people.update(dt, now);
+  }
   function syncTown(now) {
     const who = inCar ? carAt : at;
+    lampOnHer(inCar ? 0 : town.people.lampAt(at.x, at.z));
+    townLife(lastTownAt ? (now - lastTownAt) / 1000 : 0.016);
+    lastTownAt = now;
     sky.position.copy(camera.position);
     rainMesh.position.set(who.x - VIEW_CX, 0, who.z);
     town.update({
@@ -8175,6 +8236,27 @@ ${lit}`;
       };
     },
     khoniGate: () => ({ ...khoniBuilt().gate }),
+    /* The people of Khoni: each of them, what a picture of them costs, and a
+       way to have them get on with it for a while without watching. */
+    khoniPeople: () => ({ ...khoniBuilt().people.report(), who: khoniBuilt().people.state() }),
+    khoniPeopleRun: (seconds, dt = 0.05) => {
+      for (let t = 0; t < seconds; t += dt) townLife(dt);
+      return khoniBuilt().people.state();
+    },
+    khoniFolkOut: (out) => { for (const m of khoniBuilt().people.meshes) m.layers.set(out ? 9 : 0); },
+    khoniDeaf: (so) => khoniBuilt().people.ignoreCars(so),
+    khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null })),
+    /* The web of ways to walk: its points, and which of them join. */
+    khoniWalks: () => {
+      const { nodes, gates, doors, lost, report } = khoniBuilt().walks;
+      return {
+        ...report(), lostAt: lost,
+        nodes: nodes.map((n) => [n.x, n.z, n.on ? 1 : 0]),
+        joins: nodes.flatMap((n) => n.links.filter((l) => l.to.i > n.i).map((l) => [n.i, l.to.i, l.road ? 1 : 0])),
+        gates: gates.map((g) => ({ id: g.id, gate: g.gate.i, door: g.door.i })),
+        doors: doors.map((d) => ({ id: d.id, node: d.node.i })),
+      };
+    },
     khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
     khoniCentre: () => {
       const { places, shops, seats, lamps, stalls, park, stop } = khoniBuilt().centre;
@@ -8209,11 +8291,13 @@ ${lit}`;
       cam.updateMatrixWorld();
       const from = camera.position.clone();
       town.look(cam.position);
+      townLook(cam);
       sky.position.copy(cam.position);
       renderer.render(town.scene, cam);
       const url = canvas.toDataURL('image/png');
       sky.position.copy(from);
       town.look(from);
+      townLook(camera);
       return url;
     },
     /* Puts her somewhere in Khoni on foot, if she could stand there. */
@@ -8253,13 +8337,11 @@ ${lit}`;
          autoReset is turned off), so this render is measured from a reset
          of its own and the frame's figures are put back after it. */
       const frame = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) town.look(cam.position);
-      else syncTownDetail(cam.position);
+      if (town) { town.look(cam.position); townLook(cam); } else syncTownDetail(cam.position);
       renderer.info.reset();
       renderer.render(town ? town.scene : scene, cam);
       const cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) town.look(camera.position);
-      else syncTownDetail();
+      if (town) { town.look(camera.position); townLook(camera); } else syncTownDetail();
       renderer.info.render.calls = frame.calls;
       renderer.info.render.triangles = frame.triangles;
       return cost;

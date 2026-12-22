@@ -6272,6 +6272,86 @@ lamplight and the fountain.
 Nobody is there. The seats, stalls, doors and gates are each filed with a
 place to stand, for the people who come next.
 
+## 61. Khoni, step four: the people
+
+Up to 68 of them near her at a time, out of a town of a few hundred. They
+come out of doors and gates, have somewhere to be, get there, stop on the way
+to talk, and go in again.
+
+### One mesh, one draw
+
+The farmer is some forty meshes on a skeleton. Sixty of her would be 2,400
+draws. A townsperson is one shape of 523 triangles with every hat, beard,
+skirt and bag already in it, and the whole crowd is that shape drawn once
+each: the vertex shader is told which joint each corner hangs from, and bends
+it by sixteen numbers that come with the person, along with their height,
+girth, five colours and what they are wearing. What they are not wearing is
+sent below the ground.
+
+Beyond nineteen units a person is about sixty pixels tall, and there is a
+plainer one for that: no eyes, hands or moustache, arms with three sides, 223
+triangles. So everybody is three draws: the near, the far, and the soft shade
+under their feet.
+
+They are built to the farmer's own measurements (`BUILD`, in `farmer.js`), so
+she looks like someone from there.
+
+Only the people a camera can see are sent to it. That was worth finding: the
+first portraits were of empty streets, because the crowd had been worked out
+for the player's camera and not the one taking the picture.
+
+### Feet
+
+A stride is timed by the ground covered and not by the clock, and the body is
+dropped each frame until its lower foot touches, so no foot slides or floats
+at any speed.
+
+### Where they walk
+
+`walks.js` lays a web of 2,454 points: down both sides of every street, round
+the corners, over the crossings, all over the park and the bazaar, and out to
+every gate, front door, shop, bench and stall. Each link is tried against the
+town's own solids by a body wider than those that use it. Where a straight
+line is not clear it looks for one that is. Nothing was left unreachable.
+
+### What they do
+
+A farm day is ninety seconds, so nobody can live by its clock: the walk to
+the shop would take until evening. The hour sets how many are out and which
+places are open. How long anybody stays is in ordinary seconds. There are
+347 places to stop at: stalls to sell from, benches, gates to sit by, two
+backgammon tables, the minibus stop, shop doors, and corners that are good
+for talking on.
+
+- They keep right, go round each other, and wait at the kerb for a car.
+- They look up as she passes. Some raise a hand. If she walks into them they
+  step aside.
+- Under a street lamp they are lit by it, and so is she now.
+- In winter they wear coats.
+
+### Nobody is hurt
+
+A car coming at someone sends them out of its way, arms up. The car also will
+not be driven at them: it goes no faster than it could stop from before the
+nearest person ahead, however long a frame takes. Flat out down the main road
+twice, five people jumped each time, and nobody came nearer to the bodywork
+than 0.7 of a unit.
+
+### Nobody appears
+
+People are made and unmade only where she could not see it: outside the
+picture, behind something, far off in the haze, or through a doorway.
+Measured over five minutes: some 560 comings and goings. Six were in view, and
+every one was a person made at a door and dropped in the same instant for
+want of anywhere to go, which nobody could have seen. They are not counted
+now.
+
+### What it costs
+
+A fifth of a millisecond a frame to think for sixty, on this machine. The
+worst view in town went from 52 draws and 85,829 triangles to 54 and 91,665,
+against the farm's own ceiling of 100,000.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

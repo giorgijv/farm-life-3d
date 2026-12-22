@@ -96,6 +96,12 @@ const FOREARM = 1.1 * HU;
 const SHOULDER_X = 0.62 * HU;
 const HIP_X = 0.32 * HU;
 
+/** Those measurements, for anyone else built the same way: the people of Khoni
+    (folk.js). */
+export const BUILD = {
+  HU, HIP_Y, HIP_DROP, CHEST_UP, NECK_UP, HEAD_UP, SHIN, THIGH, UPPER_ARM, FOREARM, SHOULDER_X, HIP_X, BOOT_H,
+};
+
 /* Two farmers, and the whole of the difference between them. The kit this
    replaces shipped two authored characters; these are the same idea stated
    as numbers — build, colouring, and a hair shape. */

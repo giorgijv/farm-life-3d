@@ -23,6 +23,9 @@ import { Blocks } from './blocks.js';
 import { buildLook } from './townlook.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
 import { layShops, buildCentre } from './khonicentre.js';
+import { BAZAAR } from './khonisites.js';
+import { layWalks } from './walks.js';
+import { buildPeople } from './people.js';
 import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
@@ -152,15 +155,15 @@ export class Solids {
 
   /** Moves a circle out of whatever it is in, the shortest way, into `out`.
       Three times round, since getting out of a wall can be getting into a
-      post. `extra` is one more solid that is not filed here, because it
-      moves: the car. */
+      post. `extra` is whatever else there is that is not filed here,
+      because it moves: the car. */
   push(x, z, r, out, extra = null) {
     out.x = x;
     out.z = z;
     for (let turn = 0; turn < 3; turn += 1) {
       let moved = false;
       for (const s of this.near(out.x, out.z)) if (pushOut(s, r, out)) moved = true;
-      if (extra && pushOut(extra, r, out)) moved = true;
+      if (extra) for (const s of extra) if (pushOut(s, r, out)) moved = true;
       if (!moved) return;
     }
   }
@@ -680,6 +683,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
   const centre = buildCentre({
     blocks, solids, views, streets, shops: lots, homes, scene, uniforms: townLook.uniforms, anisotropy,
   });
+  // Laid last, since what is in the way is everything above.
+  const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR } });
   scene.add(blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
@@ -740,7 +745,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     return { id: n.edge.name, ...NAMES[n.edge.name] };
   }
 
-  return {
+  const town = {
     id: 'khoni',
     name: 'Khoni',
     scene,
@@ -750,6 +755,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     bounds,
     homes,
     centre,
+    walks,
     gate,
     leaving,
     move,
@@ -793,4 +799,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
       boards,
     }),
   };
+  town.people = buildPeople({ town, uniforms: townLook.uniforms });
+  scene.add(...town.people.meshes);
+  return town;
 }
