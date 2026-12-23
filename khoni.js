@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { inSquares } from './squares.js';
 import { Blocks } from './blocks.js';
+import { madeOf } from './surfaces.js';
 import { buildLook } from './townlook.js';
 import { PARS as AIR_PARS } from './daylight.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
@@ -54,6 +55,13 @@ const INK = {
   green: '#7cb255',
   greenDeep: '#66a24d',
 };
+
+madeOf('asphalt', INK.highway, INK.main, INK.street, Object.values(INK.mend), Object.values(INK.worn));
+madeOf('gravel', INK.lane);
+madeOf('grass', INK.verge, INK.green, INK.greenDeep);
+madeOf('paving', INK.pave);
+madeOf('concrete', INK.kerb);
+madeOf('line', INK.line);
 
 /* How far one can see: past the end of any street she is standing in, and
    short of the edge of the ground. */
@@ -259,7 +267,7 @@ function layStreets(blocks, streets) {
   const off = (q, d) => [q.x + q.nx * d, q.z + q.nz * d];
   const between = (p, q, f) => ({
     x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f,
-    nx: p.nx + (q.nx - p.nx) * f, nz: p.nz + (q.nz - p.nz) * f,
+    nx: p.nx + (q.nx - p.nx) * f, nz: p.nz + (q.nz - p.nz) * f, s: p.s + (q.s - p.s) * f,
   });
   let pavement = 0;
 
@@ -272,7 +280,7 @@ function layStreets(blocks, streets) {
     const k2 = e.half + e.pave;
     const [mx, mz] = off(p, side * k2);
     blocks.flat('ground', off(p, side * k1), off(p, side * k2), off(q, side * k2), off(q, side * k1), PAVE_Y, INK.pave,
-      0.95 + 0.1 * chance(Math.round(mx * 0.7), Math.round(mz * 0.7), 3));
+      0.95 + 0.1 * chance(Math.round(mx * 0.7), Math.round(mz * 0.7), 3), [[p.s, 0], [p.s, k2 - k1], [q.s, k2 - k1], [q.s, 0]]);
     blocks.flat('ground', off(p, side * k0), off(p, side * k1), off(q, side * k1), off(q, side * k0), KERB_Y, INK.kerb);
     const pen = blocks.at(0, 0).on('ground');
     pen.target = blocks.part(mx, mz, 'ground');
@@ -298,16 +306,25 @@ function layStreets(blocks, streets) {
       const p = s[i];
       const q = s[i + 1];
       blocks.snow = shed;
-      blocks.flat('ground', off(p, e.half), off(p, -e.half), off(q, -e.half), off(q, e.half), y, INK[e.cls]);
+      blocks.flat('ground', off(p, e.half), off(p, -e.half), off(q, -e.half), off(q, e.half), y, INK[e.cls], 1, [[p.s, e.half], [p.s, -e.half], [q.s, -e.half], [q.s, e.half]]);
       if (e.cls === 'street' || e.cls === 'lane') {
         // The worn edge where tarmac gives way to grass.
         const w = e.half + (e.cls === 'lane' ? 0.35 : 0.55);
         blocks.snow = 0.8;
         blocks.flat('ground', off(p, w), off(p, -w), off(q, -w), off(q, w), LAY.verge, INK.verge);
+        if (blocks.grained) for (const side of [1, -1]) {
+          // Neither of them stops at a line.
+          const edge = (a, b, h, hex) => blocks.flat('ground', off(p, side * a), off(q, side * a), off(q, side * b), off(p, side * b), h, hex, 1, [[p.s, side * a], [q.s, side * a], [q.s, side * b], [p.s, side * b]], [0, 0, 1, 1]);
+          edge(w, w + 0.5, LAY.verge, INK.verge);
+          blocks.snow = shed;
+          if (!e.pave) edge(e.half, e.half + 0.4, y, INK[e.cls]);
+          blocks.snow = 0.8;
+        }
       }
       if (e.cls === 'lane') {
         // Two wheel tracks and the grass that grows between them.
         blocks.flat('ground', off(p, 0.28), off(p, -0.28), off(q, -0.28), off(q, 0.28), y + 0.008, INK.verge);
+        if (blocks.grained) for (const side of [1, -1]) blocks.flat('ground', off(p, side * 0.28), off(q, side * 0.28), off(q, side * 0.55), off(p, side * 0.55), y + 0.008, INK.verge, 1, null, [0, 0, 1, 1]);
       }
     }
 
@@ -657,7 +674,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
      sixth of everything drawn, most of it behind her. Not left out past the
      haze as the blocks are, though: grass that has gone wholly into the haze
      is still what keeps the sky from showing below the horizon. */
-  const grassMaterial = townLook.matte({ vertexColors: true, name: 'khoni-grass' });
+  const grassMaterial = townLook.spread(townLook.matte({ vertexColors: true, name: 'khoni-grass' }), 'grass');
   for (const geo of inSquares(grassGeo, STEP * 16)) {
     const mesh = new THREE.Mesh(geo, grassMaterial);
     mesh.name = 'grass';

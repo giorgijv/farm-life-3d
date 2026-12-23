@@ -20,6 +20,7 @@
  */
 import * as THREE from 'three';
 import { KIND } from './blocks.js';
+import { madeOf } from './surfaces.js';
 import { made, planks, sheetRoof, footing, both } from './farmyard.js';
 
 /* The size it has always been across and deep, because of what is round it: the
@@ -39,6 +40,10 @@ const FOOT = 0.34;
 
 const POST = '#6b563d';
 const GREY = ['#a0a19b', '#91938c', '#adada5', '#888c83', '#9a9c94'];
+madeOf('wood', POST, '#7a6547', '#5f4e38', '#8b7455', '#a88a60');
+madeOf('slate', GREY);
+madeOf('iron', '#8b9196');
+madeOf('cloth', '#a98c5a', '#b79a66');
 
 /** The storehouse at nought, its doorway towards +z. */
 export function buildBarn(material) {

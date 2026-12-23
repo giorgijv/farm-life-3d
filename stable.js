@@ -18,6 +18,7 @@
  */
 import * as THREE from 'three';
 import { KIND } from './blocks.js';
+import { madeOf } from './surfaces.js';
 import { made, planks, sheetRoof, footing } from './farmyard.js';
 
 /* Four stalls share the depth, and each has to hold an animal and the floor she
@@ -59,6 +60,10 @@ const POST = '#6b563d';
 const RAIL = '#8a7452';
 const FLOOR = '#7a6848';
 const STRAW = ['#cfae55', '#dabd68', '#c39f48'];
+madeOf('plaster', LIME);
+madeOf('wood', POST, RAIL);
+madeOf('earth', FLOOR);
+madeOf('straw', STRAW, '#a99a56', '#b7a75c', '#9fa355', '#c4b266');
 
 /**
  * The byre at nought, its open side towards +x.

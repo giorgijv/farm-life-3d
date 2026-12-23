@@ -10,6 +10,8 @@
  * turn, and what faces up gathers snow.
  */
 import * as THREE from 'three';
+import { Blocks } from './blocks.js';
+import { putSurfacesOn, surfaceUniforms } from './surfaces.js';
 
 /* What of number 7's trees and vines is there at all at this time of year: see
    KIND in blocks.js. Shadows ask too, or a bare tree would have a full one. */
@@ -49,8 +51,11 @@ export function bouncedLight(material, uInTown, rich = false) {
 }
 
 /* `rich` is for a machine with a graphics card: there a wall is a rough thing
-   and a window a smooth one, and each answers to the light as it would. */
-export function buildLook({ rich = false } = {}) {
+   and a window a smooth one, and each answers to the light as it would; and
+   `surfaces` (surfaces.js) is what they are made of. */
+export function buildLook({ rich = false, surfaces = null } = {}) {
+  Blocks.grained = Boolean(surfaces);
+  const sheets = surfaces && surfaceUniforms(surfaces);
   /** Paint with no shine to it: what nearly everything here is covered with. */
   const matte = (more) => (rich
     ? new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...more })
@@ -112,8 +117,10 @@ export function buildLook({ rich = false } = {}) {
             uSpring * ( kind > 0.9165 ? 0.93 : flowers ? 0.7 : 1.0 ) );
         }
         bool isLamp = kind >= 0.95 && kind < 0.99;
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ),
-          isGlass || isLamp || ( kind > 0.992 && kind < 0.998 ) ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 ) );`)
+        ${sheets ? '#surface' : ''}
+        float snowed = isGlass || isLamp || ( kind > 0.992 && kind < 0.998 ) ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), snowed );
+        ${sheets ? 'surfLean *= isGlass ? 0.0 : 1.0 - 0.7 * snowed; surfRough = mix( surfRough, 0.85, snowed );' : ''}`)
       /* The farm's sky lights the shaded side of a thing from below with the
          green of a field. Here there is pale road and pavement at the foot of
          every wall, and that is what it throws back. */
@@ -130,6 +137,7 @@ export function buildLook({ rich = false } = {}) {
           vec3 lamp = fract( v * 23.0 ) > 0.86 ? vec3( 0.3, 0.5, 1.0 ) : mix( vec3( 1.0, 0.42, 0.1 ), vec3( 1.0, 0.56, 0.22 ), fract( v * 11.0 ) );
           totalEmissiveRadiance += lamp * on * uGlow;
         }`);
+    if (sheets) putSurfacesOn(shader, sheets);
   };
 
   const ground = matte({ vertexColors: true, name: 'khoni-ground' });
@@ -138,11 +146,15 @@ export function buildLook({ rich = false } = {}) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n\tuniform float uSnow;\n\tuniform float uAutumn;')
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${sheets ? '#surface' : ''}
         // Whatever is grass goes the colour the farm's own does in autumn.
         float grassy = clamp( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) ) / max( diffuseColor.g, 0.01 ) * 4.0, 0.0, 1.0 );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.75, 0.62, 0.14 ) * diffuseColor.g, uAutumn * grassy * 0.8 );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), uSnow * ( 1.0 - vColor.a ) );
+        float snowed = uSnow * ( 1.0 - vColor.a );
+        ${sheets ? '// What stands up is the last to go under.\nsnowed = clamp( snowed * 1.5 - 0.5 * surfHigh * ( 1.0 - snowed ), 0.0, 1.0 ) * uSnow; surfLean *= 1.0 - 0.75 * snowed; surfRough = mix( surfRough, 0.85, snowed );' : ''}
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), snowed );
         diffuseColor.a = 1.0;`);
+    if (sheets) putSurfacesOn(shader, sheets, { ground: 'mixed' });
   };
 
   const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, name: 'khoni-shade' });
@@ -156,8 +168,19 @@ export function buildLook({ rich = false } = {}) {
         if ( ! isOut( color.a ) ) transformed = vec3( 0.0 );`);
   };
 
+  /** Makes a sheet of ground that is not blocks out of one stuff, over
+      whatever it does already. */
+  const spread = (m, stuff) => {
+    if (!sheets) return m;
+    const before = m.onBeforeCompile;
+    m.onBeforeCompile = (shader, renderer) => { before.call(m, shader, renderer); putSurfacesOn(shader, sheets, { stuff, ground: stuff }); };
+    m.customProgramCacheKey = () => `${stuff} ${before}`; // neither of which is in the text of that
+    return m;
+  };
+
   return {
     matte,
+    spread,
     materials: { ground, solid, near: solid },
     /** For what casts a shadow and is not there all the year round. */
     shade,

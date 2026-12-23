@@ -15,6 +15,7 @@
  */
 import * as THREE from 'three';
 import { Blocks, KIND } from './blocks.js';
+import { madeOf } from './surfaces.js';
 import { dice } from './khonihomes.js';
 import { PLOT_LONG, PLOT_WIDE } from './crops.js';
 
@@ -23,6 +24,16 @@ const RUST = ['#9d4b36', '#a8563d', '#8c4130', '#b0634a', '#94513f'];
 const SLATE = ['#a3a49e', '#94968f', '#b0b0a8', '#8b8f86', '#9da08f'];
 const STONE = ['#a19d8f', '#8f8d82', '#b3ac9b', '#7f7f76'];
 const IRON = '#7d8084';
+madeOf('wood', BOARDS, '#6b5a48', '#8d7a5e', '#97835f', '#7b6a50', '#a08a66', '#86714f', '#74604a', '#6a5642', '#a8865a', '#8a6d47', '#9a7a50', '#b08d5c', '#8f7148');
+madeOf('sheet', RUST);
+madeOf('slate', SLATE);
+madeOf('rock', STONE);
+madeOf('iron', IRON, '#cfd4d6', '#8f9498', '#a9b0b5', '#9aa1a6', '#b4bbc0', '#8d9499', '#a9adae');
+madeOf('earth', '#a4926a');
+madeOf('soil', '#4a3a26');
+madeOf('concrete', '#9a978c');
+madeOf('straw', '#c9ab5e', '#d4b86a', '#bd9f55', '#cdb878', '#dcc47c');
+madeOf('cloth', '#c9b083', '#b39a6c');
 
 /** One mesh out of whatever `draw(pen, roll)` draws at nought. */
 export function made(name, material, seed, draw) {
@@ -472,8 +483,8 @@ export function plotGround(material) {
     pen.tone(1);
   };
   return {
-    soil: made('soil', material, 981, (pen, roll) => lay(pen.of(KIND.dry()), roll, BED_HIGH - 0.03, 0.035)),
-    turf: made('turf', material, 982, (pen, roll) => lay(pen, roll, 0.05, 0.012)),
+    soil: made('soil', material, 981, (pen, roll) => lay(pen.of(KIND.dry()).made('soil'), roll, BED_HIGH - 0.03, 0.035)),
+    turf: made('turf', material, 982, (pen, roll) => lay(pen.made('grass'), roll, 0.05, 0.012)),
   };
 }
 

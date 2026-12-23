@@ -43,6 +43,7 @@ import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, roofRack, stores, yardWorks } from './farmyard.js';
 import { bouncedLight, buildLook } from './townlook.js';
+import { buildSurfaces } from './surfaces.js';
 import { buildSigns } from './signs.js';
 import { buildHighStreet, FRONT } from './highstreet.js';
 import { buildCivic } from './civic.js';
@@ -141,12 +142,6 @@ function startScene(bridge) {
   };
   const NOWHERE = { x: 1e6, z: 1e6 };
   const me = () => (town ? townToYard(at.x, at.z) : NOWHERE);
-  /* What the town is painted with, made here because the yard is painted with
-     it too: the same snow lies on its roofs, and the same evening on its walls.
-     Khoni is handed it when it is built, and keeps it up to date. */
-  const paints = buildLook({ rich: !!level.spec });
-  const yardPaint = paints.materials.solid;
-
   /** Is she at home: inside the wall of number 7, and on foot or not? */
   const atHome = (who = at) => !!town && town.nino7.inside(who.x, who.z);
 
@@ -183,6 +178,13 @@ function startScene(bridge) {
      scene asks for it, and picture.js has a curve of its own. */
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.5;
+
+  /* What the town is painted with, made here because the yard is painted with
+     it too: the same snow lies on its roofs, and the same evening on its walls.
+     Khoni is handed it when it is built, and keeps it up to date. */
+  const surfaces = rich ? buildSurfaces(renderer, rich.sheets) : null;
+  const paints = buildLook({ rich: !!rich, surfaces });
+  const yardPaint = paints.materials.solid;
 
   /* Shadows, on the third attempt, and this time by conceding the argument
      the first two lost rather than trying to win it again.
@@ -1445,6 +1447,8 @@ ${shader.fragmentShader.replace(
   )}`;
   };
 
+  paints.spread(terrainMaterial, 'grass');
+
   /* In squares, since the whole of it was drawn wherever the camera looked,
      18,500 triangles of it. */
   const terrainGeo = buildTerrain();
@@ -1731,6 +1735,7 @@ ${shader.fragmentShader.replace(
      beyond the material object. */
   const pondBankMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   pondBankMaterial.onBeforeCompile = terrainMaterial.onBeforeCompile;
+  pondBankMaterial.customProgramCacheKey = terrainMaterial.customProgramCacheKey;
   const pondBank = new THREE.Mesh(buildPondBank(), pondBankMaterial);
   scene.add(catches(pondBank));
 
@@ -2435,6 +2440,7 @@ ${shader.fragmentShader.replace(
      is the cheapest thing that asks. */
   roadMaterial.map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   roadMaterial.map.needsUpdate = true;
+  paints.spread(roadMaterial, 'asphalt');
 
   /* One mesh per route, all sharing the one material — so the markings
      shader, the colour and the finish are decided once and every lane in the
@@ -3042,7 +3048,7 @@ ${shader.fragmentShader.replace(
         // the player gets to drive.
         if (prop.id === HER_CAR) {
           carObject = object;
-          object.traverse((obj) => { for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown); });
+          object.traverse((obj) => { for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown, !!rich); });
           /* The sedan is the one kit model with named moving parts, and this
              is what makes the difference between driving a car and sliding a
              car-shaped object: four wheels and a body, each addressable.
@@ -4875,7 +4881,7 @@ ${lit}`;
         if (!obj.isMesh) return;
         let mat = cloned.get(obj.material);
         if (!mat) {
-          mat = bouncedLight(obj.material.clone(), uInTown);
+          mat = bouncedLight(obj.material.clone(), uInTown, !!rich);
           mat.toneMapped = false;
           cloned.set(obj.material, mat);
           materials.push(mat);
@@ -5206,7 +5212,7 @@ ${lit}`;
        mapping themselves, or she alone would be graded by a curve nothing
        else in the scene is using — see that pass for why. */
     built.object.traverse((obj) => {
-      for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown).toneMapped = false;
+      for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown, !!rich).toneMapped = false;
     });
     /* Set on the body rather than on the `farmer` group that holds it,
        because three.js reads these per mesh and a group's flag is not
@@ -8559,7 +8565,8 @@ ${lit}`;
        degrades rather than dying on a machine that cannot afford it. */
     /* How much picture this machine is being given, and how much of that it is
        keeping up with: its level, who chose it, and the size it is drawn at. */
-    graphics: () => ({ level: level.level, asked: level.asked, card: level.card, ...picture?.state() }),
+    graphics: () => ({ level: level.level, asked: level.asked, card: level.card, sheets: surfaces?.drawn ?? 0, sheetsTook: surfaces?.took, sheetsBytes: surfaces?.bytes, ...picture?.state() }),
+    surfacesReady: () => surfaces?.ready ?? Promise.resolve(),
     frameIntervalMs: () => intervalEma,
     /* Which authored clip is driving the farmer, or null before her model has
        arrived — the honest question to ask of the animation, in the same way
@@ -9580,6 +9587,10 @@ ${lit}`;
        zeroes it. */
     lastDrawAt = 0;
     if (shadowsAfforded) renderer.shadowMap.needsUpdate = true;
+    // And what was drawn once, at the start, and kept.
+    surfaces?.draw();
+    daylight?.again();
+    picture?.again();
   });
 
   let lastInteriorDraw = 0;

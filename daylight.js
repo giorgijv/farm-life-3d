@@ -416,6 +416,8 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
   const upward = new THREE.Vector3();
   const middle = new THREE.Vector3();
   const dir = new THREE.Vector3();
+  /** The card has been taken away and given back, and has nothing on it. */
+  function again() { wideFor.scene = null; }
   const wideFor = { x: 1e9, z: 1e9, dir: new THREE.Vector3(), frames: 0, scene: null };
 
   function stand({ light, half: h, size }, x, z, y = 0) {
@@ -479,7 +481,7 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
     });
   }
 
-  return { dome, probe, adopt, wide, uniforms: u, update, aim, lit, shadows, sight: spec.sight };
+  return { dome, probe, adopt, wide, uniforms: u, update, aim, again, lit, shadows, sight: spec.sight };
 }
 
 const BLUE = [0.62, 0.86, 1.6];

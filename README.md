@@ -356,7 +356,8 @@ and offers a reload if it never does. Your farm is saved either way.
 How much of that you see depends on what you are playing on. Where there is a
 graphics card the light is worked out from the air it comes through: a sun that
 reddens as it goes down, shade lit by the sky that is there at that hour, shadows
-that are sharp at the foot of a thing and soft at the far end, and haze. There are
+that are sharp at the foot of a thing and soft at the far end, and haze. Walls are
+plaster, brick or boards, with the damp and rust they would have. There are
 four levels of it. The game picks one for the machine and draws less finely if it
 falls behind; you can pick for yourself under Market → The picture. A machine
 without a card gets the same farm drawn plainly.
@@ -607,6 +608,8 @@ offline once loaded.
   material there is
 - `picture.js` — from light to a picture: corners, glow, film, and how finely it is
   drawn
+- `surfaces.js` — what everything is made of: plaster, brick, sheet iron, tarmac,
+  turf and eighteen more, drawn by the graphics card as the game starts
 - `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
@@ -849,6 +852,10 @@ asks for every file the game is made of.
 blue for the reasons they are, that each machine gets the level it can draw and a
 player the one they choose, that a picture that falls behind gives way and gets it
 back, and that sun and shade, noon, dusk and night come out in the right order.
+`tests/surfaces.spec.js` covers what things are made of: that each surface is as
+bright as the paint it goes on and has no seam in it, that bricks lie level whichever
+way a house stands, and that it is all still there when a graphics card has been taken
+away and given back.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

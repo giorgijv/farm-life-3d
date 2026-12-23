@@ -20,6 +20,7 @@
  */
 import * as THREE from 'three';
 import { Blocks, KIND } from './blocks.js';
+import { madeOf } from './surfaces.js';
 import { dice, standing, glazing, LEAF } from './khonihomes.js';
 import { BULBS } from './farmyard.js';
 
@@ -59,6 +60,19 @@ const PINK = '#c9998c';
 const PINK_DARK = '#b38276';
 const STONES = ['#a19d8f', '#b3ac9b', '#8f8d82', '#bdb3a0', '#a89a88', '#7f7f76', '#c4b8a2'];
 const MOSS = ['#6f8347', '#7f9150', '#5e7340'];
+madeOf('plaster', PLASTER, PLASTER_LOW, '#d9d1c1', '#ddd6c8');
+madeOf('concrete', '#9b9484', '#a39c8c', '#bdb4a2', '#bcb3a1', '#6f6b5f', '#a9a294', '#c4bdad', '#b8b1a2', '#9b9384', '#8d8c86');
+madeOf('iron', TIN, '#7e3b2b', '#a8573c', '#8a4230', '#b5694a', '#93503b', PINK, PINK_DARK, '#dfe3e0', '#d8dcd9', '#cfd3cf', '#e6eae7', '#8f8f8a');
+madeOf('painted', WHITE);
+madeOf('rock', STONES, '#aaa28f', '#9c9686');
+madeOf('leaf', MOSS);
+madeOf('wood', '#6f5a45', '#7d6650', '#86705a');
+madeOf('brick', '#a5644c');
+madeOf('bark', '#7d6b57', '#75624f', '#6f5c47', '#74624f', '#6d5a45', '#77664d', '#7a664c', '#86725a', '#8d7a5c', '#7b6a50', '#a08c69', '#6b5b45', '#b09a72');
+madeOf('grass', '#83b356', '#93a75a');
+madeOf('earth', '#a39c74', '#b7ad92', '#b0a688');
+madeOf('gravel', '#a49a78');
+madeOf('asphalt', '#62605e');
 
 /* -------------------------------------------------------------------- */
 /* The wall                                                              */
@@ -574,7 +588,12 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   const pen = blocks.at(LOT.x, LOT.z, LOT.yaw).on('solid');
   const near = blocks.at(LOT.x, LOT.z, LOT.yaw).on('near');
   const { gate, wicket, wall } = PLAN;
-  const flat = (pts, y, hex, snow = 0.85) => { blocks.snow = snow; blocks.flat('ground', ...pts.map(([x, z]) => pen.world(x, z)), y, hex); };
+  const flat = (pts, y, hex, snow = 0.85, fray = 0.22) => {
+    const ring = pts.map(([x, z]) => pen.world(x, z));
+    blocks.snow = snow;
+    blocks.flat('ground', ...ring, y, hex);
+    blocks.frayed('ground', ring, y, hex, fray);
+  };
   const oblong = (x0, z0, x1, z1, y, hex, snow) => flat([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y, hex, snow);
 
   /* The ground: the lawn in front, the working yard behind, the path between,

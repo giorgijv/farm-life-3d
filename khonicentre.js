@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { KIND } from './blocks.js';
+import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
 import { dice, glazing, doorway, tree, standing, twoStorey, LEAF, ROOF, PLASTER } from './khonihomes.js';
@@ -23,6 +24,19 @@ const IRON = '#3d4347';
 const WOOD = '#8a5f3b';
 const PRODUCE = ['#d94f3d', '#e58a2f', '#e6c33c', '#7fae3f', '#7a3f73', '#b83a3a', '#efe2b8', '#4f8a3a'];
 const CLOTH = ['#c9473c', '#3f7fb0', '#e0a63a', '#4d9a6a', '#f0ead8', '#a4548a'];
+const GRAVEL = ['#d8cbb0', '#d2c4a6'];
+madeOf('plaster', PALE, '#ecd9ad', '#e9c9a6', '#dfe2cf', '#d9cfb4', '#d8b49a', '#c9d3d6');
+madeOf('painted', TRIM, '#e8e0cc', '#8d887c', '#5c6b70', '#8fa7a5', '#b98f6a', '#9fb4b4', '#d9d2bd', '#8c9c84', '#c7a27c', '#4f5a5f', '#2f5c52', '#6d3a34');
+madeOf('concrete', GREY, '#cfc8b8', '#b3ab9b', '#9d988c', '#a9a597', '#b9b4a6', '#aaa598', '#b7b2a4', '#a39f94', '#c9cccb', '#d9d3c4', '#e6e1d3', '#bfb9aa', '#bdb3a0', '#b6ac99', '#c2b9a6');
+madeOf('ashlar', STONE, STONE_DEEP, '#d6cdb8', '#cfd3cf', '#dcc9b0');
+madeOf('sheet', '#8d7f74', '#7d8a86', '#9c5344', '#7fa3b5', '#dfe6e6');
+madeOf('iron', IRON, '#d5d8d8', '#6f8fa0', '#c9cfd0', '#dfe3e3', '#7d8588', '#b08a3a');
+madeOf('wood', WOOD, '#6b4226', '#5b3a24', '#6b2f2a', '#a9835a', '#8a6a48', '#c6a270', '#5d3a20', '#9a7247', '#a08a6c', '#8a7356');
+madeOf('cloth', CLOTH, '#f4efe2');
+madeOf('soil', '#6d5136');
+madeOf('leaf', '#4f8a40');
+madeOf('paving', '#b9af9c');
+madeOf('gravel', GRAVEL);
 
 /* -------------------------------------------------------------------- */
 /* Signs                                                                 */
@@ -645,7 +659,7 @@ function park(blocks, solids, views, seats, lamps, streets, water) {
   const pen = blocks.at(cx, cz).on('solid');
   const near = blocks.at(cx, cz).on('near');
   blocks.snow = 0.7;
-  const PATH = '#d8cbb0';
+  const [PATH] = GRAVEL;
   blocks.disc('ground', cx, cz, 6.1, 0.05, PATH, 26);
   /* Paths to the edge, one to each side long enough to want a way in. */
   const ways = [];
@@ -768,7 +782,7 @@ function garden(blocks, solids, views, seats, lamps, streets, doorOfChurch) {
   const { church: c, museum: m } = SITES;
   /* The path from the church's door to the nearest street, then round it. */
   blocks.snow = 0.7;
-  const PATH = '#d2c4a6';
+  const [, PATH] = GRAVEL;
   const ring = corners(c, 1.9);
   ring.forEach((p, i) => {
     const q = ring[(i + 1) % 4];

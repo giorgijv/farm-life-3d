@@ -100,7 +100,7 @@ The whole picture drawn in real light values and exposed at the end.
 - Glow round what is really bright. Film's way with colour. No jagged edges.
 - The four levels, the choice in the menu, and resolution that gives way.
 
-### 2. Surfaces
+### 2. Surfaces — done (§74)
 What everything is made of.
 - Asphalt, gravel, pavement, soil, trodden earth, grass; plaster, stone, brick,
   concrete; sheet iron, tiles, painted wood, bare wood, iron, glass.

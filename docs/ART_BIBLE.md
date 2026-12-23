@@ -7494,6 +7494,89 @@ Of the tests that were there already one failed, once: *one pumpkin costs one
 pumpkin*. It planted one 110 seconds old and waited for it to be ripe, and a pumpkin
 takes 120. It had only ever passed because the page took ten seconds to load.
 
+## 74. The picture, step two: surfaces
+
+A face of the town had a colour and nothing else: a wall was one flat beige from the
+ground to the eaves. `surfaces.js` is what things are made of. Plaster has a trowel's
+marks in it, cracks, and places where it has come away; a brick is not the colour of
+the next brick; sheet iron has ridges, laps, screws, and rust that starts at the laps.
+
+### Drawn, not fetched
+
+There are 23 of them, and not one is a photograph. The graphics card draws each once,
+when the game starts, out of a sheet of random numbers. That costs the page 38 KB of
+text where 23 sets of photographs would have been several megabytes, and each is made
+at the size the machine is for: 256 dots across at medium, 512 at high, 1024 at ultra
+(16, 64 and 256 MB of the card's memory).
+
+Each is two pictures. One is what to multiply the face's own colour by, with how high
+that point stands; the other is which way the surface leans there, how rough it is and
+how well covered. *Multiply* matters: the town's colours were chosen one at a time and
+are still what they were chosen to be. Every picture averages to once, and a test says
+so.
+
+### Which way round
+
+A picture on a wall is no use if the bricks run uphill. A face is cut from its sheet
+by what it is made of: level along a wall, down the slope on a roof, and along the
+longest side of anything that has a grain, so a picket's runs up it and a rail's runs
+along it. What a face *is* made of goes by the colour it was painted. The town's palettes
+were made that way to begin with (this is roof red, that is gate green), so saying it
+took a line for each palette and not a visit to each of several hundred walls.
+
+Streets are cut along themselves. The middle of the sheet is the middle of the road,
+and so there can be a darker line where engines drip and two smoother ones where wheels
+go, all the way round a bend.
+
+### Weather
+
+A new wall repeats every three metres and looks like wallpaper. What stops it is what
+happens to it, and that goes by where the wall is and not by where on the sheet:
+damp coming up out of the ground, streaks under the eaves, moss on what faces up,
+paint gone in patches, more from some houses than from others. The first try had a
+third of every house peeling. Now most are sound and a few are not.
+
+Grass has no edge in life, and had one here. Where turf meets a road or a path there
+is now a strip that thins out blade by blade.
+
+### Not holding the game up
+
+The first version drew everything before the first picture, which took 0.4 s here. But
+the card has to be told *how* to draw each of them first, and on some machines the
+telling is the slow part. So all of them are asked for at once, each is drawn when the
+card says it is ready, and a face is the plain colour it was painted until then. On
+this machine, which has no card, that is ten seconds of plain walls in a game that is
+already running. On one with a card it should be too short to see.
+
+A card can also be taken away, by a phone that wants its memory back. What was drawn
+once and kept is gone then, and is drawn again. The test for that found something
+older: a machine slow enough to have given up the dark in corners (§73) came back from
+it with a black picture, because the white sheet that stands in for them had gone too.
+It is laid out again now.
+
+### What it costs
+
+| Walking down the street | Before | Now |
+| --- | --- | --- |
+| Triangles in a picture, middle | 35,000 | 36,000 |
+| Most | 120,000 | 123,000 |
+| Calls | 127 | 125 |
+
+What it adds is reading: a point of a wall reads five pictures where it read none. This
+machine does that in software and takes 414 ms a picture at medium where it took 269,
+which again says nothing about a machine with a card. With no card there is nothing of
+this at all, down to the numbers that say where a face was cut from, which are not sent.
+
+The tests cover whether the sheets are as bright as they should be and have no seam (each
+is drawn twice, the second time starting from the middle, and the two compared);
+whether bricks lie level and a ridge runs down its roof, whichever way the house
+stands; and the lost card. Nine things were broken on purpose to see if they would
+notice. Two got past, a flat surface and a brick wall that did not meet itself, and
+the tests that let them past were rewritten.
+
+What it does not do yet: the trees are still boulders, now with leaves printed on them.
+That is step three.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -367,6 +367,8 @@ export function buildPicture(renderer, spec, { pixelRatio, haze, tooMuch = () =>
     setSize(w, h) { shown = [w, h]; fit(); },
     look: developMat.uniforms.look.value,
     state: () => ({ share: SHARES[step], width: drawn.x, height: drawn.y, gap, samples, glow: glows.length, corners: bare ? 0 : spec.corners }),
+    /** The card has been taken away and given back, and has nothing on it. */
+    again() { if (bare) bare = 1; },
     /** For a test, which has no card to be slow on. */
     giveWay(to) { step = Math.max(0, Math.min(SHARES.length - 1, to)); fit(); },
     dispose() { for (const t of [light, c1, c2, ...glows]) t?.dispose(); },

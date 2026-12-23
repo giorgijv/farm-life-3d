@@ -23,11 +23,13 @@ const KEPT = 'farmLife3dGraphics';
    `contact`: whether a shadow is sharp at the foot and soft at the far end.
    `corners`: how finely the dark in corners is worked out, 0 for not at all.
    `glow`: how many sizes of glow there are round what is bright.
-   `sight`: how far one can see, in metres. */
+   `sight`: how far one can see, in metres.
+   `sheets`: what everything is made of (surfaces.js): dots across a sheet, and
+   how far off square it can be seen and still be sharp. */
 const SPECS = {
-  medium: { ratio: 2, dots: 0.9, samples: 4, near: 1536, far: 1024, taps: 5, contact: false, corners: 1, glow: 4, sight: 150 },
-  high: { ratio: 2, dots: 2.3, samples: 4, near: 2048, far: 2048, taps: 8, contact: true, corners: 2, glow: 5, sight: 210 },
-  ultra: { ratio: 3, dots: 8, samples: 8, near: 4096, far: 2048, taps: 14, contact: true, corners: 3, glow: 6, sight: 300 },
+  medium: { ratio: 2, dots: 0.9, samples: 4, near: 1536, far: 1024, taps: 5, contact: false, corners: 1, glow: 4, sight: 150, sheets: { size: 256, lean: 4 } },
+  high: { ratio: 2, dots: 2.3, samples: 4, near: 2048, far: 2048, taps: 8, contact: true, corners: 2, glow: 5, sight: 210, sheets: { size: 512, lean: 8 } },
+  ultra: { ratio: 3, dots: 8, samples: 8, near: 4096, far: 2048, taps: 14, contact: true, corners: 3, glow: 6, sight: 300, sheets: { size: 1024, lean: 16 } },
 };
 
 /** What is wanted: a level, or 'auto'. An address with ?graphics= in it wins. */

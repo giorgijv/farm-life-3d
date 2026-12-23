@@ -16,11 +16,17 @@
  * two hundred houses can light up at dusk, and every leaf in the town turn in
  * autumn, without either being a mesh of its own.
  *
+ * Nor is it all: on a machine with a graphics card a face also carries what it
+ * is made of, and where on a sheet of that it was cut from (surfaces.js), so
+ * that bricks lie level, boards run along a wall and the ridges of a roof run
+ * down it, whichever way the house stands.
+ *
  * A pen writes in one place. blocks.at(x, z, yaw) returns one, and what it
  * draws is in its own frame: x across, y up, z out towards the front. That is
  * how a house is described once and stood on any street at any angle.
  */
 import * as THREE from 'three';
+import { FINE, SHEETS, STUFF, STUFF_NAMES, stuffOf } from './surfaces.js';
 
 const colourCache = new Map();
 /* A colour as linear 0..65535 components. Sixteen bits rather than eight:
@@ -31,6 +37,7 @@ function linear(hex) {
   if (!c) {
     const k = new THREE.Color(hex);
     c = [k.r, k.g, k.b];
+    c.made = stuffOf(hex);
     colourCache.set(hex, c);
   }
   return c;
@@ -70,10 +77,15 @@ export const KIND = {
   late: () => 0.94,
 };
 
+/* A stuff's sheet, in metres, and which way round it goes. */
+const CUT = STUFF_NAMES.map((name) => ({ size: SHEETS[STUFF[name].sheet], along: STUFF[name].along ?? 'grain' }));
+const TARMAC = STUFF_NAMES.indexOf('asphalt');
+
 class Part {
-  constructor() {
+  constructor(grained) {
     this.n = 0; // triangles
     this.room = 256;
+    this.made = grained ? new Int16Array(this.room * 12) : null; // where on the sheet, of what, and how frayed
     this.pos = new Float32Array(this.room * 9);
     this.nor = new Int8Array(this.room * 12);
     this.col = new Uint16Array(this.room * 12);
@@ -84,14 +96,17 @@ class Part {
      from a dozen triangles to ten thousand. */
   grow() {
     this.room *= 2;
-    for (const [k, Type] of [['pos', Float32Array], ['nor', Int8Array], ['col', Uint16Array], ['step', Uint8Array]]) {
+    for (const [k, Type] of [['pos', Float32Array], ['nor', Int8Array], ['col', Uint16Array], ['step', Uint8Array], ['made', Int16Array]]) {
+      if (!this[k]) continue;
       const more = new Type(this[k].length * 2);
       more.set(this[k]);
       this[k] = more;
     }
   }
 
-  tri(ax, ay, az, bx, by, bz, cx, cy, cz, c, shade, alpha = 1) {
+  /** `cut` is where each corner is on what it is made of, in metres, and
+      `made` what that is; `fray` how near each is to the end of it. */
+  tri(ax, ay, az, bx, by, bz, cx, cy, cz, c, shade, alpha = 1, cut = null, made = c.made, fray = null) {
     const ux = bx - ax; const uy = by - ay; const uz = bz - az;
     const vx = cx - ax; const vy = cy - ay; const vz = cz - az;
     let nx = uy * vz - uz * vy;
@@ -119,6 +134,20 @@ class Part {
       nor[p + i] = nx; nor[p + i + 1] = ny; nor[p + i + 2] = nz;
       col[p + i] = r; col[p + i + 1] = g; col[p + i + 2] = b; col[p + i + 3] = a;
     }
+    if (this.made) {
+      const k = 1 / CUT[made].size;
+      // As near nought as it can be without moving: a sheet repeats.
+      const u0 = Math.floor(Math.min(cut[0], cut[2], cut[4]) * k);
+      /* So far from the middle of a street says how it has worn; what is not a
+         street is a long way from the middle of one. */
+      const v0 = cut.across ? 0 : Math.floor(Math.min(cut[1], cut[3], cut[5]) * k) - (made === TARMAC ? 16 : 0);
+      for (let i = 0; i < 3; i += 1) {
+        this.made[p + i * 4] = Math.min(32767, Math.round((cut[i * 2] * k - u0) * FINE));
+        this.made[p + i * 4 + 1] = Math.min(32767, Math.round((cut[i * 2 + 1] * k - v0) * FINE));
+        this.made[p + i * 4 + 2] = made;
+        this.made[p + i * 4 + 3] = 1 + Math.round((fray ? fray[i] : 0) * 1000);
+      }
+    }
     this.n += 1;
   }
 }
@@ -131,24 +160,28 @@ const stepOf = (thin) => Math.max(0, Math.min(STEPS - 1, Math.floor(4 * Math.log
 
 /** The same faces, the thinnest last, and how many there are of each step or
     thicker: `atLeast[step]`. */
-function thickestFirst({ n, pos, nor, col, step }) {
+function thickestFirst({ n, pos, nor, col, step, made }) {
   const atLeast = new Uint32Array(STEPS + 1);
   for (let i = 0; i < n; i += 1) atLeast[step[i]] += 1;
   for (let s = STEPS - 1; s >= 0; s -= 1) atLeast[s] += atLeast[s + 1];
   const next = atLeast.slice(1); // where the next face of each step goes
-  const out = { pos: new Float32Array(n * 9), nor: new Int8Array(n * 12), col: new Uint16Array(n * 12), atLeast };
+  const out = { pos: new Float32Array(n * 9), nor: new Int8Array(n * 12), col: new Uint16Array(n * 12), made: made && new Int16Array(n * 12), atLeast };
   for (let i = 0; i < n; i += 1) {
     const to = next[step[i]];
     next[step[i]] += 1;
     for (let k = 0; k < 9; k += 1) out.pos[to * 9 + k] = pos[i * 9 + k];
-    for (let k = 0; k < 12; k += 1) { out.nor[to * 12 + k] = nor[i * 12 + k]; out.col[to * 12 + k] = col[i * 12 + k]; }
+    for (let k = 0; k < 12; k += 1) { out.nor[to * 12 + k] = nor[i * 12 + k]; out.col[to * 12 + k] = col[i * 12 + k]; if (made) out.made[to * 12 + k] = made[i * 12 + k]; }
   }
   return out;
 }
 
 export class Blocks {
-  constructor(cell = 40) {
+  /** Whether faces are to say what they are made of: set by townlook.js. */
+  static grained = false;
+
+  constructor(cell = 40, grained = Blocks.grained) {
     this.cell = cell;
+    this.grained = grained;
     this.parts = new Map(); // 'i,j' -> Map(layer -> Part)
     this.meshes = [];
     this.snow = 0; // how much snow lies on what is drawn flat, 0 to 1
@@ -159,7 +192,7 @@ export class Blocks {
     let byLayer = this.parts.get(k);
     if (!byLayer) { byLayer = new Map(); this.parts.set(k, byLayer); }
     let p = byLayer.get(layer);
-    if (!p) { p = new Part(); byLayer.set(layer, p); }
+    if (!p) { p = new Part(this.grained); byLayer.set(layer, p); }
     return p;
   }
 
@@ -168,15 +201,53 @@ export class Blocks {
     return new Pen(this, x, z, yaw, y);
   }
 
-  /** A flat four-sided piece of ground, corners in order, facing up. */
-  flat(layer, a, b, c, d, y, hex, shade = 1) {
+  /** A flat four-sided piece of ground, corners in order, facing up. What it
+      is made of lies square to the map, unless `cut` says where each corner is
+      on it: so far along a street, and so far from the middle of it. `fray`
+      is how near each corner is to the end of it: at 1 there is none left. */
+  flat(layer, a, b, c, d, y, hex, shade = 1, cut = null, fray = null) {
     const p = this.part((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, layer);
     const col = linear(hex);
     // Whichever way round the corners came, the top is up.
     const up = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0;
     const [q, s] = up ? [b, d] : [d, b];
-    p.tri(a[0], y, a[1], q[0], y, q[1], c[0], y, c[1], col, shade, 1 - this.snow);
-    p.tri(a[0], y, a[1], c[0], y, c[1], s[0], y, s[1], col, shade, 1 - this.snow);
+    if (!p.made) {
+      p.tri(a[0], y, a[1], q[0], y, q[1], c[0], y, c[1], col, shade, 1 - this.snow);
+      p.tri(a[0], y, a[1], c[0], y, c[1], s[0], y, s[1], col, shade, 1 - this.snow);
+      return;
+    }
+    const [ca, cb, cc, cd] = cut ?? [a, b, c, d];
+    const [cq, cs] = up ? [cb, cd] : [cd, cb];
+    const [fa, fb, fc, fd] = fray ?? [0, 0, 0, 0];
+    const [fq, fs] = up ? [fb, fd] : [fd, fb];
+    const one = [...ca, ...cq, ...cc];
+    const two = [...ca, ...cc, ...cs];
+    one.across = two.across = Boolean(cut);
+    p.tri(a[0], y, a[1], q[0], y, q[1], c[0], y, c[1], col, shade, 1 - this.snow, one, col.made, [fa, fq, fc]);
+    p.tri(a[0], y, a[1], c[0], y, c[1], s[0], y, s[1], col, shade, 1 - this.snow, two, col.made, [fa, fc, fs]);
+  }
+
+  /** A strip round a piece of ground, `wide` across, where it gives way to
+      what it lies on: grass into a path, a path into grass. */
+  frayed(layer, ring, y, hex, wide, shade = 1) {
+    if (!this.grained) return;
+    const n = ring.length;
+    const area = ring.reduce((s, p, i) => s + p[0] * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * p[1], 0);
+    const side = Math.sign(area) || 1;
+    const out = ring.map((p, i) => {
+      const a = ring[(i + n - 1) % n];
+      const b = ring[(i + 1) % n];
+      const l0 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1;
+      const l1 = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
+      const nx = ((p[1] - a[1]) / l0 + (b[1] - p[1]) / l1) * side;
+      const nz = (-(p[0] - a[0]) / l0 - (b[0] - p[0]) / l1) * side;
+      const k = (wide * 2) / Math.max(1, nx * nx + nz * nz);
+      return [p[0] + nx * k, p[1] + nz * k];
+    });
+    for (let i = 0; i < n; i += 1) {
+      const j = (i + 1) % n;
+      this.flat(layer, ring[i], ring[j], out[j], out[i], y, hex, shade, null, [0, 0, 1, 1]);
+    }
   }
 
   /** A flat polygon with a middle everything in it can be seen from. */
@@ -188,7 +259,7 @@ export class Blocks {
       const b = ring[(i + 1) % ring.length];
       const up = (a[1] - centre[1]) * (b[0] - centre[0]) - (a[0] - centre[0]) * (b[1] - centre[1]) > 0;
       const [q, s] = up ? [a, b] : [b, a];
-      p.tri(centre[0], y, centre[1], q[0], y, q[1], s[0], y, s[1], col, shade, 1 - this.snow);
+      p.tri(centre[0], y, centre[1], q[0], y, q[1], s[0], y, s[1], col, shade, 1 - this.snow, p.made && [...centre, ...q, ...s]);
     }
   }
 
@@ -209,10 +280,11 @@ export class Blocks {
       for (const [layer, p] of byLayer) {
         if (!p.n) continue;
         const geo = new THREE.BufferGeometry();
-        const { pos, nor, col, atLeast } = thickestFirst(p);
+        const { pos, nor, col, made, atLeast } = thickestFirst(p);
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
         geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+        if (made) geo.setAttribute('made', new THREE.BufferAttribute(made, 4));
         geo.computeBoundingBox();
         geo.computeBoundingSphere();
         const mesh = new THREE.Mesh(geo, materials[layer]);
@@ -251,7 +323,7 @@ export class Blocks {
   }
 
   bytes() {
-    return this.meshes.reduce((n, m) => n + m.geometry.attributes.position.count * 24, 0);
+    return this.meshes.reduce((n, m) => n + m.geometry.attributes.position.count * (this.grained ? 32 : 24), 0);
   }
 }
 
@@ -267,7 +339,14 @@ export class Pen {
     this.target = null;
     this.shade = 1;
     this.alpha = 1;
+    this.stuff = null;
+    this.shapes = 0; // drawn so far, and `one` a shape of several faces
+    this.one = false;
   }
+
+  /** What the next shapes are made of, whatever their colour; or, with no
+      name, what that colour usually is. */
+  made(name = null) { this.stuff = name === null ? null : STUFF_NAMES.indexOf(name); return this; }
 
   /** What the next shapes are made of: see KIND. */
   of(alpha = 1) { this.alpha = alpha; return this; }
@@ -296,20 +375,56 @@ export class Pen {
   /** A point of this pen's frame, in the world. */
   world(x, z) { return [this.wx(x, z), this.wz(x, z)]; }
 
+  /* Where three points of a face are on a sheet of what it is made of: so far
+     along it, level, and so far up its slope. Something with a grain has it
+     the long way, and no two pieces are off the same part of the tree. */
+  cut(a, b, c, made) {
+    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const flat = Math.hypot(nx, nz);
+    const l = Math.hypot(flat, ny) || 1;
+    // Along, level; and up, which on the flat is away.
+    const [tx, tz] = flat / l < 0.03 ? [1, 0] : [nz / flat, -nx / flat];
+    const [bx, by, bz] = [(ny * tz) / l, (nz * tx - nx * tz) / l, (-ny * tx) / l];
+    const out = [a, b, c].flatMap((p) => [p[0] * tx + p[2] * tz, p[0] * bx + p[1] * by + p[2] * bz]);
+    const { along } = CUT[made];
+    const turn = along === 'up' || (along === 'grain'
+      && Math.max(out[1], out[3], out[5]) - Math.min(out[1], out[3], out[5]) > Math.max(out[0], out[2], out[4]) - Math.min(out[0], out[2], out[4]));
+    if (turn) for (let i = 0; i < 6; i += 2) [out[i], out[i + 1]] = [out[i + 1], -out[i]];
+    const [x, z] = this.home ?? [this.x, this.z];
+    const s = Math.sin(x * 127.1 + z * 311.7 + (along === 'grain' ? this.shapes * 74.7 : 0)) * 43758.5453;
+    const slip = s - Math.floor(s);
+    for (let i = 0; i < 6; i += 2) {
+      out[i] += slip * 24;
+      if (along === 'grain') out[i + 1] += slip * 377;
+    }
+    return out;
+  }
+
   tri(a, b, c, hex) {
-    this.part().tri(
+    const part = this.part();
+    const ink = linear(hex);
+    const made = this.stuff ?? ink.made;
+    if (!this.one) this.shapes += 1;
+    part.tri(
       this.wx(a[0], a[2]), this.y + a[1], this.wz(a[0], a[2]),
       this.wx(b[0], b[2]), this.y + b[1], this.wz(b[0], b[2]),
       this.wx(c[0], c[2]), this.y + c[1], this.wz(c[0], c[2]),
-      linear(hex), this.shade, this.alpha,
+      ink, this.shade, this.alpha, part.made && this.cut(a, b, c, made), made,
     );
     return this;
   }
 
   /** Corners anticlockwise, seen from the side that shows. */
   quad(a, b, c, d, hex) {
-    this.tri(a, b, c, hex);
-    return this.tri(a, c, d, hex);
+    this.shapes += 1;
+    this.one = true;
+    this.tri(a, b, c, hex).tri(a, c, d, hex);
+    this.one = false;
+    return this;
   }
 
   /** A box standing on `y0`: centred on (x, z), `w` across, `h` up, `d` deep.
@@ -351,6 +466,8 @@ export class Pen {
        a house on the line between two squares is all in one of them. */
     p.home = this.home ?? [this.x, this.z];
     p.shade = this.shade;
+    p.stuff = this.stuff;
+    p.shapes = this.shapes + 1;
     return p.on(this.layerName);
   }
 

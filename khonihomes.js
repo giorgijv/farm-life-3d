@@ -14,6 +14,7 @@
  * is then drawn from its own number, so the town is the same town every time.
  */
 import { KIND } from './blocks.js';
+import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
 
@@ -168,6 +169,27 @@ const DOOR = ['#7b4b2d', '#5d7f6d', '#8a5a38', '#4f6b84', '#96704a'];
 const PANE = '#5f7a8a';
 export const LEAF = ['#6b9a44', '#7bab4c', '#5c8a40', '#88b356', '#73a04a'];
 export const EVERGREEN = ['#4b7a45', '#3f6b43', '#55834a'];
+const YARD = ['#86b45a', '#8fb761', '#7dac54', '#93b369'];
+const BARK = ['#7d6146', '#6d5640', '#8b7156'];
+const CLAY = ['#c26646', '#8f5a48', '#b0533f']; // of the roofs, the ones that are tiled
+madeOf('plaster', PLASTER);
+madeOf('boards', TIMBER);
+madeOf('sheet', ROOF);
+madeOf('tile', CLAY);
+madeOf('painted', TRIM, DOOR);
+madeOf('rubble', STONE);
+madeOf('brick', BRICK);
+madeOf('iron', GATE, '#8b8f8c', '#d8b548');
+madeOf('leaf', LEAF, EVERGREEN, '#5f9147', '#6b9c4c', '#578843');
+madeOf('bark', BARK, '#8f7a5e');
+madeOf('grass', YARD);
+madeOf('concrete', '#b7b0a2', '#c1bbae', '#bdb7aa', '#c9c2b2', '#d8d2c4', '#b9b3a6');
+madeOf('wood', '#8d6b48', '#b98f63', '#a8764c', '#a99c84', '#8e8d86', '#b7a27c', '#a07448', '#8a6b4a', '#a1794f', '#c49a68');
+madeOf('painted', '#f2ede0', '#9cb8a6');
+madeOf('earth', '#c9bfa8');
+madeOf('soil', '#8c6a48');
+madeOf('sheet', '#a3a9ae');
+madeOf('rubble', '#b5aea0');
 
 /** A window: a frame, and two panes of glass in it. `wall` is the box it is
     in the side of: { w, d, x, z } in the pen's frame. */
@@ -390,7 +412,7 @@ export function standing(solids, views, x, z, r, type, h) {
 /** A tree, on the pen's own spot. Returns how thick its trunk is. */
 export function tree(pen, kind, h, seed) {
   const r = dice(seed + 1);
-  const bark = r.pick(['#7d6146', '#6d5640', '#8b7156']);
+  const bark = r.pick(BARK);
   if (kind === 'cypress') {
     const g = r.pick(EVERGREEN);
     pen.of(1).drum(0, 0, 0, 0.13, 0.1, h * 0.14, bark, 5, false);
@@ -533,7 +555,9 @@ export function buildPlot(blocks, solids, views, plot) {
   /* The ground of the yard, a little different from the verge outside it. */
   blocks.snow = 0.85;
   const c = [pen.world(-hw, -hd), pen.world(hw, -hd), pen.world(hw, hd), pen.world(-hw, hd)];
-  blocks.flat('ground', ...c, 0.012, roll.pick(['#86b45a', '#8fb761', '#7dac54', '#93b369']));
+  const turf = roll.pick(YARD);
+  blocks.flat('ground', ...c, 0.012, turf);
+  blocks.frayed('ground', c, 0.012, turf, 0.35);
 
   /* The house. As wide as the plot can carry with a way round it, its front
      back from the street by a yard's depth. */
@@ -559,6 +583,7 @@ export function buildPlot(blocks, solids, views, plot) {
   blocks.snow = 0.6;
   const path = [[gx - 0.55, hd + 0.5], [gx + 0.55, hd + 0.5], [doorX + 0.55, footZ], [doorX - 0.55, footZ]].map(([a, b]) => pen.world(a, b));
   blocks.flat('ground', ...path, 0.024, '#c9bfa8');
+  blocks.frayed('ground', path, 0.024, '#c9bfa8', 0.18);
   const colour = roll.pick(GATE);
   const style = roll.pick(['picket', 'picket', 'wall', 'wall', 'sheet']);
   const fence = style === 'picket' ? roll.pick(['#f2ede0', '#b98f63', '#9cb8a6', '#a8764c']) : colour;
