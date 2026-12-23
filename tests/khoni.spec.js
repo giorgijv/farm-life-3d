@@ -1197,10 +1197,16 @@ test.describe('Khoni: the traffic', () => {
         }
         if (!seen.length) continue; // it turned off before it got to her
         const at = now();
-        s.putHerAt(her.x + 40, her.z + 40);
-        s.khoniPeopleRun(6);
-        const on = now();
-        return { least, seen: seen[0], went: on ? Math.hypot(on.x - at.x, on.z - at.z) : 99 };
+        // Well away, wherever that is not inside a house: refused, she stays in the road.
+        const away = [[40, 40], [-40, 40], [40, -40], [-40, -40], [40, 0], [-40, 0], [0, 40], [0, -40]];
+        if (!away.some(([x, z]) => s.putHerAt(her.x + x, her.z + z))) continue;
+        let went = 0;
+        for (let t = 0; t < 20 && went <= 3; t += 0.5) { // there may be a dog there next
+          s.khoniPeopleRun(0.49, 0.05);
+          const on = now();
+          went = on ? Math.hypot(on.x - at.x, on.z - at.z) : 99;
+        }
+        return { least, seen: seen[0], went };
       }
       return null;
     });
