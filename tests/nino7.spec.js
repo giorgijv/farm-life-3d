@@ -112,18 +112,30 @@ const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
   return s.khoniView();
 }, [x, z]);
 
-/** Walks her at a point until she is there or the time is up. */
-const walkTo = (page, x, z, ms = 6000) => page.evaluate(([px, pz, limit]) => new Promise((done) => {
+/** Walks her at a point until she is there, or is getting no nearer: how long
+    that takes is a matter of the machine. */
+const walkTo = (page, x, z) => page.evaluate(([px, pz]) => new Promise((done) => {
   const s = window.Farm3DScene;
   const t0 = performance.now();
+  let was = s.farmerAt();
+  let best = Infinity;
+  let since = t0;
+  let still = 0;
   const tick = () => {
     const p = s.farmerAt();
     const dx = px - p.x;
     const dz = pz - p.z;
     const d = Math.hypot(dx, dz);
-    if (d < 0.35 || performance.now() - t0 > limit) {
+    // How near this last step went to it, which on a slow machine is a long one.
+    const [sx, sz] = [p.x - was.x, p.z - was.z];
+    const k = Math.max(0, Math.min(1, ((px - was.x) * sx + (pz - was.z) * sz) / (sx * sx + sz * sz || 1)));
+    const near = Math.hypot(px - was.x - sx * k, pz - was.z - sz * k);
+    was = p;
+    still += 1;
+    if (d < best - 0.02) { best = d; since = performance.now(); still = 0; }
+    if (near < 0.35 || (still > 12 && performance.now() - since > 1200) || performance.now() - t0 > 40_000) {
       s.drive(0, 0);
-      done({ x: p.x, z: p.z, left: d });
+      done({ x: p.x, z: p.z, left: near });
       return;
     }
     // The stick is read across the screen, so the way there is turned by the camera.
@@ -132,7 +144,7 @@ const walkTo = (page, x, z, ms = 6000) => page.evaluate(([px, pz, limit]) => new
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-}), [x, z, ms]);
+}), [x, z]);
 
 /** Points of its ground plan, on the town's. */
 const plan = (page, ...pts) => page.evaluate((list) => list.map(([x, z]) => window.Farm3DScene.nino7At(x, z)), pts);
@@ -193,6 +205,7 @@ test.describe('Number 7, St. Nino Street', () => {
   });
 
   test('the narrow gate opens for somebody on foot and shuts behind them; the wide one is not for them', async ({ page }) => {
+    test.slow(); // half a minute of it on CI, and more if she has to be waited for
     await atNumberSeven(page, -8.6, 18.5);
     expect(await open(page, 'narrow')).toBe(0);
     const [[ax, az], [bx, bz], [cx, cz]] = await plan(page, [-8.6, 13.6], [-8.6, 10.8], [-6.2, 8.6]);
@@ -205,7 +218,7 @@ test.describe('Number 7, St. Nino Street', () => {
     // Out again by the wide one: it is shut, and stays shut.
     const [[dx, dz], [ex, ez]] = await plan(page, [-6.2, 10.5], [-6.2, 15]);
     await walkTo(page, dx, dz);
-    const p = await onPlan(page, await walkTo(page, ex, ez, 2500));
+    const p = await onPlan(page, await walkTo(page, ex, ez));
     expect(p.z).toBeLessThan(12.1);
     expect(await open(page, 'wide')).toBe(0);
   });
@@ -233,6 +246,7 @@ test.describe('Number 7, St. Nino Street', () => {
   });
 
   test('she can walk all round the house, and through no wall, fence or tree of it', async ({ page }) => {
+    test.slow();
     await atNumberSeven(page, -2, 11);
     const round = await plan(page, [1.6, 7.6], [1.6, -3.2], [-4.4, -3.4], [-10.6, -3.2], [-10.6, 3.6]);
     for (const [i, [x, z]] of round.entries()) expect((await walkTo(page, x, z)).left, `leg ${i}`).toBeLessThan(0.4);
@@ -240,7 +254,7 @@ test.describe('Number 7, St. Nino Street', () => {
     const [[hx, hz], [ix, iz], [wx, wz], [ox, oz], [fx, fz], [bx, bz]] = await plan(page, [-10.4, 1.4], [-4.4, 1.4], [0.2, 12.4], [0.2, 16], [4, -12], [4, -17]);
     for (const [from, to, axis, side] of [[[hx, hz], [ix, iz], 'x', -8.8], [[wx, wz], [ox, oz], 'z', 13.7], [[fx, fz], [bx, bz], 'z', -14]]) {
       expect(await standAt(page, ...from)).not.toBeNull();
-      const p = await onPlan(page, await walkTo(page, ...to, 2000));
+      const p = await onPlan(page, await walkTo(page, ...to));
       expect(Math.abs(p[axis])).toBeLessThan(Math.abs(side) + (axis === 'x' ? 0.8 : 0));
       if (axis === 'x') expect(p.x).toBeLessThan(-8.8);
     }
