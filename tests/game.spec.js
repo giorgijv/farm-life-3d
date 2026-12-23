@@ -5542,30 +5542,26 @@ test.describe('what the scene costs to draw', () => {
     /* three.js decides whether a crop is in the picture by where the crops
        were in the first picture it drew. That was nowhere, usually, in the
        middle of the field; and one she stood right over, with the middle
-       behind her, was not drawn. In winter, or the grass would count too. */
-    await load(page, makeSave({ unlockedPlots: PLOT_COUNT, day: 24 }));
-    // At three in the morning, when nobody is about to be counted as well.
-    await page.evaluate(() => Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => 3, set() {}, enumerable: true, configurable: true }));
+       behind her, was not drawn. */
+    await load(page, makeSave({ unlockedPlots: PLOT_COUNT }));
     await drawn(page);
     for (const i of [0, 3, 12, 15]) {
-      const more = await page.evaluate(async (k) => {
+      const [none, one] = await page.evaluate(async (k) => {
         const [s, plots] = [window.Farm3DScene, window.Farm3DBridge.getState().plots];
         const p = s.plotAt(k);
         const l = Math.hypot(p.x, p.z);
         const [u, v] = [p.x / l, p.z / l];
+        const at = (k2, y) => { const [x, z] = s.yardPoint(p.x + u * k2, p.z + v * k2); return [x, y, z]; };
         const cost = async (crop) => {
           for (const q of plots) Object.assign(q, { crop: null, plantedAt: null });
           if (crop) Object.assign(plots[k], { crop, plantedAt: Date.now() / 1000 - 110 });
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-          const at = (k2, y) => { const [x, z] = s.yardPoint(p.x + u * k2, p.z + v * k2); return [x, y, z]; };
-          return s.drawCostFrom(at(-0.3, 1.9), at(0.25, 0)).triangles; // down at it, and at nobody in the street
+          return s.cropCostFrom(at(-0.3, 1.9), at(0.25, 0));
         };
-        // And the middle one of five, for whoever is.
-        const all = [];
-        for (let n = 0; n < 5; n += 1) all.push(-(await cost(null)) + (await cost('pumpkin')));
-        return all.sort((a, b) => a - b)[2];
+        return [await cost(null), await cost('pumpkin')];
       }, i);
-      expect(more, `plot ${i}`).toBeGreaterThan(30);
+      expect(none, `plot ${i} with nothing in it`).toBe(0);
+      expect(one, `plot ${i}`).toBeGreaterThan(30);
     }
   });
 

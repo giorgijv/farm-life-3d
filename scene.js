@@ -8984,6 +8984,19 @@ ${lit}`;
       renderer.info.render.triangles = frame.triangles;
       return cost;
     },
+    /* And how much of that is crops: the same picture with them and without,
+       taken before anybody in the street has time to move. The first is thrown
+       away, since whatever was waiting to be brought up to date goes in it. */
+    cropCostFrom: (position, target) => {
+      const cost = () => window.Farm3DScene.drawCostFrom(position, target).triangles;
+      cost();
+      const all = cost();
+      const shown = Object.values(cropMeshes).flat().filter((m) => m.visible);
+      for (const m of shown) m.visible = false;
+      const rest = cost();
+      for (const m of shown) m.visible = true;
+      return all - rest;
+    },
     // Which of the town's small things are being drawn this frame.
     townDetail: () => TOWN_DETAIL.map((d) => ({ name: d.object.name, visible: d.object.visible })),
     alight: () => leaveCar(),
