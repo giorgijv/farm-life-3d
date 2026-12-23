@@ -772,10 +772,11 @@ body {
    Seed bar
    ================================================================== */
 
+/* Eight of them, in one row or in two of four: never seven and one over. */
 .seed-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 10px;
-  flex-wrap: wrap;
   margin-bottom: 18px;
 }
 
@@ -784,8 +785,8 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  min-width: 84px;
-  padding: 9px 12px 8px;
+  min-width: 0;
+  padding: 9px 2px 8px;
   font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
@@ -814,6 +815,8 @@ body {
   line-height: 1.1;
   filter: drop-shadow(0 2px 2px rgba(40, 20, 4, 0.45));
 }
+
+.seed-btn .seed-emoji + span { font-size: min(1em, 1.5vw); }
 
 .seed-btn.selected {
   color: #fffdf2;
@@ -2896,11 +2899,15 @@ body {
   bottom: calc(26px + env(safe-area-inset-bottom));
   z-index: 40;
   transform: translateX(-50%);
+  /* Set from the middle, it would otherwise be let have half the screen. */
+  width: max-content;
+  max-width: min(560px, calc(100vw - 28px));
+  text-align: center;
   padding: 11px 22px;
   font-size: 0.92rem;
   font-weight: 800;
   color: #fff6e4;
-  border-radius: 999px;
+  border-radius: 26px;
   background: linear-gradient(180deg, #6b4520, #4a2d11);
   border: 3px solid #35200b;
   box-shadow:
@@ -3093,26 +3100,15 @@ body {
   .tab-icon { font-size: 0.95rem; }
 }
 
-@media (max-width: 480px) {
-  :root {
-    --sky-band: 66px;
-    --celestial-size: 38px;
-  }
+@media (max-width: 700px) {
+  .seed-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .seed-btn .seed-emoji + span { font-size: 1em; }
+}
 
-  #app {
-    padding-top: calc(var(--sky-band) + 4px + env(safe-area-inset-top));
-    padding-right: max(11px, env(safe-area-inset-right));
-    padding-bottom: calc(40px + env(safe-area-inset-bottom));
-    padding-left: max(11px, env(safe-area-inset-left));
-  }
-
-  .plot { font-size: 1.75rem; }
-
+@media (max-width: 480px), (max-height: 480px) and (orientation: landscape) {
   /* Four and four, in the height that one row of four used to take: each has
      its name along the top, and its picture beside its price under that. */
   .seed-bar {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 7px 6px;
   }
 
@@ -3136,6 +3132,22 @@ body {
   /* Smaller on the narrowest: how wide the letters are is up to the phone, and
      "Aubergine" is a seventh wider in one phone's than in the next one's. */
   .seed-btn .seed-emoji + span { grid-area: 1 / 1 / 2 / 3; font-size: min(1em, 2.95vw); }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --sky-band: 66px;
+    --celestial-size: 38px;
+  }
+
+  #app {
+    padding-top: calc(var(--sky-band) + 4px + env(safe-area-inset-top));
+    padding-right: max(11px, env(safe-area-inset-right));
+    padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    padding-left: max(11px, env(safe-area-inset-left));
+  }
+
+  .plot { font-size: 1.75rem; }
 
   /* One row of five, not three rows of two.
      Two-up was the old answer and it cost 158px of a 852px phone — more
@@ -3381,25 +3393,6 @@ body {
   .farmer-strip { padding: 5px 8px; gap: 8px; margin-bottom: 9px; }
   .farmer-avatar { font-size: 1.5rem; }
   .seed-bar { margin-bottom: 8px; }
-}
-
-/* Short viewports — mostly phones held in landscape. Reclaim the vertical
-   space the sky strip and top bar would otherwise eat. */
-@media (max-height: 480px) and (orientation: landscape) {
-  :root {
-    --sky-band: 40px;
-    --celestial-size: 28px;
-  }
-
-  #app { padding-top: calc(var(--sky-band) + 4px); }
-  .topbar { padding: 7px 12px; }
-  .logo { font-size: 1.05rem; }
-  .logo-icon { display: none; }
-  .tabbar { margin: 9px 0; }
-  .tab-screen { padding: 12px; }
-  /* The fixed 4:3 box is too tall for a phone lying on its side; let it
-     shrink and letterbox rather than push the rest of the tab off-screen. */
-  .farm-scene { max-height: 46vh; }
 }
 
 /* Respect users who prefer less motion: keep state, drop the movement. */
@@ -3765,4 +3758,117 @@ body {
 
 .shop-note[hidden] {
   display: none;
+}
+
+/* ==================================================================
+   A phone on its side
+   ================================================================== */
+
+/* One above the other, the strip, the seeds and the farm came to twice the
+   height of the screen, and the game opened with no farm in sight. There is
+   room beside it and none over it: so she is on the left, the seeds are on the
+   right, and the farm has all the height there is in between. Last in the file,
+   because a small one is also a narrow screen, and this is to have the last
+   word. */
+@media (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --sky-band: 8px;
+    --celestial-size: 24px;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: calc(var(--sky-band) + env(safe-area-inset-top));
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .topbar { flex-wrap: nowrap; gap: 8px; padding: 1px 12px; border-radius: 16px; }
+  .logo { font-size: 1.05rem; white-space: nowrap; }
+  .logo-icon { display: none; }
+  .stats { flex-wrap: nowrap; }
+  .mute-btn { width: 44px; height: 44px; }
+  .tabbar { margin: 13px 0 11px; gap: 6px; }
+  .tab-btn { min-height: 44px; padding: 3px 5px; font-size: 0.84rem; white-space: nowrap; }
+  .tab-screen { padding: 9px; }
+
+  #farmTab:not(.hidden) {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: 98px minmax(0, 1fr) 148px;
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 9px;
+  }
+  #farmTab .onboarding-banner { grid-column: 1 / -1; margin-bottom: 9px; }
+
+  #farmTab .farmer-strip {
+    grid-area: 2 / 1;
+    flex-flow: column;
+    justify-content: center;
+    gap: 7px;
+    margin-bottom: 0;
+    padding: 6px 5px;
+    text-align: center;
+  }
+  .farmer-avatar { font-size: 1.7rem; }
+  .farmer-strip.bedtime .farmer-avatar { display: none; }
+  .farmer-info, .farmer-strip.bedtime .farmer-info { flex: 0 0 auto; width: 100%; }
+  .farmer-state { font-size: 0.74rem; line-height: 1.2; }
+  .farmer-feed-btn, .farmer-strip.bedtime .farmer-feed-btn { flex: 0 0 auto; width: 100%; min-height: 44px; padding: 4px 2px; font-size: 0.76rem; }
+
+  #farmTab .seed-bar {
+    grid-area: 2 / 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 0;
+  }
+
+  #farmTab:not(.hidden) .farm-scene {
+    grid-area: 2 / 2;
+    min-height: 0;
+    aspect-ratio: auto;
+    margin-bottom: 0;
+  }
+
+  /* What the game says goes over the tabs, which can be pressed through it,
+     and not over the button she is reading. */
+  .toast { top: calc(var(--sky-band) + 58px + env(safe-area-inset-top)); bottom: auto; padding: 7px 18px; }
+
+  /* And what lies over the farm, each in a corner it has to itself. */
+  .drive-stick { left: 10px; bottom: 10px; width: 108px; height: 108px; }
+  .action-prompt { right: 10px; bottom: 10px; max-width: calc(100% - 136px); padding: 0.55rem 0.95rem; font-size: 0.92rem; }
+  .town-map:not(.open) { top: 8px; right: 8px; width: 82px; height: 82px; }
+  .street-name { top: 8px; left: 8px; padding: 4px 9px; font-size: 0.78rem; max-width: calc(100% - 106px); }
+  .errand-note.in-town { top: 8px; right: 98px; max-width: min(200px, calc(100% - 106px)); }
+}
+
+/* The shortest of them, which are the narrowest too. */
+@media (max-height: 350px) and (orientation: landscape) {
+  :root { --sky-band: 3px; }
+  .tabbar { margin: 10px 0 8px; gap: 4px; }
+  .tab-btn { font-size: 0.78rem; }
+  .tab-icon { display: none; }
+  #farmTab:not(.hidden) { grid-template-columns: 88px minmax(0, 1fr) 140px; column-gap: 7px; }
+  .drive-stick { width: 96px; height: 96px; left: 7px; bottom: 7px; }
+  .action-prompt { right: 7px; bottom: 7px; max-width: calc(100% - 116px); min-height: 44px; font-size: 0.84rem; }
+  .town-map:not(.open) { width: 66px; height: 66px; }
+  .street-name { max-width: calc(100% - 90px); }
+  .errand-note.in-town { right: 82px; max-width: calc(100% - 90px); }
+}
+
+/* Where there is not the width for both, what she is to do goes where the name
+   of the street would be, beside the map and clear of her thumbs. */
+@media (max-width: 380px) {
+  .errand-note.in-town { top: 9px; right: 109px; max-width: calc(100% - 118px); }
+}
+@media (max-width: 345px) {
+  .drive-stick { width: 96px; height: 96px; left: 7px; bottom: 7px; }
+  .action-prompt { right: 7px; bottom: 7px; max-width: calc(100% - 116px); min-height: 44px; padding: 0.55rem 0.9rem; font-size: 0.86rem; }
+  .town-map:not(.open) { width: 66px; height: 66px; top: 8px; right: 8px; }
+  .errand-note.in-town { top: 8px; right: 82px; max-width: calc(100% - 90px); }
+}
+@media (max-width: 380px), (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+  .farm-scene:has(.errand-note:not([hidden])) .street-name { display: none; }
 }

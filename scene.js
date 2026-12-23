@@ -1108,7 +1108,7 @@ function startScene(bridge) {
 
      The city was built on the hills and never noticed. Every hand-placed
      prop is set down at y = 0 whatever the terrain does underneath it —
-     dressFarm puts each one at (x, 0, z) — and out here the terrain rolls a
+     dress() puts each one at (x, 0, z) — and out here the terrain rolls a
      good two units either way. A plan view of the ground heights showed the
      square's west side a unit above zero and its east side a unit and a half
      below, with the house at the east edge of the square standing over a
@@ -3057,8 +3057,17 @@ ${shader.fragmentShader.replace(
      what keeps one model that 404s from stranding the scatter; allSettled
      is belt and braces over it, and says the intent — this is a barrier,
      not a promise that everything arrived. */
-  function dressFarm() {
-    return Promise.allSettled(PROPS.map((prop) =>
+  const HER_CAR = 'car/sedan';
+
+  /* The day starts in the garden behind number 7, and nothing out in the
+     country can be seen from there. So only what is in the first picture is
+     made before it: her car, which is on the drive. Everything else out here
+     waits until that picture is up, and then comes a piece at a time. */
+  let pictureIsUp = null;
+  const firstPicture = new Promise((done) => { pictureIsUp = done; });
+
+  function dress(props) {
+    return Promise.allSettled(props.map((prop) =>
       loadModel(prop.id, prop.h).then(({ object }) => {
         object.position.set(prop.x, 0, prop.z);
         object.rotation.y = prop.ry ?? 0;
@@ -3090,7 +3099,7 @@ ${shader.fragmentShader.replace(
         if (prop.merge) object.userData.merge = prop.merge;
         // The one prop this file keeps a handle on, because it is the one
         // the player gets to drive.
-        if (prop.id === 'car/sedan') {
+        if (prop.id === HER_CAR) {
           carObject = object;
           object.traverse((obj) => { for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown); });
           /* The sedan is the one kit model with named moving parts, and this
@@ -3128,7 +3137,10 @@ ${shader.fragmentShader.replace(
   }
   let carObject = null;
   let carParts = null;
-  const dressed = dressFarm();
+  const dressed = Promise.all([
+    dress(PROPS.filter((p) => p.id === HER_CAR)),
+    firstPicture.then(() => dress(PROPS.filter((p) => p.id !== HER_CAR))),
+  ]);
 
   /* -------------------------------------------------------------- */
   /* Road signs                                                        */
@@ -3528,36 +3540,51 @@ ${shader.fragmentShader.replace(
   function syncTownDetail(from = camera.position) {
     for (const d of TOWN_DETAIL) d.object.visible = d.box.distanceToPoint(from) < TOWN_DETAIL_RANGE;
   }
-  const streetBuilt = (() => {
-    try {
-      const anisotropy = textureAnisotropy();
-      const built = buildHighStreet({ units: SHOPFRONTS, anisotropy });
+  const streetSteps = [
+    () => {
+      const built = buildHighStreet({ units: SHOPFRONTS, anisotropy: textureAnisotropy() });
       built.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(casts(built.object));
       SOLIDS.boxes.push(...built.solids);
       streetReport = built.report;
       streetMaterial = built.material;
       built.detail.forEach(addTownDetail);
-
-      const civic = buildCivic({ ...CIVIC, anisotropy });
+    },
+    () => {
+      const civic = buildCivic({ ...CIVIC, anisotropy: textureAnisotropy() });
       civic.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(casts(civic.object));
       SOLIDS.boxes.push(...civic.solids);
       SOLIDS.posts.push(...civic.posts);
       civic.detail.forEach(addTownDetail);
       civicBuilt = civic;
-
-      const street = buildStreetscape({ ...streetscapeLayout(), anisotropy });
+    },
+    () => {
+      const street = buildStreetscape({ ...streetscapeLayout(), anisotropy: textureAnisotropy() });
       street.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(street.object);
       SOLIDS.boxes.push(...street.solids);
       street.detail.forEach(addTownDetail);
       streetscape = street;
+    },
+    // And the rooms seen through its windows, which are hung in its frames.
+    () => { Object.keys(WINDOWED).forEach(makeShopWindow); },
+  ];
+  function buildStreet(steps = Infinity) {
+    try {
+      for (let i = 0; i < steps && streetSteps.length; i += 1) streetSteps.shift()();
     } catch (err) {
+      streetSteps.length = 0;
       console.warn('farm: the High Street did not build', err);
     }
-    return Promise.resolve();
-  })();
+  }
+  /* One a turn, so that no frame has to wait for all of them. */
+  const streetBuilt = firstPicture.then(async () => {
+    while (streetSteps.length) {
+      await new Promise((done) => { setTimeout(done, 40); });
+      buildStreet(1);
+    }
+  });
 
   /* The five High Street blocks, and the two police cars, each merged into
      one mesh once they have loaded. Each block is its own draw call
@@ -3615,7 +3642,7 @@ ${shader.fragmentShader.replace(
     }
   });
 
-  const signed = dressed.then(() => {
+  const signed = Promise.all([dressed, streetBuilt]).then(() => {
     const taken = [];
     const fingerposts = [];
     for (const j of JUNCTIONS) {
@@ -4037,7 +4064,7 @@ ${shader.fragmentShader.replace(
      everything else — the random height within heightRange, the random spin,
      the shared transform across a multi-mesh model's parts — is the same
      regardless of what or where. Async because the model has to be fetched,
-     and fire-and-forget for the same reason dressFarm is: nothing here should
+     and fire-and-forget for the same reason dress() is: nothing here should
      hold up a scene that is otherwise ready to play. */
   /* `shadowing` is a per-species choice, not a global one, and the numbers
      behind it are worth writing down. A grass tuft is 132 triangles and
@@ -4793,8 +4820,9 @@ ${lit}`;
      coast-after-release drift is exactly the kind of motion they turned off. */
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(VIEW_CX, CAM_LOOK_Y, 0);
+  const DRAG_EASE = 0.08;
   controls.enableDamping = !reducedMotion();
-  controls.dampingFactor = 0.08;
+  controls.dampingFactor = DRAG_EASE;
   controls.minDistance = 5;
   /* Far enough out to see the whole farm at once, which is new: at 14 the
      old ceiling barely cleared the field's own fences, and on ground this
@@ -4896,7 +4924,7 @@ ${lit}`;
       /* Every mesh in a Cube Pets model shares one material — a single
          textured "colormap", not per-part colours — so cloning it once and
          reusing the clone across this instance's meshes is enough, and
-         cheaper than the naive per-mesh clone dressFarm's props get away
+         cheaper than the naive per-mesh clone dress()'s props get away
          with because none of them ever need to be recoloured again. This
          one does: it is what lets the "she's on her way" tint recolour a
          single cow without recolouring the clone(true) shares its material
@@ -5764,7 +5792,6 @@ ${lit}`;
      the country was drawn with it, square on: driven anywhere, it could be
      walked straight through, and there was something in the way beside the
      gate that nobody could see. */
-  const HER_CAR = 'car/sedan';
   const carStands = () => !inside && !inCar && !!carObject;
   const midCar = { x: 0, z: 0 };
   function insideCar(x, z) {
@@ -6839,6 +6866,16 @@ ${lit}`;
   const CHASE_BACK = 8.5;
   const CHASE_UP = 3.6;
   const CHASE_EASE = 0.10;
+  /* Every easing the cameras do is a share of what is left, thirty times a
+     second. It used to be that share of it every picture drawn, which is the
+     same thing on a machine that draws thirty. On a telephone that managed
+     twelve the camera was two and a half times as slow to come after her, and
+     walking, she was that much nearer the edge of the picture.
+
+     No more than ten at once, or a picture that was a second in coming would
+     be a jump. */
+  let easings = 1;
+  const shareNow = (share) => 1 - (1 - share) ** easings;
   /* How long after the player lets go of the camera before it starts finding
      its way back behind the car. Long enough to look at something and still
      be looking at it; short enough that letting go means letting go. */
@@ -6880,7 +6917,7 @@ ${lit}`;
     /* The target is moved rather than lerped toward, minus the same easing —
        lerping a target that is itself chasing a moving car compounds two lags
        into a camera that trails visibly behind at speed. */
-    controls.target.lerp(lookTmp, CHASE_EASE * 1.6);
+    controls.target.lerp(lookTmp, shareNow(CHASE_EASE * 1.6));
 
     /* Moved as a position rather than as an angle, because this version of
        OrbitControls has getAzimuthalAngle but no setter for it — checked in
@@ -6898,7 +6935,7 @@ ${lit}`;
       const bx = carAt.x - Math.sin(carHeading) * CHASE_BACK;
       const bz = carAt.z - Math.cos(carHeading) * CHASE_BACK;
       chaseTmp.set(bx, groundAt(bx, bz) + CHASE_UP, bz);
-      camera.position.lerp(chaseTmp, CHASE_EASE);
+      camera.position.lerp(chaseTmp, shareNow(CHASE_EASE));
     }
     controls.update();
   }
@@ -7026,7 +7063,7 @@ ${lit}`;
 
   function followFarmer() {
     if (!bridge.getState().farmer) return;
-    followTmp.set(at.x, 1.1, at.z).sub(controls.target).multiplyScalar(FOLLOW_EASE);
+    followTmp.set(at.x, 1.1, at.z).sub(controls.target).multiplyScalar(shareNow(FOLLOW_EASE));
     controls.target.add(followTmp);
     camera.position.add(followTmp);
   }
@@ -7341,7 +7378,6 @@ ${lit}`;
       return false;
     }
   }
-  Object.keys(WINDOWED).forEach(makeShopWindow);
 
   /* The pavement a shop window reflects, as its stone is lit: a little by
      the lamps after dark, the rest by the day. */
@@ -7832,6 +7868,36 @@ ${lit}`;
     controls.target.set(at.x, CAM_LOOK_Y, at.z);
     camera.position.set(ex, HOME_VIEW.y, ez);
     controls.update();
+    holdBack(place.scene);
+  }
+
+  /* What there is in the town that is not in the first picture, which is of a
+     garden behind a house and a wall: everybody and everything that moves, the
+     lettering, the lamps' light. Each kind of surface makes a graphics card
+     get something ready the first time it is drawn, and a picture with all of
+     them in it was a third of a second later than one without.
+
+     So they are left out of that one, on a layer no camera looks at, and come
+     in after it one kind a frame. The wires over the street come first, being
+     the only ones of them that can be seen from there. */
+  const HELD_BACK = [
+    'khoni-wires', 'khoni-folk', 'khoni-underfoot', 'khoni-vehicles', 'under-vehicles', 'headlights',
+    'khoni-cow', 'khoni-dog', 'khoni-signs', 'khoni-boards', 'khoni-lamplight', 'khoni-water',
+  ];
+  const heldBack = [];
+  let everythingIsIn = null;
+  const allShown = new Promise((done) => { everythingIsIn = done; });
+  function holdBack(from) {
+    for (const kind of HELD_BACK) {
+      const some = [];
+      from.traverse((o) => { if (o.material && (o.material.name === kind || o.name === kind)) some.push(o); });
+      some.forEach((o) => o.layers.set(1));
+      heldBack.push(some);
+    }
+  }
+  function letIn(kinds = 1) {
+    for (const some of heldBack.splice(0, kinds)) some.forEach((o) => o.layers.set(0));
+    if (!heldBack.length) everythingIsIn();
   }
   /* What she is first seen from: over the beds from the bottom of the garden,
      with the house she lives in behind them. */
@@ -7871,6 +7937,8 @@ ${lit}`;
        first bend does not take her straight out again. */
     const i = Math.round(khoniRoad.length * 0.72);
     const q = khoniRoad[i];
+    // If she is so quick that it is not there yet.
+    buildStreet();
     travelTo(null, { x: q.x, z: q.z, heading: Math.atan2(-khoniTangent(i).x, -khoniTangent(i).z) });
     bridge.announce('🛣️ Out of town. Farm City and the market are along this road.');
     return true;
@@ -8847,7 +8915,7 @@ ${lit}`;
     /* A picture of Khoni from anywhere, as a data URL, by this frame's
        light: how the town is looked over, and how a test looks at a part of
        it she is nowhere near. */
-    khoniPicture: (position, target, fov = camera.fov) => {
+    khoniPicture: (position, target, fov = camera.fov, thin = undefined) => {
       if (!town) return null;
       const cam = camera.clone();
       cam.fov = fov;
@@ -8856,7 +8924,7 @@ ${lit}`;
       cam.lookAt(...target);
       cam.updateMatrixWorld();
       const from = camera.position.clone();
-      town.look(cam.position);
+      town.look(cam.position, thin);
       townLook(cam);
       sky.position.copy(cam.position);
       renderer.render(town.scene, cam);
@@ -8897,7 +8965,7 @@ ${lit}`;
        rendered once from a camera put there, with the town's detail decided
        for that camera, then everything put back. How a test holds the town
        to the same draw budget as the farm without driving to it. */
-    drawCostFrom: (position, target) => {
+    drawCostFrom: (position, target, thin = undefined) => {
       const cam = camera.clone();
       cam.position.set(...position);
       cam.lookAt(...target);
@@ -8906,7 +8974,7 @@ ${lit}`;
          autoReset is turned off), so this render is measured from a reset
          of its own and the frame's figures are put back after it. */
       const frame = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) { town.look(cam.position); townLook(cam); } else syncTownDetail(cam.position);
+      if (town) { town.look(cam.position, thin); townLook(cam); } else syncTownDetail(cam.position);
       renderer.info.reset();
       renderer.render(town ? town.scene : scene, cam);
       const cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
@@ -9316,7 +9384,8 @@ ${lit}`;
       boxes: SOLIDS.boxes.map((b) => ({ ...b })),
       posts: SOLIDS.posts.map((p) => ({ ...p })),
     }),
-    solidsReady: () => signed.then(() => SOLIDS.boxes.length + SOLIDS.posts.length),
+    solidsReady: () => Promise.all([signed, allShown]).then(() => SOLIDS.boxes.length + SOLIDS.posts.length),
+    heldBack: () => heldBack.length,
     /* The signs, as what they claim: every arm's label, where it is meant
        to lead and which way it actually points; every board and which way
        its lettering faces; and how big the lettering came out. A
@@ -9537,17 +9606,22 @@ ${lit}`;
      button and its receding tile, which costs nothing since neither is ever
      seen at the same time (see the opacity rule on .plot). */
 
-  const resizeObserver = new ResizeObserver(() => {
+  let fitted = null;
+  function fitPicture() {
     const { clientWidth: w, clientHeight: h } = container;
-    if (w === 0 || h === 0) return;
+    if (w === 0 || h === 0 || fitted === `${w}x${h}`) return;
+    fitted = `${w}x${h}`;
     renderer.setSize(w, h, false);
     // The composer keeps its own render targets, which are useless at the
     // wrong size — a resize that skipped this would stretch the last frame.
     if (post) post.composer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-  });
-  resizeObserver.observe(container);
+  }
+  /* Now, and whenever it changes. The observer alone first speaks after the
+     first frame, which was drawn at a canvas's own 300 by 150 and thrown away. */
+  fitPicture();
+  new ResizeObserver(fitPicture).observe(container);
 
   function farmTabVisible() {
     const tab = document.getElementById('farmTab');
@@ -9717,6 +9791,8 @@ ${lit}`;
        the Market tab: a job taken before the outage has to finish, or the
        tap that started it is quietly lost. */
     if (contextLost) {
+      pictureIsUp();
+      letIn(Infinity);
       lastDrawAt = 0;
       renderer.info.reset();
       /* The one piece of the draw pass that is not drawing. syncPrompt only
@@ -9749,6 +9825,9 @@ ${lit}`;
        every interval sat above the threshold and the average never moved off
        zero, quietly disabling the step-down on the machines that need it. */
     if (document.hidden || !farmTabVisible()) {
+      // Or there would never be one, and nothing that waits for it would come.
+      pictureIsUp();
+      letIn(Infinity);
       lastDrawAt = 0;
       /* Zeroed on the way past, so drawCost() reports what this frame cost
          — nothing — rather than holding up the last frame drawn before the
@@ -9760,6 +9839,8 @@ ${lit}`;
     }
     if (now - lastDrawAt < FRAME_INTERVAL_MS) return;
     if (lastDrawAt) chargeFrame(now - lastDrawAt);
+    easings = lastDrawAt ? Math.min(10, Math.max(1, (now - lastDrawAt) / FRAME_INTERVAL_MS)) : 1;
+    controls.dampingFactor = shareNow(DRAG_EASE);
     lastDrawAt = now;
     syncSeason();
     syncSky(now);
@@ -9829,7 +9910,13 @@ ${lit}`;
       /* Neither of the first two is a fair measure of the machine: both have
          shaders to compile and a whole town to hand to the card. */
       lastDrawAt = 0;
-      if (blackFor === 0) fadeEl.classList.remove('on');
+      if (blackFor === 0) {
+        fadeEl.classList.remove('on');
+        pictureIsUp();
+      }
+    } else if (heldBack.length) {
+      letIn();
+      lastDrawAt = 0; // nor is this one, or the next, which gets it ready
     }
   }
   /* Every shader the scene already has, compiled now, as part of loading.

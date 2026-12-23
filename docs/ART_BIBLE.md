@@ -7010,7 +7010,7 @@ not 471.
 
 It still has to be waited for: the first picture is there after 2.9 seconds on
 this machine, which has no graphics card, and it was there after 1.9. Step eight
-is where that is got back.
+is where most of that is got back (section 72).
 
 ### What the tests had to be told
 
@@ -7145,7 +7145,7 @@ most, and that was not true: it counted in the first moments of being there, bef
 anybody had had time to come by. With the street as full as it gets, the worst of four
 places is 113,000 now and was 102,000 before the kitchen garden, both of them over the
 farm's own ceiling of 100,000. The test fills the street first now, and holds it under
-120,000 until step eight has brought it down.
+120,000 until step eight has brought it down (section 72).
 
 ### What another machine's letters did, and somebody who would not move on
 
@@ -7242,6 +7242,139 @@ twice the profit, because the seed costs the same.
 At a stall with nobody behind it the button used to say nothing. Nine to eleven of
 the fifteen have somebody at any one time, so it was not rare, and it is no way to
 greet two crates carried across a town. It says that there is nobody at this one.
+
+## 72. St. Nino Street 7, step eight: phones, and what it costs
+
+The last step takes nothing away and adds nothing to do. It is the time it takes to
+start, the number of triangles in the street outside, and what the game looks like on
+a screen that is not the one it was made on.
+
+### What is too thin to see
+
+The dearest picture in the game is the one from the road in front of number 7, with
+the street as full as it gets: 113,000 triangles after the kitchen garden, and
+116,000 once there were crates to carry through it. The ceiling the farm has always
+been held to is 100,000.
+
+Fences, railings, glazing bars and the edges of roofs are most of a town like this,
+and forty paces off they are thinner than a point of the picture. A face that would
+come to less than a five hundred and twelfth of the picture's height, at the distance
+its square is from the camera, is left out now. The faces of each square are kept
+thickest first, so leaving some out is only stopping sooner; nothing is sorted or
+sent again while it plays.
+
+It takes a sixth off the dearest picture. In that picture one point in 230 is
+different at all, and six in ten thousand by enough to be noticed (more than an
+eighth of the range from black to white). From in front of the gate and either way
+up the street the worst is 90,000 to 95,600 now. The test holds it under 100,000,
+where it had said 120,000 until this step.
+
+On a telephone held upright, whose picture is narrower, it was 96,000 and is 79,000.
+Held sideways, whose picture is the widest there is, it is 98,900. The plan had said
+that the farm should not take the street past 72,814 on a telephone, which was the
+dearest corner of the town at the time. It does, by 6,000.
+
+### The first picture
+
+The farm moved into a town in step five, the town is built before the first picture,
+and the wait went up by half. These are from the page being asked for to something
+to look at, on this machine, which has no graphics card, and then over a network as
+slow as a telephone's:
+
+| | Here | On a telephone's network |
+| --- | --- | --- |
+| Before the farm moved | 1.45 s | 2.65 s |
+| After it moved | 2.3 s | 3.45 s |
+| Now | **1.55 s** | **2.95 s** |
+
+Where it went:
+
+- **The country was being built first**, High Street and city hall and all, for a
+  game that opens in a garden in the town. It is built just after the first picture,
+  a piece at a time, or at once if she is so quick as to drive out before it is.
+- **So were a dozen kinds of surface that are not in the first picture:** the people
+  in the street behind the house, the cars, the lettering, the lamps' light. A
+  graphics card has to get something ready the first time it meets each kind, 20 to
+  30 ms of it here. They come in one kind a picture straight afterwards.
+- **The first picture was drawn twice**, once at the size a canvas has before
+  anybody has given it one, and thrown away.
+- **The gaps between houses** were measured with a function that is careful about
+  numbers far larger than a town. The same town, to the last house, is found in less.
+- **The browser found out what to fetch a file at a time**, each file naming the
+  next. The page names all fifty now, and a test holds that list to what the files
+  say. It is worth less than it sounds: a twentieth of a second.
+
+It is not all got back. What is left over what it was is mostly those surfaces: the
+town has more kinds of them than a field had.
+
+Two of these broke something, and neither was seen by the tests written for it. With
+fifty files asked for first, the three plain scripts that work the buttons came last:
+there was a page to look at after a third of a second and nothing on it did anything
+until a second had gone. They are asked for before the fifty now, and are there at 0.39
+s. What gave it away was a test of something else, which opens two farms in one browser
+and had always got away with it.
+
+And the rooms seen through the shop windows in Farm City are hung in the
+street's window frames, and they were hung as the game started, when there was now no
+street. All six were gone and nothing said so. They go up after the street does, and
+the test of the first picture counts them.
+
+### Every size of screen
+
+Fourteen of them, 320 across to 2560, upright and on their sides, with an errand on
+and a load to sell, so that everything there is over the picture was over it at once.
+
+On its side a telephone was the worst of them, and it is how anybody would hold one
+to drive. The farm was below the bottom of the screen; when scrolled to, the map
+covered the button, and the street's name the stick. It has a layout of its own now:
+her on the left, the farm in the middle, the seeds on the right, all of it there as
+the game opens. The farm used to be kept to less than half the height of the screen,
+and has more than half of it now.
+
+Upright, the errand's note went under the map and on to the stick on anything 360
+across or less. It takes the place of the street's name there. The seeds are a row of
+eight or two rows of four and never seven and one.
+
+One test goes round thirteen of the sizes with the longest things that can be said, and
+says which two are on top of each other.
+
+### The last walk round
+
+Eight places at eight hours of the day in each of the four seasons. One of them was
+wrong, and it was the first that anybody sees on leaving home: outside the gate, a
+third of the picture was the corner of her own roof.
+
+The camera comes in along its arm until there is a clear line from it to her, and
+there was one, past the roof. What has to be clear is a cone now, six centimetres
+wider for every pace of the way. Over 331 places in the streets, eight ways round
+from each, something close by took up a fifth of the picture or more in 6.3 of every
+hundred, and takes it in 1.9. The camera stands four parts in a hundred nearer for it.
+
+And it came after her by a share of the way for each picture drawn. That is right on
+a machine that draws thirty a second. On one that draws eight it was four times as
+slow, and it was why a test of the camera ran out of time on the machine the tests
+are run on: it was waiting for the camera to arrive. On foot and in the car they
+go by the time now.
+
+### The cow
+
+A test that a car stops for a cow in the road had failed once, a good many pushes ago,
+and never again. Six hundred goes at it found one. The minibus had stopped for
+somebody crossing, set off again, and for a tenth of a second was as slow as
+something standing still with a cow in front of it. The test took that for the stop
+it was waiting for. The minibus had done nothing wrong.
+
+### The eight steps
+
+What was asked for was a real day of twenty-four hours, the farm at number 7 on St.
+Nino Street, looking like the place in the photograph, with the game still what it
+was: grow vegetables, bring them in, keep animals, sell at Khoni's bazaar. Sections 65
+to 72 are what that came to.
+
+The photograph is one side of one house, from the road. The wall, the gates, the
+house front, the roof and the big trees are from it. The street plan is from a map.
+What is behind the house is not a copy of anybody's garden: it is what a yard in that
+part of the country has in it, laid out so that the game can be played there.
 
 ## Verified, not assumed
 

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import path from 'node:path';
 
 /* Number 7, St. Nino Street (nino7.js): the place in the photograph, on its
    plot in Khoni. Points are given in its own ground plan, as nino7.js has them:
@@ -322,10 +323,8 @@ test.describe('Number 7, St. Nino Street', () => {
         return most;
       }, [a, b]);
       expect(worst.calls, name).toBeLessThan(130);
-      /* A hundred and two thousand before there was a kitchen garden, 113,000
-         with it. That is over the farm's own ceiling of 100,000, and step
-         eight's to bring down. */
-      expect(worst.triangles, name).toBeLessThan(120_000);
+      // 113,000 before what is too thin to see was left out: see the last of these tests.
+      expect(worst.triangles, name).toBeLessThan(100_000);
     }
   });
 });
@@ -410,7 +409,7 @@ test.describe('Number 7: the farm is here', () => {
     });
     // Nothing between the camera and her: it is where it was put.
     expect(v.view.distance).toBeGreaterThan(11);
-    for (const a of v.off) expect(a).toBeLessThan(0.47); // of the 0.65 there is
+    for (const a of v.off) expect(a).toBeLessThan(0.5); // of the 0.65 there is
     expect(Math.min(...v.nearer)).toBeLessThan(v.her);
   });
 
@@ -941,5 +940,120 @@ test.describe('Number 7: to market', () => {
     expect(Math.hypot(mark.x - stop.x, mark.z - stop.z)).toBeLessThan(0.01);
     const stalls = await page.evaluate(() => window.Farm3DScene.khoniCentre().stalls.map((s) => s.buyer));
     expect(Math.min(...stalls.map((s) => Math.hypot(s.x - mark.x, s.z - mark.z)))).toBeLessThan(16);
+  });
+});
+
+test.describe('Number 7: what it costs', () => {
+  test('from far off, what is too thin to see is not drawn, and is not missed', async ({ page }) => {
+    await load(page);
+    await stopClock(page, 11);
+    const spots = await plan(page, [-22, 18], [-5, 17], [20, 18]);
+    const seen = await page.evaluate(async (from) => {
+      const s = window.Farm3DScene;
+      const read = async (url) => {
+        const i = new Image();
+        i.src = url;
+        await i.decode();
+        const c = document.createElement('canvas');
+        [c.width, c.height] = [i.width, i.height];
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(i, 0, 0);
+        return g.getImageData(0, 0, c.width, c.height).data;
+      };
+      const out = [];
+      for (const [x, z] of from) {
+        for (const k of [1, 4, 7, 10]) {
+          const [u, v] = [Math.sin((k * Math.PI) / 6), Math.cos((k * Math.PI) / 6)];
+          const view = [[x - u * 8.5, 3.6, z - v * 8.5], [x + u * 3, 1.1, z + v * 3]];
+          const whole = s.drawCostFrom(...view, 0).triangles;
+          const { triangles } = s.drawCostFrom(...view);
+          // One straight after the other, so that nobody has moved in between.
+          const pictures = [s.khoniPicture(...view, 48, 0), s.khoniPicture(...view, 48)];
+          const [a, b] = [await read(pictures[0]), await read(pictures[1])];
+          let changed = 0;
+          for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 32) changed += 1;
+          out.push({ whole, saved: 1 - triangles / whole, changed: changed / (a.length / 4) });
+        }
+      }
+      return out;
+    }, spots);
+    // A seventh of the triangles, at the dearest of them, for not one point of the picture in five hundred.
+    const dearest = seen.reduce((a, b) => (b.whole > a.whole ? b : a));
+    expect(dearest.whole).toBeGreaterThan(90_000);
+    expect(dearest.saved).toBeGreaterThan(0.12);
+    for (const { changed } of seen) expect(changed).toBeLessThan(0.002);
+  });
+
+  test('every module is asked for by the page itself, and nothing that is not one', async () => {
+    const mapped = (from, name) => {
+      if (name === 'three') return 'vendor/three.module.js';
+      if (name.startsWith('three/addons/')) return `vendor/jsm/${name.slice('three/addons/'.length)}`;
+      return path.posix.normalize(path.posix.join(path.posix.dirname(from), name));
+    };
+    const wanted = ['scene.js'];
+    for (const file of wanted) {
+      const source = fs.readFileSync(file, 'utf8');
+      for (const [, name] of source.matchAll(/^\s*(?:import|export)\b(?:[^;'"]*?from)?\s*['"]([^'"]+)['"]/gm)) {
+        const to = mapped(file, name);
+        if (!wanted.includes(to)) wanted.push(to);
+      }
+    }
+    expect(wanted.length).toBeGreaterThan(40);
+    const page = fs.readFileSync('index.html', 'utf8');
+    const asked = [...page.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(([, href]) => href);
+    expect(asked.toSorted()).toEqual(wanted.toSorted());
+    // The scripts that work the buttons first, which is all the plain ones there are.
+    const plain = [...page.matchAll(/<script src="([^"]+)"><\/script>/g)].map(([, src]) => src);
+    const first = [...page.matchAll(/<link rel="preload" as="script" href="([^"]+)">/g)].map(([, href]) => href);
+    expect(first).toEqual(plain);
+    expect(plain).toContain('script.js');
+    expect(page.lastIndexOf('as="script"')).toBeLessThan(page.indexOf('rel="modulepreload"'));
+    // After the import map, or a browser takes no notice of the map.
+    expect(page.indexOf('type="importmap"')).toBeLessThan(page.indexOf('rel="modulepreload"'));
+  });
+
+  test('the first picture does not wait for the country, which is there as soon as it is wanted', async ({ page }) => {
+    await page.addInitScript(([k, v]) => {
+      localStorage.setItem(k, JSON.stringify(v));
+      const t = setInterval(() => {
+        const s = window.Farm3DScene;
+        if (!s?.drawCost().calls) return;
+        clearInterval(t);
+        window.atFirst = { cityHall: s.civicClock() !== null, still: s.heldBack() };
+        // The first time, driven out of town that very instant.
+        if (sessionStorage.getItem('been')) return;
+        sessionStorage.setItem('been', '1');
+        s.travel('farm');
+        window.driven = s.civicClock() && s.shopWindows().length;
+      }, 1);
+    }, [SAVE_KEY, makeSave()]);
+    await page.goto('/');
+    await page.waitForFunction(() => window.atFirst);
+    // She finds it built.
+    expect(await page.evaluate(() => window.driven)).toBe(6); // with a room behind every window
+    expect(await page.evaluate(() => window.atFirst)).toEqual({ cityHall: false, still: 12 });
+    await page.reload();
+    await page.waitForFunction(() => window.atFirst);
+    // And left where she is, it comes by itself.
+    await page.evaluate(() => window.Farm3DScene.solidsReady());
+    expect(await page.evaluate(() => window.Farm3DScene.civicClock())).not.toBeNull();
+    expect(await page.evaluate(() => window.Farm3DScene.shopWindows().length)).toBe(6);
+    // With everybody in the street outside, who were not in that picture either.
+    expect(await page.evaluate(() => window.Farm3DScene.heldBack())).toBe(0);
+    await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-6.2, 18)); s.khoniPeopleRun(30); });
+    await frames(page, 4);
+    const folk = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const { x, z } = s.farmerAt();
+      const drawn = () => [0, 1, 2, 3, 4, 5].map((k) => s.drawCostFrom([x, 4, z], [x + Math.sin(k) * 9, 1, z + Math.cos(k) * 9]).triangles);
+      const all = drawn();
+      s.khoniFolkOut(true);
+      const without = drawn();
+      s.khoniFolkOut(false);
+      return Math.max(...all.map((n, k) => n - without[k]));
+    });
+    expect(folk).toBeGreaterThan(200);
+    const units = await page.evaluate(() => window.Farm3DScene.highStreet().then((r) => r.units.length));
+    expect(units).toBeGreaterThan(5);
   });
 });

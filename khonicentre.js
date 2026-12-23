@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { KIND } from './blocks.js';
-import { inside } from './khonimap.js';
+import { inside, within } from './khonimap.js';
 import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
 import { dice, glazing, doorway, tree, standing, twoStorey, LEAF, ROOF, PLASTER } from './khonihomes.js';
 
@@ -520,13 +520,14 @@ export function layShops(streets) {
               const back = e.half + e.pave + more + d / 2;
               const shop = { x: (ax + bx) / 2 + ox * back, z: (az + bz) / 2 + oz * back, w, d, yaw: Math.atan2(-ox, -oz), street: id };
               const c = corners(shop);
+              const greenBy = within(kept, shop.x, shop.z, w + d);
               const clear = [0, 1, 2, 3].every((i) => {
                 const p = c[i];
                 const q = c[(i + 1) % 4];
                 for (let k = 0; k < 8; k += 1) {
                   const x = p[0] + ((q[0] - p[0]) * k) / 8;
                   const z = p[1] + ((q[1] - p[1]) * k) / 8;
-                  if (streets.gap(x, z) < 0.05 || kept.some((poly) => inside(poly, x, z))) return false;
+                  if (streets.gap(x, z) < 0.05 || greenBy.some((poly) => inside(poly, x, z))) return false;
                 }
                 return true;
               });

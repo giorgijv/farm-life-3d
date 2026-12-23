@@ -8538,6 +8538,8 @@ test.describe('moving her is comfortable', () => {
       await load(page, makeSave());
       await ready(page);
       await toOldFarm(page); // where there is room to walk any way
+      // The first picture of the country is the best part of a second in coming.
+      await page.evaluate(() => new Promise((r) => { let n = 0; const t = () => ((n += 1) > 4 ? r() : requestAnimationFrame(t)); t(); }));
 
       /* The bug this is nailed against: the stick used to move her in world
          directions, so once the player orbited the shot — which they may do

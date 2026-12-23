@@ -77,13 +77,14 @@ class Part {
     this.pos = new Float32Array(this.room * 9);
     this.nor = new Int8Array(this.room * 12);
     this.col = new Uint16Array(this.room * 12);
+    this.step = new Uint8Array(this.room);
   }
 
   /* Twice the room, when it runs out: a square of the town holds anything
      from a dozen triangles to ten thousand. */
   grow() {
     this.room *= 2;
-    for (const [k, Type] of [['pos', Float32Array], ['nor', Int8Array], ['col', Uint16Array]]) {
+    for (const [k, Type] of [['pos', Float32Array], ['nor', Int8Array], ['col', Uint16Array], ['step', Uint8Array]]) {
       const more = new Type(this[k].length * 2);
       more.set(this[k]);
       this[k] = more;
@@ -96,13 +97,15 @@ class Part {
     let nx = uy * vz - uz * vy;
     let ny = uz * vx - ux * vz;
     let nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz);
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (l < 1e-9) return;
+    const long = Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2);
     nx = Math.round((nx / l) * 127);
     ny = Math.round((ny / l) * 127);
     nz = Math.round((nz / l) * 127);
     if (this.n === this.room) this.grow();
     const { pos, nor, col } = this;
+    this.step[this.n] = stepOf(l / Math.sqrt(long));
     let p = this.n * 9;
     pos[p] = ax; pos[p + 1] = ay; pos[p + 2] = az;
     pos[p + 3] = bx; pos[p + 4] = by; pos[p + 5] = bz;
@@ -118,6 +121,29 @@ class Part {
     }
     this.n += 1;
   }
+}
+
+/* How thin a face is — its height off its longest side — in steps of a quarter of a doubling from a centimetre up:
+   not its area, since a rail ten metres long and four centimetres high is gone
+   from the picture as soon as its four centimetres are. */
+const STEPS = 48;
+const stepOf = (thin) => Math.max(0, Math.min(STEPS - 1, Math.floor(4 * Math.log2(thin * 100))));
+
+/** The same faces, the thinnest last, and how many there are of each step or
+    thicker: `atLeast[step]`. */
+function thickestFirst({ n, pos, nor, col, step }) {
+  const atLeast = new Uint32Array(STEPS + 1);
+  for (let i = 0; i < n; i += 1) atLeast[step[i]] += 1;
+  for (let s = STEPS - 1; s >= 0; s -= 1) atLeast[s] += atLeast[s + 1];
+  const next = atLeast.slice(1); // where the next face of each step goes
+  const out = { pos: new Float32Array(n * 9), nor: new Int8Array(n * 12), col: new Uint16Array(n * 12), atLeast };
+  for (let i = 0; i < n; i += 1) {
+    const to = next[step[i]];
+    next[step[i]] += 1;
+    for (let k = 0; k < 9; k += 1) out.pos[to * 9 + k] = pos[i * 9 + k];
+    for (let k = 0; k < 12; k += 1) { out.nor[to * 12 + k] = nor[i * 12 + k]; out.col[to * 12 + k] = col[i * 12 + k]; }
+  }
+  return out;
 }
 
 export class Blocks {
@@ -183,14 +209,16 @@ export class Blocks {
       for (const [layer, p] of byLayer) {
         if (!p.n) continue;
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.BufferAttribute(p.pos.slice(0, p.n * 9), 3));
-        geo.setAttribute('normal', new THREE.BufferAttribute(p.nor.slice(0, p.n * 12), 4, true));
-        geo.setAttribute('color', new THREE.BufferAttribute(p.col.slice(0, p.n * 12), 4, true));
+        const { pos, nor, col, atLeast } = thickestFirst(p);
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
         geo.computeBoundingBox();
         geo.computeBoundingSphere();
         const mesh = new THREE.Mesh(geo, materials[layer]);
         mesh.name = `${layer}:${k}`;
         mesh.userData.layer = layer;
+        mesh.userData.atLeast = atLeast;
         mesh.matrixAutoUpdate = false;
         prepare(mesh, layer);
         group.add(mesh);
@@ -204,10 +232,17 @@ export class Blocks {
   /** Leaves out the squares further than `range` from the camera: past the
       fog there is nothing to see, and the camera's own far plane is set for
       the farm's sky, a good deal further off. `ranges` is a shorter one for
-      any layer that has one: a fence's pickets are gone well before that. */
-  cull(from, range, ranges = {}) {
+      any layer that has one: a fence's pickets are gone well before that.
+
+      And in the squares that are left, the faces too thin to see from here:
+      `fine` is how thin that is a metre off. A window's sill eighty metres
+      away is less than a line of the screen high. It costs what a wall does,
+      and all that is seen of it is that it comes and goes as one walks. */
+  cull(from, range, ranges = {}, fine = 0) {
     for (const m of this.meshes) {
-      m.visible = m.geometry.boundingBox.distanceToPoint(from) < (ranges[m.userData.layer] ?? range);
+      const d = m.geometry.boundingBox.distanceToPoint(from);
+      m.visible = d < (ranges[m.userData.layer] ?? range);
+      if (m.visible) m.geometry.setDrawRange(0, 3 * m.userData.atLeast[stepOf(Math.max(0.01, d * fine))]);
     }
   }
 

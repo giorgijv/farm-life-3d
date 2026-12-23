@@ -347,10 +347,12 @@ test.describe('phone portrait', () => {
     await expect.poll(async () => (await readSave(page)).coins).toBe(919);
   });
 
-  test('all eight seeds fit in two rows, with their names inside them', async ({ page }) => {
+  test('all eight seeds fit in even rows, with their names inside them', async ({ page }) => {
     await load(page);
-    // In whatever letters the machine has, and in wide ones, which some phones have.
-    for (const [width, height, font] of [[393, 851], [360, 740], [320, 568], [360, 740, "'DejaVu Sans', Verdana"], [320, 568, "'DejaVu Sans', Verdana"]]) {
+    // Upright, on their sides, and on a tablet; in whatever letters the machine
+    // has, and in wide ones, which some phones have.
+    const sizes = [[393, 851, 2], [360, 740, 2], [320, 568, 2], [600, 960, 2], [768, 1024, 1], [1024, 768, 1], [851, 393, 4], [667, 375, 4], [568, 320, 4]];
+    for (const [width, height, rows, font] of [...sizes, ...sizes.map((s) => [...s, "'DejaVu Sans', Verdana"])]) {
       await page.setViewportSize({ width, height });
       if (font) await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);
       const r = await page.locator('.seed-btn').evaluateAll((els) => ({
@@ -364,7 +366,7 @@ test.describe('phone portrait', () => {
         }).map((c) => c.textContent)),
       }));
       expect(r.tops, `${width}`).toHaveLength(8);
-      expect(new Set(r.tops).size, `${width}`).toBe(2);
+      expect(new Set(r.tops).size, `${width}`).toBe(rows);
       expect(r.high, `${width}`).toBeGreaterThanOrEqual(44);
       expect(r.spill, `${width}`).toEqual([]);
     }
@@ -410,14 +412,26 @@ test.describe('landscape', () => {
     }
   });
 
-  test('the farm scene shrinks instead of pushing the tab off-screen', async ({ page }) => {
+  /* The farm used to be kept under half the height here, below a strip and two
+     rows of seeds, and all of it was below the bottom of the screen. */
+  test('the game opens with the whole farm on the screen, and all there is to do beside it', async ({ page }) => {
     await load(page);
-    // The 3D yard is a fixed 4x4 layout — it doesn't reflow columns the way
-    // a card grid did, so on its side the scene box itself is what has to
-    // give: the short-viewport rule below caps it well under the 393px
-    // viewport height this profile uses.
-    const height = await page.locator('#farmScene').evaluate((el) => el.getBoundingClientRect().height);
-    expect(height).toBeLessThan(393 * 0.5);
+    for (const [width, height, font] of [[851, 393], [932, 430], [740, 360], [667, 375], [851, 393, "'DejaVu Sans', Verdana"], [667, 375, "'DejaVu Sans', Verdana"]]) {
+      await page.setViewportSize({ width, height });
+      if (font) await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);
+      const at = await page.evaluate(() => Object.fromEntries(['#farmScene', '#farmerFeedBtn', '.tabbar', '.seed-btn:first-child', '.seed-btn:last-child'].map((q) => {
+        const b = document.querySelector(q).getBoundingClientRect();
+        return [q, { top: b.top, bottom: b.bottom, wide: b.width, high: b.height }];
+      })));
+      for (const [what, b] of Object.entries(at)) {
+        expect(b.top, `${what} at ${width}`).toBeGreaterThanOrEqual(0);
+        expect(b.bottom, `${what} at ${width}`).toBeLessThanOrEqual(height);
+      }
+      expect(at['#farmScene'].high, `${width}`).toBeGreaterThan(height * 0.52);
+      expect(at['#farmScene'].wide, `${width}`).toBeGreaterThan(width * 0.5);
+      const { scrollWidth, clientWidth } = await horizontalOverflow(page);
+      expect(scrollWidth, `${width}`).toBeLessThanOrEqual(clientWidth + 1);
+    }
   });
 
   /* This used to check that all sixteen plot buttons kept a 44px footprint in
@@ -484,6 +498,70 @@ test.describe('landscape', () => {
     expect(prompt.height).toBeGreaterThanOrEqual(44);
     expect(prompt.width).toBeGreaterThanOrEqual(44);
     expect(prompt.y + prompt.height).toBeLessThanOrEqual(scene.y + scene.height + 1);
+  });
+});
+
+/* What lies over the picture of the farm, on whatever it is played on: the
+   stick, the button, the map, and either the name of the street or what she has
+   been asked to do. Each has to be clear of the others, and all of it in the
+   picture. On a phone held sideways the map used to cover the button. */
+test.describe('every size of screen', () => {
+  test.use(PHONE);
+
+  test('nothing that lies over the farm lies over anything else that does', async ({ page }) => {
+    test.setTimeout(120_000);
+    await load(page, makeSave({ inventory: { ...makeSave().inventory, pumpkin: 9 } }));
+    await page.waitForFunction(() => !!window.Farm3DScene);
+    await page.evaluate(() => window.Farm3DScene.solidsReady());
+    // With a load to sell, and the longest thing the button ever says about it.
+    const there = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => 11, set() {}, configurable: true });
+      window.Farm3DBridge.load.take();
+      const stalls = s.khoniCentre().stalls;
+      s.putHerAt(stalls[6].buyer.x, stalls[6].buyer.z);
+      s.khoniPeopleRun(30);
+      return stalls.some(({ buyer }) => s.putHerAt(buyer.x, buyer.z, buyer.yaw) && s.khoniLife().target?.what === 'sell');
+    });
+    expect(there).toBe(true);
+    const look = () => page.evaluate(async () => {
+      await new Promise((r) => { let i = 0; const t = () => ((i += 1) > 3 ? r() : requestAnimationFrame(t)); requestAnimationFrame(t); });
+      const scene = document.getElementById('farmScene');
+      const box = (e) => e.getBoundingClientRect();
+      const s = box(scene);
+      const on = ['.drive-stick', '.action-prompt', '.town-map', '.street-name', '.errand-note']
+        .map((q) => [q, scene.querySelector(q)]).filter(([, e]) => e && !e.hidden && box(e).width);
+      const bad = [];
+      on.forEach(([q, e], i) => {
+        const a = box(e);
+        if (a.left < s.left || a.right > s.right || a.top < s.top || a.bottom > s.bottom) bad.push(`${q} is not all in the picture`);
+        for (const [p, f] of on.slice(i + 1)) {
+          const b = box(f);
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${q} and ${p}`);
+        }
+      });
+      return { on: on.map(([q]) => q), bad };
+    });
+    const sizes = [[320, 568], [360, 740], [375, 667], [393, 851], [600, 960], [768, 1024], [1024, 768], [1280, 800], [568, 320], [667, 375], [740, 360], [851, 393], [932, 430]];
+    for (const errand of [false, true]) {
+      if (errand) {
+        await page.evaluate(() => {
+          const s = window.Farm3DScene;
+          // To whichever gate takes the most words to say.
+          const place = s.khoniPlaces().filter((p) => p.home).sort((a, b) => b.where.length - a.where.length)[0];
+          window.Farm3DBridge.khoni.take({ kind: 'fetch', good: 'pumpkin', qty: 5, who: 'Ketevan', ka: 'ქეთევანი', sort: 'bebia', pay: 30, place: place.id, where: place.where });
+        });
+      } else {
+        // The street's name is on the picture only while she is in one.
+        await page.evaluate(() => { const e = document.querySelector('.street-name'); e.innerHTML = '<span>თავისუფლების მოედანი</span><span>Tavisupleba Square</span>'; e.hidden = false; Object.defineProperty(e, 'hidden', { get: () => false, set() {} }); });
+      }
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const { on, bad } = await look();
+        expect(bad, `${width} by ${height}${errand ? ', on an errand' : ''}`).toEqual([]);
+        expect(on).toEqual(expect.arrayContaining(['.drive-stick', '.action-prompt', '.town-map', errand ? '.errand-note' : '.street-name']));
+      }
+    }
   });
 });
 

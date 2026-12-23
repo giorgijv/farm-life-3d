@@ -14,7 +14,7 @@
  * is then drawn from its own number, so the town is the same town every time.
  */
 import { KIND } from './blocks.js';
-import { inside } from './khonimap.js';
+import { inside, within } from './khonimap.js';
 import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
 
 /** Numbers from 0 to 1, the same ones every time for the same seed. */
@@ -77,7 +77,9 @@ export function layPlots(streets, signs = [], shops = []) {
     if (blocker && runsInto(blocker, plot, r, c)) return false;
     for (const t of taken) if (runsInto(t, plot, r, c)) { blocker = t; return false; }
     /* Clear of every road, asked all round its edge: a road cannot be in the
-       middle of a plot without having crossed the edge of it. */
+       middle of a plot without having crossed the edge of it. And of the
+       greens, of which there is seldom one near enough to ask about. */
+    const greenBy = within(kept, plot.x, plot.z, r);
     for (let side = 0; side < 4; side += 1) {
       const i = (badSide + side) % 4;
       const p = c[i];
@@ -86,7 +88,7 @@ export function layPlots(streets, signs = [], shops = []) {
       for (let k = 0; k < n; k += 1) {
         const x = p[0] + ((q[0] - p[0]) * k) / n;
         const z = p[1] + ((q[1] - p[1]) * k) / n;
-        if (streets.gap(x, z) < 0.8 || kept.some((poly) => inside(poly, x, z))) { badSide = i; return false; }
+        if (streets.gap(x, z) < 0.8 || greenBy.some((poly) => inside(poly, x, z))) { badSide = i; return false; }
       }
     }
     return true;

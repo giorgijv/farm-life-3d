@@ -714,7 +714,55 @@ test.describe('Khoni: the houses', () => {
 });
 
 test.describe('Khoni: the camera', () => {
+  /* She could always be seen from it; but coming out of her own gate, she was
+     seen past the corner of her own roof, which was a third of the picture. */
+  test('it wants room round the lens, and not only a line to see her along', async ({ page }) => {
+    await load(page);
+    const clear = await page.evaluate(async () => {
+      const { Solids, clearView } = await import('/khoni.js');
+      const her = { x: 0, y: 1.1, z: 0 };
+      const lens = { x: 0, y: 8, z: 12 };
+      // A wall as high as the camera and higher, `off` to the side of a line from her to it, `at` metres along.
+      return Object.fromEntries([['by the lens', 0.7, 11], ['by her', 0.7, 1.5], ['well clear of it', 1.3, 11], ['in the way', 0, 11], ['under it', 0, 11, 5]].map(([what, off, at, h = 12]) => {
+        const views = new Solids();
+        views.box(off + 1, at, 2, 1.5, 0, h);
+        return [what, clearView(views, her, lens)];
+      }));
+    });
+    expect(clear['by the lens']).toBeLessThan(0.95);
+    expect(clear['by her']).toBe(1);
+    expect(clear['well clear of it']).toBe(1);
+    expect(clear['in the way']).toBeLessThan(0.9);
+    expect(clear['under it']).toBe(1);
+  });
+
+  /* It used to come after her by a share of the way every picture drawn, so on
+     a telephone that drew eight a second it took four times as long about it. */
+  test('it keeps up with her on a machine that draws eight pictures a second', async ({ page }) => {
+    await page.setViewportSize({ width: 560, height: 420 });
+    await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 125); });
+    await load(page);
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await frames(page, 6);
+    const behind = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const from = s.cameraAt();
+      const her = s.farmerAt();
+      // Eight paces up the open road she comes in by.
+      const [x, z] = Array.from({ length: 24 }, (_, k) => (k * Math.PI) / 12)
+        .map((a) => [her.x + Math.sin(a) * 8, her.z + Math.cos(a) * 8])
+        .find(([a, b]) => s.khoniOnRoad(a, b, -0.5) && s.putHerAt(a, b));
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1000) await new Promise((r) => requestAnimationFrame(r));
+      const to = s.cameraAt();
+      return 1 - Math.hypot(to.x - from.x, to.z - from.z) / Math.hypot(x - her.x, z - her.z);
+    });
+    // A fiftieth of the way is left to go, and by the picture it was a third.
+    expect(Math.abs(behind)).toBeLessThan(0.15);
+  });
+
   test('nothing comes between it and her, and it goes back to where it was put', async ({ page }) => {
+    test.setTimeout(120_000); // nine places, and the camera let settle at each
     // A small picture, since what is measured is where the camera is.
     await page.setViewportSize({ width: 560, height: 420 });
     await load(page);
@@ -1504,7 +1552,7 @@ test.describe('Khoni: the traffic', () => {
       const verge = s.khoniStrays().find((b) => b.kind === 'cow');
       s.khoniCow(c.soon.x, c.soon.z, 60);
       const out = { stopped: 0, nearest: Infinity, after: 0 };
-      for (let t = 0; t < 60 && !(out.stopped && out.after > 2); t += 0.05) {
+      for (let t = 0; t < 60 && !(out.after > 2); t += 0.05) {
         s.khoniPeopleRun(0.049, 0.05);
         const now = s.khoniTraffic().cars.find((q) => q.id === c.id);
         if (!now) break;
@@ -1512,7 +1560,10 @@ test.describe('Khoni: the traffic', () => {
         if (out.stopped < 20) out.nearest = Math.min(out.nearest, Math.hypot(cow.x - now.x, cow.z - now.z));
         if (now.v < 0.2 && now.why === 'cow') out.stopped += 1; // and not for somebody crossing first
         if (out.stopped === 20) s.khoniCow(verge.x, verge.z, 5); // and has thought
-        if (out.stopped) out.after = Math.max(out.after, now.v);
+        /* Going on is going on once it has stood there. One time in six hundred
+           it had just let somebody cross, and was slow for the cow's sake for
+           two hundredths of a second on its way up to it. */
+        if (out.stopped >= 20) out.after = Math.max(out.after, now.v);
       }
       return out;
     });
@@ -2047,7 +2098,7 @@ test.describe('Khoni: living there', () => {
     await expect(page.locator('#actionPrompt')).toHaveText(/Take the car out|Load up/);
   });
 
-  test('on a phone, what is said fits in the picture, and the errand goes under the map', async ({ page }) => {
+  test('on a phone, what is said fits in the picture, and the errand goes beside the map', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await among(page, [-33, -5], { hour: 15 });
     const met = [];
@@ -2080,6 +2131,8 @@ test.describe('Khoni: living there', () => {
     expect(drop.height).toBeGreaterThanOrEqual(44);
     const note = await page.locator('#errandNote').boundingBox();
     const map = await page.locator('#townMap').boundingBox();
-    expect(note.y).toBeGreaterThanOrEqual(map.y + map.height);
+    // Where the street's name would be, which is not said meanwhile.
+    expect(note.x + note.width).toBeLessThanOrEqual(map.x);
+    await expect(page.locator('.street-name')).toBeHidden();
   });
 });

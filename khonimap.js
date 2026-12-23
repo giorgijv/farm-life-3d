@@ -394,7 +394,9 @@ export function buildStreets() {
         for (let i = i0; i <= i1; i += 1) {
           const x = i * GAP_STEP - half.x - GAP_PAD;
           const f = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l2));
-          const d = Math.hypot(x - p.x - dx * f, z - p.z - dz * f) - w;
+          const u = x - p.x - dx * f;
+          const v = z - p.z - dz * f;
+          const d = Math.sqrt(u * u + v * v) - w; // half a million times: hypot takes four times as long
           if (d < gaps[j * gapW + i]) gaps[j * gapW + i] = d;
         }
       }
@@ -435,6 +437,16 @@ export function mapLabels(streets, places = []) {
   out.push({ text: PARK_NAME.en, x: cx, z: cz, small: true });
   for (const p of places) out.push({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true });
   return out;
+}
+
+/** Those of some polygons that come within `r` of (x, z), or near it: what is
+    left to ask about when everything asked is as near as that. */
+export function within(polys, x, z, r) {
+  return polys.filter((poly) => {
+    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [px, pz] of poly) { x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz); }
+    return x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r;
+  });
 }
 
 /** Is (x, z) inside a polygon of [x, z] points? */

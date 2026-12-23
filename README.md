@@ -314,9 +314,8 @@ it. The bazaar buys the harvest off her arms or out of her car. The benches can 
 take you home.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
-**The farm is moving there**, to number 7 on St. Nino Street, and its day is
-becoming a real one. `docs/NINO7_PLAN.md` is the plan, and says how far it has
-got.
+**The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
+`docs/NINO7_PLAN.md` is the plan it was moved to, one step at a time.
 
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
@@ -559,10 +558,10 @@ full-screen and run with no network connection. (As usual for service workers,
 the first visit loads from the network and the offline cache takes effect from
 the next load onwards.)
 
-Every control is sized to Material's 48dp touch target. Turned to landscape the
-3D scene gives up height rather than pushing the tabs off the bottom of the
-screen, and the driving stick and the action prompt both stay where a thumb can
-reach them. Hover effects are suppressed on touch so they cannot stick after a
+Every control is sized to Material's 48dp touch target. Held sideways, the phone
+has a layout of its own: the farmer on the left, the farm in the middle, the
+seeds on the right, all of it on the screen as the game opens, with the driving
+stick and the action prompt where a thumb can reach them. Hover effects are suppressed on touch so they cannot stick after a
 tap, and padding respects display cutouts and the gesture bar when running
 full-screen.
 
@@ -832,7 +831,10 @@ seasons, and that there is light to work by after dark. And of going to market: 
 an armful is the dearest there is and comes off the shelves, that she puts it down
 to dig, that the Market tab sends her for it, that only what she has with her is
 sold and only in opening hours, that the car carries the lot on its roof and has to
-be near, and that the map marks the way.
+be near, and that the map marks the way. And of what it costs: that what is too thin
+to see from far off is not drawn and not missed, that the first picture does not wait
+for the country, which is there however soon she drives out to it, and that the page
+asks for every file the game is made of.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a
@@ -892,8 +894,9 @@ town is left on the graphics card.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below
-the 44px touch floor, that the scene shrinks rather than shunting the tab bar
-off screen in landscape, and that the whole loop can be played by touch alone:
+the 44px touch floor, that in landscape the whole farm is on the screen as the
+game opens with all there is to do beside it, that on thirteen sizes of screen
+nothing over the picture lies on top of anything else, and that the whole loop can be played by touch alone:
 driving her there with the stick and taking the prompt when she arrives.
 
 If you are running in a sandbox that already ships a Chromium whose build

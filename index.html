@@ -10,6 +10,80 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="styles.css">
+<!-- Vendored, not linked to a CDN: the game loads zero external requests
+     and works with the network off, and a <script src> to a CDN would break
+     that. See vendor/README.md. The import map lets scene.js write a bare
+     "three" import without a bundler. -->
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js",
+      "three/addons/": "./vendor/jsm/"
+    }
+  }
+</script>
+<!-- Every module the game is made of, asked for at once. Left to find them
+     itself a browser reads scene.js to learn of the next forty, and those to
+     learn of the rest: a round trip each time, before anything is drawn. A test
+     keeps this list and the imports the same. After the import map, which has
+     to come before any module does.
+
+     The three plain scripts at the foot of the page go before all of them.
+     They are what works the buttons, and behind fifty modules they were
+     two thirds of a second later on a telephone. -->
+<link rel="preload" as="script" href="almanac.js">
+<link rel="preload" as="script" href="ambience.js">
+<link rel="preload" as="script" href="script.js">
+<link rel="modulepreload" href="scene.js">
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="modulepreload" href="vendor/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="vendor/jsm/objects/Sky.js">
+<link rel="modulepreload" href="vendor/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="vendor/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="vendor/jsm/postprocessing/SSAOPass.js">
+<link rel="modulepreload" href="vendor/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="vendor/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="vendor/jsm/shaders/GammaCorrectionShader.js">
+<link rel="modulepreload" href="assets.js">
+<link rel="modulepreload" href="farmer.js">
+<link rel="modulepreload" href="barn.js">
+<link rel="modulepreload" href="crops.js">
+<link rel="modulepreload" href="farmyard.js">
+<link rel="modulepreload" href="townlook.js">
+<link rel="modulepreload" href="signs.js">
+<link rel="modulepreload" href="highstreet.js">
+<link rel="modulepreload" href="civic.js">
+<link rel="modulepreload" href="streetscape.js">
+<link rel="modulepreload" href="interiors.js">
+<link rel="modulepreload" href="heavens.js">
+<link rel="modulepreload" href="windows.js">
+<link rel="modulepreload" href="khoni.js">
+<link rel="modulepreload" href="people.js">
+<link rel="modulepreload" href="meadow.js">
+<link rel="modulepreload" href="squares.js">
+<link rel="modulepreload" href="khonimap.js">
+<link rel="modulepreload" href="khonisites.js">
+<link rel="modulepreload" href="nino7.js">
+<link rel="modulepreload" href="townmap.js">
+<link rel="modulepreload" href="talk.js">
+<link rel="modulepreload" href="speech.js">
+<link rel="modulepreload" href="vendor/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="stable.js">
+<link rel="modulepreload" href="vendor/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="vendor/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="vendor/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="vendor/jsm/math/SimplexNoise.js">
+<link rel="modulepreload" href="vendor/jsm/shaders/SSAOShader.js">
+<link rel="modulepreload" href="vendor/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="vendor/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="blocks.js">
+<link rel="modulepreload" href="khonihomes.js">
+<link rel="modulepreload" href="khonicentre.js">
+<link rel="modulepreload" href="walks.js">
+<link rel="modulepreload" href="traffic.js">
+<link rel="modulepreload" href="strays.js">
+<link rel="modulepreload" href="folk.js">
+<link rel="modulepreload" href="vehicles.js">
 </head>
 <body>
 
@@ -342,18 +416,6 @@
 <script src="almanac.js"></script>
 <script src="ambience.js"></script>
 <script src="script.js"></script>
-<!-- Vendored, not linked to a CDN: the game loads zero external requests
-     and works with the network off, and a <script src> to a CDN would break
-     that. See vendor/README.md. The import map lets scene.js write a bare
-     "three" import without a bundler. -->
-<script type="importmap">
-  {
-    "imports": {
-      "three": "./vendor/three.module.js",
-      "three/addons/": "./vendor/jsm/"
-    }
-  }
-</script>
 <script type="module" src="scene.js"></script>
 </body>
 </html>

@@ -205,7 +205,10 @@ test.describe('A day in town: what is open', () => {
       return tab.evaluate(() => window.Farm3DScene.khoniPeopleRun(0.05).filter((p) => p.do === 'walk').length);
     };
     const summer = await about(page, 9);
-    const winter = await about(await page.context().newPage(), 24);
+    // Shut first: it is one browser, and an open game goes on saving itself.
+    const other = await page.context().newPage();
+    await page.close();
+    const winter = await about(other, 24);
     expect(summer).toBeGreaterThan(16);
     expect(winter).toBeLessThan(summer * 0.75);
     expect(winter).toBeGreaterThan(4);

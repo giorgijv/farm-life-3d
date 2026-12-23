@@ -57,6 +57,8 @@ const INK = {
 /* How far one can see: past the end of any street she is standing in, and
    short of the edge of the ground. */
 export const HAZE = { near: 46, far: 122 };
+/* What is too thin to be drawn, a metre off: a line of a picture 512 high. */
+const THIN = (2 * Math.tan((48 / 2) * (Math.PI / 180))) / 512;
 
 /* What it fades to: the sky's own colour just over the hills, measured off
    the drawn sky all round the compass and averaged. The farm fogs to a bluer
@@ -180,12 +182,20 @@ const NONE = [];
 /** How much of the way from `a` to `b` is clear to see along, 0 to 1, past the
     houses, crowns and arbours in `views`. Each of those has a bottom, `y0`, as
     well as a height: the camera may look under a tree. Whatever `a` is itself
-    in the shadow of is let off: a camera cannot get out from under that. */
-export function clearView(views, a, b, r = 0.3) {
+    in the shadow of is let off: a camera cannot get out from under that.
+
+    What has to be clear is a cone, 30 cm round `a` and wider by six
+    centimetres for every metre from it. A line would do to see her by, but a
+    lens with the edge of a roof beside it has a picture that is a third roof.
+    It stops at 1.2 m, which is as far off as anything in `views` is filed. */
+const LENS_ROOM = 0.06;
+export function clearView(views, a, b) {
   const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const long = Math.hypot(d, b.y - a.y);
   const steps = Math.max(2, Math.ceil(d / 0.2));
+  let r = 0.3;
   const touches = (s, x, y, z) => {
-    if (y < (s.y0 ?? 0) - 0.1 || y > s.h + 0.25) return false;
+    if (y < (s.y0 ?? 0) + 0.2 - r || y > s.h - 0.05 + r) return false;
     const dx = x - s.x;
     const dz = z - s.z;
     if (s.r !== undefined) return dx * dx + dz * dz < (s.r + r) ** 2;
@@ -197,6 +207,7 @@ export function clearView(views, a, b, r = 0.3) {
     const x = a.x + (b.x - a.x) * f;
     const y = a.y + (b.y - a.y) * f;
     const z = a.z + (b.z - a.z) * f;
+    r = Math.min(1.2, 0.3 + LENS_ROOM * long * f);
     for (const s of views.near(x, z)) if (!over.includes(s) && touches(s, x, y, z)) return (i - 1) / steps;
   }
   return 1;
@@ -743,8 +754,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     out.z = z;
   }
 
-  function look(from) {
-    blocks.cull(from, HAZE.far + 2, { near: 58 });
+  function look(from, thin = THIN) {
+    blocks.cull(from, HAZE.far + 2, { near: 58 }, thin);
     horizon.position.set(from.x, from.y * (1 - 99 / HAZE.far), from.z);
   }
 
