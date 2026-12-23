@@ -8,8 +8,8 @@ const PORT = process.env.PORT || 4321;
 const SECS = Number(process.argv[2] || 60);
 const RUNS = Number(process.argv[3] || 2);
 const TIERS = ['relaxed', 'farmer', 'hard'];
-const DOG_PREY_SHIFTS = { chicken: 90, sheep: 200, cow: 320 };
-const HURRICANE_DAYS = 56;
+const DOG_PREY_SHIFTS = { chicken: 1.5, sheep: 3.5, cow: 5.5 };
+const HURRICANE_DAYS = 14;
 
 const problems = [];
 const note = (tier, run, msg) => {
@@ -27,7 +27,7 @@ const INVARIANTS = `() => {
   if (!nonNeg(s.coins)) bad.push('coins not a non-negative number: ' + s.coins);
   if (!Number.isInteger(s.coins)) bad.push('coins not an integer: ' + s.coins);
   if (!num(s.day) || s.day < 1) bad.push('day invalid: ' + s.day);
-  if (!nonNeg(s.dayElapsedMs) || s.dayElapsedMs >= DAY_LENGTH_MS) bad.push('dayElapsedMs out of range: ' + s.dayElapsedMs);
+  if (!nonNeg(s.hour) || s.hour >= DAY_HOURS) bad.push('hour out of range: ' + s.hour);
   if (!DIFFICULTIES[s.difficulty]) bad.push('difficulty invalid: ' + s.difficulty);
   if (s.dreamHome !== null && !DREAM_HOMES[s.dreamHome]) bad.push('dreamHome invalid: ' + s.dreamHome);
   if (s.barn !== null && !BARNS[s.barn]) bad.push('barn invalid: ' + s.barn);
@@ -43,8 +43,8 @@ const INVARIANTS = `() => {
   if (!nonNeg(s.stats.totalHarvested)) bad.push('totalHarvested = ' + s.stats.totalHarvested);
   if (!nonNeg(s.stats.totalCoinsEarned)) bad.push('totalCoinsEarned = ' + s.stats.totalCoinsEarned);
   if (!nonNeg(s.subsidiesPaid)) bad.push('subsidiesPaid = ' + s.subsidiesPaid);
-  if (s.subsidiesPaid > Math.floor((s.day - 1) / WEEK_LENGTH_DAYS)) {
-    bad.push('paid more weeks (' + s.subsidiesPaid + ') than survived at day ' + s.day);
+  if (s.subsidiesPaid > s.day - 1) {
+    bad.push('paid more days (' + s.subsidiesPaid + ') than survived at day ' + s.day);
   }
 
   if (s.plots.length !== PLOT_COUNT) bad.push('plot count = ' + s.plots.length);
@@ -308,8 +308,8 @@ async function stressOnce(browser, tier) {
    * then checks that the event actually did what it is supposed to do — a
    * structural invariant alone would let a silent no-op through. */
   const scenarios = [
-    ['weekly subsidy pays once', `
-      state.day = 8; state.subsidiesPaid = 0; state.coins = 0;
+    ['the daily subsidy pays once', `
+      state.day = 2; state.subsidiesPaid = 0; state.coins = 0;
       updateSubsidy(); const first = { coins: state.coins, paid: state.subsidiesPaid };
       updateSubsidy(); render();
       return { first, second: { coins: state.coins, paid: state.subsidiesPaid },
@@ -317,16 +317,16 @@ async function stressOnce(browser, tier) {
       (r) => [
         r.first.coins !== r.expected && `paid ${r.first.coins}, expected ${r.expected}`,
         r.first.paid !== 1 && `subsidiesPaid = ${r.first.paid}, expected 1`,
-        r.second.coins !== r.first.coins && 'paid twice for the same week',
+        r.second.coins !== r.first.coins && 'paid twice for the same day',
         r.second.paid !== 1 && `subsidiesPaid drifted to ${r.second.paid}`,
       ]],
 
-    ['many weeks settle in one payment', `
-      state.day = 50; state.subsidiesPaid = 0; state.coins = 0;
+    ['many days settle in one payment', `
+      state.day = 8; state.subsidiesPaid = 0; state.coins = 0;
       updateSubsidy(); render();
       return { coins: state.coins, paid: state.subsidiesPaid, unit: subsidyAmount() };`,
       (r) => [
-        r.paid !== 7 && `settled ${r.paid} weeks at day 50, expected 7`,
+        r.paid !== 7 && `settled ${r.paid} days at day 8, expected 7`,
         r.coins !== 7 * r.unit && `paid ${r.coins}, expected ${7 * r.unit}`,
       ]],
 
@@ -375,7 +375,7 @@ async function stressOnce(browser, tier) {
 
     ['a fed dog turns the wolf away', `
       state.cows = [20,21,22].map((id) => ({ id, state:'hungry', feedAt:null, starvesAt:null, starvingWarned:false }));
-      state.dogs = [{ id:23, state:'producing', feedAt: Date.now()/1000, starvesAt:null, shiftTime:200 }];
+      state.dogs = [{ id:23, state:'producing', feedAt: Date.now()/1000, starvesAt:null, shiftHours:3.5 }];
       state.nextWolfRaidAt = Date.now(); updateRaids(); render();
       return { left: state.cows.length, coverage: guardCoverage('dog') };`,
       (r) => [
@@ -414,18 +414,18 @@ async function stressOnce(browser, tier) {
         state.cows = [{ id:40, state:'hungry', feedAt:null, starvesAt:null }];
         state.sheep = [{ id:41, state:'hungry', feedAt:null, starvesAt:null }];
         state.chickens = [{ id:42, state:'hungry', feedAt:null, starvesAt:null }];
-        state.dogs = [{ id:43, state:'hungry', feedAt:null, starvesAt:null, shiftTime:null }];
+        state.dogs = [{ id:43, state:'hungry', feedAt:null, starvesAt:null, shiftHours:null }];
         state.nextAnimalId = 50;
         const before = state.cows.length + state.sheep.length + state.chickens.length;
         feedDog(43, prey);
-        out.push({ prey, shift: state.dogs[0].shiftTime, st: state.dogs[0].state,
+        out.push({ prey, shift: state.dogs[0].shiftHours, st: state.dogs[0].state,
                    eaten: before - (state.cows.length + state.sheep.length + state.chickens.length) });
       }
       render(); return out;`,
       (r) => r.flatMap((x) => [
         x.eaten !== 1 && `feeding a dog a ${x.prey} removed ${x.eaten} animals`,
         x.st !== 'producing' && `dog not on duty after eating a ${x.prey}`,
-        x.shift !== DOG_PREY_SHIFTS[x.prey] && `${x.prey} gave a ${x.shift}s shift`,
+        x.shift !== DOG_PREY_SHIFTS[x.prey] && `${x.prey} gave a ${x.shift} h shift`,
       ])],
 
     ['exhaustion halves the harvest', `
@@ -457,6 +457,7 @@ async function stressOnce(browser, tier) {
     ['buying a home, once and only once', `
       setDifficulty(TIER_UNDER_TEST);
       state.dreamHome = null; state.coins = 999999;
+      state.seenHomes = { house: true, villa: true }; // nobody buys one they have not been to see
       const before = state.coins; buyDreamHome('house');
       const afterHouse = { coins: state.coins, home: state.dreamHome };
       buyDreamHome('villa'); render();
@@ -545,6 +546,7 @@ async function stressOnce(browser, tier) {
       ]],
 
     ['buying and upgrading a barn', `
+      marketOpen = true; // she is at the counter
       state.barn = null; state.coins = 99999;
       const start = state.coins;
       buyBarn('small'); const afterSmall = { barn: state.barn, spent: start - state.coins };

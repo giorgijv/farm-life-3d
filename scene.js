@@ -440,7 +440,7 @@ function startScene(bridge) {
   }
 
   function syncSky(now) {
-    const { phase, nightFactor, days } = bridge.daySkyState();
+    const { phase, nightFactor, drift } = bridge.daySkyState();
     skyNight = nightFactor;
     const cloud = cloudFactor(now, bridge.stormProximity());
 
@@ -531,20 +531,18 @@ function startScene(bridge) {
        function already runs on — nothing new had to be invented to tell the
        sky about the weather or the hour.
 
-       Drift is in days, scaled by the ninety seconds one of them lasts, so
-       the rate is unchanged from when this ran on a wall clock: a little
-       under one cloud width per in-game day, which reads as a weather system
-       moving through rather than a texture scrolling. That it runs on the
-       game's clock at all is the point — `now` used to drive it, so the same
-       farm on the same morning drew a different sky depending on how long the
-       tab had been open. On this, reload at the same hour of the same day and
-       you get the same sky back.
+       The drift is the game's clock's, in seconds: a cloud's width in a minute
+       and a half, which reads as a weather system moving through rather than a
+       texture scrolling. That it runs on the game's clock at all is the point
+       — `now` used to drive it, so the same farm on the same morning drew a
+       different sky depending on how long the tab had been open. On this,
+       reload at the same hour of the same day and you get the same sky back.
 
        Cover is the hurricane forecast that already dims the sun above, and
        the floor under it is fair weather: the shader reads this as how low a
        bar a patch of noise has to clear to be cloud, and a sky with none in
        it at all reads as a missing texture rather than as a clear day. */
-    skyUniforms.farmCloudTime.value = days * 90;
+    skyUniforms.farmCloudTime.value = drift;
     skyUniforms.farmCloudCover.value = 0.45 + (1 - cloud) * 1.1;
     /* Curved rather than linear, so the clouds keep some of the sun's warmth
        through the whole of dusk and lose it late. A straight ramp took them
@@ -7570,7 +7568,7 @@ ${lit}`;
     room.framedAt = null;
     frameInterior();
     fadeThrough();
-    bridge.announce(room.greeting((12 + bridge.daySkyState().phase * 24) % 24));
+    bridge.announce(room.greeting(bridge.daySkyState().hour));
     return true;
   }
 
@@ -7875,7 +7873,7 @@ ${lit}`;
   let lastWhat = null;
   const ERRAND_INK = '#8a3fb0';
 
-  const townHour = () => (12 + bridge.daySkyState().phase * 24) % 24;
+  const townHour = () => bridge.daySkyState().hour;
   const townNow = () => ({
     hour: townHour(),
     season: bridge.currentSeason(),
@@ -8156,7 +8154,7 @@ ${lit}`;
   }
   function townLife(dt) {
     const now = {
-      hour: (12 + bridge.daySkyState().phase * 24) % 24,
+      hour: bridge.daySkyState().hour,
       season: bridge.currentSeason(),
       rain: Math.min(1, bridge.stormProximity()),
       her: { x: inCar ? carAt.x : at.x, z: inCar ? carAt.z : at.z, foot: !inCar },
@@ -8178,7 +8176,7 @@ ${lit}`;
     rainMesh.position.set(who.x - VIEW_CX, 0, who.z);
     town.update({
       season: bridge.currentSeason(),
-      hour: (12 + bridge.daySkyState().phase * 24) % 24,
+      hour: bridge.daySkyState().hour,
       night: skyNight,
       camera,
       now,

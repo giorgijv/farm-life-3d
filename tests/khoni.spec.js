@@ -6,12 +6,13 @@ import fs from 'node:fs';
    own. Everything here is asked of the running game, through Farm3DScene. */
 
 const SAVE_KEY = 'farmLife3dSave_v1';
-const DAY_MS = 90000;
 
 const makeSave = (overrides = {}) => ({
   coins: 100,
   day: 1,
-  dayElapsedMs: 0,
+  hour: 12,
+  clock: 'quick',
+  clockAsked: true,
   selectedSeed: null,
   unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null })),
@@ -54,11 +55,11 @@ async function load(page, save = makeSave()) {
   });
 }
 
-/** Stops the day at an hour. One goes by here in under four seconds, and a
-    test that wants to see the evening can take longer than that to look. */
-const stopClock = (page, hour) => page.evaluate((ms) => {
-  Object.defineProperty(window.Farm3DBridge.getState(), 'dayElapsedMs', { get: () => ms, set() {}, enumerable: true, configurable: true });
-}, (((hour + 12) % 24) / 24) * DAY_MS);
+/** Stops the day at an hour. One goes by here in a minute, and a test that
+    wants to see the evening can take longer than that to look. */
+const stopClock = (page, hour) => page.evaluate((h) => {
+  Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => h, set() {}, enumerable: true, configurable: true });
+}, hour);
 
 /** And in Khoni, at the wheel, without the drive. */
 async function arrive(page, save) {

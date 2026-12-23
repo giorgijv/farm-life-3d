@@ -8,9 +8,11 @@ const ACHIEVEMENT_IDS = [
   'shepherd', 'full_barn', 'full_house', 'wealthy_farmer', 'week_one', 'big_business',
   'good_neighbour',
 ];
-const DAY_LENGTH_MS = 90_000;
-const FARMER_MEAL_MS = 3 * DAY_LENGTH_MS;
-const FARMER_COLLAPSE_MS = 4 * DAY_LENGTH_MS;
+// On the quick clock, which every fixture is on: an hour a minute.
+const HOUR_MS = 60_000;
+const DAY_LENGTH_MS = 24 * HOUR_MS;
+const FARMER_MEAL_MS = DAY_LENGTH_MS;
+const FARMER_COLLAPSE_MS = 2 * DAY_LENGTH_MS;
 const PLOT_COUNT = 16;
 
 /** A complete, current-shape save. Muted so tests never open an AudioContext. */
@@ -18,7 +20,9 @@ function makeSave(overrides = {}) {
   return {
     coins: 100,
     day: 1,
-    dayElapsedMs: 0,
+    hour: 12,
+    clock: 'quick',
+    clockAsked: true,
     selectedSeed: null,
     unlockedPlots: 8,
     plots: Array.from({ length: PLOT_COUNT }, () => ({ crop: null, plantedAt: null })),
@@ -162,7 +166,7 @@ test.describe('explanations', () => {
     // Every system the player can run into should be covered somewhere.
     for (const topic of [
       'dream home', 'exhausted', 'seed', 'rots', 'produce',
-      'starves', 'Wolves', 'upgrades', 'achievements', 'day passes', 'saves',
+      'starves', 'Wolves', 'upgrades', 'achievements', 'day passes', 'Khoni\u2019s own time', 'saves',
     ]) {
       expect(text, `help should mention "${topic}"`).toContain(topic);
     }
@@ -175,12 +179,12 @@ test.describe('explanations', () => {
 
     // Pulled from the live constants, so the two cannot drift apart.
     const facts = await page.evaluate(() => ({
-      spoil: `${CROP_SPOIL_DAYS} days`,
+      spoil: `ripe you have ${CROP_SPOIL_DAYS} day `,
       starve: `${ANIMAL_STARVE_DAYS} days`,
       capacity: `covers ${GUARD_CAPACITY}`,
       house: DREAM_HOMES.house.cost.toLocaleString('en-GB'),
       villa: DREAM_HOMES.villa.cost.toLocaleString('en-GB'),
-      cowShift: `${DOG_PREY.cow.shiftTime}s`,
+      cowShift: hoursText(DOG_PREY.cow.shiftHours),
     }));
     Object.entries(facts).forEach(([name, value]) => {
       expect(text, `help should quote ${name}`).toContain(value);
@@ -279,7 +283,7 @@ test.describe('explanations', () => {
 /* ------------------------------------------------------------------ */
 
 test.describe('hurricanes', () => {
-  const HURRICANE_DAYS = 56;
+  const HURRICANE_DAYS = 14;
   const banked = (o = {}) => makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS], ...o });
 
   const fullFarm = (o = {}) => banked({
@@ -291,15 +295,15 @@ test.describe('hurricanes', () => {
     ...o,
   });
 
-  /** Runs the storm the way a tick would, without waiting 84 minutes for it. */
+  /** Runs the storm the way a tick would, without waiting five hours for it. */
   const storm = (page) => page.evaluate((d) => {
     state.day = d + 1;
-    /* Jumping the calendar leaves eight weeks of subsidy formally unpaid, so
+    /* Jumping the calendar leaves two weeks of subsidy formally unpaid, so
        the next tick pays them and its toast pushes the storm's own report off
        the screen — which cannot happen in a real run, where a tick settles the
        subsidy before it resolves the storm. Settle the books here rather than
        pay them, so the coin arithmetic these tests do is untouched. */
-    state.subsidiesPaid = weeksSurvived();
+    state.subsidiesPaid = daysSurvived();
     updateHurricane();
     render();
   }, HURRICANE_DAYS);
@@ -315,8 +319,8 @@ test.describe('hurricanes', () => {
     };
   };
 
-  test('the first storm lands after eight weeks, not before', async ({ page }) => {
-    await load(page, fullFarm({ day: HURRICANE_DAYS }));  // day 56: still clear
+  test('the first storm lands after two weeks, not before', async ({ page }) => {
+    await load(page, fullFarm({ day: HURRICANE_DAYS }));  // day 14: still clear
     await page.waitForTimeout(1200);
     expect((await counts(page)).planted).toBe(PLOT_COUNT);
 
@@ -419,7 +423,7 @@ test.describe('hurricanes', () => {
 
     const c = await counts(page);
     expect(c.planted, 'no retroactive storms').toBe(PLOT_COUNT);
-    expect(c.seen).toBe(3);   // (200 - 1) / 56
+    expect(c.seen).toBe(14);   // (200 - 1) / 14
   });
 
   test('the forecast counts down and warns when the herd is exposed', async ({ page }) => {
@@ -529,8 +533,8 @@ test.describe('barns', () => {
 
     const text = await page.locator('#helpBody').textContent();
     expect(text).toContain('Hurricanes');
-    expect(text).toContain('Every 8 weeks');
-    expect(text).toContain('day 57');
+    expect(text).toContain('Every 2 weeks');
+    expect(text).toContain('day 15');
     expect(text).toContain('Nothing protects a field');
     expect(text).toContain('stalls, not storage');   // what the small barn is not
     expect(text).toContain('keeps your stores');     // what the large barn adds
@@ -653,8 +657,8 @@ test.describe('difficulty', () => {
 
     const text = await page.locator('#helpBody').textContent();
     expect(text).toContain('Difficulty: Hard');
-    expect(text).toContain('1 day to harvest it');   // 2 days halved
-    expect(text).toContain('for 2 days starves');    // 4 days halved
+    expect(text).toContain('you have 12 hours to harvest it');   // a day halved
+    expect(text).toContain('for 1 day starves');    // 2 days halved
     expect(text).toContain('of 50');                 // subsidy halved
   });
 
@@ -1119,7 +1123,7 @@ test.describe('core loop', () => {
   test('a ripe crop can be harvested and yields produce', async ({ page }) => {
     await load(page, makeSave({
       plots: [
-        { crop: 'wheat', plantedAt: secondsAgo(20) },
+        { crop: 'wheat', plantedAt: secondsAgo(40) },
         ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
       ],
     }));
@@ -1134,7 +1138,7 @@ test.describe('core loop', () => {
   test('harvesting spawns floating feedback', async ({ page }) => {
     await load(page, makeSave({
       plots: [
-        { crop: 'wheat', plantedAt: secondsAgo(20) },
+        { crop: 'wheat', plantedAt: secondsAgo(40) },
         ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
       ],
     }));
@@ -1359,7 +1363,7 @@ test.describe('walking to work', () => {
   /* The pen shares the walk queue                                     */
   /* ---------------------------------------------------------------- */
 
-  const readyCow = () => [{ id: 1, state: 'producing', feedAt: secondsAgo(60) }]; // produceTime 25
+  const readyCow = () => [{ id: 1, state: 'producing', feedAt: secondsAgo(60) }]; // ripe in 45
   const hungryCowFixture = () => [{ id: 1, state: 'hungry', feedAt: null }];
   const hungryDogFixture = () => [{ id: 90, state: 'hungry', feedAt: null }];
 
@@ -1787,7 +1791,7 @@ test.describe('guardians', () => {
     await expect(page.locator('#catList .animal-btn')).toHaveText('Feed (1 🥛)');
     // The dog gets one button per animal it could be given, not a food cost.
     await expect(page.locator('#dogList .prey-btn')).toHaveCount(3);
-    await expect(page.locator('#dogList .prey-btn').first()).toHaveText('🐔 90s');
+    await expect(page.locator('#dogList .prey-btn').first()).toHaveText('🐔 1½ h');
 
     await page.locator('#catList .animal-btn').click();
     await worked(page);
@@ -2108,7 +2112,7 @@ test.describe('guardians', () => {
     await load(page, makeSave({ dogs: hungryDog(), nextAnimalId: 91 }));
 
     const shifts = await page.evaluate(() =>
-      DOG_PREY_ORDER.map((k) => DOG_PREY[k].shiftTime));
+      DOG_PREY_ORDER.map((k) => DOG_PREY[k].shiftHours));
 
     // chicken < sheep < cow, strictly increasing with the size of the animal.
     expect(shifts).toEqual([...shifts].sort((a, b) => a - b));
@@ -2130,7 +2134,7 @@ test.describe('guardians', () => {
     const s = await readSave(page);
     expect(s.chickens).toHaveLength(1);
     expect(s.dogs[0].state).toBe('producing');
-    expect(s.dogs[0].shiftTime).toBe(90);
+    expect(s.dogs[0].shiftHours).toBe(1.5);
   });
 
   test('a cow keeps the dog on duty far longer than a chicken', async ({ page }) => {
@@ -2147,7 +2151,7 @@ test.describe('guardians', () => {
 
     const s = await readSave(page);
     expect(s.cows).toEqual([]);
-    expect(s.dogs[0].shiftTime).toBe(320);
+    expect(s.dogs[0].shiftHours).toBe(5.5);
     // The shift really is longer: a dog 200s in is still working.
     await page.evaluate(() => { state.dogs[0].feedAt = Date.now() / 1000 - 200; });
     await expect(page.locator('#dogList .animal-state.onduty')).toHaveCount(1);
@@ -2223,7 +2227,7 @@ test.describe('guardians', () => {
 /* ------------------------------------------------------------------ */
 
 test.describe('spoilage', () => {
-  const CROP_SPOIL_MS = 2 * DAY_LENGTH_MS;
+  const CROP_SPOIL_MS = DAY_LENGTH_MS;
 
   /** One ripe wheat plot, the rest empty. */
   const ripeField = (plot = {}) => ([
@@ -2342,7 +2346,7 @@ test.describe('spoilage', () => {
 /* ------------------------------------------------------------------ */
 
 test.describe('starvation', () => {
-  const ANIMAL_STARVE_MS = 4 * DAY_LENGTH_MS;
+  const ANIMAL_STARVE_MS = 2 * DAY_LENGTH_MS;
 
   const hungryCow = (extra = {}) => [{ id: 1, state: 'hungry', feedAt: null, ...extra }];
 
@@ -2525,7 +2529,7 @@ test.describe('incremental rendering', () => {
   test('a growing plot keeps its element while its progress advances', async ({ page }) => {
     await load(page, makeSave({
       plots: [
-        { crop: 'carrot', plantedAt: secondsAgo(1) }, // 50s grow time
+        { crop: 'carrot', plantedAt: secondsAgo(1) }, // 90s grow time
         ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
       ],
     }));
@@ -2581,7 +2585,7 @@ test.describe('day cycle', () => {
   });
 
   test('a long absence is not banked as play time', async ({ page }) => {
-    await load(page, makeSave({ day: 5, dayElapsedMs: 0 }));
+    await load(page, makeSave({ day: 5, hour: 12 }));
     await page.waitForTimeout(1200);
 
     // Even a huge gap since the last tick only ever credits one step.
@@ -2592,35 +2596,44 @@ test.describe('day cycle', () => {
 
     const s = await readSave(page);
     expect(s.day).toBe(5);
-    expect(s.dayElapsedMs).toBeLessThan(10_000);
+    expect(s.hour).toBeLessThan(12.2); // minutes, not hours
   });
 
-  test('playing does move the calendar on', async ({ page }) => {
-    // A day's worth of play already banked: the next tick rolls it over.
-    await load(page, makeSave({ day: 4, dayElapsedMs: DAY_LENGTH_MS - 200 }));
-
-    await expect.poll(async () => (await readSave(page)).day).toBe(5);
+  test('a day turns over at midnight, and the clock says so', async ({ page }) => {
+    await load(page, makeSave({ day: 4, hour: 23.8 }));
+    await expect(page.locator('#dayLabel')).toContainText(/23:5\d · Day 4/);
+    await expect(page.locator('#dayLabel')).toContainText(/00:\d\d · Day 5/, { timeout: 25_000 });
+    expect((await readSave(page)).day).toBe(5);
   });
 
-  test('rollover carries the remainder instead of snapping back to dawn', async ({ page }) => {
+  test('an hour goes by in a minute', async ({ page }) => {
+    await load(page, makeSave({ hour: 9 }));
+    const read = () => page.evaluate(() => { updateDay(); return { hour: state.hour, at: Date.now() }; });
+    const from = await read();
+    await page.waitForTimeout(3000);
+    const to = await read();
+    expect((to.hour - from.hour) * HOUR_MS).toBeGreaterThan((to.at - from.at) * 0.9);
+    expect((to.hour - from.hour) * HOUR_MS).toBeLessThan((to.at - from.at) * 1.1);
+  });
+
+  test('rollover carries on past midnight instead of snapping back to it', async ({ page }) => {
     await load(page, makeSave({ day: 1 }));
 
     // Overshoot the boundary on the live clock — a save is clamped to one day,
     // so this is the only way to land mid-rollover.
-    const remainder = 30_000;
-    const after = await page.evaluate((over) => {
-      state.dayElapsedMs = over;
+    const after = await page.evaluate(() => {
+      state.hour = 24.5;
       updateDay();
-      return { day: state.day, dayElapsedMs: state.dayElapsedMs };
-    }, DAY_LENGTH_MS + remainder);
+      return { day: state.day, hour: state.hour };
+    });
 
     expect(after.day).toBe(2);
-    expect(after.dayElapsedMs).toBeGreaterThanOrEqual(remainder);
-    expect(after.dayElapsedMs).toBeLessThan(DAY_LENGTH_MS);
+    expect(after.hour).toBeGreaterThanOrEqual(0.5);
+    expect(after.hour).toBeLessThan(0.6);
   });
 
   test('a saved part-day is never more than one day', async ({ page }) => {
-    await load(page, makeSave({ day: 1, dayElapsedMs: 5 * DAY_LENGTH_MS }));
+    await load(page, makeSave({ day: 1, hour: 5 * 24 }));
 
     // A save cannot smuggle in banked days it never played.
     expect((await readSave(page)).day).toBeLessThanOrEqual(2);
@@ -2636,10 +2649,10 @@ test.describe('day cycle', () => {
     await load(page, makeSave());
 
     for (const fraction of [0, 0.15, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9]) {
-      await page.evaluate((offset) => {
-        state.dayElapsedMs = offset;
+      await page.evaluate((hour) => {
+        state.hour = hour;
         updateDayNightVisuals();
-      }, fraction * DAY_LENGTH_MS);
+      }, fraction * 24);
       await page.waitForTimeout(150);
 
       const box = await page.locator('#celestialBody').boundingBox();
@@ -2648,6 +2661,226 @@ test.describe('day cycle', () => {
       expect(box.x).toBeLessThan(viewport.width);
       expect(box.y).toBeGreaterThan(-box.height);
     }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* The two clocks                                                      */
+/* ------------------------------------------------------------------ */
+
+test.describe('the clock', () => {
+  const banked = (o = {}) => makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS], ...o });
+  const HOUR = 3_600_000;
+  // What the clock on the wall says in Khoni, worked out apart from the game.
+  const inKhoni = (at) => (((at / HOUR + 4) % 24) + 24) % 24;
+  const field = (...plots) => [...plots, ...Array.from({ length: PLOT_COUNT - plots.length }, () => ({ crop: null, plantedAt: null }))];
+
+  /** Sets the browser's own clock before the game starts, and lets it run. */
+  const clockAt = (page, iso) => page.addInitScript((t) => {
+    const from = performance.timeOrigin + performance.now();
+    const real = Date.now;
+    window.__clock = { at: Date.parse(t) };
+    Date.now = () => window.__clock.at + (performance.timeOrigin + performance.now() - from);
+    void real;
+  }, iso);
+
+  /** A save as the ninety-second day left it. */
+  const oldSave = (o = {}) => {
+    const s = banked(o);
+    delete s.hour; delete s.clock; delete s.clockAsked;
+    return s;
+  };
+
+  test('a farm from the ninety-second day keeps its hour and everything on it', async ({ page }) => {
+    await load(page, makeSave());
+    // All in one breath: a cow's milk is forty-five seconds, and a slow page would be ten of them.
+    const old = oldSave({
+      day: 9,
+      dayElapsedMs: 67_500, // three quarters round from noon: six in the morning
+      subsidiesPaid: 1,
+      hurricanesSeen: 0,
+      plots: field(
+        { crop: 'pumpkin', plantedAt: -35 }, // half of its seventy seconds
+        { crop: 'wheat', plantedAt: -60, spoilsAt: 90 }, // half of its two days
+      ),
+      cows: [{ id: 1, state: 'producing', feedAt: -12.5 }],
+      chickens: [{ id: 2, state: 'hungry', feedAt: null, starvesAt: 90 }], // a quarter of four days
+      dogs: [{ id: 3, state: 'producing', feedAt: -1, shiftTime: 200 }],
+      nextAnimalId: 4,
+      farmerFedUntil: 135, // half of three days
+      coins: 77,
+    });
+    const r = await page.evaluate((save) => {
+      // Every time above is in seconds from now, and now is now.
+      const now = Date.now();
+      const from = (o, key, ms) => { if (Number.isFinite(o[key])) o[key] = ms ? now + o[key] * 1000 : now / 1000 + o[key]; };
+      save.plots.forEach((q) => { from(q, 'plantedAt'); from(q, 'spoilsAt', true); });
+      [...save.cows, ...save.chickens, ...save.dogs].forEach((a) => { from(a, 'feedAt'); from(a, 'starvesAt', true); });
+      from(save, 'farmerFedUntil', true);
+      save.lastSeenAt = now;
+      state = migrateSave(save);
+      return {
+      hour: state.hour, day: state.day, clock: state.clock, asked: state.clockAsked,
+      pumpkin: plotProgress(state.plots[0]), wheat: freshness(state.plots[1]),
+      cow: animalProgress(state.cows[0], ANIMALS.cow), hen: fedness(state.chickens[0]),
+      dog: state.dogs[0].shiftHours, farmer: farmerEnergy(), coins: state.coins,
+      left: Object.keys(state).filter((k) => ['dayElapsedMs', 'dayStartedAt'].includes(k)),
+      };
+    }, old);
+    expect(r.hour).toBeCloseTo(6, 5);
+    expect(r.day).toBe(10); // the old day turned over at noon, so this was the next one's morning
+    expect(r.clock).toBe('quick');
+    expect(r.asked).toBe(false);
+    for (const [what, want] of [['pumpkin', 0.5], ['wheat', 0.5], ['cow', 0.5], ['hen', 0.25], ['farmer', 0.5]]) {
+      expect(Math.abs(r[what] - want), what).toBeLessThan(0.005);
+    }
+    expect(r.dog).toBeCloseTo(200 / 60, 5);
+    expect(r.left).toEqual([]);
+    // Not a coin for the days it already had, and no storm for them either.
+    await page.waitForTimeout(1500);
+    expect(await coins(page)).toBe(77);
+  });
+
+  test('it is asked once how long a day should last, and the answer kept', async ({ page }) => {
+    await load(page, oldSave());
+    const card = page.locator('#clockCard');
+    await expect(card).toBeVisible();
+    await expect(card.locator('.active')).toHaveCount(0); // nothing is chosen for it
+    await card.locator('[data-clock="khoni"]').click();
+    await expect(card).toBeHidden();
+    expect((await readSave(page)).clock).toBe('khoni');
+    await page.reload();
+    await page.waitForSelector('#plotsGrid .plot');
+    await expect(card).toBeHidden();
+    expect((await readSave(page)).clock).toBe('khoni');
+
+    // And it can be changed back where the other settings are.
+    await page.locator('.tab-btn[data-tab="market"]').click();
+    await expect(page.locator('#clockChoice [data-clock="khoni"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#clockChoice [data-clock="quick"]').click();
+    await expect(page.locator('#clockChoice [data-clock="quick"]')).toHaveAttribute('aria-pressed', 'true');
+    expect((await readSave(page)).clock).toBe('quick');
+  });
+
+  test('a new farm is asked on its first screen instead', async ({ page }) => {
+    await load(page, undefined);
+    await page.locator('#pickerClock [data-clock="khoni"]').click();
+    await expect(page.locator('#farmerPicker')).toBeVisible(); // still choosing
+    await page.locator('.farmer-option').first().click();
+    await expect(page.locator('#clockCard')).toBeHidden();
+    const s = await readSave(page);
+    expect(s.clock).toBe('khoni');
+    expect(s.day).toBe(1);
+  });
+
+  test.describe('from somewhere else in the world', () => {
+    test.use({ timezoneId: 'America/Los_Angeles' });
+    test("Khoni's own time is the time in Khoni", async ({ page }) => {
+      await load(page, banked({ clock: 'khoni' }));
+      const r = await page.evaluate(() => { updateDay(); return { hour: state.hour, at: Date.now(), says: clockText() }; });
+      const off = Math.abs(r.hour - inKhoni(r.at));
+      expect(Math.min(off, 24 - off)).toBeLessThan(0.01);
+      const want = Math.floor(inKhoni(r.at) * 60);
+      expect(r.says).toBe(`${String(Math.floor(want / 60)).padStart(2, '0')}:${String(want % 60).padStart(2, '0')}`);
+      await expect(page.locator('#dayLabel')).toContainText(/\d\d:\d\d · Day 1/);
+    });
+  });
+
+  test('its seasons are the real ones, and so is its date', async ({ page }) => {
+    await load(page, banked({ clock: 'khoni' }));
+    const r = await page.evaluate(() => {
+      const real = Date.now;
+      const at = (iso) => {
+        Date.now = () => Date.parse(iso);
+        const said = [currentSeason(), khoniNow().text];
+        Date.now = real;
+        return said;
+      };
+      // Half past nine at night in Greenwich on the last of a month is the first of the next there.
+      return [at('2026-12-23T08:00:00Z'), at('2027-02-28T21:30:00Z'), at('2027-06-15T08:00:00Z'), at('2027-11-30T19:00:00Z')];
+    });
+    expect(r).toEqual([
+      ['winter', 'Wednesday 23 December'],
+      ['spring', 'Monday 1 March'],
+      ['summer', 'Tuesday 15 June'],
+      ['autumn', 'Tuesday 30 November'],
+    ]);
+  });
+
+  test('changing clocks leaves every crop and every animal as far along as it was', async ({ page }) => {
+    const now = Date.now();
+    await load(page, banked({
+      plots: field({ crop: 'pumpkin', plantedAt: secondsAgo(48) }, { crop: 'wheat', plantedAt: secondsAgo(90), spoilsAt: now + 0.6 * DAY_LENGTH_MS }),
+      cows: [{ id: 1, state: 'producing', feedAt: secondsAgo(18) }],
+      chickens: [{ id: 2, state: 'hungry', feedAt: null, starvesAt: now + 0.5 * DAY_LENGTH_MS }],
+      nextAnimalId: 3,
+      farmerFedUntil: now + 0.7 * FARMER_MEAL_MS,
+    }));
+    const read = () => page.evaluate(() => [
+      plotProgress(state.plots[0]), freshness(state.plots[1]), animalProgress(state.cows[0], ANIMALS.cow),
+      fedness(state.chickens[0]), farmerEnergy(),
+    ]);
+    const before = await read();
+    await page.evaluate(() => setClock('khoni'));
+    const there = await read();
+    await page.evaluate(() => setClock('quick'));
+    const back = await read();
+    before.forEach((v, i) => {
+      expect(Math.abs(there[i] - v), `${i} on Khoni's`).toBeLessThan(0.03);
+      expect(Math.abs(back[i] - v), `${i} and back`).toBeLessThan(0.06);
+    });
+    // And on Khoni's it is hours that they have left, not minutes.
+    const left = await page.evaluate(() => { setClock('khoni'); return cropGrowTime(CROPS.pumpkin); });
+    expect(left).toBe(2 * 3600);
+  });
+
+  test("three days away on Khoni's time kill nothing, and pay for one", async ({ page }) => {
+    await clockAt(page, '2026-12-23T08:00:00Z');
+    const now = Date.parse('2026-12-23T08:00:00Z');
+    const away = 75 * HOUR;
+    await load(page, banked({
+      clock: 'khoni', day: 4, subsidiesPaid: 3, coins: 0,
+      khoniDate: Math.floor((now - away + 4 * HOUR) / (24 * HOUR)),
+      lastSeenAt: now - away,
+      plots: field({ crop: 'wheat', plantedAt: (now - away - 2 * HOUR) / 1000, spoilsAt: now - away + 20 * HOUR }),
+      cows: [{ id: 1, state: 'hungry', feedAt: null, starvesAt: now - away + 30 * HOUR }],
+      chickens: [{ id: 2, state: 'hungry', feedAt: null, starvesAt: now + 10 * HOUR }],
+      nextAnimalId: 3,
+      farmerFedUntil: now - away + 10 * HOUR, // and two days' grace after that
+    }));
+    await expect.poll(() => coins(page)).toBe(100);
+    await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => ({
+      over: state.gameOver, rotten: state.plots[0].rotten, fresh: freshness(state.plots[0]), cows: state.cows.length,
+      cow: fedness(state.cows[0]), hen: (state.chickens[0].starvesAt - Date.now()) / 3_600_000,
+      tired: isFarmerTired(), stamina: farmerStamina(), day: state.day, paid: state.subsidiesPaid, coins: state.coins,
+    }));
+    expect(r.over).toBe(false);
+    expect(r.rotten).toBe(false);
+    expect(r.cows).toBe(1);
+    expect(r.tired).toBe(true);
+    for (const what of ['fresh', 'cow', 'stamina']) expect(Math.abs(r[what] - 0.25), what).toBeLessThan(0.01);
+    expect(r.hen).toBeGreaterThan(9.9); // still had time: nobody had to look in on it
+    expect(r.hen).toBeLessThan(10.1);
+    expect(r.day).toBe(7);
+    expect(r.paid).toBe(6);
+    expect(r.coins).toBe(100);
+  });
+
+  test('a storm that came while nobody was playing takes nothing', async ({ page }) => {
+    await clockAt(page, '2026-12-23T08:00:00Z');
+    const now = Date.parse('2026-12-23T08:00:00Z');
+    const herd = { cows: [{ id: 1, state: 'hungry', feedAt: null }], nextAnimalId: 2, hurricanesSeen: 0 };
+    const today = Math.floor((now + 4 * HOUR) / (24 * HOUR));
+    // Warned on the thirteenth day; back on the sixteenth. The storm was the fifteenth.
+    await load(page, banked({ clock: 'khoni', day: 13, hurricaneWarned: true, khoniDate: today - 3, lastSeenAt: now - 72 * HOUR, subsidiesPaid: 15, farmerFedUntil: now + 9 * HOUR, ...herd }));
+    await expect(page.locator('#toast')).toContainText('while you were away');
+    let s = await readSave(page);
+    expect([s.day, s.cows.length, s.hurricanesSeen]).toEqual([16, 1, 1]);
+    // But one that comes on a farm that knew of it, with somebody there, does.
+    await page.evaluate(() => { state.day = 27; state.subsidiesPaid = 28; tick(); state.day = 29; tick(); });
+    s = await readSave(page);
+    expect([s.cows.length, s.hurricanesSeen]).toEqual([0, 2]);
   });
 });
 
@@ -2668,39 +2901,38 @@ test.describe('government subsidy', () => {
     expect((await readSave(page)).subsidiesPaid).toBe(0);
   });
 
-  test('nothing is paid during the first week', async ({ page }) => {
-    await load(page, subSave({ coins: 0, day: 7, subsidiesPaid: 0 }));
+  test('nothing is paid on the first day', async ({ page }) => {
+    await load(page, subSave({ coins: 0, day: 1, subsidiesPaid: 0 }));
     await page.waitForTimeout(1200);
 
-    // Day 7 is still week one — the week has not been survived yet.
     expect(await coins(page)).toBe(0);
     expect((await readSave(page)).subsidiesPaid).toBe(0);
   });
 
-  test('surviving a week pays a subsidy', async ({ page }) => {
-    await load(page, subSave({ coins: 0, day: 8, subsidiesPaid: 0 }));
+  test('a day farmed pays a subsidy', async ({ page }) => {
+    await load(page, subSave({ coins: 0, day: 2, subsidiesPaid: 0 }));
 
     await expect.poll(() => coins(page)).toBe(SUBSIDY);
     await expect(page.locator('#toast')).toContainText('Government subsidy');
-    await expect(page.locator('#toast')).toContainText('surviving week 1');
+    await expect(page.locator('#toast')).toContainText('day 1 of farming');
     const s = await readSave(page);
     expect(s.subsidiesPaid).toBe(1);
     expect(s.stats.totalCoinsEarned).toBe(SUBSIDY);
   });
 
-  test('it is paid once per week, not once per tick', async ({ page }) => {
-    await load(page, subSave({ coins: 0, day: 8, subsidiesPaid: 0 }));
+  test('it is paid once a day, not once per tick', async ({ page }) => {
+    await load(page, subSave({ coins: 0, day: 2, subsidiesPaid: 0 }));
     await expect.poll(() => coins(page)).toBe(SUBSIDY);
 
     await page.waitForTimeout(2500); // several more ticks
     expect(await coins(page)).toBe(SUBSIDY);
   });
 
-  test('a second week pays again', async ({ page }) => {
-    await load(page, subSave({ coins: 0, day: 15, subsidiesPaid: 1 }));
+  test('a second day pays again', async ({ page }) => {
+    await load(page, subSave({ coins: 0, day: 3, subsidiesPaid: 1 }));
 
     await expect.poll(() => coins(page)).toBe(SUBSIDY);
-    await expect(page.locator('#toast')).toContainText('surviving week 2');
+    await expect(page.locator('#toast')).toContainText('day 2 of farming');
     expect((await readSave(page)).subsidiesPaid).toBe(2);
   });
 
@@ -2715,16 +2947,16 @@ test.describe('government subsidy', () => {
     expect((await readSave(page)).subsidiesPaid).toBe(0);
   });
 
-  test('several weeks owed are still settled in one payment', async ({ page }) => {
-    // Weeks genuinely played through, e.g. after a burst of catching up.
-    await load(page, subSave({ coins: 0, day: 22, subsidiesPaid: 0 }));
+  test('several days owed are still settled in one payment', async ({ page }) => {
+    // Days genuinely played through, e.g. after a burst of catching up.
+    await load(page, subSave({ coins: 0, day: 4, subsidiesPaid: 0 }));
 
     await expect.poll(() => coins(page)).toBe(3 * SUBSIDY);
-    await expect(page.locator('#toast')).toContainText('3 weeks of farming');
+    await expect(page.locator('#toast')).toContainText('3 days of farming');
     expect((await readSave(page)).subsidiesPaid).toBe(3);
   });
 
-  test('an existing farm does not collect backdated weeks on load', async ({ page }) => {
+  test('an existing farm does not collect backdated days on load', async ({ page }) => {
     // A day-40 save from before subsidies existed: no windfall.
     const save = subSave({ coins: 500, day: 40 });
     delete save.subsidiesPaid;
@@ -2732,7 +2964,7 @@ test.describe('government subsidy', () => {
     await page.waitForTimeout(1200);
 
     expect(await coins(page)).toBe(500);
-    expect((await readSave(page)).subsidiesPaid).toBe(5); // (40 - 1) / 7
+    expect((await readSave(page)).subsidiesPaid).toBe(39);
   });
 
   test('a collapsed farm collects nothing', async ({ page }) => {
@@ -2749,7 +2981,7 @@ test.describe('government subsidy', () => {
 
     const text = await page.locator('#helpBody').textContent();
     expect(text).toContain('government subsidy');
-    expect(text).toContain('Every 7 days');
+    expect(text).toContain('Every day the farm keeps going');
   });
 });
 
@@ -2998,18 +3230,18 @@ test.describe('upgrades', () => {
   });
 
   test('the sprinkler actually shortens growing time', async ({ page }) => {
-    /* Pumpkins take 70s; at level 3 that drops to 44.8s. One planted 48s ago
+    /* Pumpkins take 120s; at level 3 that drops to 77s. One planted 82s ago
        is therefore still growing at level 0 but ripe at level 3.
 
        A pumpkin rather than the obvious wheat for the same reason the sheep
        is a sheep over in "rich feed shortens animal production": the clock is
        read off a live page, so the wait between booting the game and asserting
        on it is charged to the crop, and only the "not ready yet" half is
-       exposed to it, since drift can only ever age things. Wheat's 15s/9.6s
-       pair spans 5.4s in total, which is less than a loaded page load; the
-       pumpkin's spans 25s, and 48s leaves 22s of room. */
+       exposed to it, since drift can only ever age things. Wheat's 30s/19s
+       pair spans 11s in total, which is less than a loaded page load; the
+       pumpkin's spans 43s, and 82s leaves 38s of room. */
     const plots = () => [
-      { crop: 'pumpkin', plantedAt: secondsAgo(48) },
+      { crop: 'pumpkin', plantedAt: secondsAgo(82) },
       ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
     ];
 
@@ -3027,7 +3259,7 @@ test.describe('upgrades', () => {
     await load(page, makeSave({
       upgrades: { sprinkler: 0, feed: 0, fertiliser: 2, contacts: 0 },
       plots: [
-        { crop: 'wheat', plantedAt: secondsAgo(20) },
+        { crop: 'wheat', plantedAt: secondsAgo(40) },
         ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
       ],
     }));
@@ -3058,8 +3290,8 @@ test.describe('upgrades', () => {
   });
 
   test('rich feed shortens animal production', async ({ page }) => {
-    /* Sheep take 35s; at level 3 that drops to 22.4s. One fed 24s ago is
-       therefore still producing at level 0 but finished at level 3 — a 12.6s
+    /* Sheep take 60s; at level 3 that drops to 38.4s. One fed 41s ago is
+       therefore still producing at level 0 but finished at level 3 — a 21.6s
        window, the widest any animal offers, and still not wide enough to be
        reached through a page load.
 
@@ -3067,7 +3299,7 @@ test.describe('upgrades', () => {
        switched under it without a second load. Everything before this point
        is what makes a fixture-seeded version of this test flake: booting the
        game takes 9 to 12 seconds when four workers are contending, all of it
-       charged to an animal that only has 11 seconds to spare, and the "still
+       charged to an animal that only has 19 seconds to spare, and the "still
        producing" half is the one exposed, since drift can only ever age the
        sheep. Done this way the only elapsed time that counts is the gap
        between the two assertions below, which is a render tick. */
@@ -3076,7 +3308,7 @@ test.describe('upgrades', () => {
 
     await page.evaluate(() => {
       state.upgrades.feed = 0;
-      state.sheep = [{ id: 1, state: 'producing', feedAt: Date.now() / 1000 - 24 }];
+      state.sheep = [{ id: 1, state: 'producing', feedAt: Date.now() / 1000 - 41 }];
     });
     await expect(page.locator('#sheepList .animal-state.producing')).toHaveCount(1);
 
@@ -3366,7 +3598,7 @@ test.describe('welcome back', () => {
     await load(page, makeSave({
       lastSeenAt: Date.now() - 30_000,
       plots: [
-        { crop: 'wheat', plantedAt: secondsAgo(20) },
+        { crop: 'wheat', plantedAt: secondsAgo(40) },
         ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
       ],
     }));
@@ -3402,7 +3634,7 @@ test.describe('accessibility', () => {
     await load(page, makeSave({
       unlockedPlots: 8,
       plots: [
-        { crop: 'wheat', plantedAt: secondsAgo(20) }, // ready
+        { crop: 'wheat', plantedAt: secondsAgo(40) }, // ready
         { crop: 'carrot', plantedAt: secondsAgo(2) }, // growing
         ...Array.from({ length: PLOT_COUNT - 2 }, () => ({ crop: null, plantedAt: null })),
       ],
@@ -3443,7 +3675,7 @@ test.describe('accessibility', () => {
   test('growth is exposed as a progress bar', async ({ page }) => {
     await load(page, makeSave({
       plots: [
-        { crop: 'carrot', plantedAt: secondsAgo(25) }, // 50s grow time, ~50%
+        { crop: 'carrot', plantedAt: secondsAgo(45) }, // 90s grow time, ~50%
         ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
       ],
     }));
@@ -4168,7 +4400,7 @@ test.describe('crops, modelled', () => {
   // Growth times, in seconds — see CROPS in script.js. A fraction of one
   // lands a plot at a chosen point in plotGrowthStage's own boundaries
   // (script.js: <0.4 sprout, <0.75 seedling, <1 growing, >=1 ripe).
-  const GROW_TIME = { wheat: 15, corn: 30, carrot: 50, pumpkin: 70 };
+  const GROW_TIME = { wheat: 30, corn: 60, carrot: 90, pumpkin: 120 };
 
   test('every crop shows the model its growth stage actually calls for', async ({ page }) => {
     /* One plot per crop per stage that has a model of its own — sixteen
@@ -4179,8 +4411,8 @@ test.describe('crops, modelled', () => {
        covers SPROUT_MODEL without a fixture of its own.
 
        Set live, in the page's own clock, immediately before each check —
-       not via secondsAgo at boot. Wheat's growTime is 15s, so its seedling
-       window (40%-75% of that) is only 5.25 seconds wide; the page's own
+       not via secondsAgo at boot. Wheat takes 30s, so its seedling
+       window (40%-75% of that) is only 10.5 seconds wide; the page's own
        startup plus loading the eight crop models both eat into a boot-timed
        margin before the first check ever runs, and the first version of
        this test did exactly that and lost a wheat plot to the next stage
@@ -4635,7 +4867,7 @@ test.describe('progress is never lost', () => {
       coins: 500,
       unlockedAchievements: ACHIEVEMENT_IDS,
       plots: [
-        { crop: 'wheat', plantedAt: secondsAgo(20) },
+        { crop: 'wheat', plantedAt: secondsAgo(40) },
         ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
       ],
     }));
@@ -4829,16 +5061,16 @@ test.describe('seasons and weather', () => {
     await load(page, banked());
     await sceneReady(page);
 
-    await setDay(page, 50); // well outside the 3-day warning window
+    await setDay(page, 8); // well outside the 3-day warning window
     expect(await page.evaluate(() => window.Farm3DBridge.stormProximity())).toBe(0);
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.rainVisible())).toBe(false);
 
-    await setDay(page, 55); // two days out
+    await setDay(page, 13); // two days out
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.rainVisible())).toBe(true);
     const early = await page.evaluate(() => window.Farm3DScene.rainActive());
     expect(early).toBeGreaterThan(0);
 
-    await setDay(page, 56); // one day out — closer, so more of it falling
+    await setDay(page, 14); // one day out — closer, so more of it falling
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.rainActive())).toBeGreaterThan(early);
 
     /* And it is actually falling, not a field of frozen streaks: the same
@@ -4862,7 +5094,7 @@ test.describe('seasons and weather', () => {
     await expect.poll(() => page.locator('#dayLabel').textContent()).toContain('🍂');
     expect(await page.locator('#dayLabel').textContent()).not.toContain('🌪️');
 
-    await setDay(page, 56); // storm two-to-one day out
+    await setDay(page, 28); // the day before the second storm
     await expect.poll(() => page.locator('#dayLabel').textContent()).toContain('🌪️');
   });
 });
@@ -4955,7 +5187,7 @@ test.describe('what the scene costs to draw', () => {
     // hurricane one day out so the rain is at its densest.
     await load(page, makeSave({
       unlockedPlots: PLOT_COUNT, plots: fullPlots(), ...fullPen,
-      nextAnimalId: 40, day: 56, hurricaneWarned: true, subsidiesPaid: 7,
+      nextAnimalId: 40, day: 14, hurricaneWarned: true, subsidiesPaid: 13,
       unlockedAchievements: [...ACHIEVEMENT_IDS],
     }));
     const cost = await drawn(page);
@@ -5031,7 +5263,7 @@ test.describe('what the scene costs to draw', () => {
        one thing that took this farm over its ceiling. */
     const cost = async (i) => {
       const plots = Array.from({ length: PLOT_COUNT }, () => ({ crop: null, plantedAt: null }));
-      plots[i] = { crop: 'pumpkin', plantedAt: ago(65) };
+      plots[i] = { crop: 'pumpkin', plantedAt: ago(110) };
       await load(page, makeSave({ unlockedPlots: PLOT_COUNT, day: 10, plots }));
       await drawn(page);
       await expect.poll(() => page.evaluate((k) => window.Farm3DScene.cropStageAt(k), i)).toBe('nature/crop_pumpkin');
@@ -5057,7 +5289,7 @@ test.describe('what the scene costs to draw', () => {
         const [u, v] = [p.x / l, p.z / l];
         const cost = async (crop) => {
           for (const q of plots) Object.assign(q, { crop: null, plantedAt: null });
-          if (crop) Object.assign(plots[k], { crop, plantedAt: Date.now() / 1000 - 65 });
+          if (crop) Object.assign(plots[k], { crop, plantedAt: Date.now() / 1000 - 110 });
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           return s.drawCostFrom([p.x - u * 1.2, 1.6, p.z - v * 1.2], [p.x + u * 0.6, 0.2, p.z + v * 0.6]).triangles;
         };
@@ -5949,23 +6181,22 @@ test.describe('the sky has weather in it', () => {
        Both readings come from one page, which is the other reason to ask it
        this way: a second load is the most expensive thing a test in this file
        can do, and the whole suite runs on a software rasteriser in CI. */
-    await load(page, makeSave({ day: 4, dayElapsedMs: 30_000 }));
+    await load(page, makeSave({ day: 1, hour: 20 }));
     await ready(page);
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.sky().time), { timeout: 10_000 })
       .toBeGreaterThan(0);
     const early = (await sky(page)).time;
 
     const later = await page.evaluate(async () => {
-      state.day = 8;
+      state.day = 5;
       // Two frames: the uniform is only rewritten on a drawn one.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return window.Farm3DScene.sky().time;
     });
 
-    // Four days at ninety seconds each, give or take the clock ticking on
-    // between the two readings.
-    expect(later - early).toBeGreaterThan(4 * 90 - 10);
-    expect(later - early).toBeLessThan(4 * 90 + 10);
+    // Four days on, give or take the clock ticking between the two readings.
+    expect(later - early).toBeGreaterThan((4 * DAY_LENGTH_MS) / 1000 - 10);
+    expect(later - early).toBeLessThan((4 * DAY_LENGTH_MS) / 1000 + 10);
   });
 
   test('no sun falls on the clouds at midnight', async ({ page }) => {
@@ -5978,7 +6209,7 @@ test.describe('the sky has weather in it', () => {
        which peaks at phase 0.5. A cloud still catching sunlight over a farm
        lit by nothing was this feature's first real bug, and it is the kind
        that only shows up in a screenshot nobody takes. */
-    await page.evaluate(() => { state.dayElapsedMs = 45_000; });
+    await page.evaluate(() => { state.hour = 0; });
     await expect.poll(light, { timeout: 10_000 }).toBeLessThan(0.02);
   });
 
@@ -7975,7 +8206,7 @@ test.describe('the car is a car', () => {
     });
     expect(braking.brakeLamp).toBeGreaterThan(rolling.brakeLamp);
 
-    await page.evaluate(() => { window.Farm3DScene.drive(0, 0); state.dayElapsedMs = 45_000; });
+    await page.evaluate(() => { window.Farm3DScene.drive(0, 0); state.hour = 0; });
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.carParts().headLamp),
       { timeout: 10_000 }).toBeGreaterThan(0);
   });
@@ -8650,22 +8881,20 @@ test.describe('Farm City: the City Hall and the Police Station', () => {
   test("the City Hall's clock keeps the farm's own time", async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
-    /* The day is ninety seconds and its phase is nought at noon, so a
-       quarter of the way round is six in the evening and five-eighths is
-       three in the morning. Set the farm's clock, let a frame draw, and read
+    /* The day's phase is nought at noon, so a quarter of the way round is six
+       in the evening and five-eighths is three in the morning. Set the farm's clock, let a frame draw, and read
        the hands off the meshes. */
     for (const [phase, want] of [[0.25, 18], [0.625, 3]]) {
       const { shown, now } = await page.evaluate(async (p) => {
-        state.dayElapsedMs = p * 90_000;
+        state.hour = (12 + p * 24) % 24;
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const ph = window.Farm3DBridge.daySkyState().phase;
         return { shown: window.Farm3DScene.civicClock(), now: (12 + ph * 24) % 24 };
       }, phase);
       expect(shown.dials).toBe(2);
-      /* The farm's day keeps going while the frames draw — on a software
-         rasteriser that is a good half-hour of farm time — so the hands are
+      /* The farm's day keeps going while the frames draw, so the hands are
          held to the farm's clock as it reads now, and to the hour that was
-         set only to within that. */
+         set only to within a few minutes of it. */
       expect(Math.abs(shown.hours - now)).toBeLessThan(0.2);
       expect(Math.abs(shown.hours - want)).toBeLessThan(1);
       const hourHand = ((shown.hours % 12) / 12) * 360;
@@ -8881,7 +9110,7 @@ test.describe('Farm City: the streets, after dark, and what the town costs', () 
     await load(page, makeSave());
     await ready(page);
     const at = (phase) => page.evaluate(async (p) => {
-      state.dayElapsedMs = p * 90_000;
+      state.hour = (12 + p * 24) % 24;
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return window.Farm3DScene.townLights();
     }, phase);
@@ -9218,7 +9447,7 @@ test.describe('Farm City: inside the shops', () => {
     for (const id of SHOPS) {
       const at = async (phase) => {
         await page.evaluate(async ([p, k]) => {
-          state.dayElapsedMs = p * 90_000;
+          state.hour = (12 + p * 24) % 24;
           window.Farm3DScene.leave();
           window.Farm3DScene.enter(k);
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -9402,7 +9631,7 @@ test.describe('Farm City: inside the shops', () => {
     await load(page, makeSave());
     await ready(page);
     const at = (phase) => page.evaluate(async (p) => {
-      state.dayElapsedMs = p * 90_000;
+      state.hour = (12 + p * 24) % 24;
       window.Farm3DScene.leave();
       window.Farm3DScene.enter('restaurant');
       const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));

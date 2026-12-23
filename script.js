@@ -27,7 +27,38 @@ const PLOT_UNLOCK_INCREMENT = 25;
    animals. What the player is sold is named in the UI, which is where names
    are for reading. */
 const PASTURE_COST = 120;
-const DAY_LENGTH_MS = 90 * 1000; // one in-game day
+
+/* The clock.
+
+   A day is twenty-four hours, midnight to midnight, and everything on the farm
+   is counted in hours: how long a crop grows, how long an animal goes without
+   food, when the next raid comes. The one thing that differs is how long an
+   hour takes, and the player says which:
+
+   - `quick`: a minute. A day in twenty-four minutes, to sit down and play
+     through. It runs only while the game is open, as it always has.
+   - `khoni`: an hour. The clock is the clock in Khoni, and so is the date, so
+     it runs whether anybody is playing or not.
+
+   Nothing else may ask which one it is, or the two would drift into being two
+   games; what has to is all in "Top bar / the clock", further down. */
+const CLOCKS = {
+  quick: {
+    name: 'An hour a minute', emoji: '⏱️', hourMs: 60 * 1000,
+    blurb: 'A whole day in 24 minutes. It stops when you close the game.',
+  },
+  khoni: {
+    name: 'Khoni\u2019s own time', emoji: '🕰️', hourMs: 60 * 60 * 1000,
+    blurb: 'The time and date it is there right now. Dark there, dark here: '
+      + 'a game to look in on through the day.',
+  },
+};
+const CLOCK_ORDER = ['quick', 'khoni'];
+const DAY_HOURS = 24;
+const FIRST_HOUR = 8; // a new farm starts in the morning
+const hourMs = (s = state) => (CLOCKS[s.clock] || CLOCKS.quick).hourMs;
+const dayMs = (s = state) => DAY_HOURS * hourMs(s);
+
 /* Both games are served from giorgijv.github.io, and localStorage is scoped to
    the origin rather than the path, so a save key shared with the 2D game would
    mean the two farms overwriting each other. Everything this game stores is
@@ -35,10 +66,10 @@ const DAY_LENGTH_MS = 90 * 1000; // one in-game day
 const SAVE_KEY = 'farmLife3dSave_v1';
 
 const CROPS = {
-  wheat: { name: 'Wheat', emoji: '🌾', seedCost: 5, growTime: 15, yield: 3, sellPrice: 3 },
-  corn: { name: 'Corn', emoji: '🌽', seedCost: 12, growTime: 30, yield: 3, sellPrice: 6 },
-  carrot: { name: 'Carrot', emoji: '🥕', seedCost: 20, growTime: 50, yield: 3, sellPrice: 10 },
-  pumpkin: { name: 'Pumpkin', emoji: '🎃', seedCost: 35, growTime: 70, yield: 3, sellPrice: 16 },
+  wheat: { name: 'Wheat', emoji: '🌾', seedCost: 5, growHours: 0.5, yield: 3, sellPrice: 3 },
+  corn: { name: 'Corn', emoji: '🌽', seedCost: 12, growHours: 1, yield: 3, sellPrice: 6 },
+  carrot: { name: 'Carrot', emoji: '🥕', seedCost: 20, growHours: 1.5, yield: 3, sellPrice: 10 },
+  pumpkin: { name: 'Pumpkin', emoji: '🎃', seedCost: 35, growHours: 2, yield: 3, sellPrice: 16 },
 };
 
 const CROP_ORDER = ['wheat', 'corn', 'carrot', 'pumpkin'];
@@ -53,20 +84,20 @@ const ANIMALS = {
   cow: {
     name: 'Cow', emoji: '🐄', stateKey: 'cows', buyBaseCost: 100, costIncrement: 70,
     feed: { good: 'corn', amount: 2 },        // 12 coins
-    produceTime: 25, produceYield: 2,
+    produceHours: 0.75, produceYield: 2,
     produceKey: 'milk', produceEmoji: '🥛',   // 18 coins
   },
   chicken: {
     name: 'Chicken', emoji: '🐔', stateKey: 'chickens', buyBaseCost: 40, costIncrement: 25,
     feed: { good: 'wheat', amount: 1 },       // 3 coins
-    produceTime: 15, produceYield: 1,
+    produceHours: 0.5, produceYield: 1,
     produceKey: 'egg', produceEmoji: '🥚',    // 5 coins
   },
   sheep: {
     name: 'Sheep', pluralName: 'sheep', emoji: '🐑', stateKey: 'sheep',
     buyBaseCost: 150, costIncrement: 90,
     feed: { good: 'carrot', amount: 2 },      // 20 coins
-    produceTime: 35, produceYield: 2,
+    produceHours: 1, produceYield: 2,
     produceKey: 'wool', produceEmoji: '🧶',   // 28 coins
   },
   dog: {
@@ -74,14 +105,14 @@ const ANIMALS = {
     // Fed on livestock, not produce — see DOG_PREY. The shift length comes
     // from whatever was slaughtered, so it lives on the animal, not here.
     feed: null, eatsLivestock: true,
-    produceTime: 150, produceYield: 0, produceKey: null,
+    produceHours: 2.5, produceYield: 0, produceKey: null,
     guards: 'wolves',
     role: 'Keeps wolves away from your livestock',
   },
   cat: {
     name: 'Cat', emoji: '🐈', stateKey: 'cats', buyBaseCost: 160, costIncrement: 110,
     feed: { good: 'milk', amount: 1 },
-    produceTime: 150, produceYield: 0, produceKey: null,
+    produceHours: 2.5, produceYield: 0, produceKey: null,
     guards: 'pests',
     role: 'Keeps crows off your crops',
   },
@@ -119,8 +150,8 @@ const DIFFICULTIES = {
 const DIFFICULTY_ORDER = ['relaxed', 'farmer', 'hard'];
 const DEFAULT_DIFFICULTY = 'farmer';
 
-function difficulty() {
-  return DIFFICULTIES[state.difficulty] || DIFFICULTIES[DEFAULT_DIFFICULTY];
+function difficulty(s = state) {
+  return DIFFICULTIES[s.difficulty] || DIFFICULTIES[DEFAULT_DIFFICULTY];
 }
 
 /* Every tunable the tiers touch reads through one of these, so a tier is a
@@ -128,26 +159,30 @@ function difficulty() {
 /* How long a ripe crop keeps. Difficulty scales it and so does the
    pesticide, multiplicatively — a chemical that helps more on Relaxed than
    on Hard would be an odd thing to sell. */
-function cropSpoilMs() {
-  return CROP_SPOIL_MS * difficulty().patience * (1 + 0.25 * upgradeLevel('pesticide'));
+function cropSpoilMs(s = state) {
+  return CROP_SPOIL_DAYS * dayMs(s) * difficulty(s).patience * (1 + 0.25 * upgradeLevel('pesticide', s));
 }
-function animalStarveMs()   { return ANIMAL_STARVE_MS * difficulty().patience; }
-function farmerMealMs()     { return FARMER_MEAL_MS * difficulty().patience; }
-function farmerCollapseMs() { return FARMER_COLLAPSE_MS * difficulty().patience; }
+function animalStarveMs(s = state)   { return ANIMAL_STARVE_DAYS * dayMs(s) * difficulty(s).patience; }
+function farmerMealMs(s = state)     { return FARMER_MEAL_DAYS * dayMs(s) * difficulty(s).patience; }
+function farmerCollapseMs(s = state) { return FARMER_COLLAPSE_DAYS * dayMs(s) * difficulty(s).patience; }
 function subsidyAmount()    { return Math.round(SUBSIDY_AMOUNT * difficulty().subsidy); }
 function raidGap(ms)        { return ms * difficulty().raidGap; }
 
 const ANIMAL_SELL_REFUND_RATE = 0.5;
 
-/* Every week the farm keeps going, the state chips in. It is a small,
+/* Every day the farm keeps going, the state chips in. It is a small,
    dependable trickle next to what a worked field earns — enough to keep a
    struggling farm from stalling out entirely, nowhere near enough to make
-   farming optional. */
+   farming optional.
+
+   It came once a week when a week was ten minutes. A farm with an empty purse
+   and nothing in the ground has only this to start again on, and cannot be
+   asked to wait seven real days for it. */
 const WEEK_LENGTH_DAYS = 7;
 const SUBSIDY_AMOUNT = 100;
 
-/* Seasons. A season is a week, so a year — spring, summer, autumn, winter —
-   is four weeks, the same calendar the subsidy already counts by. Nothing
+/* Seasons. On the quick clock a season is a week, so a year — spring, summer,
+   autumn, winter — is four; on Khoni's it is the season it is. Nothing
    here touches rules: no crop grows faster or slower for the season it lands
    in. It is the 3D yard's own clock — see syncSeason in scene.js — and, for
    the storm about to be added below it, the strip above the UI too. */
@@ -155,22 +190,27 @@ const SEASON_LENGTH_DAYS = WEEK_LENGTH_DAYS;
 const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
 const SEASON_GLYPH = { spring: '🌱', summer: '🌻', autumn: '🍂', winter: '❄️' };
 function seasonIndex() {
+  // March to May is spring, and so on round.
+  if (state.clock === 'khoni') return Math.floor(((khoniNow().month + 10) % 12) / 3);
   return Math.floor((state.day - 1) / SEASON_LENGTH_DAYS) % SEASON_ORDER.length;
 }
 function currentSeason() {
   return SEASON_ORDER[seasonIndex()];
 }
 
-/* Hurricanes. Once every eight weeks the weather takes the whole farm: every
+/* Hurricanes. Once a fortnight the weather takes the whole farm: every
    crop in the ground is flattened, with no defence at any price; every animal
    outside a barn is lost; and everything harvested is blown out of the stores
    unless the Large Barn is there to hold it.
    Coins are never touched. A storm that emptied the purse too could leave a
    player with no seed money, no crop and an exhausted farmer — a dead end
-   rather than a setback. Coins mean there is always a way back, and by happy
-   arithmetic every hurricane day is also a subsidy day, since 56 divides by
-   seven. */
-const HURRICANE_WEEKS = 8;
+   rather than a setback. Coins mean there is always a way back, and every
+   hurricane day is a subsidy day too, as every day is.
+
+   It was every eighth week while a day was ninety seconds, which put the first
+   one an hour and a half in. Eight weeks of these days is a storm nobody would
+   ever see and a barn nobody would ever need. */
+const HURRICANE_WEEKS = 2;
 const HURRICANE_DAYS = HURRICANE_WEEKS * WEEK_LENGTH_DAYS;
 // Days out at which the forecast starts warning.
 const HURRICANE_WARNING_DAYS = 3;
@@ -220,9 +260,9 @@ function barnPrice(key) {
    is the cheap staple; a cow is a serious thing to give up but buys nearly
    four times the watch. */
 const DOG_PREY = {
-  chicken: { shiftTime: 90 },
-  sheep: { shiftTime: 200 },
-  cow: { shiftTime: 320 },
+  chicken: { shiftHours: 1.5 },
+  sheep: { shiftHours: 3.5 },
+  cow: { shiftHours: 5.5 },
 };
 
 const DOG_PREY_ORDER = ['chicken', 'sheep', 'cow'];
@@ -243,8 +283,7 @@ const NO_FARMER_PRONOUNS = { they: 'they', them: 'them', their: 'their' };
 
 const FARMER_ORDER = ['female', 'male'];
 const FARMER_MEAL = { good: 'pumpkin', amount: 2 };
-const FARMER_MEAL_DAYS = 3;
-const FARMER_MEAL_MS = FARMER_MEAL_DAYS * DAY_LENGTH_MS;
+const FARMER_MEAL_DAYS = 1;
 /* Going hungry costs the farmer half of every harvest rather than stopping
    work outright: a farmer who could not harvest could never grow the pumpkins
    needed to eat again, which would be a dead end rather than a setback. */
@@ -252,45 +291,39 @@ const TIRED_YIELD_FACTOR = 0.5;
 // Above this there is nothing to gain from another meal, so the button rests.
 const FARMER_FULL_FRACTION = 0.8;
 /* Exhaustion is the warning, not the end. Keep working through it without
-   eating for this long and the farmer collapses and the run is over. Four
-   in-game days is the same grace an animal gets, and comfortably longer than
+   eating for this long and the farmer collapses and the run is over. Two
+   days is the same grace an animal gets, and comfortably longer than
    it takes to plant a pumpkin, grow it and harvest it — even on halved
    harvests, so the way out is always open right up to the last moment. */
-const FARMER_COLLAPSE_DAYS = 4;
-const FARMER_COLLAPSE_MS = FARMER_COLLAPSE_DAYS * DAY_LENGTH_MS;
+const FARMER_COLLAPSE_DAYS = 2;
 // Final quarter of the grace period: the warnings turn urgent.
 const FARMER_CRITICAL_FRACTION = 0.25;
 
 /* Raids. Intervals are deliberately long and jittered so a farm is not under
    constant siege, and anything that fell due while the tab was closed is
    skipped rather than resolved — nobody should return to a wiped-out farm. */
-const WOLF_RAID_MIN_MS = 150_000;
-const WOLF_RAID_MAX_MS = 260_000;
-const PEST_RAID_MIN_MS = 120_000;
-const PEST_RAID_MAX_MS = 220_000;
+const WOLF_RAID_HOURS = [2.5, 4.5];
+const PEST_RAID_HOURS = [2, 3.5];
 const RAID_STALE_MS = 60_000;
 
-/* Spoilage. A ripe crop keeps for two in-game days (three real minutes) before
-   it rots. That is long enough that ordinary play — feeding animals, selling,
-   browsing upgrades — never costs a harvest by accident, and short enough that
-   planting the whole field and wandering off does.
-   Crucially the clock only runs while the game is open: crops ripen on
-   absolute timestamps whether or not you are watching, so a real-time spoil
-   timer would rot the entire farm of anyone who closed the tab overnight. */
-const CROP_SPOIL_DAYS = 2;
-const CROP_SPOIL_MS = CROP_SPOIL_DAYS * DAY_LENGTH_MS;
+/* Spoilage. A ripe crop keeps for a day before it rots. That is long enough
+   that ordinary play — feeding animals, selling, browsing upgrades — never
+   costs a harvest by accident, and short enough that planting the whole field
+   and wandering off does.
+   What happens to this clock while the game is shut depends on which clock it
+   is: see shiftPlayClocks. Either way nobody comes back to a rotten farm. */
+const CROP_SPOIL_DAYS = 1;
 const CROP_WILT_FRACTION = 0.3; // last 30% of the window shows a warning
 
-/* Starvation. An animal left hungry for four in-game days dies. That is a
-   longer fuse than a crop gets, deliberately: production cycles run 15-35
-   seconds and a guardian's shift 150, so four days is many cycles' worth of
+/* Starvation. An animal left hungry for two days dies. That is a longer fuse
+   than a crop gets, deliberately: an animal produces every half hour to an
+   hour and a guardian watches for a few, so two days is many cycles' worth of
    grace, and losing an animal costs its purchase price plus the higher price
    of the replacement — far more than a spoiled crop. Long enough that anyone
    tending the barn at all never loses one; short enough that walking away
-   from a full barn does. Same play-time clock as spoilage. */
-const ANIMAL_STARVE_DAYS = 4;
-const ANIMAL_STARVE_MS = ANIMAL_STARVE_DAYS * DAY_LENGTH_MS;
-const ANIMAL_STARVING_FRACTION = 0.25; // last in-game day is the warning
+   from a full barn does. */
+const ANIMAL_STARVE_DAYS = 2;
+const ANIMAL_STARVING_FRACTION = 0.25; // the last half day is the warning
 
 const GOODS = {
   wheat: { emoji: '🌾', name: 'Wheat', sellPrice: CROPS.wheat.sellPrice },
@@ -423,7 +456,7 @@ const ACHIEVEMENTS = [
   },
   {
     id: 'week_one', emoji: '📅', name: 'Week One', reward: 80,
-    description: 'Survive to Day 7.',
+    description: 'Farm for a whole week, to Day 7.',
     check: (s) => s.day >= 7,
   },
   {
@@ -446,7 +479,10 @@ function freshState() {
   return {
     coins: DIFFICULTIES[DEFAULT_DIFFICULTY].startCoins,
     day: 1,
-    dayElapsedMs: 0,   // play time banked into the current day
+    hour: FIRST_HOUR,  // the time of day, 0 to 24
+    clock: 'quick',    // one of CLOCKS
+    clockAsked: false, // whether the player has said which
+    khoniDate: null,   // the date it was there when the clock was last read
     selectedSeed: null,
     unlockedPlots: INITIAL_UNLOCKED_PLOTS,
     plots: Array.from({ length: PLOT_COUNT }, emptyPlot),
@@ -462,8 +498,8 @@ function freshState() {
     dogs: [],
     cats: [],
     nextAnimalId: 1,
-    nextWolfRaidAt: Date.now() + WOLF_RAID_MIN_MS,
-    nextPestRaidAt: Date.now() + PEST_RAID_MIN_MS,
+    nextWolfRaidAt: Date.now() + WOLF_RAID_HOURS[0] * CLOCKS.quick.hourMs,
+    nextPestRaidAt: Date.now() + PEST_RAID_HOURS[0] * CLOCKS.quick.hourMs,
     inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
     stats: { totalHarvested: 0, totalCoinsEarned: 0, errandsRun: 0 },
     /* What somebody in Khoni has asked her for, until it is done or she
@@ -498,8 +534,8 @@ function freshState() {
 /* Derived stats — everything upgrades affect flows through here        */
 /* ------------------------------------------------------------------ */
 
-function upgradeLevel(key) {
-  const level = state.upgrades?.[key];
+function upgradeLevel(key, s = state) {
+  const level = s.upgrades?.[key];
   return Number.isFinite(level) ? level : 0;
 }
 
@@ -508,17 +544,20 @@ function upgradeCost(key) {
   return Math.round(def.baseCost * def.costGrowth ** upgradeLevel(key));
 }
 
+// In seconds, as every one of these is, whichever clock they are on.
+const hoursToSec = (hours) => (hours * hourMs()) / 1000;
+
 function cropGrowTime(crop) {
-  return crop.growTime * (1 - 0.12 * upgradeLevel('sprinkler'));
+  return hoursToSec(crop.growHours) * (1 - 0.12 * upgradeLevel('sprinkler'));
 }
 
 /* A dog's watch is as long as whatever it ate, so the time is carried on the
    animal; everything else runs on its species' fixed timer. */
 function animalProduceTime(def, animal) {
-  const base = (def.eatsLivestock && animal && Number.isFinite(animal.shiftTime))
-    ? animal.shiftTime
-    : def.produceTime;
-  return base * (1 - 0.12 * upgradeLevel('feed'));
+  const base = (def.eatsLivestock && animal && Number.isFinite(animal.shiftHours))
+    ? animal.shiftHours
+    : def.produceHours;
+  return hoursToSec(base) * (1 - 0.12 * upgradeLevel('feed'));
 }
 
 function cropYield(crop) {
@@ -615,20 +654,105 @@ function becomeHungry(animal) {
   return animal;
 }
 
-// Shifts every shelf-life and starvation deadline later by an absence, so time
-// spent with the game closed never costs a harvest or an animal. Takes a whole
-// save rather than one list, since both clocks pause for the same reason.
+/* What an absence does to every deadline that can cost something. Takes a
+   whole save rather than one list, since they all wait for the same reason.
+
+   On the quick clock the day stops when the game is shut, so the deadlines do
+   too: each is put later by however long that was.
+
+   Khoni's clock does not stop, so they have not either, and going to bed must
+   still not kill the farm. A neighbour looks in. Whatever would have died or
+   rotted in the meantime is found at its last warning instead, with a quarter
+   of its time left: something to see to first thing, and nothing gone. */
+const LOOKED_IN_FRACTION = 0.25;
 function shiftPlayClocks(save, byMs) {
   if (!Number.isFinite(byMs) || byMs <= 0) return;
+  const now = Date.now();
+  const khoni = save.clock === 'khoni';
+  const after = (at, windowMs) => {
+    if (!khoni) return at + byMs;
+    return at > now ? at : now + windowMs * LOOKED_IN_FRACTION;
+  };
   save.plots.forEach((plot) => {
-    if (Number.isFinite(plot.spoilsAt)) plot.spoilsAt += byMs;
+    if (Number.isFinite(plot.spoilsAt) && !plot.rotten) plot.spoilsAt = after(plot.spoilsAt, cropSpoilMs(save));
   });
   ANIMAL_ORDER.forEach((kind) => {
     (save[ANIMALS[kind].stateKey] || []).forEach((animal) => {
-      if (Number.isFinite(animal.starvesAt)) animal.starvesAt += byMs;
+      if (Number.isFinite(animal.starvesAt)) animal.starvesAt = after(animal.starvesAt, animalStarveMs(save));
     });
   });
-  if (Number.isFinite(save.farmerFedUntil)) save.farmerFedUntil += byMs;
+  if (Number.isFinite(save.farmerFedUntil)) {
+    // The farmer's meal may run out, and does: what may not is what comes after.
+    const grace = farmerCollapseMs(save);
+    save.farmerFedUntil = after(save.farmerFedUntil + grace, grace) - grace;
+  }
+}
+
+/* Every time the farm has written down, near or far, past or to come, as it
+   would read if hours were `factor` times as long. A crop half grown is half
+   grown on either clock. */
+function rescaleClocks(save, factor) {
+  if (!Number.isFinite(factor) || factor === 1) return;
+  const now = Date.now();
+  const scaled = (at) => (Number.isFinite(at) ? now + (at - now) * factor : at);
+  const scaledSec = (at) => (Number.isFinite(at) ? scaled(at * 1000) / 1000 : at);
+  save.plots.forEach((plot) => {
+    plot.plantedAt = scaledSec(plot.plantedAt);
+    plot.spoilsAt = scaled(plot.spoilsAt);
+  });
+  ANIMAL_ORDER.forEach((kind) => {
+    save[ANIMALS[kind].stateKey].forEach((animal) => {
+      animal.feedAt = scaledSec(animal.feedAt);
+      animal.starvesAt = scaled(animal.starvesAt);
+    });
+  });
+  save.farmerFedUntil = scaled(save.farmerFedUntil);
+  save.nextWolfRaidAt = scaled(save.nextWolfRaidAt);
+  save.nextPestRaidAt = scaled(save.nextPestRaidAt);
+}
+
+/* A farm from when a day was ninety seconds, brought to the same hour of the
+   new one with everything on it as far along as it was. What the old numbers
+   were is written here and nowhere else.
+
+   The old day turned over at noon, so its second half was the small hours and
+   the morning of the day after. */
+const NINETY = {
+  dayMs: 90_000,
+  grow: { wheat: 15, corn: 30, carrot: 50, pumpkin: 70 },
+  produce: { cow: 25, chicken: 15, sheep: 35 },
+  spoilDays: 2, starveDays: 4, mealDays: 3, collapseDays: 4,
+};
+function fromNinetySeconds(save, parsed) {
+  const share = Number.isFinite(parsed.dayElapsedMs) ? clampTo01(parsed.dayElapsedMs / NINETY.dayMs) : null;
+  save.hour = share === null ? FIRST_HOUR : (12 + share * DAY_HOURS) % DAY_HOURS;
+  if (share !== null && share >= 0.5) save.day += 1;
+  save.clock = 'quick';
+  save.clockAsked = false;
+  // Paid up, and no storm owing for the days it has already had.
+  save.subsidiesPaid = save.day - 1;
+  save.hurricanesSeen = Math.floor((save.day - 1) / HURRICANE_DAYS);
+  save.hurricaneWarned = false;
+
+  const now = Date.now();
+  const ahead = (at, factor) => (Number.isFinite(at) ? now + (at - now) * factor : at);
+  const aheadSec = (at, factor) => (Number.isFinite(at) ? ahead(at * 1000, factor) / 1000 : at);
+  const days = (is, was) => (is * dayMs(save)) / (was * NINETY.dayMs);
+  const secs = (hours, was) => (hours * hourMs(save)) / 1000 / was;
+  save.plots.forEach((plot) => {
+    if (!plot.crop) return;
+    plot.plantedAt = aheadSec(plot.plantedAt, secs(CROPS[plot.crop].growHours, NINETY.grow[plot.crop]));
+    plot.spoilsAt = ahead(plot.spoilsAt, days(CROP_SPOIL_DAYS, NINETY.spoilDays));
+  });
+  ANIMAL_ORDER.forEach((kind) => {
+    save[ANIMALS[kind].stateKey].forEach((animal) => {
+      const was = NINETY.produce[kind];
+      if (was) animal.feedAt = aheadSec(animal.feedAt, secs(ANIMALS[kind].produceHours, was));
+      animal.starvesAt = ahead(animal.starvesAt, days(ANIMAL_STARVE_DAYS, NINETY.starveDays));
+    });
+  });
+  save.farmerFedUntil = ahead(save.farmerFedUntil, save.farmerFedUntil > now
+    ? days(FARMER_MEAL_DAYS, NINETY.mealDays) : days(FARMER_COLLAPSE_DAYS, NINETY.collapseDays));
 }
 
 function updateSpoilage() {
@@ -784,14 +908,16 @@ function migrateSave(parsed) {
 
   if (!Number.isFinite(merged.coins)) merged.coins = 0;
   if (!Number.isFinite(merged.day) || merged.day < 1) merged.day = 1;
-  /* The calendar used to run on wall time, anchored to dayStartedAt. It now
-     accumulates only while the game is open, so an old save keeps the day it
-     had reached and simply starts the next one fresh — carrying the old
-     anchor forward would hand over however many days had passed since. */
-  merged.dayElapsedMs = Number.isFinite(parsed.dayElapsedMs)
-    ? Math.min(Math.max(parsed.dayElapsedMs, 0), DAY_LENGTH_MS)
-    : 0;
+  /* The calendar once ran on wall time, anchored to dayStartedAt, and then on
+     ninety-second days, counted in dayElapsedMs. A save with no clock in it is
+     one of those: see fromNinetySeconds, below. */
+  const oldDays = !CLOCKS[parsed.clock];
+  merged.hour = Number.isFinite(parsed.hour) ? Math.min(Math.max(parsed.hour, 0), DAY_HOURS) : FIRST_HOUR;
+  if (oldDays) merged.clock = 'quick';
+  merged.clockAsked = !oldDays && Boolean(parsed.clockAsked);
+  merged.khoniDate = Number.isFinite(parsed.khoniDate) ? parsed.khoniDate : null;
   delete merged.dayStartedAt;
+  delete merged.dayElapsedMs;
 
   // Saves from before plot unlocking have no unlockedPlots and a shorter grid.
   if (!Number.isFinite(merged.unlockedPlots)) merged.unlockedPlots = INITIAL_UNLOCKED_PLOTS;
@@ -824,7 +950,9 @@ function migrateSave(parsed) {
         starvesAt: Number.isFinite(a.starvesAt) ? a.starvesAt : null,
         starvingWarned: Boolean(a.starvingWarned),
         // Dogs only: how long the last kill keeps them on duty.
-        shiftTime: Number.isFinite(a.shiftTime) ? a.shiftTime : null,
+        // It used to be written down in seconds, sixty to what is now an hour.
+        shiftHours: Number.isFinite(a.shiftHours) ? a.shiftHours
+          : Number.isFinite(a.shiftTime) ? a.shiftTime / 60 : null,
       }))
       // A producing animal with no feed time would never finish.
       .map((a) => (a.state === 'producing' && a.feedAt === null ? becomeHungry(a) : a));
@@ -899,14 +1027,14 @@ function migrateSave(parsed) {
   merged.farmerCritical = Boolean(merged.farmerCritical);
   merged.gameOver = Boolean(merged.gameOver);
   /* Saves from before subsidies are treated as already paid up to today —
-     otherwise a farm on day 40 would collect five backdated weeks on load.
+     otherwise a farm on day 40 would collect a purse of them on load.
      Read from `parsed`, not `merged`: the merge has already filled in the
      fresh-state default of 0, which a real value is indistinguishable from. */
   merged.subsidiesPaid = Number.isFinite(parsed.subsidiesPaid)
     ? Math.max(0, Math.floor(parsed.subsidiesPaid))
-    : Math.max(0, Math.floor((merged.day - 1) / WEEK_LENGTH_DAYS));
+    : Math.max(0, merged.day - 1);
 
-  /* Same reasoning as the subsidy: a farm already past day 57 when hurricanes
+  /* Same reasoning as the subsidy: a farm already past the first when hurricanes
      arrived should not be hit by every storm it theoretically lived through. */
   merged.hurricanesSeen = Number.isFinite(parsed.hurricanesSeen)
     ? Math.max(0, Math.floor(parsed.hurricanesSeen))
@@ -919,21 +1047,20 @@ function migrateSave(parsed) {
   merged.onboarded = Boolean(merged.onboarded);
   // Saves predating raids get a fresh clock rather than an immediate ambush.
   if (!Number.isFinite(merged.nextWolfRaidAt) || merged.nextWolfRaidAt < Date.now()) {
-    merged.nextWolfRaidAt = Date.now() + WOLF_RAID_MIN_MS;
+    merged.nextWolfRaidAt = Date.now() + WOLF_RAID_HOURS[0] * hourMs(merged);
   }
   if (!Number.isFinite(merged.nextPestRaidAt) || merged.nextPestRaidAt < Date.now()) {
-    merged.nextPestRaidAt = Date.now() + PEST_RAID_MIN_MS;
+    merged.nextPestRaidAt = Date.now() + PEST_RAID_HOURS[0] * hourMs(merged);
   }
 
   // Saves from before the welcome-back summary have no lastSeenAt; treat those
   // players as having just arrived rather than reporting a bogus absence.
   if (!Number.isFinite(merged.lastSeenAt)) merged.lastSeenAt = Date.now();
 
-  // Shelf life and hunger are measured in play time, so hand back every
-  // millisecond this save spent closed. Without it, loading a save written
-  // last night — or importing one from another device — would rot the whole
-  // field and starve the barn on arrival.
+  // Without this, loading a save written last night — or importing one from
+  // another device — would rot the whole field and starve the barn on arrival.
   shiftPlayClocks(merged, Date.now() - merged.lastSeenAt);
+  if (oldDays) fromNinetySeconds(merged, parsed);
 
   return merged;
 }
@@ -963,6 +1090,12 @@ function loadState() {
     }
     return freshState();
   }
+}
+
+/* One of these for the loading above, which runs before the helpers below it
+   are there to be called. */
+function clampTo01(x) {
+  return Math.max(0, Math.min(1, x));
 }
 
 let state = loadState();
@@ -1389,11 +1522,12 @@ function restartGame() {
 /* Built from the same constants the game runs on, so the rules on screen can
    never drift away from the rules being enforced. */
 function helpSections() {
-  const seconds = (ms) => `${Math.round(ms / 1000)}s`;
   const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
-  const dayLen = seconds(DAY_LENGTH_MS);
   // Effective, not nominal: the active tier stretches or shortens every clock.
-  const inDays = (ms) => days(Math.round((ms / DAY_LENGTH_MS) * 10) / 10);
+  const inDays = (ms) => {
+    const n = Math.round((ms / dayMs()) * 10) / 10;
+    return n < 1 ? `${Math.round(n * DAY_HOURS)} hours` : days(n);
+  };
   const tier = difficulty();
   const mealGood = GOODS[FARMER_MEAL.good];
   const meal = `${FARMER_MEAL.amount} ${mealGood.emoji} `
@@ -1405,7 +1539,7 @@ function helpSections() {
       lines: [
         tier.blurb,
         'The tier sets what produce fetches, how long the farm waits before '
-        + 'neglect costs you, how often raids land, and how much the weekly '
+        + 'neglect costs you, how often raids land, and how much the daily '
         + 'subsidy is worth. Both dream homes cost the same on every tier, so '
         + 'the difference shows up as how long the run takes.',
         'Change it any time under Market → Difficulty. Every number in this '
@@ -1447,8 +1581,9 @@ function helpSections() {
         + `and ${farmerPronouns().they} works them in turn — the tile `
         + `${farmerPronouns().they} is on the way to stays lit while `
         + `${farmerPronouns().they} crosses the yard.`,
-        'The four crops trade speed for value: wheat is quick and cheap, pumpkin is '
-        + 'slow and worth the most. The bar on each plot shows how far along it is.',
+        'The four crops trade speed for value, from wheat, quick and cheap, to '
+        + `pumpkin, slow and worth the most (${CROP_ORDER.map((k) => `${CROPS[k].emoji} `
+          + hoursText(CROPS[k].growHours)).join(', ')}). The bar on each plot shows how far along it is.`,
         `Eight of the ${PLOT_COUNT} plots start locked. Unlock the rest one at a time `
         + 'with coins, each a little dearer than the last.',
       ],
@@ -1461,8 +1596,7 @@ function helpSections() {
         + 'turns red with an ⏳.',
         'Leave it too long and it rots. A rotten plot yields nothing and has to be '
         + 'tapped to clear before you can plant again.',
-        'The spoilage clock only runs while the game is open, so closing the tab '
-        + 'never costs you a harvest.',
+        'Closing the game never costs you a harvest: see “Time, and being away”.',
       ],
     },
     {
@@ -1485,8 +1619,8 @@ function helpSections() {
         `An animal left hungry for ${inDays(animalStarveMs())} starves and is gone. `
         + 'Its bar counts down to that, and the card turns red with a pulsing '
         + '"Starving!" for the last stretch.',
-        'A starving animal can still be sold, so it is never a total loss. Like crop '
-        + 'spoilage, the clock is paused while the game is closed.',
+        'A starving animal can still be sold, so it is never a total loss. And '
+        + 'like a crop, none is ever lost while the game is closed.',
       ],
     },
     {
@@ -1499,7 +1633,7 @@ function helpSections() {
         + 'only part of it and you turn away only that share of raids.',
         'A cat eats milk. A dog eats meat: feeding one means slaughtering an animal, '
         + `and the bigger the animal the longer the watch (${DOG_PREY_ORDER
-          .map((k) => `${ANIMALS[k].emoji} ${DOG_PREY[k].shiftTime}s`).join(', ')}).`,
+          .map((k) => `${ANIMALS[k].emoji} ${hoursText(DOG_PREY[k].shiftHours)}`).join(', ')}).`,
         'Raids play out on screen: crows sweep in over the field, a wolf comes for '
         + 'the pens, and a guardian on duty runs them off in front of you. What was '
         + 'taken flashes where it stood.',
@@ -1517,8 +1651,8 @@ function helpSections() {
         + 'barn, no upgrade, no guardian — so the only defence there is to harvest '
         + 'before it lands and plant again afterwards.',
         'Coins are the one thing a storm can never take. Whatever else it costs '
-        + 'you, there is always money for seed — and every hurricane day happens '
-        + 'to be a subsidy day too, so the relief cheque arrives with the wind.',
+        + 'you, there is always money for seed — and the day\u2019s subsidy still '
+        + 'comes, so the relief cheque arrives with the wind.',
         `A ${BARNS.small.name} (${BARNS.small.cost.toLocaleString('en-GB')}💰) shelters `
         + `${BARNS.small.capacity} animals and nothing else — it is stalls, not storage, `
         + 'so whatever you have harvested still blows away.',
@@ -1573,18 +1707,21 @@ function helpSections() {
     {
       emoji: '🌗', title: 'Time, and being away',
       lines: [
-        `A full day passes every ${dayLen} of play, taking the sky from daylight `
-        + 'through dusk to a starlit night. The calendar only runs while the game is '
-        + 'open — close the tab and the clock stops with it, so days are something '
-        + 'you play through rather than wait out.',
-        'Crops and animals run on real timestamps, so they keep progressing while the '
-        + 'tab is closed — come back and a summary tells you what finished. Hunger, '
-        + 'spoilage and raids are all paused while you are away, so nothing is ever '
-        + 'lost overnight.',
-        `Every ${WEEK_LENGTH_DAYS} days the farm keeps going, a government subsidy `
-        + `of ${subsidyAmount()}\uD83D\uDCB0 arrives — the first on day ${WEEK_LENGTH_DAYS + 1}. `
-        + 'Those are days of play, not days on the calendar, so the subsidy has to be '
-        + 'earned at the wheel. Steady but small either way: enough to stop a '
+        'A day has twenty-four hours, and the farm goes by them: crops, animals, '
+        + 'hunger and raids are all counted in hours on the clock at the top. How '
+        + 'long an hour takes is up to you, under Market → The clock, and you can '
+        + 'change it whenever you like without losing anything.',
+        `${CLOCKS.quick.emoji} ${CLOCKS.quick.name}: a full day passes every 24 minutes of `
+        + 'play, and it stops when you close the game. Crops and animals carry on '
+        + 'by themselves while you are away — come back and a summary tells you '
+        + 'what finished — but hunger, spoilage and raids all wait for you.',
+        `${CLOCKS.khoni.emoji} ${CLOCKS.khoni.name}: the time and the date in Khoni at this `
+        + 'moment, whatever they are where you sit. It does not stop. A neighbour '
+        + 'looks in while you are gone, so nothing dies or rots without you, but '
+        + 'you may find a farmer and a herd that badly want feeding.',
+        `Every day the farm keeps going, a government subsidy of ${subsidyAmount()}\uD83D\uDCB0 `
+        + 'arrives, the first on day 2. Stay away on Khoni\u2019s own time and there is '
+        + 'one waiting, however long it was. Steady but small either way: enough to stop a '
         + 'struggling farm stalling out, nowhere near enough to live on.',
       ],
     },
@@ -1649,6 +1786,7 @@ function renderFarmerPicker() {
   if (!needed) return;
 
   renderDifficultyChoice('pickerDifficulty');
+  renderClockChoice('pickerClock');
 
   const options = document.getElementById('farmerPickerOptions');
   if (options.children.length === FARMER_ORDER.length) return;
@@ -1674,7 +1812,10 @@ function chooseFarmer(key) {
   const first = !state.farmer;
   state.farmer = key;
   // Nobody starts a day's work on an empty stomach.
-  if (first) state.farmerFedUntil = Date.now() + farmerMealMs();
+  if (first) {
+    state.farmerFedUntil = Date.now() + farmerMealMs();
+    state.clockAsked = true; // it was on the same screen
+  }
   SFX.buy();
   showToast(`${FARMERS[key].emoji} ${first ? 'Welcome to the farm!' : 'Farmer changed.'}`);
   saveState();
@@ -1904,6 +2045,70 @@ function rescaleDeadlines(factor) {
     });
   });
   if (Number.isFinite(state.farmerFedUntil)) state.farmerFedUntil = shift(state.farmerFedUntil);
+}
+
+/* The two clocks, wherever they are offered: the first screen, the Market tab,
+   and the card an old save gets once. */
+function renderClockChoice(containerId) {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
+  if (wrap.children.length !== CLOCK_ORDER.length) {
+    wrap.innerHTML = '';
+    CLOCK_ORDER.forEach((key) => {
+      const btn = document.createElement('button');
+      btn.className = 'difficulty-btn';
+      btn.dataset.clock = key;
+      for (const [cls, text] of [
+        ['difficulty-name', `${CLOCKS[key].emoji} ${CLOCKS[key].name}`],
+        ['difficulty-blurb', CLOCKS[key].blurb],
+      ]) {
+        const span = document.createElement('span');
+        span.className = cls;
+        span.textContent = text;
+        btn.appendChild(span);
+      }
+      btn.onclick = () => setClock(key);
+      wrap.appendChild(btn);
+    });
+  }
+  // On the card nothing is chosen yet, and neither button says it is.
+  const asking = wrap.id === 'clockCardChoice';
+  CLOCK_ORDER.forEach((key, i) => {
+    const on = !asking && state.clock === key;
+    wrap.children[i].classList.toggle('active', on);
+    wrap.children[i].setAttribute('aria-pressed', String(on));
+  });
+}
+
+/* Asked once, of a farm that never was. */
+function renderClockCard() {
+  const needed = Boolean(state.farmer) && !state.clockAsked && !state.gameOver;
+  document.getElementById('clockCard').classList.toggle('hidden', !needed);
+  if (needed) renderClockChoice('clockCardChoice');
+}
+
+function setClock(key) {
+  if (!CLOCKS[key]) return;
+  const was = state.clock;
+  // Before a farmer is picked this is the first screen, which is still open.
+  state.clockAsked = true;
+  if (key !== was) {
+    const before = hourMs();
+    state.clock = key;
+    rescaleClocks(state, hourMs() / before);
+    // The quick clock goes on from whatever time it was in Khoni.
+    state.khoniDate = null;
+    resumeDayClock();
+    updateDay();
+  }
+  SFX.click();
+  if (state.farmer) {
+    showToast(key === 'khoni'
+      ? `${CLOCKS.khoni.emoji} It is ${clockText()} in Khoni, ${khoniNow().text}.`
+      : `${CLOCKS.quick.emoji} ${CLOCKS.quick.name}. It is ${clockText()}.`);
+  }
+  saveState();
+  render();
 }
 
 function setDifficulty(key) {
@@ -2274,7 +2479,7 @@ function clearRottenPlot(idx) {
   state.plots[idx] = emptyPlot();
   SFX.error();
   showToast(`Cleared the rotten ${crop.name} — ripe crops keep for `
-    + `${CROP_SPOIL_DAYS} days, so harvest them before the bar runs out.`);
+    + `${CROP_SPOIL_DAYS === 1 ? 'a day' : `${CROP_SPOIL_DAYS} days`}, so harvest them before the bar runs out.`);
   saveState();
   render();
 }
@@ -2702,11 +2907,11 @@ function buildAnimalCard(card, animal, kind, def, ready, sig) {
         const available = state[preyDef.stateKey].length;
         const feedBtn = document.createElement('button');
         feedBtn.className = 'animal-btn prey-btn';
-        feedBtn.textContent = `${preyDef.emoji} ${DOG_PREY[prey].shiftTime}s`;
+        feedBtn.textContent = `${preyDef.emoji} ${hoursText(DOG_PREY[prey].shiftHours)}`;
         feedBtn.disabled = available === 0;
         feedBtn.setAttribute(
           'aria-label',
-          `Slaughter a ${preyDef.name} to feed this dog for ${DOG_PREY[prey].shiftTime} seconds`
+          `Slaughter a ${preyDef.name} to feed this dog for ${hoursText(DOG_PREY[prey].shiftHours, true)}`
           + ` (${available} available)`,
         );
         feedBtn.onclick = () => handleAnimalTap(kind, animal.id, 'feedDog', prey);
@@ -2881,11 +3086,11 @@ function feedDog(id, prey) {
   state[preyDef.stateKey].splice(idx, 1);
   dog.state = 'producing';
   dog.feedAt = nowSec();
-  dog.shiftTime = shift.shiftTime;
+  dog.shiftHours = shift.shiftHours;
   dog.starvesAt = null;
   dog.starvingWarned = false;
   SFX.feed();
-  showToast(`🐕 Slaughtered a ${preyDef.name} — the dog is on watch for ${shift.shiftTime}s.`);
+  showToast(`🐕 Slaughtered a ${preyDef.name} — the dog is on watch for ${hoursText(shift.shiftHours, true)}.`);
   saveState();
   render();
 }
@@ -2949,8 +3154,8 @@ function updateGuardians() {
   if (changed) saveState();
 }
 
-function scheduleRaid(minMs, maxMs) {
-  return Date.now() + minMs + Math.random() * (maxMs - minMs);
+function scheduleRaid([least, most]) {
+  return Date.now() + raidGap((least + Math.random() * (most - least)) * hourMs());
 }
 
 function pluralOf(def) {
@@ -3120,12 +3325,12 @@ function updateRaids() {
 
   if (now >= state.nextWolfRaidAt) {
     if (now - state.nextWolfRaidAt < RAID_STALE_MS) resolveWolfRaid();
-    state.nextWolfRaidAt = scheduleRaid(raidGap(WOLF_RAID_MIN_MS), raidGap(WOLF_RAID_MAX_MS));
+    state.nextWolfRaidAt = scheduleRaid(WOLF_RAID_HOURS);
     changed = true;
   }
   if (now >= state.nextPestRaidAt) {
     if (now - state.nextPestRaidAt < RAID_STALE_MS) resolvePestRaid();
-    state.nextPestRaidAt = scheduleRaid(raidGap(PEST_RAID_MIN_MS), raidGap(PEST_RAID_MAX_MS));
+    state.nextPestRaidAt = scheduleRaid(PEST_RAID_HOURS);
     changed = true;
   }
   if (changed) saveState();
@@ -3291,7 +3496,7 @@ function handleAnimalTap(kind, id, action, extra) {
     const shift = DOG_PREY[extra];
     const confirmed = window.confirm(
       `Slaughter a ${preyDef.name} to feed this dog?\n\n`
-      + `It keeps the dog on duty for ${shift.shiftTime} seconds. The `
+      + `It keeps the dog on duty for ${hoursText(shift.shiftHours, true)}. The `
       + `${preyDef.name} is gone for good.`,
     );
     if (!confirmed) return;
@@ -3806,10 +4011,8 @@ function skyColorAt(band, nightFactor, storm = 0) {
    through the bridge rather than a duplicate copy of it drifting out of
    sync with the 2D sky. */
 function daySkyState() {
-  // Normalise into [0, 1) so a save from the future (clock change, edited
-  // file) can't push the sun off the side of the sky.
-  const rawPhase = state.dayElapsedMs / DAY_LENGTH_MS;
-  const phase = ((rawPhase % 1) + 1) % 1;
+  // How far round it is from noon, 0 to 1.
+  const phase = ((state.hour - 12) / DAY_HOURS + 1) % 1;
   // Smooth sinusoid: 0 at midday, peaks at 1 in the middle of the cycle (midnight).
   const nightFactor = (1 - Math.cos(2 * Math.PI * phase)) / 2;
   // The sun rides an arc across the light half of the cycle, the moon across
@@ -3818,18 +4021,15 @@ function daySkyState() {
   const q = (phase + 0.25) % 1;
   const isNight = q > 0.5;
   const arc = isNight ? (q - 0.5) / 0.5 : q / 0.5;
-  /* A continuous clock in days, for anything that needs one. Neither half
-     is it on its own: dayElapsedMs is reset to its remainder at every
-     rollover, so rawPhase saws back to 0 each morning, and state.day only
-     moves in whole steps. Summed they climb smoothly and never go backwards,
-     because state.day increments at exactly the moment phase wraps.
-
-     The sky dome's clouds drift on this. They used to drift on
+  /* How far the clouds have drifted, in seconds. They used to drift on
      performance.now(), which meant the sky looked different on every reload
      at the same in-game hour and made one screenshot of it impossible to
-     compare against another. Tied to the save instead, the same day at the
-     same hour is the same sky. */
-  return { phase, nightFactor, arc, isNight, days: state.day + phase };
+     compare against another. Tied to the clock instead, the same day at the
+     same hour is the same sky. And they drift at the pace clouds do on either
+     clock, which is why this is in seconds; a week of them, so that the number
+     stays one a phone's graphics card can still tell from the next. */
+  const drift = ((state.day % 7) + state.hour / DAY_HOURS) * (dayMs() / 1000);
+  return { phase, nightFactor, arc, isNight, hour: state.hour, drift };
 }
 
 function updateDayNightVisuals() {
@@ -3877,8 +4077,10 @@ function renderTopbar() {
   // Only once the forecast itself has something to say — same window as the
   // toast in updateHurricane, not a separate threshold invented for the label.
   const stormGlyph = stormProximity() > 0 ? ' 🌪️' : '';
-  document.getElementById('dayLabel').textContent =
-    `${farmer ? `${farmer.emoji} ` : ''}${seasonGlyph} ${isNight ? '🌙 Night' : '☀️ Day'} ${state.day}${stormGlyph}`;
+  document.getElementById('dayWho').textContent = farmer ? `${farmer.emoji} ` : '';
+  document.getElementById('dayTime').textContent = `${isNight ? '🌙' : '☀️'} ${clockText()}`;
+  document.getElementById('dayCount').textContent = `Day ${state.day} ${seasonGlyph}${stormGlyph}`;
+  document.getElementById('dayLabel').title = state.clock === 'khoni' ? `${khoniNow().text}, in Khoni` : '';
 
   const muteBtn = document.getElementById('muteBtn');
   muteBtn.textContent = state.muted ? '🔇' : '🔊';
@@ -3925,28 +4127,96 @@ function renderSoundSettings() {
   readout.textContent = `${percent}%`;
 }
 
-/* Whole weeks the farm has lasted. Day 1 is the first day of week one, so the
-   first payment lands on day 8 — a week actually behind you, rather than a
-   handout for opening the game. */
-function weeksSurvived() {
-  return Math.max(0, Math.floor((state.day - 1) / WEEK_LENGTH_DAYS));
+/* What it says on the clock. */
+function clockText(hour = state.hour) {
+  const minutes = Math.floor(hour * 60 + 1e-6) % (DAY_HOURS * 60);
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/* A length of time in hours, to the nearest quarter: "1½ h", or "1½ hours". */
+function hoursText(hours, long = false) {
+  const quarters = Math.round(hours * 4);
+  const text = `${quarters >= 4 ? Math.floor(quarters / 4) : ''}${['', '¼', '½', '¾'][quarters % 4]}`;
+  return `${text} ${long ? 'hours' : 'h'}`;
+}
+
+/* The time and the date in Khoni. All of Georgia is four hours ahead of
+   Greenwich, winter and summer, so this needs no table of anything and is right
+   wherever the player is, as long as their own clock is. */
+const KHONI_UTC_HOURS = 4;
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December'];
+function khoniNow(at = Date.now()) {
+  const there = new Date(at + KHONI_UTC_HOURS * 3_600_000);
+  const ms = there.getTime();
+  return {
+    date: Math.floor(ms / 86_400_000), // whole days, for counting
+    hour: (ms % 86_400_000) / 3_600_000,
+    month: there.getUTCMonth(),
+    text: `${WEEKDAYS[there.getUTCDay()]} ${there.getUTCDate()} ${MONTHS[there.getUTCMonth()]}`,
+  };
+}
+
+/* On the quick clock the day is banked a tick at a time while the game is
+   open, never read off the wall. Coming back to find nine hundred days gone
+   and a purse full of subsidy was free money for doing nothing; those days have
+   to be played through.
+
+   The cap matters: a backgrounded tab has its timers throttled, so the first
+   tick after a long absence can be minutes late. Crediting that gap would put
+   the wall clock straight back in charge. */
+const MAX_DAY_STEP_MS = 2000;
+let lastDayTickAt = Date.now();
+
+// Called whenever play resumes, so an absence is never banked as play time.
+function resumeDayClock() {
+  lastDayTickAt = Date.now();
+}
+
+function updateDay() {
+  const now = Date.now();
+  if (state.clock === 'khoni') {
+    /* Khoni's is read off the wall, and that is the point of it. The farm's own
+       count of days goes up by however many dates have gone by there. A phone
+       whose clock is put back does not get younger. */
+    const there = khoniNow(now);
+    if (state.khoniDate !== null) state.day += Math.max(0, there.date - state.khoniDate);
+    state.khoniDate = there.date;
+    state.hour = there.hour;
+  } else {
+    const step = Math.min(Math.max(now - lastDayTickAt, 0), MAX_DAY_STEP_MS);
+    state.hour += step / hourMs();
+    if (state.hour >= DAY_HOURS) {
+      state.day += Math.floor(state.hour / DAY_HOURS);
+      state.hour %= DAY_HOURS; // on past midnight, not back to it
+    }
+  }
+  lastDayTickAt = now;
+  updateDayNightVisuals();
+}
+
+/* Whole days the farm has lasted. The first payment lands on day 2 — a day
+   actually behind you, rather than a handout for opening the game. */
+function daysSurvived() {
+  return Math.max(0, state.day - 1);
 }
 
 function updateSubsidy() {
   if (state.gameOver) return;
-  // Days can advance several at a time after a break, so settle every week
-  // that is owed rather than one per tick.
-  const owed = weeksSurvived() - state.subsidiesPaid;
+  const owed = daysSurvived() - state.subsidiesPaid;
   if (owed <= 0) return;
 
-  const amount = owed * subsidyAmount();
+  // Days nobody played are days on Khoni's clock, and only one of them pays.
+  const paid = state.clock === 'khoni' ? 1 : owed;
+  const amount = paid * subsidyAmount();
   state.coins += amount;
   state.stats.totalCoinsEarned += amount;
   state.subsidiesPaid += owed;
   SFX.buy();
   showToast(
     `🏛️ Government subsidy: +${amount}💰 for `
-    + (owed === 1 ? `surviving week ${state.subsidiesPaid}.` : `${owed} weeks of farming.`),
+    + (paid === 1 ? `day ${state.subsidiesPaid} of farming.` : `${paid} days of farming.`),
   );
   saveState();
 }
@@ -3985,7 +4255,7 @@ function playHurricaneFx() {
 /* ------------------------------------------------------------------ */
 
 // Storms are counted off the calendar, like the subsidy: the first lands on
-// the day after eight full weeks, the next eight weeks after that.
+// the day after two full weeks, the next two weeks after that.
 function hurricanesDue() {
   return Math.max(0, Math.floor((state.day - 1) / HURRICANE_DAYS));
 }
@@ -4036,6 +4306,15 @@ function updateHurricane() {
   }
 
   if (hurricanesDue() <= state.hurricanesSeen) return;
+  /* On Khoni's clock it may have come and gone with the game shut, or be here
+     before anybody was told of it. Neither is a storm to be punished for. */
+  if (state.clock === 'khoni' && (!state.hurricaneWarned || state.day > hurricanesDue() * HURRICANE_DAYS + 1)) {
+    state.hurricanesSeen = hurricanesDue();
+    state.hurricaneWarned = false;
+    showToast('🌪️ A storm crossed Khoni while you were away. The neighbours shut everything up for you.');
+    saveState();
+    return;
+  }
   /* Several storms can only come due at once if the calendar jumped, and being
      hit repeatedly for one absence would be punishing twice over. Take the
      count and weather it as a single storm. */
@@ -4115,38 +4394,6 @@ function buyBarn(key) {
     + `${barn.capacity} animals now have shelter.`);
   saveState();
   render();
-}
-
-/* The calendar is banked a tick at a time while the game is open, never read
-   off the wall clock. Coming back to find nine hundred days gone and a purse
-   full of subsidy was free money for doing nothing; days — and so the weekly
-   subsidy that rides on them — now have to be played through.
-
-   The cap matters: a backgrounded tab has its timers throttled, so the first
-   tick after a long absence can be minutes late. Crediting that gap would put
-   the wall clock straight back in charge. */
-const MAX_DAY_STEP_MS = 2000;
-let lastDayTickAt = Date.now();
-
-// Called whenever play resumes, so an absence is never banked as play time.
-function resumeDayClock() {
-  lastDayTickAt = Date.now();
-}
-
-function updateDay() {
-  const now = Date.now();
-  const step = Math.min(Math.max(now - lastDayTickAt, 0), MAX_DAY_STEP_MS);
-  lastDayTickAt = now;
-
-  state.dayElapsedMs += step;
-  if (state.dayElapsedMs >= DAY_LENGTH_MS) {
-    const daysPassed = Math.floor(state.dayElapsedMs / DAY_LENGTH_MS);
-    state.day += daysPassed;
-    // Carry the remainder so the day/night phase stays continuous across a
-    // rollover instead of snapping back to dawn.
-    state.dayElapsedMs -= daysPassed * DAY_LENGTH_MS;
-  }
-  updateDayNightVisuals();
 }
 
 /* ------------------------------------------------------------------ */
@@ -4363,6 +4610,7 @@ function render() {
   renderTopbar();
   renderGameOver();
   renderFarmerPicker();
+  renderClockCard();
   if (activeTab === 'farm') {
     document.getElementById('onboardingBanner').classList.toggle('hidden', state.onboarded);
     renderFarmer();
@@ -4377,6 +4625,7 @@ function render() {
     renderBarnForecast();
     renderBarns();
     renderDifficultyChoice('difficultyChoice');
+    renderClockChoice('clockChoice');
     renderFarmerChoice();
   } else if (activeTab === 'city') {
     renderUpgrades();
@@ -4442,8 +4691,8 @@ function handleVisibilityChange() {
     if (!adoptNewerSave()) shiftPlayClocks(state, Date.now() - state.lastSeenAt);
     // Push any raid that fell due while away out to a fresh interval.
     const now = Date.now();
-    if (now >= state.nextWolfRaidAt) state.nextWolfRaidAt = scheduleRaid(WOLF_RAID_MIN_MS, WOLF_RAID_MAX_MS);
-    if (now >= state.nextPestRaidAt) state.nextPestRaidAt = scheduleRaid(PEST_RAID_MIN_MS, PEST_RAID_MAX_MS);
+    if (now >= state.nextWolfRaidAt) state.nextWolfRaidAt = scheduleRaid(WOLF_RAID_HOURS);
+    if (now >= state.nextPestRaidAt) state.nextPestRaidAt = scheduleRaid(PEST_RAID_HOURS);
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     syncMusic();
     updateDay();

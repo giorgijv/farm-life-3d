@@ -289,6 +289,10 @@ everyone is after that day. The benches can be sat on, and the minibus will
 take you home.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
+**The farm is moving there**, to number 7 on St. Nino Street, and its day is
+becoming a real one. `docs/NINO7_PLAN.md` is the plan, and says how far it has
+got.
+
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
 
@@ -378,10 +382,10 @@ screen can never drift from the rules being enforced.
 
 - **The farmer** — the first thing a new game asks is who is running the place:
   a female or male farmer. They do every job here, and they eat too. A meal of
-  **2 pumpkins** keeps them going for three in-game days.
+  **2 pumpkins** keeps them going for a day.
   Going hungry happens in two steps. First they are **exhausted**: every
   harvest is halved, and the bar switches from energy to a countdown. Keep
-  working through that without eating for four more in-game days and they
+  working through that without eating for two more days and they
   **collapse — that is game over**, with the run summed up and the option to
   start a new farm or load a save. A tired harvest never yields nothing, so
   the way out stays open right up to the last moment. The choice of farmer can
@@ -391,12 +395,12 @@ screen can never drift from the rules being enforced.
   plot and take the prompt. Crops grow through seed → sprout → ripe; walk her
   back to a ripe one and the prompt offers to harvest it. Eight of the sixteen
   plots start locked and are bought one at a time with coins.
-- **Spoilage** — a ripe crop keeps for two in-game days. The plot's bar
+- **Spoilage** — a ripe crop keeps for a day. The plot's bar
   switches from growth to shelf life the moment it ripens, turning red with an
   hourglass for the last third of the window; leave it past that and the crop
-  rots and has to be cleared for nothing. The countdown only runs while the
-  game is open, so closing the tab never costs a harvest — crops that ripen
-  while you are away are still waiting when you come back.
+  rots and has to be cleared for nothing. Closing the game never costs a
+  harvest: crops that ripen while you are away are still waiting when you come
+  back.
 - **Animals** — buy cows, chickens and sheep. Each eats its own food, and the
   bill scales with what it produces: a chicken cycle costs 3 coins of wheat
   and returns 5, a cow costs 12 of corn and returns 18, a sheep costs 20 of
@@ -404,17 +408,16 @@ screen can never drift from the rules being enforced.
   eggs or wool when the timer finishes. Animals can be sold back for half
   their base price — selling asks for confirmation first, since the Sell
   button sits under Feed and buying a replacement costs more than the refund.
-- **Hunger** — an animal left hungry for four in-game days starves and is
+- **Hunger** — an animal left hungry for two days starves and is
   gone. Its bar counts down to that instead of up to produce, and the card
-  turns red with a pulsing **Starving!** and a one-off warning for the final
+  turns red with a pulsing **Starving!** and a one-off warning for the last half
   day. Selling a starving animal still recovers half its price, and — as with
-  crops — the clock only runs while the game is open, so nothing dies while
-  you are away.
+  crops — nothing dies while you are away.
 - **Guardians** — a **dog** chases off the wolves that otherwise carry away
   livestock, and a **cat** (fed on milk) keeps crows from eating planted
   crops. A dog will not touch produce: feeding one means **slaughtering an
   animal**, and the bigger the animal the longer the watch — a chicken buys
-  90 seconds, a sheep 200, a cow 320. Giving up a cow or a sheep asks for
+  an hour and a half, a sheep three and a half, a cow five and a half. Giving up a cow or a sheep asks for
   confirmation; a chicken, the intended staple, does not. Both guardians
   protect only while fed: one works a shift, then goes hungry and needs
   feeding again. Each one on duty covers
@@ -431,15 +434,15 @@ screen can never drift from the rules being enforced.
   The attacker aims at the real tile or card when you are on that tab and
   crosses mid-screen when you are not, so a raid is never invisible. All of it
   is skipped under `prefers-reduced-motion`, which still leaves the message.
-- **Subsidy** — a farm starts with **100 coins**, and every seven in-game days
-  it keeps going the state pays a **government subsidy of 100 coins** (the
-  first on day 8). Those are days *played*, not days on the wall clock, so the
-  subsidy has to be earned at the wheel — you cannot leave the tab shut for a
-  month and come back to a fortune. It is deliberately a trickle next to what a
+- **Subsidy** — a farm starts with **100 coins**, and every day it keeps going
+  the state pays a **government subsidy of 100 coins** (the first on day 2).
+  You cannot leave the game shut for a month and come back to a fortune: on one
+  clock those days have not happened, and on the other there is one day's
+  waiting, however many it was. It is deliberately a trickle next to what a
   worked field earns: enough to stop a struggling farm stalling out, nowhere
   near enough to make farming optional.
-- **Hurricanes** — every **8 weeks** a hurricane crosses the farm: the first on
-  day 57, then every 56 days. **Every crop in the ground is flattened** and
+- **Hurricanes** — every **2 weeks** a hurricane crosses the farm: the first on
+  day 15, then every 14 days. **Every crop in the ground is flattened** and
   nothing protects a field — no barn, no upgrade, no guardian. What a **barn**
   saves is the herd, and the larger one your stores as well:
 
@@ -455,9 +458,8 @@ screen can never drift from the rules being enforced.
   out.
 
   **Coins are the one thing a storm can never take**, so there is always money
-  for seed and never a dead end — and every hurricane day happens to be a
-  subsidy day too, since 56 divides by seven, so the relief cheque arrives with
-  the wind.
+  for seed and never a dead end — and the day's subsidy still comes, so the
+  relief cheque arrives with the wind.
 
   **The economics, honestly:** a thirty-animal herd costs a little under 9,000
   to replace, so on livestock alone the 30,000 Large Barn does not pay for
@@ -488,17 +490,22 @@ Sound effects and the background music loop are synthesised with the Web Audio
 API — there are no audio files. Music, volume and a master mute live under
 Market → Sound.
 
-A full day passes every 90 seconds **of play**, carrying the sky from daylight
-through a warm dusk to a starlit night. The calendar is banked a tick at a time
-while the game is open and stops dead when it is closed, so days — and the
-weekly subsidy that rides on them — are something you play through rather than
-wait out.
+**The clock.** A day has twenty-four hours, midnight to midnight, and the time
+is at the top of the screen. Everything on the farm is counted in hours on it:
+wheat grows in half an hour, a pumpkin in two, a hen lays in half an hour. How
+long an hour takes is asked on the first screen, and can be changed at any time
+under Market → The clock without anything on the farm noticing:
 
-Crops and animals are the exception, and deliberately so: they run on real
-timestamps and keep growing while the tab is closed, so coming back after a
-while still greets you with a summary of what ripened. Everything that costs
-you (spoilage, hunger, starvation, raids) and everything that pays you (the
-calendar, the subsidy) is measured in play time instead.
+- ⏱️ **An hour a minute** — a day in 24 minutes, to sit down and play through.
+  It stops when the game is closed. Crops and animals carry on by themselves,
+  so coming back greets you with a summary of what ripened; everything that can
+  cost you (spoilage, hunger, raids) and everything that pays you (the
+  subsidy) waits.
+- 🕰️ **Khoni's own time** — the time and the date in Khoni at that moment, and
+  its season, wherever you are. It does not stop. Going to bed still never
+  costs you the farm: a neighbour looks in, and whatever would have died or
+  rotted is waiting at its last warning instead, with a quarter of its time
+  left.
 
 Progress saves automatically to `localStorage`. Because that is per-browser,
 the Market tab also offers **Download Save** / **Load Save** to back progress
@@ -615,8 +622,9 @@ npm test
 `tests/game.spec.js` covers the core loop, the farmer and their meals, animal
 production, guardians and raids, guard coverage scaling with the farm, feeding
 a dog on livestock, crop spoilage, animal starvation, the market, upgrades,
-achievements, the two dream homes, hurricanes and barns, the weekly subsidy, the difficulty
-tiers, the day cycle, save loading/migration, the
+achievements, the two dream homes, hurricanes and barns, the daily subsidy, the difficulty
+tiers, the day cycle, the two clocks and changing between them, a farm brought
+over from the ninety-second day, save loading/migration, the
 welcome-back summary, the help panel, the farmer's collapse and game over,
 the ending celebration, keyboard operability, and offline play. It also asserts that the
 once-a-second render reuses DOM nodes, since rebuilding them would silently
@@ -831,7 +839,7 @@ CI runs the same suite on every push and pull request.
 `tools/playtest.js` drives the real UI on every difficulty and checks the save
 after every action. Two phases: a real-time bot that plants, harvests, feeds,
 buys and sells, and a stress phase that forces the events a short run cannot
-reach — the weekly subsidy, spoilage, starvation, raids with and without a
+reach — the daily subsidy, spoilage, starvation, raids with and without a
 guardian, the farmer's collapse, the ending, and a tier switch on top of each.
 
 ```bash

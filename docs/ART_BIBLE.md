@@ -6606,6 +6606,79 @@ The test now asks in spring, summer and autumn as well, from forty places.
   of other cars and of people. Nobody had told them about cows. It happened
   about once in half an hour of the town.
 
+## 65. St. Nino Street 7, step one: the clock
+
+The first of eight steps (`docs/NINO7_PLAN.md`), and the one the others stand
+on. A day was ninety seconds and turned over at noon. It is twenty-four hours
+now, midnight to midnight, and it says what time it is.
+
+### One hour hand, two speeds
+
+The save holds an hour, 0 to 24, and which clock it is on. On the quick one an
+hour is a minute. On the other it is an hour, and the hand is wherever it is in
+Khoni, which is four hours ahead of Greenwich all the year round. Everything
+on the farm is written in hours, and one function turns hours into
+milliseconds. Changing clocks multiplies every time the save has written down
+by sixty, or by a sixtieth, so a pumpkin half grown is half grown on either.
+
+Which of the two "as real as possible" means is asked, not decided: on the
+first screen of a new farm, and once, on a card, of an old one.
+
+### What each rule became
+
+Sixteen times as long a day would have made most of the old rules things
+nobody lives to see. Each was put where it does the same job as before.
+
+| | Was | Is | In real minutes, was | Is, on the quick clock |
+| --- | --- | --- | --- | --- |
+| Wheat, corn, carrot, pumpkin | 15, 30, 50, 70 s | 1/2, 1, 1 1/2, 2 h | 0.25 to 1.2 | 0.5 to 2 |
+| Hen, cow, sheep | 15, 25, 35 s | 1/2, 3/4, 1 h | 0.25 to 0.6 | 0.5 to 1 |
+| A ripe crop keeps | 2 days | 1 day | 3 | 24 |
+| An animal starves in | 4 days | 2 days | 6 | 48 |
+| A meal lasts | 3 days | 1 day | 4.5 | 24 |
+| And then, to collapse | 4 days | 2 days | 6 | 48 |
+| Subsidy | weekly | daily | 10.5 | 24 |
+| Hurricane | every 56 days | every 14 | 84 | 336 |
+| Season | 7 days | 7 days, or the real one | 10.5 | 168 |
+| Raids, a guardian's watch | 90 to 320 s | 1 1/2 to 5 1/2 h | 1.5 to 5.3 | 1.5 to 5.5 |
+
+Crops take about twice as long as they did. They could not have stayed as they
+were: a pumpkin ripe in seventy seconds beside a clock reading 12:06 and then
+12:07 is the first thing anybody would see. It makes the way to a dream home
+longer; how much, and what to do about it, is step seven's, when what is sold
+and where has changed as well.
+
+### Coming back
+
+On the quick clock an absence is no time at all, as before. On Khoni's it is as
+long as it was, and the farm has to survive the night. What would have died or
+rotted is given a quarter of its time back: the farm is found hungry, at its
+last warning, with nothing lost. One day's subsidy is waiting, and not one for
+each. A storm strikes only a farm that had been warned of it and has somebody
+on it that day.
+
+### Old farms
+
+A save with no clock in it is from the ninety-second day. It is brought to the
+same hour, with every crop, animal and hunger the same fraction of the way
+along. The old day turned over at noon, so a farm in the second half of one was
+in the morning of the next, and is moved on a day.
+
+### What the pictures caught
+
+The longer label pushed the top bar 52 pixels past the edge of a 360-pixel phone, which
+the picture showed first and `tests/mobile.spec.js` would have. The time now
+stands over the day there.
+
+**What the tests caught.** Nine of the 484 failed the first time through. Eight
+had the old growing and feeding times written into them (a wheat plot planted
+twenty seconds ago was ripe, and now takes thirty) and were given the new ones;
+the ninth, walking in at each shop's door, had only run out of time on a machine
+doing four things at once. Twelve deliberate breakages of the clock were each
+noticed. The play-tester, which had not been run since the barn moved to the
+market and the houses had to be visited first, was still trying to buy both the
+old way; it was put right and finds nothing wrong on any difficulty.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -2,7 +2,7 @@ const { test, expect, devices } = require('@playwright/test');
 
 const SAVE_KEY = 'farmLife3dSave_v1';
 const PLOT_COUNT = 16;
-const FARMER_MEAL_MS = 3 * 90_000;
+const FARMER_MEAL_MS = 24 * 60_000;
 
 /** Android-ish profiles: a small phone, a common phone, and landscape. */
 const PHONE = { viewport: { width: 393, height: 851 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true };
@@ -13,7 +13,9 @@ function makeSave(overrides = {}) {
   return {
     coins: 900,
     day: 3,
-    dayElapsedMs: 0,
+    hour: 12,
+    clock: 'quick',
+    clockAsked: true,
     selectedSeed: null,
     unlockedPlots: 9,
     plots: Array.from({ length: PLOT_COUNT }, () => ({ crop: null, plantedAt: null })),
@@ -169,7 +171,7 @@ test.describe('phone portrait', () => {
       coins: 900,
       plots: Array.from({ length: PLOT_COUNT }, (_, i) => (
         i === RIPE_PLOT
-          ? { crop: 'wheat', plantedAt: Date.now() / 1000 - 20 } // ripe
+          ? { crop: 'wheat', plantedAt: Date.now() / 1000 - 40 } // ripe
           : { crop: null, plantedAt: null })),
       inventory: { wheat: 5, corn: 4, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
       unlockedAchievements: ['first_harvest'], // keep the coin maths clean

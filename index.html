@@ -36,7 +36,7 @@
       <h1 class="logo"><span class="logo-icon">🚜</span> Farm Life</h1>
       <div class="stats">
         <span id="coinsLabel" class="coin-badge">💰 0</span>
-        <span id="dayLabel" class="day-badge">☀️ Day 1</span>
+        <span id="dayLabel" class="day-badge"><span class="day-who" id="dayWho"></span><span class="day-time" id="dayTime">☀️ 08:00</span><span class="day-sep"> · </span><span class="day-count" id="dayCount">Day 1</span></span>
         <button id="helpBtn" class="mute-btn" title="How to play" aria-label="How to play">❓</button>
         <button id="muteBtn" class="mute-btn" title="Toggle sound"></button>
       </div>
@@ -56,6 +56,14 @@
       <span class="welcome-text" id="welcomeBackText"></span>
       <button id="welcomeDismissBtn">Nice!</button>
     </div>
+
+    <!-- Once, for a farm from before the day had twenty-four hours. A new one
+         is asked on its first screen instead. -->
+    <section class="clock-card hidden" id="clockCard" aria-labelledby="clockCardTitle">
+      <h2 class="clock-card-title" id="clockCardTitle">🕰️ The day now has 24 hours. How long should one last?</h2>
+      <div class="difficulty-choice" id="clockCardChoice"></div>
+      <p class="clock-card-note">Your farm has kept everything it had. You can change this at any time under Market → The clock.</p>
+    </section>
 
     <!-- FARM TAB -->
     <section id="farmTab" class="tab-screen field-screen">
@@ -182,6 +190,9 @@
       <h2 class="group-title">Difficulty</h2>
       <div class="difficulty-choice" id="difficultyChoice"></div>
 
+      <h2 class="group-title">The clock</h2>
+      <div class="difficulty-choice" id="clockChoice"></div>
+
       <h2 class="group-title">Farmer</h2>
       <div class="farmer-choice" id="farmerChoice"></div>
 
@@ -303,6 +314,8 @@
       <div class="farmer-picker-options" id="farmerPickerOptions"></div>
       <h3 class="picker-subhead">How hard should it be?</h3>
       <div class="difficulty-choice compact" id="pickerDifficulty"></div>
+      <h3 class="picker-subhead">How long is a day?</h3>
+      <div class="difficulty-choice" id="pickerClock"></div>
     </div>
   </div>
 
