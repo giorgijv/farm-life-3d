@@ -10272,6 +10272,7 @@ test.describe('Farm City: through the shop windows', () => {
     const windows = () => page.evaluate(() => Object.fromEntries(window.Farm3DScene.shopWindows().map((w) => [w.id, w])));
     await expect.poll(async () => (await windows()).hardware.ready, { timeout: 30_000 }).toBe(true);
     // Settled: every window the camera can see from here photographed.
+    await expect.poll(async () => Object.values(await windows()).filter((w) => w.shown).length, { timeout: 30_000 }).toBeGreaterThan(1);
     await page.waitForTimeout(3000);
     const before = await windows();
     const showing = Object.keys(before).filter((id) => before[id].shown);

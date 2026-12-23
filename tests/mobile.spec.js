@@ -509,7 +509,7 @@ test.describe('every size of screen', () => {
   test.use(PHONE);
 
   test('nothing that lies over the farm lies over anything else that does', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await load(page, makeSave({ inventory: { ...makeSave().inventory, pumpkin: 9 } }));
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
@@ -555,11 +555,15 @@ test.describe('every size of screen', () => {
         // The street's name is on the picture only while she is in one.
         await page.evaluate(() => { const e = document.querySelector('.street-name'); e.innerHTML = '<span>თავისუფლების მოედანი</span><span>Tavisupleba Square</span>'; e.hidden = false; Object.defineProperty(e, 'hidden', { get: () => false, set() {} }); });
       }
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height });
-        const { on, bad } = await look();
-        expect(bad, `${width} by ${height}${errand ? ', on an errand' : ''}`).toEqual([]);
-        expect(on).toEqual(expect.arrayContaining(['.drive-stick', '.action-prompt', '.town-map', errand ? '.errand-note' : '.street-name']));
+      // In the letters this machine has, and in wide ones, which some phones have.
+      for (const font of ['', "'DejaVu Sans', Verdana"]) {
+        await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          const { on, bad } = await look();
+          expect(bad, `${width} by ${height}${errand ? ', on an errand' : ''}${font && ', in wide letters'}`).toEqual([]);
+          expect(on).toEqual(expect.arrayContaining(['.drive-stick', '.action-prompt', '.town-map', errand ? '.errand-note' : '.street-name']));
+        }
       }
     }
   });

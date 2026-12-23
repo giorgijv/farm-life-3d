@@ -7336,7 +7336,11 @@ across or less. It takes the place of the street's name there. The seeds are a r
 eight or two rows of four and never seven and one.
 
 One test goes round thirteen of the sizes with the longest things that can be said, and
-says which two are on top of each other.
+says which two are on top of each other. It found one more on its first morning, on
+the machine that runs the tests, whose letters are wider than the ones here: the
+errand's note was five lines long on a telephone held sideways, and on the stick. It is
+as wide as it can be there now, and four lines at the most, and the test goes round
+twice, the second time in wide letters.
 
 ### The last walk round
 
