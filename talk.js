@@ -1,0 +1,240 @@
+/* talk.js — what the people of Khoni are called, what they have to say, and
+ * what they ask for.
+ *
+ * Only words and choices: nothing here draws, moves anybody or pays anybody.
+ * people.js has the people, speech.js puts what they say on the screen, and
+ * script.js answers for the coins and the goods.
+ *
+ * Everybody says hello in Georgian first and then goes on in the language of
+ * the rest of the game. The Georgian is short on purpose, a handful of
+ * greetings and thanks that anyone would say, in place of anything longer
+ * that might be wrong. The names are common ones and belong to nobody in
+ * particular.
+ */
+
+const NAMES = {
+  woman: [['Nino', 'ნინო'], ['Ana', 'ანა'], ['Eka', 'ეკა'], ['Lela', 'ლელა'], ['Salome', 'სალომე'], ['Keti', 'ქეთი'], ['Maka', 'მაკა'], ['Tea', 'თეა'], ['Irma', 'ირმა'], ['Khatuna', 'ხათუნა']],
+  man: [['Levan', 'ლევანი'], ['Davit', 'დავითი'], ['Irakli', 'ირაკლი'], ['Zurab', 'ზურაბი'], ['Luka', 'ლუკა'], ['Nika', 'ნიკა'], ['Lasha', 'ლაშა'], ['Beka', 'ბექა'], ['Temur', 'თემური'], ['Mamuka', 'მამუკა']],
+  bebia: [['Natela', 'ნათელა'], ['Lamara', 'ლამარა'], ['Tsiala', 'ციალა'], ['Manana', 'მანანა'], ['Nana', 'ნანა'], ['Guliko', 'გულიკო'], ['Venera', 'ვენერა'], ['Dodo', 'დოდო']],
+  papa: [['Otar', 'ოთარი'], ['Shota', 'შოთა'], ['Vakhtang', 'ვახტანგი'], ['Guram', 'გურამი'], ['Omar', 'ომარი'], ['Valiko', 'ვალიკო'], ['Tengiz', 'თენგიზი'], ['Vazha', 'ვაჟა']],
+  girl: [['Elene', 'ელენე'], ['Barbare', 'ბარბარე'], ['Lizi', 'ლიზი'], ['Nini', 'ნინი'], ['Anano', 'ანანო']],
+  boy: [['Saba', 'საბა'], ['Sandro', 'სანდრო'], ['Dato', 'დათო'], ['Andria', 'ანდრია'], ['Rezi', 'რეზი']],
+};
+
+const HELLO = [
+  [5, 'ღამე მშვიდობისა!', 'Good night!'],
+  [11, 'დილა მშვიდობისა!', 'Good morning!'],
+  [18, 'გამარჯობა!', 'Hello!'],
+  [22, 'საღამო მშვიდობისა!', 'Good evening!'],
+  [25, 'ღამე მშვიდობისა!', 'Good night!'],
+];
+
+/* What they talk about: by what they are doing, and then whatever suits the
+   hour, the weather and the time of year. */
+const SAYS = {
+  sell: [
+    'Tomatoes this morning, gone by noon. That’s a good day.',
+    'Taste first. You can’t buy with your eyes.',
+    'Bring what you’ve grown round to the front and I’ll find you a corner.',
+  ],
+  gate: [
+    'Sit down a minute. Everybody worth knowing comes past in the end.',
+    'That walnut is older than I am, and it complains less.',
+    'The brown cow knows her own way home. It’s the rest of us who get lost.',
+    'I’ve swept this gate every morning for forty years. It has never thanked me.',
+  ],
+  game: [
+    'Shh. One good throw and this is finished.',
+    'Somebody at this table has been losing since breakfast. I won’t say who.',
+  ],
+  wait: [
+    'The minibus? Soon. It’s always soon.',
+    'Kutaisi and back before dinner, if there are no cows in the road.',
+    'When it’s full, we all breathe in.',
+  ],
+  keep: [
+    'Quiet just now. Ask me again when the bread comes out.',
+    'We’re open. We’re nearly always open.',
+    'I came out for the sun. The shop can look after itself.',
+  ],
+  priest: ['The door is open, and it’s cool inside.', 'Mind the pigeons. They think it’s theirs.'],
+  child: [
+    'Do you really have a cow? Has it got a name?',
+    'I can run to the park and back before you count to thirty.',
+    'The dogs here follow anybody. One followed the minibus once.',
+  ],
+  anyone: [
+    'You’re the one with the farm up the road, aren’t you?',
+    'Mind the cows. They have right of way, and they know it.',
+    'Have you been round the park? It’s the best of the town.',
+    'Follow your nose to the bread. You can’t miss it.',
+    'If you’re going that way, say hello to them for me.',
+  ],
+  spring: ['The maize goes in as soon as the sky lets us.', 'Everything’s in flower. Even I feel younger.'],
+  summer: ['Too hot to walk. Just right to sit.', 'Find some shade and stay in it, that’s my advice.'],
+  autumn: ['When the grapes are in, the whole street smells of them.', 'Come back when the wine’s ready. Bring a jug.'],
+  winter: ['Stove weather. Have you got enough wood in?', 'Cold! But the news won’t come indoors by itself.'],
+  rain: ['Get under a roof, you’ll be soaked!', 'My washing’s out. Of course it is.'],
+  night: ['Late for a walk. Nice and quiet, though.', 'The lamps make it all look better than it is.'],
+};
+
+/* What gets carried across town, and to whom it might be going. */
+const THINGS = [
+  ['a jar of tkemali', '🫙'], ['a round of cheese', '🧀'], ['a loaf from the oven', '🍞'],
+  ['a bag of walnuts', '🌰'], ['a book I borrowed', '📕'], ['a parcel from the post', '📦'],
+];
+
+const WANTED = {
+  wheat: 'bundles of wheat', corn: 'cobs of corn', carrot: 'carrots', pumpkin: 'pumpkins',
+  milk: 'bottles of milk', egg: 'eggs', wool: 'balls of wool',
+};
+/* How many anyone wants at once: more of what is quick to grow. */
+const HOW_MANY = { wheat: [5, 9], corn: [4, 8], carrot: [3, 7], pumpkin: [2, 5], milk: [2, 4], egg: [3, 6], wool: [2, 3] };
+
+const TRADE = {
+  bread: 'the bread oven', pharmacy: 'the pharmacy', shop: 'the shop', cafe: 'the café', khachapuri: 'the khachapuri house',
+  salon: 'the salon', post: 'the post office', bank: 'the bank', books: 'the bookshop', flowers: 'the flower shop', meat: 'the butcher’s',
+  wine: 'the wine shop', shoes: 'the shoe shop', sweets: 'the cake shop', clothes: 'the clothes shop', canteen: 'the canteen',
+  church: 'St. George’s', theatre: 'the theatre', museum: 'the museum', townhall: 'the town hall', guesthouse: 'the guest house',
+  flatsA: 'the flats', flatsB: 'the flats',
+};
+const NEAR_TO = { church: 'the church', theatre: 'the theatre', museum: 'the museum', townhall: 'the town hall', market: 'the bazaar', guesthouse: 'the guest house', flatsA: 'the flats', flatsB: 'the flats' };
+
+/** A number that is always the same for the same person. */
+const lot = (id, salt) => {
+  let t = (id * 0x9e3779b1 + salt * 0x85ebca6b) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+/** An errand in as few words as will do. */
+export const brief = (e) => (e.kind === 'fetch' ? `${e.qty} ${WANTED[e.good]}` : e.thing.replace(/^an? /, '').replace(' I borrowed', ''));
+
+export function buildTalk({ town, random = Math.random }) {
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const between = (a, b) => Math.round(a + (b - a) * random());
+
+  /* ---- Who and where -------------------------------------------------- */
+
+  function nameOf(p) {
+    if (!p.name) {
+      const list = p.do === 'priest' || p.priest ? [['Father Ioane', 'მამა იოანე']] : NAMES[p.who.sort];
+      p.name = list[Math.floor(lot(p.id, 3) * list.length)];
+    }
+    return p.name;
+  }
+
+  /* Every door and gate somebody could be waiting at, and how anyone would
+     say where it is. */
+  const places = [];
+  for (const d of town.walks.doors) {
+    const words = TRADE[d.id] ?? TRADE[d.id.split('-')[0]];
+    if (d.node.on && words) places.push({ id: d.id, x: d.node.x, z: d.node.z, yaw: d.yaw, where: words });
+  }
+  for (const g of town.walks.gates) {
+    if (!g.gate.on) continue;
+    const { x, z } = g.gate;
+    const street = town.placeName(x, z);
+    const near = town.centre.places.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+    const where = street?.en ? `the gate on ${street.en.replace('Khoni–Matkhoji–Martvili road', 'the main road')}`
+      : Math.hypot(near.x - x, near.z - z) < 45 ? `a gate near ${NEAR_TO[near.id]}` : 'a gate out on the edge of town';
+    places.push({ id: `gate-${g.id}`, x, z, yaw: g.yaw, home: true, where });
+  }
+  const placeOf = (id) => places.find((p) => p.id === id) ?? null;
+
+  /* ---- Saying things --------------------------------------------------- */
+
+  const hello = (hour) => HELLO.find(([to]) => hour < to).slice(1);
+
+  function remark(p, now) {
+    const child = p.who.child ? 'child' : null;
+    const own = SAYS[child ?? p.do] ?? SAYS.anyone;
+    const lines = [...own, ...own];
+    if (now.wish && !child && p.do !== 'priest' && p.do !== 'game') {
+      const today = `Everyone at the bazaar is after ${WANTED[now.wish.key]} today. They’ll pay half as much again.`;
+      lines.push(today);
+      if (p.do === 'sell') lines.push(today, today);
+    }
+    if (!child && p.do !== 'game' && p.do !== 'priest') {
+      if (own !== SAYS.anyone) lines.push(...SAYS.anyone.slice(0, 3));
+      lines.push(...SAYS[now.season]);
+      if (now.hour > 20.5 || now.hour < 5) lines.push(...SAYS.night, ...SAYS.night);
+      if (now.rain > 0.4) return pick(SAYS.rain);
+    }
+    // Not the last thing anybody said.
+    let line = pick(lines);
+    for (let k = 0; k < 5 && line === said; k += 1) line = pick(lines);
+    said = line;
+    return line;
+  }
+  let said = null;
+
+  /* ---- Asking for things ---------------------------------------------- */
+
+  let sinceAsked = 0;
+  const someone = (sorts) => { const sort = pick(sorts); return { sort, name: pick(NAMES[sort]) }; };
+
+  /** Something for her to do, from this person, or null. Never the same
+      place she is standing at, nor one across the whole map. */
+  function errandFrom(p, now) {
+    // Not from anybody with a stall or a shop to mind, who won't be at home.
+    const minding = p.do === 'sell' || p.do === 'keep';
+    const kind = !minding && now.goods.length && random() < 0.6 ? 'fetch' : 'carry';
+    const [least, most] = [28, 120];
+    const far = (q) => Math.hypot(q.x - p.x, q.z - p.z);
+    const choice = places.filter((q) => far(q) > least && far(q) < most && !(kind === 'fetch' && !q.home));
+    if (!choice.length) return null;
+    const place = pick(choice);
+    if (kind === 'carry') {
+      const to = someone(['woman', 'man', 'bebia', 'papa']);
+      if (to.name === p.name) return null;
+      const [thing, emoji] = pick(THINGS);
+      return { kind, thing, emoji, who: to.name[0], ka: to.name[1], sort: to.sort, place: place.id, where: place.where, pay: now.fee(6 + far(place) * 0.12) };
+    }
+    /* What they want: any of it, but sooner something she has. */
+    const weighed = now.goods.flatMap((g) => (g.have > 0 ? [g, g, g] : [g]));
+    const good = pick(weighed);
+    const qty = between(...HOW_MANY[good.key]);
+    const [who, ka] = nameOf(p);
+    return { kind, good: good.key, qty, who, ka, sort: p.who.sort, place: place.id, where: place.where, pay: Math.max(2, Math.round(qty * good.price * 1.6)) };
+  }
+
+  const ask = (e) => (e.kind === 'fetch'
+    ? `Could you bring me ${e.qty} ${WANTED[e.good]}? I’m at ${e.where}. There’s ${e.pay} coins in it.`
+    : `Would you take ${e.thing} to ${e.who}, at ${e.where}? There’s ${e.pay} coins in it.`);
+
+  /** What somebody says when she stops to talk to them: { ka, en } and, if
+      they want something, the errand. `now` is { hour, season, rain, wish,
+      goods, errand, fee }. */
+  function speak(p, now) {
+    nameOf(p);
+    const [ka, en] = p.do === 'priest' ? ['მშვიდობა!', 'Peace!'] : hello(now.hour);
+    const again = p.talks > 0;
+    p.talks = (p.talks ?? 0) + 1;
+    const open = again ? { ka: null, en: '' } : { ka, en: `${en} ` };
+    /* One in three is after something, and never more than two in a row who
+       are not. Nobody asks twice, nor when she has something on already. */
+    const could = !now.errand && !p.asked && !p.who.child && p.do !== 'priest' && p.do !== 'game' && !now.busy;
+    if (could && (lot(p.id, 9) < 0.34 || sinceAsked >= 2)) {
+      const errand = errandFrom(p, now);
+      if (errand) {
+        p.asked = true;
+        sinceAsked = 0;
+        return { ...open, en: open.en + ask(errand), errand };
+      }
+    }
+    if (could) sinceAsked += 1;
+    if (now.errand && random() < 0.3 && !p.who.child) {
+      return { ...open, en: `${open.en}${now.errand.who}? At ${now.errand.where}. Look for the mark on your map.` };
+    }
+    return { ...open, en: open.en + remark(p, now) };
+  }
+
+  return {
+    nameOf, placeOf, places, speak, hello,
+    thanks: () => ({ ka: 'მადლობა!', en: 'Thank you! I’ve marked it on your map.' }),
+    done: (e) => ({ ka: 'დიდი მადლობა!', en: e.kind === 'fetch' ? `Thank you so much! Just what I wanted. Here, ${e.pay} coins.` : `Thank you so much! You came all this way with it? Here, ${e.pay} coins.` }),
+    short: (e) => ({ ka: null, en: `No hurry. It’s ${e.qty} ${WANTED[e.good]} I’m after, whenever you have them.` }),
+  };
+}

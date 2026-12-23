@@ -3331,9 +3331,13 @@ body {
   z-index: 2;
   min-height: 52px;
   min-width: 52px;
+  /* Never as far as the stick, which would take the press: two lines, then. */
+  max-width: calc(100% - 154px);
+  line-height: 1.25;
+  text-wrap: balance;
   padding: 0.7rem 1.15rem;
   border: 2px solid rgb(255 255 255 / 0.8);
-  border-radius: 999px;
+  border-radius: 28px;
   background: var(--accent, #d98324);
   color: #fff;
   font: inherit;
@@ -3415,7 +3419,7 @@ body {
    prompt and the stick, since for as long as it is open it is what is being
    looked at. */
 .town-map.open {
-  z-index: 3;
+  z-index: 4;
   top: 8px;
   bottom: 8px;
   right: 8px;
@@ -3454,9 +3458,120 @@ body {
   display: none;
 }
 
+/* What is said in Khoni, over the head of whoever says it (speech.js). Moved
+   about by a transform, so that following somebody down a street lays nothing
+   out again; and never in the way of a touch. */
+.speech {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Over the map and the errand: on a phone there is no room beside them, and
+     for as long as somebody is talking it is what is being read. */
+  z-index: 3;
+  width: max-content;
+  max-width: min(270px, calc(100% - 28px));
+  padding: 8px 13px 9px;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #33291c;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.3);
+}
+
+.speech::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--tail, 50%);
+  margin-left: -8px;
+  border: 8px solid transparent;
+  border-top-color: #fffaf0;
+  border-bottom-width: 0;
+}
+
+.speech.adrift::after { display: none; }
+.speech strong { display: block; font-size: 0.8rem; color: #8a4a1c; }
+.speech span { display: block; }
+.speech .ka { font-weight: 700; }
+
+/* A word from somebody passing: smaller, and see-through at the edges of
+   attention rather than in the middle of it. */
+.speech-passing {
+  z-index: 1;
+  padding: 4px 10px 5px;
+  border-radius: 11px;
+  font-size: 0.8rem;
+  text-align: center;
+  background: rgb(255 250 240 / 0.9);
+}
+
+.speech-passing::after { border-top-color: rgb(255 250 240 / 0.9); }
+
+/* What somebody is waiting for, over their head. */
+.speech-mark {
+  z-index: 1;
+  padding: 3px 8px 4px;
+  border-radius: 12px;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  background: #f1e2fa;
+  outline: 2px solid #8a3fb0;
+}
+
+.speech-mark::after { border-top-color: #8a3fb0; top: calc(100% + 1px); }
+.speech-mark.under, .speech-passing.under { visibility: hidden !important; }
+
+/* The errand, on a slip of its own: under the map in Khoni and in the map's
+   corner on the farm, where there is no map. The stripe is the colour of its
+   mark on the map. */
+.errand-note {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  max-width: min(230px, 62%);
+  border-left: 5px solid #8a3fb0;
+  border-radius: 10px;
+  background: rgb(255 250 240 / 0.95);
+  color: #33291c;
+  overflow: hidden;
+  box-shadow: 0 2px 9px rgb(0 0 0 / 0.28);
+}
+
+.errand-note.in-town { top: 136px; }
+.errand-note p { margin: 0; padding: 7px 2px 7px 10px; font-size: 0.82rem; line-height: 1.3; }
+.errand-note strong { display: block; font-size: 0.95rem; }
+.errand-note span { display: block; }
+
+.errand-drop {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #6d5a45;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.errand-drop:focus-visible { outline: 3px solid var(--accent, #d98324); outline-offset: -3px; border-radius: 8px; }
+
+.speech[hidden],
+.errand-note[hidden] {
+  display: none;
+}
+
 @media (max-width: 700px) {
   .town-map:not(.open) { width: 92px; height: 92px; top: 9px; right: 9px; }
   .street-name { top: 10px; left: 10px; font-size: 0.86rem; max-width: calc(100% - 124px); }
+  .errand-note { top: 9px; right: 9px; max-width: 56%; }
+  .errand-note.in-town { top: 109px; }
+  .speech { font-size: 0.86rem; }
+  .speech-passing { font-size: 0.76rem; }
 }
 
 .scene-lost[hidden] {
@@ -3466,7 +3581,7 @@ body {
 .scene-lost {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;

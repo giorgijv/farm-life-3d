@@ -41,7 +41,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GammaCorrectionShader } from 'three/addons/shaders/GammaCorrectionShader.js';
 import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } from './assets.js';
-import { buildFarmer, FARMER_HEIGHT } from './farmer.js';
+import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH } from './barn.js';
 import { buildSigns } from './signs.js';
 import { buildHighStreet, FRONT } from './highstreet.js';
@@ -52,6 +52,8 @@ import { buildShopWindow, buildDarkroom, photoSizeFor, VANTAGE, VANTAGE_NEAR } f
 import { buildKhoni } from './khoni.js';
 import { mapLabels } from './khonimap.js';
 import { buildTownMap } from './townmap.js';
+import { buildTalk, brief } from './talk.js';
+import { buildSpeech } from './speech.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   buildStable, STABLE_WIDTH, STABLE_DEPTH,
@@ -5394,7 +5396,7 @@ ${lit}`;
      once-through crouch — carried over to a built figure untouched. */
   const FARMER_CLIP = {
     idle: 'idle', walking: 'walk', returning: 'walk', crouching: 'pick-up',
-    carrying: 'carry',
+    carrying: 'carry', bringing: 'bring', holding: 'hold', sitting: 'sit',
   };
   const CLIP_FADE = 0.16; // seconds of crossfade between two of them
 
@@ -6203,6 +6205,7 @@ ${lit}`;
   function advanceFarmer(dt) {
     // She is in the car; the stick is steering, not walking.
     if (inCar) return;
+    if (seat) { sitStep(dt); return; }
     const world = bridge.getState();
     if (world !== worldRef) {
       worldRef = world;
@@ -6228,6 +6231,7 @@ ${lit}`;
        she is at the wheel, and started once she is back out on the street. */
     if (inside || town) {
       stance = 'idle';
+      if (town) turnStep(dt);
       return;
     }
 
@@ -6732,7 +6736,7 @@ ${lit}`;
   }
 
   function boardCar() {
-    if (inCar || !carObject) return false;
+    if (inCar || !carObject || seat) return false;
     /* Loaded from the barn, so only within reach of it. In Khoni she gets
        back into the car with whatever it already had in it. */
     if (!town) {
@@ -6883,10 +6887,7 @@ ${lit}`;
     };
 
     // None of the farm is in reach from Khoni, though its numbers would be.
-    if (town) {
-      considerCar();
-      return best;
-    }
+    if (town) return townTarget();
 
     for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
       const intent = bridge.plotIntent(i);
@@ -6934,6 +6935,7 @@ ${lit}`;
      label is written — see showPrompt in script.js. */
   function syncPrompt() {
     bridge.showPrompt(nearestTarget());
+    syncErrand();
   }
 
   /* The camera keeps her in the middle of the picture without taking the look
@@ -7005,6 +7007,32 @@ ${lit}`;
     if (mag < 0.05) return;
     chaseTmp.copy(camera.position).sub(controls.target)
       .applyAxisAngle(swingAxis, -(drive.x / mag) * Math.min(1, mag) * SWING * Math.min(dt, 0.1));
+    camera.position.copy(controls.target).add(chaseTmp);
+  }
+
+  /* A bench has its back to something as a rule, a wall or a fence, which is
+     just where a camera following her would be. So as she sits down it comes
+     round to where there is room to see her from: in front for choice, and no
+     further than it need. Anyone who takes hold of it keeps it. */
+  function seatView(spot) {
+    const from = armEnd.copy(camera.position).sub(controls.target).clone();
+    const mid = new THREE.Vector3(spot.x, 1.1, spot.z);
+    let best = { score: -Infinity, turn: 0 };
+    for (let k = -9; k <= 9; k += 1) {
+      const turn = (k * Math.PI) / 9;
+      const to1 = from.clone().applyAxisAngle(swingAxis, turn);
+      const front = (to1.x * Math.sin(spot.yaw) + to1.z * Math.cos(spot.yaw)) / (Math.hypot(to1.x, to1.z) || 1);
+      const score = town.view(mid, to1.add(mid)) + 0.3 * front - 0.12 * Math.abs(turn);
+      if (score > best.score) best = { score, turn };
+    }
+    return best.turn;
+  }
+  function swingToSeat(dt) {
+    if (!seat?.turn) return;
+    if (draggingCamera || lastDragAt > seat.since) { seat.turn = 0; return; }
+    const by = reducedMotion() || Math.abs(seat.turn) < 0.01 ? seat.turn : seat.turn * (1 - Math.exp(-3.2 * Math.min(dt, 0.1)));
+    seat.turn -= by;
+    chaseTmp.copy(camera.position).sub(controls.target).applyAxisAngle(swingAxis, by);
     camera.position.copy(controls.target).add(chaseTmp);
   }
 
@@ -7626,6 +7654,7 @@ ${lit}`;
     });
     // The same colour object, so it is always the same sky.
     khoni.scene.background = scene.background;
+    talk = buildTalk({ town: khoni });
     if (canvas.parentElement) {
       townMap = buildTownMap({
         host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, khoni.centre.landmarks),
@@ -7637,6 +7666,10 @@ ${lit}`;
   /* From one scene to the other, with the car on the road in the new one and
      the camera behind it. `place` is the town, or null for the farm. */
   function travelTo(place, { x, z, heading }) {
+    town?.people.rise();
+    seat = null;
+    offer = null;
+    speech?.quiet();
     const to = place ? place.scene : scene;
     for (const o of [hemi, sun, sun.target, sky, rainMesh, farmer, carObject, cargoCrates]) if (o) to.add(o);
     town = place;
@@ -7691,6 +7724,11 @@ ${lit}`;
     place.traffic.arrive();
     place.strays.arrive();
     lastTownAt = 0;
+    /* Whoever is waiting for something from last time is still waiting,
+       unless it is somewhere that is not there any more. */
+    const errand = bridge.khoni.errand();
+    if (errand && !talk.placeOf(errand.place)) bridge.khoni.drop();
+    else if (errand) somebodyWaits(errand);
     bridge.announce('🏘️ Khoni — ხონი');
     return true;
   }
@@ -7742,6 +7780,265 @@ ${lit}`;
       : '🌾 Nothing but fields out here. Khoni is behind you.');
   }
 
+  /* -------------------------------------------------------------- */
+  /* Living in Khoni                                                   */
+  /* -------------------------------------------------------------- */
+
+  /* What there is to do there on foot: talk to somebody, run an errand for
+     them, sell at the bazaar, sit on a bench, and go home on the minibus.
+     Who is where belongs to people.js, what is said to talk.js, how it is
+     shown to speech.js and what it is worth to script.js. This is only what
+     is in reach, and what the button then does. */
+  let talk = null;
+  const speech = canvas.parentElement ? buildSpeech({ host: canvas.parentElement, onDrop: dropErrand }) : null;
+  let lastNear = null; // { p, at }: whoever the button last offered to talk to
+  let offer = null; // { errand, p, until }: asked, and not yet answered
+  let seat = null; // { spot, t, from, leaving, share }
+  let turnTo = null; // which way to turn to, to be polite
+  let askedBy = null; // what whoever asked looked like, to know them again
+  let lastWhat = null;
+  const ERRAND_INK = '#8a3fb0';
+
+  const townHour = () => (12 + bridge.daySkyState().phase * 24) % 24;
+  const townNow = () => ({
+    hour: townHour(),
+    season: bridge.currentSeason(),
+    rain: Math.min(1, bridge.stormProximity()),
+    wish: bridge.khoni.wish(),
+    goods: bridge.khoni.canBring(),
+    errand: bridge.khoni.errand(),
+    fee: bridge.khoni.fee,
+    busy: !!offer,
+  });
+  const awayFrom = (q) => Math.hypot(q.x - at.x, q.z - at.z);
+  const inTown = (what, label, more) => ({ type: 'town', town: true, what, label, ...more });
+
+  /** What she could do from here in Khoni, or null. */
+  function townTarget() {
+    const { people, traffic, centre } = town;
+    const errand = bridge.khoni.errand();
+    const bus = traffic.boarding(at.x, at.z, seat ? 7 : 4.4);
+
+    // Things that are only there for a moment come before things that stay.
+    if (offer && (performance.now() > offer.until || awayFrom(offer.p) > 3.6 || offer.p.gone)) offer = null;
+    if (offer) {
+      const e = offer.errand;
+      return inTown('accept', `👍 Yes, for ${e.who}`);
+    }
+    const place = errand && talk.placeOf(errand.place);
+    const waiting = people.waiting();
+    const there = place && (awayFrom(place) < 2.2 || (waiting && awayFrom(waiting) < 2.2));
+    if (there && errand.ready && !seat) return inTown('deliver', `${errand.emoji} Hand over the ${brief(errand)}`);
+    if (bus) return inTown('ride', '🚐 Get on, and home');
+
+    const found = [];
+    const add = (score, target) => found.push([score - (lastWhat === target.what ? 0.25 : 0), target]);
+    /* Somebody walking past is in reach for about as long as it takes to
+       press the button, so whoever it last named stays in reach a little
+       longer, until they are really gone. */
+    let somebody = people.nearby(at.x, at.z, facing, seat?.spot);
+    if (somebody) lastNear = { p: somebody.p, at: performance.now() };
+    else if (lastNear && !lastNear.p.gone && performance.now() - lastNear.at < 1500 && awayFrom(lastNear.p) < 3.4) {
+      somebody = { p: lastNear.p, d: awayFrom(lastNear.p), score: 0.8 };
+    }
+    if (seat) {
+      if (seat.leaving) return null;
+      // A neighbour on the bench, once; and then it is for getting up.
+      if (somebody && somebody.d < 1.9 && !(somebody.p.spokenAt > performance.now() - 20000)) return inTown('talk', `💬 Talk to ${talk.nameOf(somebody.p)[0]}`, { p: somebody.p });
+      return inTown('stand', '🧍 Get up');
+    }
+    // Whoever is waiting for something has only that on their mind.
+    if (there && somebody && somebody.p === waiting) add(somebody.score, inTown('short', `💬 ${errand.who}: ${errand.have} of ${errand.qty} ${errand.emoji}`));
+    else if (somebody) add(somebody.score, inTown('talk', `💬 Talk to ${talk.nameOf(somebody.p)[0]}`, { p: somebody.p }));
+    if (bridge.haulable().length) {
+      for (const s of centre.stalls) {
+        const d = awayFrom(s.buyer);
+        if (d > 1.7 || !people.spots.some((k) => k.stall === s && k.by)) continue;
+        const wish = bridge.khoni.wish();
+        const extra = bridge.haulable().some((h) => h.key === wish.key);
+        add(d * 0.4, inTown('sell', `🧺 Sell here${extra ? ` — ${wish.emoji} pays extra` : ''}`));
+      }
+    }
+    const bench = people.seatNear(at.x, at.z, facing);
+    if (bench) add(bench.score, inTown('sit', '🪑 Sit down', { spot: bench.spot }));
+    if (awayFrom(centre.stop) < 3.2 && !traffic.hailed() && !traffic.coming()) add(awayFrom(centre.stop) * 0.4 + 0.5, inTown('wave', '🚐 Wave for the minibus'));
+    if (carObject) {
+      const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
+      if (d <= REACH + 1.4) found.push([Math.max(0.1, d - 0.8), { type: 'car', distance: d, load: 0 }]);
+    }
+    found.sort((a, b) => a[0] - b[0]);
+    const target = found[0]?.[1] ?? null;
+    lastWhat = target?.what ?? null;
+    return target;
+  }
+
+  function says(p, words) {
+    const seconds = 2.4 + words.en.length * 0.055;
+    town.people.hold(p, seconds);
+    turnTo = Math.atan2(p.x - at.x, p.z - at.z);
+    speech?.say({ name: talk.nameOf(p)[0], ...words, at: town.people.headOf(p), now: performance.now(), seconds });
+    return seconds;
+  }
+
+  /* Somebody outside the place she is going to, to give it to: the one who
+     asked, if it is for them. */
+  function somebodyWaits(errand) {
+    town.people.await(talk.placeOf(errand.place), {
+      sort: errand.sort, name: [errand.who, errand.ka], who: askedBy?.name === errand.who ? askedBy.who : null,
+    });
+  }
+
+  function dropErrand() {
+    const e = bridge.khoni.errand();
+    if (!e || !bridge.khoni.drop()) return;
+    if (town) town.people.await(null);
+    bridge.announce(`👌 Never mind. Somebody else will see to it for ${e.who}.`);
+  }
+
+  /** What the button does. */
+  function townAct(target) {
+    if (!town || inCar) return false;
+    const { people, traffic } = town;
+    if (target.what === 'talk') {
+      const { p } = target;
+      if (p.gone) return false;
+      const words = talk.speak(p, townNow());
+      const seconds = says(p, words);
+      p.spokenAt = performance.now();
+      if (words.errand) offer = { errand: words.errand, p, until: performance.now() + Math.max(9000, seconds * 1000 + 3000) };
+      return true;
+    }
+    if (target.what === 'accept') {
+      const { errand, p } = offer ?? {};
+      offer = null;
+      if (!errand || !bridge.khoni.take(errand)) return false;
+      askedBy = errand.kind === 'fetch' ? { name: errand.who, who: { ...p.who } } : null;
+      says(p, talk.thanks());
+      somebodyWaits(errand);
+      // And off home to wait for it, if it is they who will be waiting.
+      if (errand.kind === 'fetch') people.goAndWait(p);
+      return true;
+    }
+    if (target.what === 'deliver') {
+      const e = bridge.khoni.finish();
+      if (!e) return false;
+      const p = people.waiting();
+      const place = talk.placeOf(e.place);
+      const words = talk.done(e);
+      if (p && awayFrom(p) < 6) says(p, words);
+      else speech?.say({ name: e.who, ...words, at: () => ({ x: place.x, y: 2.2, z: place.z }), now: performance.now() });
+      people.await(null);
+      bridge.announce(`💰 ${e.pay} coins from ${e.who}`);
+      return true;
+    }
+    if (target.what === 'short') {
+      const e = bridge.khoni.errand();
+      const p = people.waiting();
+      if (e && p) says(p, talk.short(e));
+      return !!e;
+    }
+    if (target.what === 'sell') return bridge.khoni.sell() > 0;
+    if (target.what === 'sit') {
+      if (target.spot.by || target.spot.coming) return false;
+      people.sit(target.spot);
+      seat = { spot: target.spot, t: 0, from: { x: at.x, z: at.z, yaw: facing }, leaving: false, share: 0, turn: seatView(target.spot), since: performance.now() };
+      return true;
+    }
+    if (target.what === 'stand') { getUp(); return true; }
+    if (target.what === 'wave') {
+      traffic.hail();
+      bridge.announce('🚐 There’s a minibus on its way.');
+      return true;
+    }
+    if (target.what === 'ride') return rideHome();
+    return false;
+  }
+
+  /* The minibus takes her to her own gate, and somebody brings the car. */
+  function rideHome() {
+    if (!town.traffic.boarding(at.x, at.z, 8)) return false;
+    travelTo(null, { x: 4.2, z: 8.4, heading: 0 });
+    bridge.announce('🚐 Home. A neighbour has driven your car back.');
+    return true;
+  }
+
+  const wrapped = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function getUp() {
+    if (!seat || seat.leaving) return;
+    seat.leaving = true;
+    seat.t = 0;
+  }
+  /* Down on to a bench, there, and up off it again. The stick gets her up as
+     well as the button does. */
+  function sitStep(dt) {
+    if (!seat.leaving && driving() && seat.t > 0.4) getUp();
+    seat.t += dt;
+    const f = Math.min(1, seat.t / 0.45);
+    const k = f * f * (3 - 2 * f);
+    const { spot, from } = seat;
+    const [a, b] = seat.leaving ? [spot, spot.stand] : [from, spot];
+    at.x = a.x + (b.x - a.x) * k;
+    at.z = a.z + (b.z - a.z) * k;
+    seat.share = seat.leaving ? 1 - k : k;
+    if (!seat.leaving) facing = from.yaw + wrapped(spot.yaw - from.yaw) * k;
+    stance = 'sitting';
+    if (seat.leaving && f >= 1) {
+      town.people.rise();
+      seat = null;
+      stance = 'idle';
+    }
+  }
+  function turnStep(dt) {
+    if (turnTo === null) return;
+    const d = wrapped(turnTo - facing);
+    facing += d * (1 - Math.exp(-9 * dt));
+    if (Math.abs(d) < 0.03) turnTo = null;
+  }
+
+  /* What she is taking to somebody, in her arms. */
+  let parcel = null;
+  const parcelShown = () => !!parcel?.visible;
+  function parcelBuilt() {
+    if (parcel) return parcel;
+    const card = new THREE.MeshStandardMaterial({ name: 'parcel', color: 0xb98d5a, roughness: 0.9, flatShading: true, toneMapped: false });
+    const string = new THREE.MeshStandardMaterial({ name: 'parcel-string', color: 0xf0e6cf, roughness: 0.9, toneMapped: false });
+    parcel = new THREE.Group();
+    parcel.add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.26), card),
+      new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.03), string),
+      new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.25, 0.27), string),
+    );
+    casts(parcel);
+    farmer.add(parcel);
+    return parcel;
+  }
+
+  /* The errand: its note, wherever she is, and what is in her arms. */
+  function syncErrand() {
+    const errand = bridge.khoni.errand();
+    speech?.note(errand && { emoji: errand.emoji, what: brief(errand), who: errand.who, where: errand.where, have: errand.have, qty: errand.qty }, !!town);
+    const carried = !!town && !inCar && errand?.kind === 'carry';
+    if (carried || parcel) {
+      parcelBuilt().visible = carried;
+      if (seat) parcel.position.set(0, 0.79, 0.24);
+      else parcel.position.set(0, 1.02, 0.34);
+    }
+  }
+  /* And in Khoni, whatever is being said: once the camera is where this
+     frame is drawn from, so that a bubble stays over its own head. */
+  function syncSpeech(now) {
+    if (!speech) return;
+    const errand = bridge.khoni.errand();
+    for (const p of town.people.greetings()) {
+      const [ka, en] = talk.hello(townHour());
+      if (!inCar && !(p.held > 0)) speech.pass({ ka, en, at: town.people.headOf(p), now });
+    }
+    const w = errand && town.people.waiting();
+    speech.waiting(w && awayFrom(w) < 26 ? errand.emoji : null, w && town.people.headOf(w));
+    camera.updateMatrixWorld();
+    speech.draw(camera, now);
+  }
+
   /* What a drawn frame does in Khoni in place of the farm's plots, barn and
      animals. */
   /* The street lamps are not lights (see khonicentre.js), so she is lit by
@@ -7776,6 +8073,11 @@ ${lit}`;
     return [herCar, ...town.traffic.list()];
   }
   /* One step of everybody and everything in Khoni that has a will of its own. */
+  function errandMark() {
+    const errand = bridge.khoni.errand();
+    const place = errand && talk.placeOf(errand.place);
+    return place ? [{ x: place.x, z: place.z, ink: ERRAND_INK }] : [];
+  }
   function townLife(dt) {
     const now = {
       hour: (12 + bridge.daySkyState().phase * 24) % 24,
@@ -7810,12 +8112,14 @@ ${lit}`;
       townMap.built = true;
       townMap.drawSheet([...town.homes.map((h) => h.house), ...town.centre.shops, ...town.centre.places]);
     }
+    syncSpeech(now);
     if (!townMap) return;
     townMap.name(town.placeName(who.x, who.z), now);
     townMap.draw({
       x: who.x, z: who.z,
       heading: inCar ? carHeading : facing,
       car: inCar ? null : carAt,
+      marks: errandMark(),
     });
   }
 
@@ -7867,7 +8171,11 @@ ${lit}`;
 
     const moving = stance === 'walking' || stance === 'returning';
     if (stance === 'crouching') playClip(FARMER_CLIP.crouching, { once: true, seconds: CROUCH_MS / 1000 });
-    else if (cargo.length && moving) playClip(FARMER_CLIP.carrying);
+    else if (seat && !seat.leaving) playClip(FARMER_CLIP.sitting);
+    /* In Khoni the crates are in the back of the car. What she has in her
+       arms there is whatever somebody has given her to take. */
+    else if (town && parcelShown()) playClip(moving ? FARMER_CLIP.bringing : FARMER_CLIP.holding);
+    else if (cargo.length && moving && !town) playClip(FARMER_CLIP.carrying);
     else playClip(moving ? FARMER_CLIP.walking : FARMER_CLIP.idle);
 
     /* The walk cycle is played at the speed she is actually covering ground,
@@ -7893,7 +8201,7 @@ ${lit}`;
     }
 
     body.mixer.update(poseDt);
-    farmer.position.set(at.x, groundAt(at.x, at.z), at.z);
+    farmer.position.set(at.x, groundAt(at.x, at.z) + (seat ? seat.share * (seat.spot.high - SEAT_HIGH) : 0), at.z);
     farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
   }
 
@@ -8281,7 +8589,21 @@ ${lit}`;
     khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })) }),
     khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
+    khoniCow: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds),
     khoniStrays: () => khoniBuilt().strays.state(),
+    /* What the action button does in Khoni, and how things stand there: what
+       is being said, what she has been asked, and whether she is sitting. */
+    townAct,
+    khoniLife: () => {
+      const t = town ? nearestTarget() : null;
+      return {
+        target: t && { type: t.type, what: t.what ?? null, label: t.label ?? null, person: t.p?.id ?? null, spot: t.spot?.id ?? null },
+        offer: offer && { ...offer.errand }, seated: !!seat && !seat.leaving && seat.share > 0.99, spot: seat?.spot.id ?? null,
+        parcel: parcelShown(), waiting: town?.people.waiting()?.id ?? null, waitingAt: town?.people.waitingAt() ?? null,
+        clip: clipPlaying, ...speech?.state(),
+      };
+    },
+    khoniPlaces: () => { khoniBuilt(); return talk.places.map((p) => ({ ...p })); },
     khoniDeaf: (so) => khoniBuilt().people.ignoreCars(so),
     khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null })),
     /* The web of ways to walk: its points, and which of them join. */
@@ -8305,6 +8627,7 @@ ${lit}`;
     /* How much of the way from her to the camera can be seen along, 0 to 1,
        and how far out the camera is on its arm. */
     khoniView: () => ({
+      from: { x: camera.position.x, z: camera.position.z },
       clear: town.view(controls.target, camera.position),
       share: arm.share,
       full: arm.out ? arm.offset.length() : camera.position.distanceTo(controls.target),
@@ -8339,10 +8662,13 @@ ${lit}`;
       return url;
     },
     /* Puts her somewhere in Khoni on foot, if she could stand there. */
-    putHerAt: (x, z) => {
+    putHerAt: (x, z, yaw = null) => {
       if (!town || inCar || town.solids.hit(x, z, BODY_RADIUS)) return false;
+      if (seat) { town.people.rise(); seat = null; }
       at.x = x;
       at.z = z;
+      if (yaw !== null) facing = yaw;
+      turnTo = null;
       return true;
     },
     /* The streets, as built, and the town's lights as they are this frame. */
@@ -9223,7 +9549,7 @@ ${lit}`;
       lastInteriorDraw = now;
     } else {
       followFarmer();
-      if (town) swingRound(armDt);
+      if (town) { swingRound(armDt); swingToSeat(armDt); }
       controls.update();
     }
     if (town) armToView(armDt);

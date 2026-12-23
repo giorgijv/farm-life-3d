@@ -57,6 +57,8 @@ import * as THREE from 'three';
    Everything that cares — the tests included — measures her rather than
    reading this. */
 export const FARMER_HEIGHT = 1.6;
+/* How high a seat her sitting pose is written for. */
+export const SEAT_HIGH = 0.47;
 
 /* Six and a half heads, not the seven and a half a life-drawing class
    measures and not the eight a fashion plate is drawn at. The first build
@@ -529,7 +531,13 @@ function buildClips() {
      holding a crate. The legs are the same keys rather than a second set to
      keep in step with the first: a crate that bobs against a different
      rhythm than the feet is worse than no crate. */
-  clips.push(new THREE.AnimationClip('carry', 1, [
+  const arms = (arm, fore, out) => [
+    rot('armL', [0, 1], [[arm, 0, out], [arm, 0, out]]),
+    rot('armR', [0, 1], [[arm, 0, -out], [arm, 0, -out]]),
+    rot('foreL', [0, 1], [[fore, 0, 0], [fore, 0, 0]]),
+    rot('foreR', [0, 1], [[fore, 0, 0], [fore, 0, 0]]),
+  ];
+  const carrying = (name, arm, fore, out) => new THREE.AnimationClip(name, 1, [
     rot('thighL', wt, [[F, 0, 0], [-0.05, 0, 0], [B, 0, 0], [0.12, 0, 0], [F, 0, 0]]),
     rot('thighR', wt, [[B, 0, 0], [0.12, 0, 0], [F, 0, 0], [-0.05, 0, 0], [B, 0, 0]]),
     rot('shinL', wt, [[0.16, 0, 0], [0.62, 0, 0], [0.12, 0, 0], [0.30, 0, 0], [0.16, 0, 0]]),
@@ -538,10 +546,7 @@ function buildClips() {
     rot('footR', wt, [[0.18, 0, 0], [-0.05, 0, 0], [-0.22, 0, 0], [-0.10, 0, 0], [0.18, 0, 0]]),
     // Leaning back a little, the way anyone carrying weight in front does.
     rot('chest', wt, [[-0.10, 0.03, 0], [-0.10, 0, 0], [-0.10, -0.03, 0], [-0.10, 0, 0], [-0.10, 0.03, 0]]),
-    rot('armL', [0, 1], [[-1.15, 0, 0.30], [-1.15, 0, 0.30]]),
-    rot('armR', [0, 1], [[-1.15, 0, -0.30], [-1.15, 0, -0.30]]),
-    rot('foreL', [0, 1], [[-1.05, 0, 0], [-1.05, 0, 0]]),
-    rot('foreR', [0, 1], [[-1.05, 0, 0], [-1.05, 0, 0]]),
+    ...arms(arm, fore, out),
     pos('hips', wt, [
       0, HIP_Y - 0.010, 0,
       0, HIP_Y + 0.008, 0,
@@ -549,6 +554,44 @@ function buildClips() {
       0, HIP_Y + 0.008, 0,
       0, HIP_Y - 0.010, 0,
     ]),
+  ]);
+  clips.push(carrying('carry', -1.15, -1.05, 0.30));
+
+  /* --- bring, and hold -------------------------------------------- */
+  /* Something small, held against her with a hand either side of it, which is
+     how a jar or a loaf goes across town; walking with it, and standing. */
+  const PARCEL = [-0.28, -1.22, 0.04];
+  clips.push(carrying('bring', ...PARCEL));
+  clips.push(new THREE.AnimationClip('hold', 3.2, [
+    rot('chest', it, [[-0.08, 0, 0], [-0.105, 0.02, 0], [-0.08, 0, 0], [-0.08, 0, 0]]),
+    rot('head', it, [[0, 0.05, 0], [0, -0.03, 0], [0, 0.07, 0], [0, 0.05, 0]]),
+    ...arms(...PARCEL),
+    pos('hips', it, [
+      0, HIP_Y, 0,
+      0, HIP_Y + 0.004, 0,
+      0, HIP_Y, 0,
+      0, HIP_Y, 0,
+    ]),
+  ]));
+
+  /* --- sit -------------------------------------------------------- */
+  /* On one of Khoni's benches, the way everyone else there sits on them
+     (people.js): thighs level, shins down, hands in her lap, and looking
+     about her a little. Written for a seat SEAT_HIGH off the ground; scene.js
+     lifts or lowers her for one that is not. */
+  const st = [0, 1.6, 3.1, 4.8];
+  clips.push(new THREE.AnimationClip('sit', 4.8, [
+    rot('thighL', [0, 1], [[-1.5, 0, 0], [-1.5, 0, 0]]),
+    rot('thighR', [0, 1], [[-1.46, 0, 0], [-1.46, 0, 0]]),
+    rot('shinL', [0, 1], [[1.46, 0, 0], [1.46, 0, 0]]),
+    rot('shinR', [0, 1], [[1.40, 0, 0], [1.40, 0, 0]]),
+    rot('chest', st, [[0.05, 0, 0], [0.025, 0.03, 0], [0.05, -0.02, 0], [0.05, 0, 0]]),
+    rot('head', st, [[-0.02, 0.10, 0], [0, -0.28, 0], [-0.02, 0.32, 0], [-0.02, 0.10, 0]]),
+    rot('armL', st, [[-0.55, 0, 0.09], [-0.53, 0, 0.10], [-0.55, 0, 0.09], [-0.55, 0, 0.09]]),
+    rot('armR', st, [[-0.55, 0, -0.09], [-0.53, 0, -0.10], [-0.55, 0, -0.09], [-0.55, 0, -0.09]]),
+    rot('foreL', [0, 1], [[-0.85, 0, 0], [-0.85, 0, 0]]),
+    rot('foreR', [0, 1], [[-0.85, 0, 0], [-0.85, 0, 0]]),
+    pos('hips', [0, 1], [0, SEAT_HIGH + 0.13, 0, 0, SEAT_HIGH + 0.13, 0]),
   ]));
 
   return clips;

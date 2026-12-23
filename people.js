@@ -156,6 +156,8 @@ const SPOTS = {
   talk: { from: 7.5, to: 22.5, full: 0.4, stay: [30, 90], who: { woman: 4, man: 4, bebia: 2, papa: 3, girl: 1, boy: 1 } },
   keep: { from: 8, to: 20, full: 0.35, stay: [30, 90], who: { woman: 3, man: 3, papa: 1 } },
   priest: { from: 8, to: 20, full: 0.9, stay: [90, 200], who: { man: 1 } },
+  // Waiting for something she has been asked to bring, at any hour.
+  meet: { from: 0, to: 24, full: 1, stay: [1e6, 1e6], who: { woman: 1 } },
 };
 
 /* A small dice of its own, so that the same start gives the same town. */
@@ -261,6 +263,10 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
   const games = spots.filter((s) => s.kind === 'game');
   for (const s of games) s.group = games.filter((k) => Math.hypot(k.x - s.x, k.z - s.z) < 2);
 
+  /* One more, that moves: wherever somebody is waiting for her. */
+  const meeting = { id: spots.length, kind: 'meet', off: true, x: 0, z: 0, yaw: 0, stand: null, by: null, coming: null, next: 0, node: null };
+  spots.push(meeting);
+
   /* How far in from the step a door leads, before whoever goes in at it is
      behind the wall. */
   for (const d of walks.doors) {
@@ -307,7 +313,8 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
   let hour = 12;
   let rain = 0;
   let clock = 0;
-  const her = { x: 0, z: 0, foot: true, moving: false };
+  // `spot` is the seat she has taken, if she has: she counts as company.
+  const her = { id: 'her', x: 0, z: 0, foot: true, spot: null };
 
   function person(x, z, sort, door = false) {
     if (people.length >= MOST) return null;
@@ -441,10 +448,18 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       them arrive, and otherwise on the way to it. */
   function fill(s, filling) {
     const rule = SPOTS[s.kind];
-    const sort = roll.from(rule.who);
+    const sort = s.look?.sort ?? roll.from(rule.who);
+    /* The one who asked, if it was they who asked: as they were. */
+    const dress = (p) => {
+      if (!s.look) return;
+      if (s.look.who) { p.who = { ...s.look.who }; p.inks = folk.inks(p.who); }
+      p.name = s.look.name;
+      p.asked = true;
+    };
     if (filling || !seen(s.x, s.z)) {
       const p = person(s.x, s.z, sort);
       if (!p) return false;
+      dress(p);
       settle(p, s);
       p.until = clock + roll.range(0.2, 1) * rule.stay[1];
       snap(p);
@@ -453,6 +468,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     const n = hiding(s.x, s.z, 8, 55);
     const p = n && person(n.x, n.z, sort);
     if (!p) return false;
+    dress(p);
     if (sendToSpot(p, s)) return true;
     gone(p);
     return false;
@@ -464,7 +480,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     const wet = 1 - 0.75 * rain;
     const near = [];
     for (const s of spots) {
-      if (s.kind === 'buy') continue;
+      if (s.kind === 'buy' || s.off) continue;
       const d = Math.hypot(s.x - her.x, s.z - her.z);
       if (d > NEAR || s.by || s.coming || s.next > clock || !open(s.kind)) continue;
       near.push([d, s]);
@@ -477,7 +493,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
        their places to somebody nearer, if that is out of her sight. */
     const makeRoom = (s) => {
       const d = Math.hypot(s.x - her.x, s.z - her.z) + 18;
-      const p = people.find((q) => !q.gone && q.spot && Math.hypot(q.x - her.x, q.z - her.z) > d && !seen(q.x, q.z));
+      const p = people.find((q) => !q.gone && q.spot && q.spot !== meeting && Math.hypot(q.x - her.x, q.z - her.z) > d && !seen(q.x, q.z));
       if (!p) return false;
       gone(p);
       posted -= 1;
@@ -489,7 +505,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       party.forEach((k) => done.add(k));
       const rule = SPOTS[s.kind];
       const joined = (s.group ?? []).some((k) => k.by);
-      if (!roll.chance(joined ? 0.95 : rule.full * (s.stall ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
+      if (!roll.chance(joined ? 0.95 : rule.full * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
       if (posted + party.length > POSTED && !makeRoom(s)) break;
       for (const k of party) if (fill(k, filling)) { sent += 1; posted += 1; } else k.next = clock + 3;
     }
@@ -716,6 +732,52 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     p.way = null;
   }
 
+  /* ---- Being spoken to ------------------------------------------------ */
+
+  /* Whoever she stops to talk to stops too, but not in the middle of a
+     road, and not for longer than she stays. */
+  function stopped(p) {
+    if (!(p.held > clock)) return false;
+    if (Math.hypot(her.x - p.x, her.z - p.z) > 5) { p.held = 0; return false; }
+    if (p.do !== 'walk' && p.do !== 'linger') return false;
+    return !p.exit && !streets.onRoad(p.x, p.z, -0.1);
+  }
+  const speaking = (p) => p.saying > clock;
+
+  /** Who she could speak to from (x, z), facing `yaw`, and how far down the
+      list of things to do there that comes: the nearest, and the most nearly
+      in front of her. */
+  function nearby(x, z, yaw, seat = null) {
+    let best = null;
+    for (const p of people) {
+      if (p.gone || p.enter || p.exit || p.rising || p.fright > 0.2 || p.do === 'sitting') continue;
+      const [dx, dz] = [p.x - x, p.z - z];
+      const d = Math.hypot(dx, dz);
+      // Over a counter is further than across a pavement.
+      const passing = p.do === 'walk' && !(p.held > clock);
+      if (d > (p.do === 'sell' ? 2.7 : passing ? 1.7 : 2.1)) continue;
+      const a = Math.abs(wrap(Math.atan2(dx, dz) - yaw));
+      if (!seat && a > (passing ? 0.8 : 1.5) && d > 0.7) continue;
+      const score = d + 0.6 * Math.min(a, 1.5) + (passing ? 0.4 : 0);
+      if (!best || score < best.score) best = { p, d, score };
+    }
+    return best;
+  }
+
+  /** Somewhere for her to sit, likewise. */
+  function seatNear(x, z, yaw) {
+    let best = null;
+    for (const s of spots) {
+      if (!s.high || s.kind === 'game' || s.by || s.coming) continue;
+      const [dx, dz] = [s.x - x, s.z - z];
+      const d = Math.hypot(dx, dz);
+      if (d > 1.35) continue;
+      const score = d + 0.6 * Math.min(1.5, Math.abs(wrap(Math.atan2(dx, dz) - yaw)));
+      if (!best || score < best.score) best = { spot: s, d, score };
+    }
+    return best;
+  }
+
   /* ---- Out of the way of a car --------------------------------------- */
 
   function dodge(p, dt) {
@@ -827,6 +889,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     }
     p.sat = sat;
 
+    if (speaking(p) && !p.sat && p.do !== 'sell') gesture(p, w, t);
     if (p.hello > 0) { // a hand up
       w[P.armR] = -2.55; w[P.elbowR] = -0.45 - 0.35 * Math.sin(t * 11); w[P.outR] = 0.3;
     }
@@ -861,7 +924,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     const c = p.startled;
     if (c && p.fright > 0) glance(c.x, c.z);
     else if (p.waiting && cars.length) { const o = cars.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a)); glance(o.x, o.z); }
-    else if (her.foot && near < (p.do === 'walk' ? 3.4 : 5) && p.do !== 'game') glance(her.x, her.z);
+    else if (her.foot && near < (p.do === 'walk' ? 3.4 : 5) && (p.do !== 'game' || p.held > clock)) glance(her.x, her.z);
     else if (company(p) && p.do !== 'game') {
       const party = (p.spot.group ?? spots.filter((s) => s.bench === p.spot.bench)).filter((s) => s.by && s.by !== p);
       const o = party.find((s) => talking(s.by, t)) ?? party[0];
@@ -927,6 +990,10 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       if (r.t > 0.85) p.rising = null;
     } else if (dodge(p, dt)) {
       move(p, dt);
+    } else if (stopped(p)) {
+      p.vx = p.vz = 0;
+      p.speed *= Math.exp(-10 * dt);
+      p.yaw += wrap(Math.atan2(her.x - p.x, her.z - p.z) - p.yaw) * (1 - Math.exp(-7 * dt));
     } else if (p.do === 'walk') {
       walk(p, dt);
       if (p.do === 'walk' && !p.waiting) move(p, dt);
@@ -959,7 +1026,13 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
         p.z = p.slide.z + (s.z - p.slide.z) * f;
         p.yaw = p.slide.yaw + wrap(s.yaw - p.slide.yaw) * f;
         if (f >= 1) p.slide = null;
+      } else if (s && s.by === p && !s.high && p.do !== 'sell') {
+        /* Standing about, they turn to her while they are talking, and back
+           to where they were facing when she has gone. */
+        const to = p.held > clock ? Math.atan2(her.x - p.x, her.z - p.z) : s.yaw;
+        p.yaw += wrap(to - p.yaw) * (1 - Math.exp(-6 * dt));
       }
+      if (s === meeting && near < 17 && clock > (p.waved ?? 0) && her.foot) { p.waved = clock + roll.range(4, 7); p.hello = 1.5; }
       if (p.do === 'linger') {
         // Home, and in at the door as soon as nobody is looking.
         if (p.home && !seen(p.x, p.z)) { gone(p); return; }
@@ -967,6 +1040,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       } else {
         const rule = SPOTS[p.do];
         const shut = rule && (hour > rule.to || hour < rule.from);
+        if (p.held > clock) p.until = Math.max(p.until, p.held + 1);
         if (shut && !p.packing) { p.packing = true; p.until = Math.min(p.until, clock + roll.range(0.5, 7)); }
         if (clock > p.until && !p.back) {
           p.packing = false;
@@ -1019,7 +1093,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     meshes: folk.meshes,
     triangles: folk.triangles,
     /** She has just come: the town is already going about its day. */
-    arrive() { filled = false; people.length = 0; for (const s of spots) { s.by = s.coming = null; s.next = 0; } },
+    arrive() { filled = false; her.spot = null; people.length = 0; for (const s of spots) { s.by = s.coming = null; s.next = 0; } },
     /** One frame. `cars` is everything on wheels: { x, z, heading, speed,
         long, wide, solid }, half its length and half its width. */
     update(dt, now) {
@@ -1058,6 +1132,8 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       const list = [];
       for (const p of people) {
         const d = Math.hypot(p.x - eye.x, p.z - eye.z);
+        // Nobody who is right up against the camera: it would be all hair.
+        if (d < 0.9 && eye.y < p.y + 2.3) continue;
         if (d < 78 && inPicture(p.x, p.z, 0.1)) list.push([d, p]);
       }
       list.sort((a, b) => a[0] - b[0]);
@@ -1082,13 +1158,45 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     close: (x, z, r) => people.some((p) => Math.abs(p.x - x) < r && Math.abs(p.z - z) < r),
     /** How much lamplight there is on somebody standing at a point. */
     lampAt,
+    nearby, seatNear,
+    /** Spoken to: they stop for her, and talk for a while. */
+    hold(p, seconds) { p.held = clock + seconds + 1.5; p.saying = clock + seconds; },
+    /** Where the head of somebody is, and going on being. */
+    headOf: (p) => () => ({ x: p.x, y: GROUND + 1.72 * p.who.height + (p.out?.[P.up] ?? 0), z: p.z }),
+    /** She takes a seat, or gives it up. */
+    sit(s) { her.spot = s; s.by = her; },
+    rise() { const s = her.spot; her.spot = null; if (s?.by === her) { s.by = null; s.next = clock + 6; } return s; },
+    /** Somebody to be waiting for her outside a door or a gate until told
+        otherwise: `look` is { sort, name } and, if it is someone she has
+        met, `who` they are. */
+    await(place, look) {
+      const was = meeting.by ?? meeting.coming;
+      if (was) { leaveSpot(was); was.do = 'linger'; was.until = clock + 2.5; was.t = 0; }
+      meeting.off = !place;
+      if (!place) return;
+      const [s, c] = [Math.sin(place.yaw), Math.cos(place.yaw)];
+      let at = null;
+      for (const [f, u] of [[0.35, -0.95], [0.35, 0.95], [0, -0.8], [0, 0.8], [0.6, -0.5], [0.6, 0.5], [0.3, 0], [0, 0]]) {
+        const [x, z] = [place.x + s * f + c * u, place.z + c * f - s * u];
+        if (!solids.hit(x, z, BODY + 0.03) && !streets.onRoad(x, z, 0) && !spots.some((k) => k !== meeting && Math.hypot(k.x - x, k.z - z) < 0.6)) { at = { x, z }; break; }
+      }
+      at ??= { x: place.x, z: place.z };
+      Object.assign(meeting, at, { yaw: place.yaw, stand: at, look, next: 0, by: null, coming: null, node: walks.start(at.x, at.z) });
+      if (!meeting.node) meeting.off = true;
+    },
+    /** And the one who asked walks there from here, when they have said
+        thank you. */
+    goAndWait(p) { if (!meeting.off && !meeting.by && !p.gone) sendToSpot(p, meeting); },
+    /** Whoever is waiting for her, once they are there. */
+    waiting: () => (meeting.off ? null : meeting.by),
+    waitingAt: () => (meeting.off ? null : { x: meeting.x, z: meeting.z }),
     /** Whoever has just said hello, once each. */
     greetings() { const g = greetings; greetings = []; return g; },
     people, spots,
     state: () => people.map((p) => ({
       id: p.id, sort: p.who.sort, do: p.do, x: p.x, z: p.z, yaw: p.yaw, speed: p.speed, height: p.who.height, style: p.who.style,
       spot: p.spot?.id ?? null, seated: p.sat > 0.9, waiting: !!p.waiting, hello: p.hello > 0, fright: p.fright, look: p.look, lit: p.lit,
-      passing: !!(p.exit || p.enter), rising: !!p.rising,
+      passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null,
       onRoad: streets.onRoad(p.x, p.z, -0.4),
     })),
     report: () => ({ people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),

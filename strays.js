@@ -325,6 +325,13 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     meshes,
     each(f) { list.forEach(f); },
     arrive() { list.length = 0; filled = false; },
+    /** Stands a cow somewhere for a while: what a car does about it is a thing
+        to be tested, and they are seldom where they are wanted. */
+    stand(x, z, seconds) {
+      const b = list.find((k) => k.kind === 'cow');
+      if (b) Object.assign(b, { x, z, do: 'stand', until: clock + seconds, lie: 0, way: null });
+      return !!b;
+    },
     near: (x, z, r = 4) => list.filter((b) => b.kind === 'cow' && Math.abs(b.x - x) < r && Math.abs(b.z - z) < r).map((b) => b.solid),
     /** As people.ahead. */
     ahead(x, z, heading, long, wide) {

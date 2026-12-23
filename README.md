@@ -281,7 +281,13 @@ sit by their gates, stop to talk, look up as the farmer goes by, and get out
 of the way of her car. There is traffic, which keeps right, queues, stops for
 people and has its lights on at night, a yellow minibus that calls at the
 bazaar, and now and then a cow in the road that everybody waits for.
-It is being built in seven steps, and this is five of them;
+And there are things to do there. Stop to talk to anybody and they stop too,
+say hello in Georgian and pass the time of day; some have an errand to ask,
+eggs for a grandmother's gate or a jar of something across town, and pay for
+it. The bazaar buys the harvest, and gives half as much again for whatever
+everyone is after that day. The benches can be sat on, and the minibus will
+take you home.
+It is being built in seven steps, and this is six of them;
 `docs/KHONI_PLAN.md` has the rest.
 
 Going is optional. You can farm the whole game without ever driving north —
@@ -467,7 +473,7 @@ screen can never drift from the rules being enforced.
   faster crops, faster animals, larger harvests and better prices — each with
   three increasingly expensive levels, so late-game coins always have
   somewhere to go.
-- **Awards** — eleven achievements covering harvesting, livestock, expansion
+- **Awards** — twelve achievements covering harvesting, livestock, expansion
   and wealth, each paying a one-off coin reward.
 - **Dream** — the two grand goals everything else builds towards: a **Country
   House** for 20,000 coins or a **Grand Villa** for 40,000. They are strictly
@@ -579,6 +585,8 @@ offline once loaded.
 - `traffic.js` — its cars and minibuses, moving and parked, and how they drive
 - `vehicles.js` — what those look like, drawn in one go as the people are
 - `strays.js` — the cows and dogs that are loose in its streets
+- `talk.js` — what its people are called, what they say and what they ask for
+- `speech.js` — the bubbles that is said in, and the slip an errand is on
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
   turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
@@ -781,6 +789,7 @@ and keep off the main road, that none of them appears or vanishes where she
 could see, that they look at her and let her by, that a car driven at them flat
 out touches nobody, and that all of them together are three draws. Of the
 traffic: that it keeps right at a town's pace with nothing touching anything,
+that nobody goes into a junction that is somebody else's,
 that a car stops for her and goes on when she is out of the way, that it stops
 behind her own car and then goes round it, that she cannot drive through one,
 standing or parked, even when the page has stalled, and can always back away,
@@ -788,7 +797,14 @@ that a car left in somebody's way is walked round, that no car appears or
 vanishes where she could see, that the minibus comes in, stops at the bazaar
 and leaves, that few are out at three in the morning and those have their
 lights on, that it waits for a cow, and that the busiest corners are still
-within the budget.
+within the budget. Of living there: that whoever she speaks to stops, turns to
+her and goes on afterwards, that before long somebody asks for something and it
+can be taken on, left or given back, that what they asked for is waited for at
+the right gate and paid for once and only in full, that an errand outlives a
+reload and a tampered one does not, that the bazaar pays more for one thing a
+day and each has its turn, that she can sit down and nobody takes her place,
+that the minibus comes when waved for and takes her home, and that on a phone
+what is said fits inside the picture.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

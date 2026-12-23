@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 
 /* Khoni: the town at the end of the road east (khonimap.js, khoni.js,
    townmap.js, blocks.js). It has a scene of its own, so it has a file of its
@@ -515,15 +516,18 @@ test.describe('Khoni: the picture', () => {
 const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
   const s = window.Farm3DScene;
   if (!s.putHerAt(px, pz)) return null;
-  // Settled is not having moved for a third of a second, however fast the frames.
+  /* Settled is not having moved for a third of a second, and for some frames,
+     since on a slow machine a third of a second can be only one. */
   const t0 = performance.now();
   let last = -1;
   let since = t0;
+  let still = 0;
   for (let i = 0; performance.now() - t0 < 6000; i += 1) {
     await new Promise((r) => requestAnimationFrame(r));
     const v = s.khoniView();
-    if (Math.abs(v.distance - last) > 0.004) { last = v.distance; since = performance.now(); }
-    if (i > 5 && performance.now() - since > 330) return v;
+    still += 1;
+    if (Math.abs(v.distance - last) > 0.004) { last = v.distance; since = performance.now(); still = 0; }
+    if (i > 5 && still > 4 && performance.now() - since > 330) return v;
   }
   return s.khoniView();
 }, [x, z]);
@@ -1131,7 +1135,21 @@ test.describe('Khoni: the traffic', () => {
     // And one lot at a time through a junction, with nobody kept for ever.
     expect(r.turning).toBeGreaterThan(100);
     expect(r.crossing).toBe(0);
-    expect(r.waited).toBeLessThan(25);
+    expect(r.waited).toBeLessThan(30);
+  });
+
+  test('nobody goes into a junction that is not theirs, in ten minutes of it', async ({ page }) => {
+    /* Two of them in one junction at once came of this about once in ten runs
+       of the test above. One that goes in unasked is a good deal commoner. */
+    await among(page, [-33, -5], { hour: 11 });
+    const [cars, uninvited] = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      for (let k = 0; k < 6; k += 1) s.khoniPeopleRun(100, 0.1);
+      const t = s.khoniTraffic();
+      return [t.came, t.uninvited];
+    });
+    expect(cars).toBeGreaterThan(60);
+    expect(uninvited).toBe(0);
   });
 
   test('no car comes from nowhere, or goes nowhere, in front of her', async ({ page }) => {
@@ -1410,13 +1428,10 @@ test.describe('Khoni: the traffic', () => {
     const { herd, r } = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const herd = s.khoniStrays().map((b) => b.kind);
-      // Until something has had to stop for a cow, which does not take long.
-      const seen = { waits: 0, shortest: Infinity, walked: 0, lay: 0 };
+      const seen = { walked: 0, lay: 0 };
       const was = new Map();
-      for (let t = 0; t < 300 && (seen.waits < 20 || seen.walked < 10 || !seen.lay); t += 0.1) {
+      for (let t = 0; t < 300 && (seen.walked < 10 || !seen.lay); t += 0.1) {
         s.khoniPeopleRun(0.09, 0.05);
-        const { cars } = s.khoniTraffic();
-        for (const c of cars) if (c.why === 'cow' && c.v < 0.7) seen.waits += 1;
         for (const b of s.khoniStrays()) {
           const p = was.get(b.id);
           if (p) seen.walked += Math.hypot(b.x - p.x, b.z - p.z);
@@ -1428,9 +1443,41 @@ test.describe('Khoni: the traffic', () => {
     });
     expect(herd.filter((k) => k === 'cow').length).toBeGreaterThan(0);
     expect(herd.filter((k) => k === 'dog').length).toBeGreaterThan(2);
-    expect(r.waits).toBeGreaterThan(0);
     expect(r.walked).toBeGreaterThan(10);
     expect(r.lay).toBeGreaterThan(0);
+
+    // And one that stops to think in front of a car.
+    const w = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const her = s.farmerAt(); // near her, or the cow is tidied away
+      let c = null;
+      for (let k = 0; k < 400 && !c; k += 1) {
+        s.khoniPeopleRun(0.1, 0.05);
+        c = s.khoniTraffic().cars.find((q) => q.v > 3 && q.cls !== 'turn' && q.why === '' && q.off === 0 && q.soon
+          && Math.hypot(q.soon.x - her.x, q.soon.z - her.z) < 35);
+      }
+      if (!c) return null;
+      const verge = s.khoniStrays().find((b) => b.kind === 'cow');
+      s.khoniCow(c.soon.x, c.soon.z, 60);
+      const out = { stopped: 0, why: null, nearest: Infinity, after: 0 };
+      for (let t = 0; t < 60 && !(out.stopped && out.after > 2); t += 0.05) {
+        s.khoniPeopleRun(0.049, 0.05);
+        const now = s.khoniTraffic().cars.find((q) => q.id === c.id);
+        if (!now) break;
+        const cow = s.khoniStrays().find((b) => b.kind === 'cow');
+        if (out.stopped < 20) out.nearest = Math.min(out.nearest, Math.hypot(cow.x - now.x, cow.z - now.z));
+        if (now.v < 0.2) { out.stopped += 1; out.why ??= now.why; }
+        if (out.stopped === 20) s.khoniCow(verge.x, verge.z, 5); // and has thought
+        if (out.stopped) out.after = Math.max(out.after, now.v);
+      }
+      return out;
+    });
+    expect(w).not.toBeNull();
+    expect(w.stopped).toBeGreaterThan(10);
+    expect(w.why).toBe('cow');
+    expect(w.nearest).toBeGreaterThan(2);
+    // Then it goes on.
+    expect(w.after).toBeGreaterThan(2);
   });
 
   test('with all of it about, the busiest corners still cost what a phone can pay', async ({ page }) => {
@@ -1461,5 +1508,436 @@ test.describe('Khoni: the traffic', () => {
     // Most of what is in sight is a way off, and is drawn as if it were.
     expect(drawn.near).toBeGreaterThan(0);
     expect(drawn.far).toBeGreaterThan(drawn.near);
+  });
+});
+
+/* What she can do there. The prompt is the page's own button, so it is
+   pressed as a player presses it. */
+const life = (page) => page.evaluate(() => window.Farm3DScene.khoniLife());
+/* Once the button has caught up with where she is. */
+const press = async (page) => {
+  await frames(page);
+  await page.evaluate(() => document.getElementById('actionPrompt').click());
+};
+
+/** Puts her in front of somebody doing one of `kinds`, near enough to talk
+    and looking at them. Their id, or null if there was nobody. */
+const upTo = (page, kinds, not = []) => page.evaluate(([list, no]) => {
+  const s = window.Farm3DScene;
+  for (let k = 0; k < 20; k += 1) {
+    for (const p of s.khoniPeople().who) {
+      if (!list.includes(p.do) || no.includes(p.id) || p.passing || p.rising || p.onRoad) continue;
+      for (const d of [1.1, 1.4, 1.6]) {
+        const [x, z] = [p.x + Math.sin(p.yaw) * d, p.z + Math.cos(p.yaw) * d];
+        if (s.putHerAt(x, z, Math.atan2(p.x - x, p.z - z)) && s.khoniLife().target?.person === p.id) return p.id;
+      }
+    }
+    s.khoniPeopleRun(1);
+  }
+  return null;
+}, [kinds, not]);
+const personNow = (page, id) => page.evaluate((i) => window.Farm3DScene.khoniPeople().who.find((p) => p.id === i) ?? null, id);
+
+/* An errand of a known kind, to a gate that is a known way from (x, z). */
+const errandTo = (page, more, [x, z]) => page.evaluate(([e, a, b]) => {
+  const s = window.Farm3DScene;
+  const place = s.khoniPlaces().filter((p) => p.home).sort((p, q) => Math.abs(Math.hypot(p.x - a, p.z - b) - 40) - Math.abs(Math.hypot(q.x - a, q.z - b) - 40))[0];
+  return { place, taken: window.Farm3DBridge.khoni.take({ who: 'Natela', ka: 'ნათელა', sort: 'bebia', pay: 30, place: place.id, where: place.where, ...e }) };
+}, [more, x, z]);
+
+test.describe('Khoni: living there', () => {
+  test('somebody she speaks to stops, turns to her, answers, and then goes on', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 15 });
+    /* Read and pressed in the one instant: somebody walking does not wait to
+       be spoken to, and on a slow machine is gone by the next. */
+    let met = null;
+    for (let k = 0; k < 5 && !met; k += 1) {
+      expect(await upTo(page, ['walk'])).not.toBeNull();
+      met = await page.evaluate(async () => {
+        const s = window.Farm3DScene;
+        const button = document.getElementById('actionPrompt');
+        for (let i = 0; i < 30; i += 1) {
+          await new Promise((q) => requestAnimationFrame(q));
+          const { target } = s.khoniLife();
+          if (button.hidden || target?.what !== 'talk' || button.textContent !== target.label) continue;
+          button.click();
+          return { id: target.person, label: button.textContent, said: s.khoniLife().said };
+        }
+        return null;
+      });
+    }
+    expect(met).not.toBeNull();
+    expect(met.label).toMatch(/^💬 Talk to \S+/);
+    const id = met.id;
+    const name = met.label.replace('💬 Talk to ', '');
+    const said = met;
+    expect(said.said.name).toBe(name);
+    expect(said.said.ka).toBe('გამარჯობა!');
+    expect(said.said.text).toMatch(/^Hello! .{8,}/);
+    // Said out loud as well, in words a reader in English can say.
+    await expect(page.locator('#townSaid')).toHaveText(`${name}: ${said.said.text}`);
+    await expect(page.locator('.speech-said .ka')).toHaveAttribute('lang', 'ka');
+
+    const her = await page.evaluate(() => window.Farm3DScene.farmerAt());
+    await page.evaluate(() => window.Farm3DScene.khoniPeopleRun(1.2));
+    const there = await personNow(page, id);
+    expect(there.speed).toBeLessThan(0.1);
+    expect(Math.cos(Math.atan2(her.x - there.x, her.z - there.z) - there.yaw)).toBeGreaterThan(0.95);
+    // Not kept there: on their way again when they have said it.
+    await page.evaluate(() => window.Farm3DScene.khoniPeopleRun(16));
+    const later = await personNow(page, id);
+    if (later) expect(Math.hypot(later.x - there.x, later.z - there.z)).toBeGreaterThan(3);
+  });
+
+  test('whoever the button names stays in reach a moment longer than their feet do', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 15 });
+    const r = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const person = () => s.khoniLife().target?.person ?? null;
+      for (let k = 0; k < 20; k += 1) {
+        for (const p of s.khoniPeople().who) {
+          if (p.passing || p.rising || p.onRoad) continue;
+          const [u, v] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+          const back = Math.atan2(-u, -v);
+          // Well out of reach from where she is going to be, and then in it, and then there.
+          if (!s.putHerAt(p.x + u * 3, p.z + v * 3, back) || person() !== null) continue;
+          if (!s.putHerAt(p.x + u * 1.4, p.z + v * 1.4, back) || person() !== p.id) continue;
+          s.putHerAt(p.x + u * 3, p.z + v * 3, back);
+          const still = person() === p.id;
+          await new Promise((q) => setTimeout(q, 1700));
+          return { still, later: person() === p.id };
+        }
+        s.khoniPeopleRun(1);
+      }
+      return null;
+    });
+    expect(r).toEqual({ still: true, later: false });
+  });
+
+  test('before long somebody asks for something, and it can be taken on or left', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 15, inventory: { wheat: 40, corn: 40, carrot: 40, pumpkin: 40, milk: 0, egg: 0, wool: 0 } });
+    const met = [];
+    const ask = async () => {
+      for (let k = 0; k < 8; k += 1) {
+        const id = await upTo(page, ['talk', 'sit', 'gate', 'wait', 'keep', 'walk'], met);
+        expect(id).not.toBeNull();
+        met.push(id);
+        await press(page);
+        const l = await life(page);
+        if (l.offer) return l;
+      }
+      return null;
+    };
+    const first = await ask();
+    expect(first).not.toBeNull();
+    // What is asked is what is said: how much of it, and what it pays.
+    expect(first.said.text).toContain(`${first.offer.pay} coins`);
+    expect(first.said.text).toContain(first.offer.where);
+    await frames(page);
+    await expect(page.locator('#actionPrompt')).toHaveText(/^👍 Yes/);
+    // Walked away from, it is not hers.
+    await page.evaluate(() => window.Farm3DScene.putHerAt(-33, -5));
+    expect((await life(page)).offer).toBeNull();
+    expect((await readSave(page)).errand).toBeNull();
+
+    const next = await ask();
+    expect(next).not.toBeNull();
+    await press(page);
+    const saved = (await readSave(page)).errand;
+    expect(saved.pay).toBe(next.offer.pay);
+    expect(saved.place).toBe(next.offer.place);
+    const places = await page.evaluate(() => window.Farm3DScene.khoniPlaces());
+    expect(places.map((p) => p.id)).toContain(saved.place);
+    // No goods this farm could not bring: it has no animals.
+    if (saved.kind === 'fetch') expect(['wheat', 'corn', 'carrot', 'pumpkin']).toContain(saved.good);
+    await frames(page);
+    await expect(page.locator('#errandNote')).toBeVisible();
+    await expect(page.locator('#errandNote')).toContainText(saved.who);
+    // One at a time: nobody asks for a second.
+    for (let k = 0; k < 4; k += 1) {
+      met.push(await upTo(page, ['talk', 'sit', 'gate', 'wait', 'walk'], met));
+      await press(page);
+      expect((await life(page)).offer).toBeNull();
+    }
+    // And it can be given back.
+    await page.getByRole('button', { name: /^Give up the errand/ }).click();
+    await expect(page.locator('#errandNote')).toBeHidden();
+    expect((await readSave(page)).errand).toBeNull();
+  });
+
+  test('what was asked for is waited for at the gate, handed over, and paid for once', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11, coins: 500, inventory: { wheat: 0, corn: 0, carrot: 3, pumpkin: 0, milk: 0, egg: 0, wool: 0 } });
+    const { place, taken } = await errandTo(page, { kind: 'fetch', good: 'carrot', qty: 5 }, [-33, -5]);
+    expect(taken).toBe(true);
+    // The town is told of it as it is on the way in: here, by coming in again.
+    const stand = async () => {
+      await page.evaluate(() => { const s = window.Farm3DScene; s.travel('farm'); s.travel('khoni'); });
+      await page.evaluate(([x, z]) => { const s = window.Farm3DScene; for (let r = 6; r < 14; r += 0.5) for (let a = 0; a < 6.2; a += 0.4) if (s.putHerAt(x + Math.sin(a) * r, z + Math.cos(a) * r)) return; }, [place.x, place.z]);
+      await frames(page, 2);
+      await page.evaluate(() => window.Farm3DScene.khoniPeopleRun(25));
+      return page.evaluate(() => {
+        const s = window.Farm3DScene;
+        const { waitingAt: w, waiting } = s.khoniLife();
+        for (let r = 0.8; r < 2; r += 0.2) for (let a = 0; a < 6.2; a += 0.4) if (s.putHerAt(w.x + Math.sin(a) * r, w.z + Math.cos(a) * r, a + Math.PI)) return { waiting, who: s.khoniPeople().who.find((p) => p.id === waiting) };
+        return null;
+      });
+    };
+    let there = await stand();
+    expect(there.who).toMatchObject({ do: 'meet', sort: 'bebia', name: 'Natela' });
+    expect(Math.hypot(there.who.x - place.x, there.who.z - place.z)).toBeLessThan(1.5);
+    expect(there.who.onRoad).toBe(false);
+    // Three of five is not five.
+    expect((await life(page)).target.label).toContain('3 of 5');
+    await frames(page);
+    await press(page);
+    expect((await readSave(page)).errand).not.toBeNull();
+    expect((await readSave(page)).inventory.carrot).toBe(3);
+
+    // Nor is it paid by asking the till directly.
+    expect(await page.evaluate(() => window.Farm3DBridge.khoni.finish())).toBeNull();
+    expect((await readSave(page)).coins).toBe(500);
+
+    await page.evaluate(() => { window.Farm3DBridge.getState().inventory.carrot = 7; });
+    there = await stand();
+    await frames(page);
+    await expect(page.locator('#actionPrompt')).toHaveText('🥕 Hand over the 5 carrots');
+    // Twice, as fast as a double tap: paid once.
+    await page.evaluate(() => { const b = document.getElementById('actionPrompt'); b.click(); b.click(); });
+    const done = await readSave(page);
+    expect(done.errand).toBeNull();
+    expect(done.inventory.carrot).toBe(2);
+    expect(done.coins).toBe(530);
+    expect(done.stats.errandsRun).toBe(1);
+    expect((await life(page)).said.text).toContain('30 coins');
+  });
+
+  test('something to be taken across town is carried there in her arms', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11 });
+    expect((await life(page)).parcel).toBe(false);
+    const { place } = await errandTo(page, { kind: 'carry', thing: 'a jar of tkemali', emoji: '🫙' }, [-33, -5]);
+    await frames(page, 3);
+    expect(await life(page)).toMatchObject({ parcel: true, clip: 'hold' });
+    await expect(page.locator('#errandNote')).toContainText('🫙 → Natela');
+    // Not at the farm, and not at the wheel.
+    await page.evaluate(() => window.Farm3DScene.travel('farm'));
+    await frames(page, 3);
+    expect((await life(page)).parcel).toBe(false);
+    await expect(page.locator('#errandNote')).toContainText('in Khoni');
+    await page.evaluate(([x, z, yaw]) => {
+      const s = window.Farm3DScene;
+      s.travel('khoni');
+      for (const d of [1.2, 0.8, 1.6, 0]) if (s.putHerAt(x + Math.sin(yaw) * d, z + Math.cos(yaw) * d)) return;
+    }, [place.x, place.z, place.yaw]);
+    await frames(page, 3);
+    await expect(page.locator('#actionPrompt')).toHaveText('🫙 Hand over the jar of tkemali');
+    await press(page);
+    await frames(page, 3);
+    expect((await life(page)).parcel).toBe(false);
+    expect((await readSave(page)).coins).toBe(130);
+  });
+
+  test('an errand is still there after a reload, and a made-up one is not', async ({ page }) => {
+    const good = { kind: 'fetch', good: 'egg', qty: 3, pay: 24, who: 'Otar', ka: 'ოთარი', sort: 'papa', place: 'bread-1', where: 'the bread oven' };
+    const asked = async (errand) => {
+      const p = await page.context().newPage();
+      await load(p, makeSave({ errand }));
+      const got = await p.evaluate(() => window.Farm3DBridge.khoni.errand());
+      const note = await p.locator('#errandNote').textContent();
+      const shown = await p.locator('#errandNote').isVisible();
+      await p.close();
+      return { got, note, shown };
+    };
+    const kept = await asked(good);
+    expect(kept.got).toMatchObject({ ...good, have: 0, ready: false });
+    expect(kept.shown).toBe(true);
+    expect(kept.note).toContain('0/3 → Otar');
+    const spoilt = await asked({ ...good, pay: 1e9 });
+    expect(spoilt.got).toBeNull();
+    expect(spoilt.shown).toBe(false);
+    // The rest by the same sieve, without starting the game for each.
+    await load(page, makeSave());
+    for (const bad of [{ pay: 1e9 }, { pay: 1.5 }, { good: 'gold' }, { good: '__proto__' }, { qty: 0 }, { qty: -3 }, { who: 'x'.repeat(200) }, { who: { a: 1 } }, { kind: 'steal' }]) {
+      expect(await page.evaluate((e) => window.Farm3DBridge.khoni.take(e), { ...good, ...bad }), JSON.stringify(bad)).toBe(false);
+    }
+    expect(await page.evaluate((e) => window.Farm3DBridge.khoni.take(e), good)).toBe(true);
+  });
+
+  test('the bazaar buys what the market does, and pays more for one thing a day', async ({ page }) => {
+    const { hour, goods } = { hour: 12, goods: { wheat: 10, corn: 10, carrot: 10, pumpkin: 10, milk: 10, egg: 10, wool: 10 } };
+    // One week of wishes: every good, once.
+    const wishes = [];
+    const pays = await (async () => {
+      // With every award won already, or some of what comes in is prizes.
+      const awards = [...fs.readFileSync('script.js', 'utf8').matchAll(/^    id: '(\w+)', emoji/gm)].map((m) => m[1]);
+      expect(awards.length).toBe(12);
+      await among(page, [-33, -5], { hour, inventory: goods, coins: 0, unlockedAchievements: awards });
+      return page.evaluate((all) => {
+        const b = window.Farm3DBridge;
+        const st = b.getState();
+        const out = [];
+        for (let day = 1; day <= 7; day += 1) {
+          st.day = day;
+          Object.assign(st.inventory, all);
+          const { key } = b.khoni.wish();
+          out.push({ key, paid: b.khoni.sell() });
+        }
+        st.day = 1;
+        Object.assign(st.inventory, all);
+        return out;
+      }, goods);
+    })();
+    const price = { wheat: 3, corn: 6, carrot: 10, pumpkin: 16, milk: 9, egg: 5, wool: 14 };
+    const plain = 10 * Object.values(price).reduce((a, b) => a + b, 0);
+    for (const { key, paid } of pays) {
+      wishes.push(key);
+      expect(paid, key).toBe(plain + 10 * (Math.round(price[key] * 1.5) - price[key]));
+    }
+    expect(new Set(wishes).size).toBe(7);
+
+    // At a stall, with somebody behind it; and nowhere else.
+    const at = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const { stalls } = s.khoniCentre();
+      s.putHerAt(stalls[0].buyer.x, stalls[0].buyer.z);
+      s.khoniPeopleRun(20);
+      for (const q of stalls) {
+        const keeper = s.khoniSpots().find((k) => k.kind === 'sell' && k.by !== null && Math.hypot(k.x - q.seller.x, k.z - q.seller.z) < 0.1);
+        if (keeper && s.putHerAt(q.buyer.x, q.buyer.z, q.buyer.yaw)) return s.khoniLife().target;
+      }
+      return null;
+    });
+    expect(at.what).toBe('sell');
+    await frames(page);
+    await expect(page.locator('#actionPrompt')).toHaveText(/^🧺 Sell here — .+ pays extra$/);
+    const before = (await readSave(page)).coins;
+    await press(page);
+    const after = await readSave(page);
+    expect(after.coins - before).toBe(pays[0].paid);
+    expect(Object.values(after.inventory).every((n) => n === 0)).toBe(true);
+  });
+
+  test('she can sit on a bench, keeps her place, and gets up when she is asked to move', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 15 });
+    const spot = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      for (const k of s.khoniSpots()) {
+        if (k.kind !== 'sit' || k.by !== null) continue;
+        if (!s.putHerAt(k.stand.x, k.stand.z, k.yaw + Math.PI)) continue;
+        if (s.khoniLife().target?.spot === k.id) return k;
+      }
+      return null;
+    });
+    expect(spot).not.toBeNull();
+    await frames(page);
+    await expect(page.locator('#actionPrompt')).toHaveText('🪑 Sit down');
+    await press(page);
+    await page.waitForFunction(() => window.Farm3DScene.khoniLife().seated);
+    const her = await page.evaluate(() => window.Farm3DScene.farmerAt());
+    expect(Math.hypot(her.x - spot.x, her.z - spot.z)).toBeLessThan(0.01);
+    await frames(page, 3);
+    expect((await life(page)).clip).toBe('sit');
+    // There is a wall behind most seats, and the camera is not in it.
+    await page.waitForFunction((k) => {
+      const v = window.Farm3DScene.khoniView();
+      const front = (v.from.x - k.x) * Math.sin(k.yaw) + (v.from.z - k.z) * Math.cos(k.yaw);
+      return v.clear > 0.99 && v.distance > 4 && front > 2;
+    }, spot, { timeout: 15_000 });
+    // Nobody sits in her lap, however long she stays.
+    await page.evaluate(() => window.Farm3DScene.khoniPeopleRun(90, 0.09));
+    const seats = await page.evaluate(() => window.Farm3DScene.khoniSpots());
+    expect(seats.find((k) => k.id === spot.id).by).toBe('her');
+    const near = await page.evaluate(([x, z]) => Math.min(...window.Farm3DScene.khoniPeople().who.map((p) => Math.hypot(p.x - x, p.z - z))), [her.x, her.z]);
+    expect(near).toBeGreaterThan(0.5);
+    // Up, by the stick, and standing somewhere she can stand.
+    await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 900) { s.drive(0, 1); await new Promise((r) => requestAnimationFrame(r)); }
+      s.drive(0, 0);
+    });
+    await frames(page, 3);
+    const up = await life(page);
+    expect(up.spot).toBeNull();
+    expect((await page.evaluate(() => window.Farm3DScene.khoniSpots())).find((k) => k.id === spot.id).by).toBeNull();
+    const [x, z] = await page.evaluate(() => { const a = window.Farm3DScene.farmerAt(); return [a.x, a.z]; });
+    expect(await page.evaluate(([a, b]) => window.Farm3DScene.khoniHit(a, b, 0.2), [x, z])).toBeNull();
+  });
+
+  test('the minibus comes when it is waved for, waits for her, and takes her home', async ({ page }) => {
+    await among(page, [-46, -30], { hour: 2, run: 1 });
+    // Two in the morning, when none would be running.
+    await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const { stop } = s.khoniCentre();
+      for (let r = 0.5; r < 3; r += 0.3) for (let a = 0; a < 6.2; a += 0.4) if (s.putHerAt(stop.x + Math.sin(a) * r, stop.z + Math.cos(a) * r, a) && s.khoniLife().target?.what === 'wave') return;
+    });
+    await frames(page);
+    await expect(page.locator('#actionPrompt')).toHaveText('🚐 Wave for the minibus');
+    await press(page);
+    const bus = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      let t = 0;
+      const now = () => s.khoniTraffic().cars.find((c) => c.bus);
+      for (; t < 80 && !(now()?.stopped > 0.3); t += 0.25) s.khoniPeopleRun(0.24, 0.05);
+      const b = now();
+      if (!b) return null;
+      // Over to its door, on whichever side there is somewhere to stand.
+      let on = false;
+      for (const side of [-1, 1]) for (const d of [1.7, 2.1, 2.5]) if (!on) on = s.putHerAt(b.x + Math.cos(b.yaw) * d * side, b.z - Math.sin(b.yaw) * d * side) && s.khoniLife().target?.what === 'ride';
+      // It does not go without her.
+      s.khoniPeopleRun(15, 0.05);
+      return { t, on, still: s.khoniLife().target?.what, stopped: now()?.stopped };
+    });
+    expect(bus).not.toBeNull();
+    expect(bus.t).toBeLessThan(60);
+    expect(bus.on).toBe(true);
+    expect(bus.stopped).toBeGreaterThan(12);
+    expect(bus.still).toBe('ride');
+    await frames(page);
+    await press(page);
+    expect(await page.evaluate(() => window.Farm3DScene.place())).toBe('farm');
+    const home = await page.evaluate(() => ({ her: window.Farm3DScene.farmerAt(), car: window.Farm3DScene.car() }));
+    // The car is home too, and she is beside it and not in it.
+    expect(Math.hypot(home.car.x - 4.2, home.car.z - 8.4)).toBeLessThan(0.1);
+    expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeGreaterThan(1.2);
+    expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeLessThan(3);
+    await frames(page);
+    await expect(page.locator('#actionPrompt')).toHaveText(/Take the car out|Load up/);
+  });
+
+  test('on a phone, what is said fits in the picture, and the errand goes under the map', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await among(page, [-33, -5], { hour: 15 });
+    const met = [];
+    for (let k = 0; k < 4; k += 1) {
+      met.push(await upTo(page, ['talk', 'sit', 'gate', 'walk', 'wait'], met));
+      await press(page);
+      await frames(page, 12);
+      const box = await page.evaluate(() => {
+        const r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+        const over = (a, b) => +getComputedStyle(document.querySelector(a)).zIndex - +getComputedStyle(document.querySelector(b)).zIndex;
+        const button = document.getElementById('actionPrompt');
+        button.hidden = false;
+        button.textContent = '🧺 Something much longer than a button ought to say';
+        return { said: r('.speech-said'), scene: r('#farmScene'), map: r('#townMap'), stick: r('#driveStick'), button: r('#actionPrompt'), over: over('.speech-said', '#townMap') };
+      });
+      // Read over the map if it comes to that, not under it; and no button is
+      // so long that the stick is on top of it.
+      expect(box.over).toBeGreaterThan(0);
+      expect(box.button[0]).toBeGreaterThan(box.stick[2]);
+      expect(box.said[2] - box.said[0]).toBeGreaterThan(60);
+      expect(box.said[0]).toBeGreaterThanOrEqual(box.scene[0]);
+      expect(box.said[1]).toBeGreaterThanOrEqual(box.scene[1]);
+      expect(box.said[2]).toBeLessThanOrEqual(box.scene[2]);
+      expect(box.said[3]).toBeLessThanOrEqual(box.scene[3]);
+    }
+    await errandTo(page, { kind: 'carry', thing: 'a jar of tkemali', emoji: '🫙' }, [-33, -5]);
+    await frames(page, 3);
+    const drop = await page.locator('.errand-drop').boundingBox();
+    expect(drop.width).toBeGreaterThanOrEqual(44);
+    expect(drop.height).toBeGreaterThanOrEqual(44);
+    const note = await page.locator('#errandNote').boundingBox();
+    const map = await page.locator('#townMap').boundingBox();
+    expect(note.y).toBeGreaterThanOrEqual(map.y + map.height);
   });
 });

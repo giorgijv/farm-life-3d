@@ -141,7 +141,14 @@ export function buildTownMap({ host, streets, labels }) {
           ctx.restore();
         }
       }
-      for (const m of marks) dot(ctx, px(m.x), pz(m.z), (open ? 3.2 : 4) * dpr, m.ink);
+      /* Off the edge of the small map, a mark waits at the edge, on the side
+         it is to be found. */
+      for (const m of marks) {
+        const rim = 11 * dpr;
+        const [dx, dz] = [px(m.x) - w / 2, pz(m.z) - h / 2];
+        const k = Math.min(1, (w / 2 - rim) / Math.max(1, Math.abs(dx)), (h / 2 - rim) / Math.max(1, Math.abs(dz)));
+        dot(ctx, w / 2 + dx * k, h / 2 + dz * k, (k < 1 ? 5 : 6) * dpr, m.ink);
+      }
       if (car) dot(ctx, px(car.x), pz(car.z), 3.4 * dpr, INK.car);
       ctx.save();
       ctx.translate(px(x), pz(z));

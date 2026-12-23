@@ -431,6 +431,11 @@ const ACHIEVEMENTS = [
     description: 'Earn 500 coins from selling goods.',
     check: (s) => s.stats.totalCoinsEarned >= 500,
   },
+  {
+    id: 'good_neighbour', emoji: '🧺', name: 'Good Neighbour', reward: 60,
+    description: 'Run 5 errands for people in Khoni.',
+    check: (s) => s.stats.errandsRun >= 5,
+  },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -460,7 +465,10 @@ function freshState() {
     nextWolfRaidAt: Date.now() + WOLF_RAID_MIN_MS,
     nextPestRaidAt: Date.now() + PEST_RAID_MIN_MS,
     inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
-    stats: { totalHarvested: 0, totalCoinsEarned: 0 },
+    stats: { totalHarvested: 0, totalCoinsEarned: 0, errandsRun: 0 },
+    /* What somebody in Khoni has asked her for, until it is done or she
+       gives it back. One at a time: see the errands below. */
+    errand: null,
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -833,6 +841,8 @@ function migrateSave(parsed) {
      prices, and what is new is a drive that did not exist before, to a
      place that did not exist before. Asking a player who was about to buy
      to go and look at it first is the feature, not a regression. */
+  merged.errand = cleanErrand(parsed.errand);
+
   merged.seenHomes = {};
   if (parsed.seenHomes && typeof parsed.seenHomes === 'object') {
     for (const key of DREAM_ORDER) {
@@ -2385,6 +2395,8 @@ function promptLabel(target) {
   if (target.type === 'enter') return `🚪 Go into the ${target.name}`;
   if (target.type === 'leave') return '🚪 Back out to High Street';
   if (target.type === 'counter') return '🔧 See the tools for sale';
+  // Khoni's say for themselves what they are: see townTarget in scene.js.
+  if (target.town) return target.label;
   if (target.type === 'plot') return PLOT_PROMPT[target.intent]?.() ?? '';
   const def = ANIMALS[target.kind];
   return target.intent === 'collect'
@@ -2444,6 +2456,7 @@ function runPrompt() {
   /* At Hardware & Feed's counter: the tools are on the Farm City tab, and
      standing here is what opens it for buying. */
   if (target.type === 'counter') { setActiveTab('city'); return true; }
+  if (target.town) return !!window.Farm3DScene?.townAct(target);
   if (target.type === 'plot') {
     const kind = plotIntent(target.plot);
     if (!kind) return false;
@@ -2527,6 +2540,21 @@ window.Farm3DBridge = {
     return sold.length;
   },
   announce: showToast,
+  /* Khoni's own business: what the bazaar is after, and the errand somebody
+     there has given her. The town asks and this side answers for the coins
+     and the goods; see "Khoni: the bazaar and the errands" above. */
+  khoni: {
+    wish: () => ({ key: bazaarWish(), emoji: GOODS[bazaarWish()].emoji }),
+    sell: sellAtBazaar,
+    canBring: () => canBring().map((key) => ({ key, emoji: GOODS[key].emoji, price: goodPrice(key), have: state.inventory[key] })),
+    // A coin on an easy farm goes further than one on a hard one.
+    fee: (coins) => Math.max(1, Math.round(coins * difficulty().price)),
+    errand: () => state.errand && { ...state.errand, emoji: state.errand.emoji ?? GOODS[state.errand.good].emoji, have: errandHave(), ready: errandReady() },
+    take: takeErrand,
+    drop: dropErrand,
+    finish: finishErrand,
+    run: () => state.stats.errandsRun,
+  },
   /* Called by the scene when the car pulls up outside one of the two
      properties. Idempotent and cheap to call repeatedly: driving out to
      look at the villa a second time is a thing a player does, and it should
@@ -3484,20 +3512,124 @@ function renderMarket() {
   });
 }
 
+/** All of one good, out of the stores and into the purse. */
+function moveGood(key, price) {
+  const earned = state.inventory[key] * price;
+  state.coins += earned;
+  state.stats.totalCoinsEarned += earned;
+  state.inventory[key] = 0;
+  return earned;
+}
+
 function sellAll(key) {
   const qty = state.inventory[key];
   if (qty <= 0) return;
   const good = GOODS[key];
-  const earned = qty * goodPrice(key);
-  state.coins += earned;
-  state.stats.totalCoinsEarned += earned;
-  state.inventory[key] = 0;
+  const earned = moveGood(key, goodPrice(key));
   SFX.sell();
   const goodIndex = Object.keys(GOODS).indexOf(key);
   View.float({ good: goodIndex }, `+${earned} 💰`, 'coins');
   showToast(`Sold ${qty}x ${good.emoji} for ${earned}💰`);
   saveState();
   render();
+}
+
+/* ------------------------------------------------------------------ */
+/* Khoni: the bazaar and the errands                                     */
+/* ------------------------------------------------------------------ */
+
+/* The bazaar pays what the market pays, except for the one thing everybody
+   happens to be after that day, which goes for half as much again. A new one
+   every day and all seven in a week, so it is worth asking and worth the
+   drive now and then, and never a better counter than the one at home. */
+const BAZAAR_EXTRA = 1.5;
+const bazaarWish = () => {
+  const keys = Object.keys(GOODS);
+  return keys[(state.day * 3 + 1) % keys.length];
+};
+const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_EXTRA : 1));
+
+function sellAtBazaar() {
+  const keys = Object.keys(GOODS).filter((k) => state.inventory[k] > 0);
+  if (!keys.length) return 0;
+  const wish = keys.includes(bazaarWish()) ? GOODS[bazaarWish()] : null;
+  const list = keys.map((k) => `${state.inventory[k]}${GOODS[k].emoji}`).join(' ');
+  const earned = keys.reduce((sum, k) => sum + moveGood(k, bazaarPrice(k)), 0);
+  SFX.sell();
+  showToast(`🧺 Sold ${list} for ${earned}💰${wish ? ` — everyone wanted ${wish.emoji}` : ''}`);
+  saveState();
+  render();
+  return earned;
+}
+
+/* An errand is something somebody in Khoni has asked for: so many of
+   something the farm makes, brought to their gate, or a jar of something of
+   their own taken across town. Who asks, what they say and where it goes are
+   the town's business (talk.js); what it pays, and that it is only ever paid
+   once and only for goods that were really there, is this file's.
+
+   Sieved like the rest of a save, since the names in it are put on screen. */
+function cleanErrand(e) {
+  if (!e || typeof e !== 'object') return null;
+  const most = 12; // here, because a save is read before this line is
+  const words = (v) => (typeof v === 'string' && v.length > 0 && v.length <= 60 ? v : null);
+  const out = {
+    kind: e.kind === 'fetch' || e.kind === 'carry' ? e.kind : null,
+    pay: Number.isInteger(e.pay) && e.pay > 0 && e.pay <= 2000 ? e.pay : null,
+    who: words(e.who), ka: words(e.ka), sort: words(e.sort), place: words(e.place), where: words(e.where),
+  };
+  if (Object.values(out).includes(null)) return null;
+  if (out.kind === 'fetch') {
+    if (!Object.hasOwn(GOODS, e.good) || !Number.isInteger(e.qty) || e.qty < 1 || e.qty > most) return null;
+    return { ...out, good: e.good, qty: e.qty };
+  }
+  const [thing, emoji] = [words(e.thing), words(e.emoji)];
+  return thing && emoji ? { ...out, thing, emoji } : null;
+}
+
+/* What this farm could bring, so that nobody asks for wool from someone
+   without a sheep. */
+function canBring() {
+  return Object.keys(GOODS).filter((key) => {
+    if (CROPS[key]) return true;
+    if (state.inventory[key] > 0) return true;
+    return LIVESTOCK_ORDER.some((kind) => ANIMALS[kind].produceKey === key && state[ANIMALS[kind].stateKey].length > 0);
+  });
+}
+
+function takeErrand(errand) {
+  const e = cleanErrand(errand);
+  if (!e || state.errand) return false;
+  state.errand = e;
+  saveState();
+  return true;
+}
+
+function dropErrand() {
+  if (!state.errand) return false;
+  state.errand = null;
+  saveState();
+  return true;
+}
+
+/** How many of what is asked for she has. */
+const errandHave = () => (state.errand?.kind === 'fetch' ? Math.min(state.errand.qty, state.inventory[state.errand.good]) : 1);
+const errandReady = () => !!state.errand && errandHave() >= (state.errand.qty ?? 1);
+
+function finishErrand() {
+  if (!errandReady()) return null;
+  const e = state.errand;
+  state.coins += e.pay;
+  if (e.kind === 'fetch') { // goods sold, as at any counter
+    state.inventory[e.good] -= e.qty;
+    state.stats.totalCoinsEarned += e.pay;
+  }
+  state.stats.errandsRun += 1;
+  state.errand = null;
+  SFX.sell();
+  saveState();
+  render();
+  return e;
 }
 
 /* ------------------------------------------------------------------ */

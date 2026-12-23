@@ -6,6 +6,7 @@ const LEGACY_KEY = 'farmLife3dSave_v0';
 const ACHIEVEMENT_IDS = [
   'first_harvest', 'green_thumb', 'master_farmer', 'rancher', 'poultry_farmer',
   'shepherd', 'full_barn', 'full_house', 'wealthy_farmer', 'week_one', 'big_business',
+  'good_neighbour',
 ];
 const DAY_LENGTH_MS = 90_000;
 const FARMER_MEAL_MS = 3 * DAY_LENGTH_MS;
@@ -2508,7 +2509,7 @@ test.describe('achievements', () => {
     // "First Harvest" pays 10.
     await expect.poll(() => coins(page)).toBe(10);
     await expect(page.locator('.achievement-card.unlocked')).toHaveCount(1);
-    await expect(page.locator('#achievementsProgress')).toHaveText('1 / 11 unlocked');
+    await expect(page.locator('#achievementsProgress')).toHaveText('1 / 12 unlocked');
 
     // It must not pay again on subsequent ticks.
     await page.waitForTimeout(2200);
@@ -2779,7 +2780,7 @@ test.describe('save migration', () => {
     expect(s.plots).toHaveLength(PLOT_COUNT);
     expect(s.unlockedPlots).toBe(8);
     expect(s.sheep).toEqual([]);
-    expect(s.stats).toEqual({ totalHarvested: 0, totalCoinsEarned: 0 });
+    expect(s.stats).toEqual({ totalHarvested: 0, totalCoinsEarned: 0, errandsRun: 0 });
   });
 
   test('a migrated save keeps arithmetic numeric', async ({ page }) => {
@@ -6058,7 +6059,7 @@ test.describe('the farmer is a person', () => {
     // A neck, two arms with elbows and wrists, two legs with knees and
     // ankles. The joints are what a bend needs; a slab has none of them.
     expect(her.joints).toHaveLength(16);
-    expect(her.clips).toEqual(['carry', 'idle', 'pick-up', 'walk']);
+    expect(her.clips).toEqual(['bring', 'carry', 'hold', 'idle', 'pick-up', 'sit', 'walk']);
   });
 
   test('both farmers are built, and neither is the other', async ({ page }) => {
@@ -7708,8 +7709,22 @@ test.describe('the car is a car', () => {
        pixels across. */
     expect(moving.spin).not.toBe(still.spin);
 
-    // Now hold the lock on, still at speed, and let the springs load up.
-    const turning = await upToSpeed(page, -1, -1, 8);
+    /* Now hold the lock on, still at speed, and let the springs load up. The
+       most of each that was seen, not whatever there was at the end: on a slow
+       machine the bend has taken it into the hedge by then, and a car against
+       a hedge does not lean. */
+    const turning = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const most = { steer: 0, rearSteer: 0, roll: 0 };
+      s.drive(-1, -1);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 8000 && (Math.abs(most.steer) < 0.15 || Math.abs(most.roll) < 0.01)) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const now = s.carParts();
+        for (const k of Object.keys(most)) if (Math.abs(now[k]) > Math.abs(most[k])) most[k] = now[k];
+      }
+      return most;
+    });
     // The front wheels point where the car is being asked to go; the back
     // pair do not, because that is not how a car works.
     expect(Math.abs(turning.steer)).toBeGreaterThan(0.1);

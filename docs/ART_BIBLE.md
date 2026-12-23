@@ -6426,6 +6426,19 @@ in one go, and only what was at the far end could stop her. She went through a
 minibus. The car is now driven through a long frame in steps of a twentieth of
 a second, here and on the farm.
 
+Then, once it was out, the tests on the slow machines caught what none of this
+had: two cars on crossing paths in one junction. Nothing had touched, and
+nothing much could have, but one of them should have been waiting. It was in
+there unasked, and there were two ways of getting to be. A car could be put on
+the road with its nose already over a junction's line, and some streets have
+two junctions a metre and a half apart, where one that stopped for a dog had
+passed the second line before it could wait at it. About one car a minute did
+one or the other, and was nearly always alone. Now a car is put down with
+room to stop, and two junctions as close as that are asked for together. In
+four hours of town time since, nobody has gone into one unasked, nobody has
+waited longer than 26 seconds, and in six hours five pairs of cars have
+brushed, the worst by 24 centimetres for half a second.
+
 Two of those rules were first judged on a soak that turned out to be looking at
 another copy of the game, one without them in it. The numbers here are from
 runs that were checked to have the right one.
@@ -6441,6 +6454,78 @@ Everything that moves in Khoni takes about a tenth of a second for each second
 of the busiest corner on this machine, which is under 2 ms a frame. With the
 plainer shapes the worst views are 101 draws and about 99,000 triangles,
 against a ceiling of 100,000. That is close, and is step seven's business.
+
+## 63. Khoni, step six: living there
+
+Until this step Khoni was somewhere to look at. Now there are five things to
+do there on foot, all through the same one button: talk, run an errand, sell,
+sit down, and catch the minibus home.
+
+### Talking
+
+Whoever she stops to talk to stops as well, unless they are in the middle of a
+road, turns to her and says something. What it is depends on who they are and
+what they are doing there, the hour, the weather and the season, and it is not
+what the last person said. Everybody opens in Georgian: a good morning, a
+hello, a good evening or a good night, by the clock. The rest is in the game's
+own language. The Georgian is kept to a handful of greetings and thanks, since
+a wrong word on every corner would be worse than a short one.
+
+It is said in the page and not in the picture (`speech.js`), in a bubble that
+follows the speaker, never leaves the frame, and is read out for anyone who
+cannot see it. The hellos of people she only walks past are shown and not read
+out: a street read aloud would be nothing but good mornings.
+
+### Errands
+
+About one in three wants something, and never more than two in a row do not.
+Either some of what the farm grows, brought to their gate, for about half as
+much again as it would fetch; or something of theirs taken across town, which
+pays by the distance. Nobody asks for what this farm cannot make.
+
+Once taken on, there is a slip under the map saying what, for whom and where,
+a mark on the map (at its edge, when it is further off than the map shows), a
+parcel in her arms if there is one to carry, and somebody standing at the place
+who waves when she comes near. If it was the one who asked, it is the same
+person in the same clothes: they walk home to wait. One errand at a time, kept
+with the save, and it can be given back.
+
+The town chooses the words and the place; `script.js` alone moves coins and
+goods, and reads a saved errand as suspiciously as it reads the rest of a save.
+
+### The bazaar
+
+It pays what the market does, except for the one thing everyone is after that
+day, which goes for half as much again. All seven take a turn in a week. The
+stallholders will say which, and so does the button.
+
+### Benches, and the minibus
+
+She sits the way the townspeople do, next to them if that is where there is
+room, and the seat is hers until she gets up. At the shelter she can wave: a
+minibus comes at any hour, waits for her as long as she is there, and puts her
+down at the farm, where a neighbour has brought the car.
+
+### What only the pictures showed
+
+It worked, and half of it could not be seen. Every seat
+in town has something at its back, so the camera behind her was inside the
+wall: now, as she sits, it comes round to wherever there is room to see her
+from, in front for choice, unless the player has hold of it. Between two
+stalls the picture was mostly the back of somebody's head, so nobody is drawn
+who is within arm's length of the lens, nor a car that it is inside. The jar
+floated under hands that were held up for a farm crate; small things have a
+way of being carried of their own. And on a phone the bubble slid under the map
+and the longer buttons under the stick.
+
+### What only the tests showed
+
+Somebody walking past was in reach for about as long as it takes to press the
+button, so now and then it spoke to nobody. Whoever it last named stays in
+reach a second and a half longer, or until they are out of earshot. And the
+person waiting at the gate for five carrots, when she turned up with three,
+said good morning and talked about the park. The button now says how many are
+still wanted, and so do they.
 
 ## Verified, not assumed
 

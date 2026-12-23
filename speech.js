@@ -1,0 +1,169 @@
+/* speech.js — what is said in Khoni, over the head of whoever says it, and
+ * the note of what she has been asked to do.
+ *
+ * All of it is in the page rather than in the picture, as the prompt and the
+ * map are: it stays sharp at any size, it can be read out, and Georgian is
+ * drawn by the browser's own letters. There are three things.
+ *
+ * What somebody says to her, one at a time, in a bubble that follows them and
+ * is always wholly inside the picture. It is said as well as shown.
+ *
+ * What people say as she passes, a word or two, which is only shown: a street
+ * read out loud would be nothing but good mornings.
+ *
+ * And the note under the map: what, for whom, where, and a way to give it
+ * back.
+ */
+import * as THREE from 'three';
+
+const PASSING = 3; // how many can be saying hello at once
+
+export function buildSpeech({ host, onDrop }) {
+  const bubble = (cls) => {
+    const el = document.createElement('div');
+    el.className = `speech ${cls}`;
+    el.hidden = true;
+    host.appendChild(el);
+    return { el, until: 0, at: null, w: 0, h: 0 };
+  };
+  const line = (tag, text, cls, lang) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    if (cls) el.className = cls;
+    if (lang) el.lang = lang;
+    return el;
+  };
+
+  const main = bubble('speech-said');
+  main.el.setAttribute('aria-hidden', 'true');
+  const passing = Array.from({ length: PASSING }, () => {
+    const b = bubble('speech-passing');
+    b.el.setAttribute('aria-hidden', 'true');
+    return b;
+  });
+  const mark = bubble('speech-mark');
+  mark.el.setAttribute('aria-hidden', 'true');
+
+  /* What is said to her, for anyone who cannot see it. */
+  const heard = document.createElement('p');
+  heard.className = 'sr-only';
+  heard.id = 'townSaid';
+  heard.setAttribute('role', 'status');
+  heard.setAttribute('aria-live', 'polite');
+  host.appendChild(heard);
+
+  const note = document.createElement('div');
+  note.className = 'errand-note';
+  note.id = 'errandNote';
+  note.hidden = true;
+  note.setAttribute('role', 'group');
+  note.setAttribute('aria-label', 'Your errand');
+  const noteText = document.createElement('p');
+  const drop = document.createElement('button');
+  drop.type = 'button';
+  drop.className = 'errand-drop';
+  drop.textContent = '✕';
+  drop.addEventListener('click', () => onDrop?.());
+  note.append(noteText, drop);
+  host.appendChild(note);
+
+  const p = new THREE.Vector3();
+  /** Where a point in the town is in the box the picture fills, or null if
+      it is behind the camera. */
+  function onScreen(at, camera, w, h) {
+    p.set(at.x, at.y, at.z).applyMatrix4(camera.matrixWorldInverse);
+    if (p.z > -0.3) return null;
+    p.applyMatrix4(camera.projectionMatrix);
+    return { x: (p.x * 0.5 + 0.5) * w, y: (0.5 - p.y * 0.5) * h };
+  }
+
+  function put(b, camera, w, h, keep) {
+    const s = onScreen(b.at(), camera, w, h);
+    const away = !s || s.x < -40 || s.x > w + 40 || s.y < -40 || s.y > h + 40;
+    if (away && !keep) { b.el.style.visibility = 'hidden'; return; }
+    b.el.style.visibility = '';
+    /* Its size is only asked for when what it says changes: to ask after
+       moving it would have the page laid out again on every frame. */
+    if (!b.w) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; }
+    const x = away ? w / 2 : s.x;
+    const y = away ? h * 0.42 : s.y;
+    const left = Math.max(8, Math.min(w - b.w - 8, x - b.w / 2));
+    const top = Math.max(8, Math.min(h - b.h - 8, y - b.h - 12));
+    b.el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+    b.el.style.setProperty('--tail', `${Math.max(16, Math.min(b.w - 16, x - left)).toFixed(1)}px`);
+    b.el.classList.toggle('adrift', away);
+  }
+  const hush = (b) => { b.el.hidden = true; b.at = null; b.until = 0; };
+
+  let noted = '';
+  return {
+    /** Somebody speaking to her. `at` says where their head is. */
+    say({ name, ka, en, at, now, seconds = 2.4 + en.length * 0.055 }) {
+      const words = [line('strong', name)];
+      if (ka) words.push(line('span', ka, 'ka', 'ka'));
+      words.push(line('span', en));
+      main.el.replaceChildren(...words);
+      main.el.hidden = false;
+      Object.assign(main, { at, until: now + seconds * 1000, w: 0 });
+      heard.textContent = `${name}: ${en}`;
+    },
+    /** A word from somebody she is walking past. */
+    pass({ ka, en, at, now }) {
+      const b = passing.find((k) => !k.at);
+      if (!b) return;
+      b.el.replaceChildren(line('span', ka, 'ka', 'ka'), line('span', en));
+      b.el.hidden = false;
+      Object.assign(b, { at, until: now + 1900, w: 0 });
+    },
+    /** What she is bringing, over the head of whoever is waiting for it. */
+    waiting(emoji, at) {
+      if (!emoji) { if (mark.at) hush(mark); return; }
+      if (mark.el.textContent !== emoji) { mark.el.replaceChildren(line('span', emoji)); mark.w = 0; }
+      mark.el.hidden = false;
+      mark.at = at;
+    },
+    /** What she has been asked to do: { emoji, what, who, where, have, qty },
+        or null; and whether the map is there above it. */
+    note(errand, inTown) {
+      const key = errand ? `${JSON.stringify(errand)}${inTown}` : '';
+      if (key === noted) return;
+      noted = key;
+      note.hidden = !errand;
+      if (!errand) return;
+      note.classList.toggle('in-town', inTown);
+      const count = errand.qty ? ` ${errand.have}/${errand.qty}` : '';
+      noteText.replaceChildren(
+        line('strong', `${errand.emoji}${count} → ${errand.who}`),
+        line('span', inTown ? errand.where : `${errand.where}, in Khoni`),
+      );
+      drop.setAttribute('aria-label', `Give up the errand: ${errand.what} for ${errand.who}`);
+    },
+    /** Once a frame. */
+    draw(camera, now) {
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      if (!w || !h) return;
+      for (const b of [main, ...passing]) if (b.at && now > b.until) hush(b);
+      for (const b of passing) {
+        if (!b.at) continue;
+        b.el.classList.toggle('under', !!main.at); // one at a time
+        put(b, camera, w, h, false);
+      }
+      if (mark.at) {
+        mark.el.classList.toggle('under', !!main.at);
+        put(mark, camera, w, h, false);
+      }
+      if (main.at) put(main, camera, w, h, true);
+    },
+    /** Nobody is saying anything. */
+    quiet() { for (const b of [main, mark, ...passing]) if (b.at) hush(b); },
+    talking: () => !!main.at,
+    state: () => ({
+      said: main.at ? { name: main.el.querySelector('strong').textContent, text: main.el.lastChild.textContent, ka: main.el.querySelector('.ka')?.textContent ?? null } : null,
+      passing: passing.filter((b) => b.at).map((b) => b.el.firstChild.textContent),
+      mark: mark.at ? mark.el.textContent : null,
+      note: note.hidden ? null : noteText.textContent,
+      heard: heard.textContent,
+    }),
+  };
+}
