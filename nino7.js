@@ -27,6 +27,10 @@ export const LOT = { x: 32.6, z: 113.1, w: 26, d: 28, yaw: 1.307 };
 
 const HW = LOT.w / 2;
 const HD = LOT.d / 2;
+const [COS, SIN] = [Math.cos(LOT.yaw), Math.sin(LOT.yaw)];
+/** From the plot's own ground plan to the town's, and back. */
+export const lotToTown = (x, z) => [LOT.x + x * COS + z * SIN, LOT.z - x * SIN + z * COS];
+export const townToLot = (x, z) => [(x - LOT.x) * COS - (z - LOT.z) * SIN, (x - LOT.x) * SIN + (z - LOT.z) * COS];
 
 /** Where things stand in it. */
 export const PLAN = {
@@ -37,6 +41,13 @@ export const PLAN = {
   door: 1.75, // along the front of the house, from its middle
   oak: { x: -10.8, z: 7.9, h: 9.4 },
   palm: { x: 6.4, z: 10.9, h: 8.6 },
+  /* The working yard's own nought, which is the middle of the beds: scene.js
+     lays the beds, the stable and the barn out round that. */
+  yard: { x: -0.8, z: -8.2 },
+  // Kept clear, for walking from the front to the back: past the house's right.
+  lane: { x0: 0.5, x1: 2.6 },
+  // Where the car stands, and where she comes out in the morning.
+  drive: { x: -6.2, z: 7.8 },
 };
 
 const PLASTER = '#d6cdbb';
@@ -481,6 +492,9 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
      two wheel tracks in it after that. */
   oblong(-HW, -HD, HW, HD, 0.012, '#83b356');
   oblong(-HW + 0.3, -HD + 0.3, HW - 0.3, -2.6, 0.018, '#93a75a', 0.8);
+  // Worn bare where she goes: along behind the house, from the stable to the barn.
+  oblong(-6.6, -4.3, 7.6, -3.2, 0.023, '#a39c74', 0.75);
+  oblong(-5.9, -11.2, -4.6, -3.2, 0.0225, '#a39c74', 0.75);
   const edge = HD + (road ?? 2.2);
   flat([[wicket.x0 - 0.9, edge], [gate.x1 + 1.5, edge], [gate.x1 + 0.1, gate.z - 0.4], [wicket.x0 - 0.1, gate.z - 0.4]], 0.03, '#62605e', 0.55);
   for (const x of [gate.x0 + 0.85, gate.x1 - 0.85]) oblong(x - 0.22, 6.6, x + 0.22, gate.z - 0.4, 0.026, '#a49a78', 0.7);
@@ -534,7 +548,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   plant((p, n, k) => greatTree(p, n, k), PLAN.oak.x, PLAN.oak.z, PLAN.oak.h, 0.42);
   plant((p, n, k) => greatPalm(p, n, k), PLAN.palm.x, PLAN.palm.z, PLAN.palm.h, 0.34, 'palm');
   // The front garden: what fruits, on the lawn, in no particular rows.
-  const FRUIT = [[1.7, 9.3, 3.9], [4.1, 6.2, 4.5], [8.6, 8.1, 4.1], [6.6, 3.2, 3.9], [10.4, 4.9, 4.3], [3.1, 11.6, 3.5]];
+  const FRUIT = [[3.7, 9.2, 3.9], [4.7, 5.9, 4.5], [8.6, 8.1, 4.1], [5.4, 1.4, 3.9], [10.4, 4.9, 4.3], [3.2, 11.9, 3.5]];
   const fruiting = dice(712);
   FRUIT.forEach(([x, z, k], i) => {
     const turn = i * 1.7;
@@ -543,8 +557,8 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     standing(solids, views, ...pen.world(x, z), r, 'fruit', k);
   });
   const HAZEL = [
-    [11.7, 11.6, 3.5], [9.3, 12, 2.9], [11.9, 8.6, 3.7], [12, 1.6, 3.4], [11.9, -1.4, 3.1],
-    [-12.1, 5.4, 3.1], [-12, 1.8, 3.4], [-12.1, 12.1, 2.3],
+    [11.7, 11.6, 3.5], [9.3, 12, 2.9], [11.9, 8.6, 3.7], [12, 1.8, 3.4], [9.2, 0.4, 3.1],
+    [-12.1, 5.4, 3.1], [-12.1, 2.2, 3.2], [-12.1, 12.1, 2.3],
   ];
   HAZEL.forEach(([x, z, k], i) => { hazel(pen.from(x, z), near.from(x, z), k, 720 + i); solids.post(...pen.world(x, z), 0.35, k, 'tree'); });
 
@@ -608,9 +622,8 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     /** The plot's own frame, to the town's. */
     world: (x, z) => pen.world(x, z),
     inside(x, z) {
-      const c = Math.cos(LOT.yaw); const s = Math.sin(LOT.yaw);
-      const dx = x - LOT.x; const dz = z - LOT.z;
-      return Math.abs(dx * c - dz * s) < HW && Math.abs(dx * s + dz * c) < HD;
+      const [u, v] = townToLot(x, z);
+      return Math.abs(u) < HW && Math.abs(v) < HD;
     },
     gate: { x: gx, z: gz },
     wicket: { x: wx, z: wz },

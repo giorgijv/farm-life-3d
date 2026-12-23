@@ -61,6 +61,12 @@ export function layPlots(streets, signs = [], shops = []) {
   const kept = [greens.park, greens.garden, BAZAAR];
   const OUT = 9; // how far past the edge of town the last gardens reach
 
+  /* Asked some thousands of times, half a unit further along the road each
+     time, and nearly always no. What was in the way last time is as a rule
+     what is in the way this time, so that is asked first. */
+  let blocker = null;
+  let badSide = 0;
+  const runsInto = (t, plot, r, c) => (t.x - plot.x) ** 2 + (t.z - plot.z) ** 2 < (t.r + r) ** 2 && overlap(t.c, c);
   const fits = (plot) => {
     const c = corners(plot);
     for (const [x, z] of c) {
@@ -68,19 +74,19 @@ export function layPlots(streets, signs = [], shops = []) {
       if (streets.gap(x, z) < 0.8) return false;
     }
     const r = Math.hypot(plot.w, plot.d) / 2;
-    for (const t of taken) {
-      if ((t.x - plot.x) ** 2 + (t.z - plot.z) ** 2 < (t.r + r) ** 2 && overlap(t.c, c)) return false;
-    }
+    if (blocker && runsInto(blocker, plot, r, c)) return false;
+    for (const t of taken) if (runsInto(t, plot, r, c)) { blocker = t; return false; }
     /* Clear of every road, asked all round its edge: a road cannot be in the
        middle of a plot without having crossed the edge of it. */
-    for (let i = 0; i < 4; i += 1) {
+    for (let side = 0; side < 4; side += 1) {
+      const i = (badSide + side) % 4;
       const p = c[i];
       const q = c[(i + 1) % 4];
       const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.3);
       for (let k = 0; k < n; k += 1) {
         const x = p[0] + ((q[0] - p[0]) * k) / n;
         const z = p[1] + ((q[1] - p[1]) * k) / n;
-        if (streets.gap(x, z) < 0.8 || kept.some((poly) => inside(poly, x, z))) return false;
+        if (streets.gap(x, z) < 0.8 || kept.some((poly) => inside(poly, x, z))) { badSide = i; return false; }
       }
     }
     return true;

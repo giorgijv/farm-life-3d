@@ -248,7 +248,8 @@ test.describe('Number 7, St. Nino Street', () => {
   test('she can walk all round the house, and through no wall, fence or tree of it', async ({ page }) => {
     test.slow();
     await atNumberSeven(page, -2, 11);
-    const round = await plan(page, [1.6, 7.6], [1.6, -3.2], [-4.4, -3.4], [-10.6, -3.2], [-10.6, 3.6]);
+    // Behind it there is just room to go between it and the stable.
+    const round = await plan(page, [1.6, 7.6], [1.6, -2], [-4.4, -2], [-10.6, -2], [-10.6, 3.6]);
     for (const [i, [x, z]] of round.entries()) expect((await walkTo(page, x, z)).left, `leg ${i}`).toBeLessThan(0.4);
     // The house itself; then the stone wall; then the wire at the back.
     const [[hx, hz], [ix, iz], [wx, wz], [ox, oz], [fx, fz], [bx, bz]] = await plan(page, [-10.4, 1.4], [-4.4, 1.4], [0.2, 12.4], [0.2, 16], [4, -12], [4, -17]);
@@ -320,5 +321,137 @@ test.describe('Number 7, St. Nino Street', () => {
       expect(worst.calls, name).toBeLessThan(130);
       expect(worst.triangles, name).toBeLessThan(92_000);
     }
+  });
+});
+
+test.describe('Number 7: the farm is here', () => {
+  test('a game begins in the yard, with everything there that the farm had', async ({ page }) => {
+    const now = Date.now();
+    const had = makeSave({
+      coins: 1234, day: 9, barn: 'small', unlockedPlots: 12, nextAnimalId: 5,
+      cows: [{ id: 1, state: 'producing', feedAt: now }, { id: 2, state: 'hungry', feedAt: null }],
+      chickens: [{ id: 3, state: 'producing', feedAt: now }],
+      dogs: [{ id: 4, state: 'producing', feedAt: now }],
+      plots: Array.from({ length: 16 }, (_, i) => (i < 5 ? { crop: 'corn', plantedAt: now, spoilsAt: null } : { crop: null, plantedAt: null })),
+      inventory: { wheat: 7, corn: 6, carrot: 5, pumpkin: 4, milk: 3, egg: 2, wool: 1 },
+    });
+    await load(page, had);
+    await frames(page, 6);
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      return { place: s.place(), home: s.atHome(), yard: s.yardAt(), wheel: s.atWheel(), car: s.car(), house: s.nino7().house, barn: s.barn(), stable: s.stable(), beasts: s.penAnimals(), stock: s.barnStock(), state: JSON.parse(JSON.stringify(s && window.Farm3DBridge.getState())) };
+    });
+    expect([r.place, r.home, r.wheel]).toEqual(['khoni', true, false]);
+    // Beside the beds, behind the house.
+    expect(Math.abs(r.yard.x)).toBeLessThan(3);
+    expect(Math.abs(r.yard.z)).toBeLessThan(3.4);
+    expect((await onPlan(page, await page.evaluate(() => window.Farm3DScene.farmerAt()))).z).toBeLessThan(-2);
+    // The car is in front of it, on the drive.
+    const car = await onPlan(page, r.car);
+    expect(car.z).toBeGreaterThan(5);
+    expect(car.z).toBeLessThan(12);
+    expect(car.x).toBeLessThan(-4.5);
+    // And not a carrot of it has been lost on the way.
+    for (const key of ['barn', 'unlockedPlots', 'nextAnimalId', 'inventory']) expect(r.state[key], key).toEqual(had[key]);
+    expect(r.state.cows.map((c) => c.id)).toEqual([1, 2]);
+    expect(r.state.plots.filter((p) => p.crop === 'corn')).toHaveLength(5);
+    expect([r.barn.walls, r.stable.walls]).toEqual([5, 3]);
+    await expect.poll(() => page.evaluate(() => Object.values(window.Farm3DScene.penAnimals()).flat().filter((a) => a.indoors).length)).toBe(4);
+    await expect.poll(() => page.evaluate(() => window.Farm3DScene.barnStock())).toBeGreaterThan(3);
+  });
+
+  test('the beds, the stable and the barn are inside the wall, and clear of the house and each other', async ({ page }) => {
+    await load(page);
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const n = s.nino7();
+      const walls = s.yardWalls();
+      const box = (id) => walls.filter((w) => w.id === id).reduce((a, w) => ({ minX: Math.min(a.minX, w.minX), maxX: Math.max(a.maxX, w.maxX), minZ: Math.min(a.minZ, w.minZ), maxZ: Math.max(a.maxZ, w.maxZ) }), { minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9 });
+      const plots = Array.from({ length: 16 }, (_, i) => s.plotAt(i));
+      const beds = { minX: Math.min(...plots.map((p) => p.x)) - 0.5, maxX: Math.max(...plots.map((p) => p.x)) + 0.5, minZ: Math.min(...plots.map((p) => p.z)) - 0.5, maxZ: Math.max(...plots.map((p) => p.z)) + 0.5 };
+      const parts = { beds, stable: box('stable'), barn: box('barn') };
+      const out = [];
+      const solidsHit = [];
+      for (const [name, b] of Object.entries(parts)) {
+        for (const x of [b.minX, b.maxX]) for (const z of [b.minZ, b.maxZ]) if (!s.inNino7(...s.yardPoint(x, z))) out.push(name);
+        // What the town has standing in it, other than itself: the house, a tree, a fence.
+        for (let x = b.minX; x <= b.maxX; x += 0.3) for (let z = b.minZ; z <= b.maxZ; z += 0.3) {
+          const h = s.khoniHit(...s.yardPoint(x, z), 0.05);
+          if (h && h.id !== name) solidsHit.push([name, h.id, +x.toFixed(1), +z.toFixed(1)]);
+        }
+      }
+      const apart = parts.stable.maxX < beds.minX - 1 && parts.barn.minX > beds.maxX + 1;
+      return { out, solidsHit, apart, house: n.house };
+    });
+    expect(r.out).toEqual([]);
+    expect(r.solidsHit).toEqual([]);
+    expect(r.apart).toBe(true);
+  });
+
+  test('she and the beds are in the picture the game opens on', async ({ page }) => {
+    await load(page);
+    await frames(page, 30);
+    const v = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const her = s.farmerAt();
+      const view = s.khoniView();
+      const cam = s.cameraAt();
+      const corners = [0, 3, 12, 15].map((i) => s.yardPoint(s.plotAt(i).x, s.plotAt(i).z));
+      // Across the picture, as an angle off its middle.
+      const off = ([x, z]) => { const a = Math.atan2(x - cam.x, z - cam.z) - Math.atan2(her.x - cam.x, her.z - cam.z); return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
+      return { view, off: corners.map(off), nearer: corners.map(([x, z]) => Math.hypot(x - cam.x, z - cam.z)), her: Math.hypot(her.x - cam.x, her.z - cam.z) };
+    });
+    // Nothing between the camera and her: it is where it was put.
+    expect(v.view.distance).toBeGreaterThan(11);
+    for (const a of v.off) expect(a).toBeLessThan(0.42);
+    expect(Math.min(...v.nearer)).toBeLessThan(v.her);
+  });
+
+  test('the car is loaded at home, and keeps its load anywhere else', async ({ page }) => {
+    await load(page, makeSave({ inventory: { wheat: 3, corn: 2, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
+    const cargo = () => page.evaluate(() => window.Farm3DScene.car().cargo);
+    // On foot beside it, the button offers to load it.
+    const [[a, b]] = await plan(page, [-4, 8.2]);
+    expect(await standAt(page, a, b)).not.toBeNull();
+    await expect(page.locator('#actionPrompt')).toHaveText(/Load up/);
+    await page.locator('#actionPrompt').click();
+    expect(await cargo()).toBe(2);
+    // Out in the street, with something more come into the barn meanwhile.
+    const [[x, z], [k, l]] = await plan(page, [-6.2, 19], [-6.2, 7.8]);
+    await page.evaluate(([p, q]) => { const s = window.Farm3DScene; s.putCarAt(p, q, 0); s.alight(); window.Farm3DBridge.getState().inventory.egg = 5; s.board(); }, [x, z]);
+    expect(await cargo()).toBe(2);
+    await page.evaluate(([p, q]) => { const s = window.Farm3DScene; s.putCarAt(p, q, 0); s.alight(); s.board(); }, [k, l]);
+    expect(await cargo()).toBe(3);
+  });
+
+  test('asked from in front of the house, or from beside it, she goes round it to the beds', async ({ page }) => {
+    test.slow();
+    await load(page, makeSave({ coins: 500, selectedSeed: 'wheat', unlockedPlots: 16, farmer: 'female' }));
+    for (const [i, [x, z]] of [[-6.2, 9], [2, 4.5], [-12.4, 1]].entries()) {
+      const [[a, b]] = await plan(page, [x, z]);
+      expect(await page.evaluate((p) => window.Farm3DScene.putHerAt(...p), [a, b])).toBe(true);
+      await page.locator('#plotsGrid > *').nth(i + 5).evaluate((el) => el.click());
+      await expect.poll(() => page.evaluate((k) => window.Farm3DBridge.getState().plots[k].crop, i + 5), { timeout: 25_000, message: `from ${x}, ${z}` }).toBe('wheat');
+    }
+  });
+
+  test('where the farm was is a meadow now, with nothing of it left to walk into', async ({ page }) => {
+    await load(page);
+    const r = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      await s.solidsReady();
+      await s.foliageReady();
+      s.travel('country');
+      const { boxes } = s.solids();
+      const there = (b) => b.maxX > -13 && b.minX < 14 && b.maxZ > -6 && b.minZ < 4.5;
+      return { place: s.place(), ids: boxes.filter(there).map((b) => b.id), signs: Object.values(s.signPlaces()).map((p) => p.label), walls: boxes.filter((b) => ['barn', 'stable'].includes(b.id)).length };
+    });
+    expect(r.place).toBe('country');
+    expect(r.walls).toBe(0);
+    expect(r.ids.filter((id) => !/stall|sedan/.test(id))).toEqual([]);
+    // And nothing on the way there says that it is still a farm.
+    expect(r.signs).toContain('Orchard');
+    expect(r.signs).not.toContain('Farm');
+    expect(await page.evaluate(() => window.Farm3DScene.reachable()?.type ?? null)).not.toBe('plot');
   });
 });

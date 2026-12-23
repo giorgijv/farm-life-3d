@@ -486,11 +486,11 @@ function buildHorizon() {
 /* -------------------------------------------------------------------- */
 
 /* The boards at the edge of town, lettered on one small canvas: the name in
-   both alphabets, facing whoever is arriving; the way home; and where the
+   both alphabets, facing whoever is arriving; the way to Farm City; and where the
    main road goes, which is the name the map gives it. */
 const BOARDS = [
   { id: 'welcome', lines: ['ხონი', 'KHONI'], back: '#f3f1ea', ink: '#1a1a1a' },
-  { id: 'farm', lines: ['ფერმა', 'Farm'], back: '#1d5236', ink: '#ffffff' },
+  { id: 'city', lines: ['ფარმ-სითი', 'Farm City'], back: '#1d5236', ink: '#ffffff' },
   { id: 'martvili', lines: ['მათხოჯი · მარტვილი', 'Matkhoji · Martvili'], back: '#1c4c8c', ink: '#ffffff' },
 ];
 const GEORGIAN = '"Noto Sans Georgian", "BPG Glaho", "Helvetica Neue", Arial, "DejaVu Sans", sans-serif';
@@ -682,7 +682,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
   };
   const boards = [
     { board: 'welcome', ...beside('hwN', 29, true) },
-    { board: 'farm', ...beside('hwN', 24, false) },
+    { board: 'city', ...beside('hwN', 24, false) },
     { board: 'martvili', ...beside('mE', 14, false) },
     { board: 'welcome', ...beside('mE', 10, true) },
   ];
@@ -771,6 +771,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
     scene,
     streets,
     solids,
+    views,
     blocks,
     bounds,
     homes,

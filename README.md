@@ -18,7 +18,13 @@ Everything below describes the game as it plays today. The 3D work is layered on
 top of these rules rather than replacing them — the simulation, the economy and
 the save format are shared with the original.
 
-**What's 3D:** the field is a 3D yard, and you drive the farmer around it —
+**Where it is:** number 7, St. Nino Street, in Khoni, in the west of Georgia. The
+house with the rusted red roof stands behind a low stone wall with a great tree
+on one side of it and a palm on the other; the farm is what is behind the house,
+between it and the back fence. The town is all round, and it is a real one (see
+below): the game opens in the yard, and the gate is open.
+
+**What's 3D:** the yard is, and you walk the farmer around it —
 an on-screen stick under your thumb, or the arrow keys or WASD. Up on the
 stick is away from the camera whichever way you have orbited the shot, so
 the controls stay pointed at the screen rather than at the compass, and she
@@ -27,13 +33,14 @@ something and the game offers what it is for ("Plant 🌾 Wheat", "Harvest",
 "Collect 🥛"); press that button, or the space bar, and she does it. Clearing
 a ripe field is a round she walks rather than four instant taps.
 
-West of the field is the stable, bedded down once you have bought it, with the
+On one side of the beds is the stable, bedded down once you have bought it, with the
 herd standing in its stalls — animated cows,
 chickens, sheep, a dog and a cat, each wandering its own lane, a guardian on
-duty trotting the length of the building while a hungry one waits it out. Its
-whole east face is open, so you can see who is in there from across the
-field. The crops are
-modelled too, and change shape as they grow rather than just colour. There is
+duty trotting the length of the building while a hungry one waits it out. The
+whole of the side towards the beds is open, so you can see who is in there from
+across them. The crops are
+modelled too, and change shape as they grow rather than just colour. Out of town,
+by the road, where the farm was before it moved, there is
 a pond that shallows into a muddy bank rather than stopping on a line, with
 its own breeze crossing it in patches, an orchard that turns to autumn colour
 and back, grass that disappears under winter, and rain that builds in across
@@ -41,15 +48,14 @@ the three days before a hurricane lands, greying the sky as it comes. Cloud
 drifts overhead on the same forecast — fair-weather scraps most days, a sky
 filling in over the three before a storm, gold at dusk and a dim overcast at
 midnight — and it drifts on the game's own clock, so the same day at the same
-hour gives you the same sky back. A car sits
-parked on a two-lane pull-in by the market stall, and it is the one you drive
-to market (below); the stall beside it is set dressing. The sun
+hour gives you the same sky back. The car on
+the drive is the one you take to market (below), and the gates open for it. The sun
 and the moon are where they stand over Khoni on that date at that minute
 (`almanac.js`), so June evenings are long and in December it is light at half
 past eight; dusk goes from gold through red to blue, the bright stars are the
 real ones and come out first, and the moon has the face it should. On a machine with a GPU
-both cast shadows: the stable lays a long shadow across the field in the afternoon,
-the orchard dapples the ground it stands on, and the farmer has a shadow of
+both cast shadows: the stable lays a long one across the beds,
+the trees dapple the ground they stand on, and the farmer has a shadow of
 her own. A steady wind leans the grass and bends the trees, and picks up in
 the days before a hurricane. The ground is grass in patches rather than one
 flat green — dried where the sun has been on it, deeper in the hollows — and
@@ -65,7 +71,7 @@ collar, cuffs at the sleeve, soles under her boots and brows over her eyes.
 She runs with her arms swinging at the stride she is actually covering ground
 at, bends at the knees to pick a crop, and carries a load in front of her.
 
-**The barn has an inside.** The building east of the field is a real barn —
+**The barn has an inside.** The building on the other side of the beds is a real barn —
 red boards, white trim, a gambrel roof — and its doorway is a gap you walk
 through rather than a painting on a wall. Go in and the roof and whichever
 walls are between you and the camera step aside, so you can see the room; the
@@ -73,8 +79,8 @@ walls still stop you, so you leave the way you came. What is in there is your
 stores, as things rather than numbers: crops stacked in crates, milk and eggs
 and wool in barrels, growing as you harvest and emptying the week you sell up.
 
-**The stable is stocked; the field is not.** The crop field comes with the
-farm. The stable is swept and empty until you pay to bed it down, and until
+**The stable is stocked; the field is not.** The beds come with the
+house. The stable is swept and empty until you pay to bed it down, and until
 you do there is nowhere to keep an animal — so the first herd is a decision
 you save for rather than something the Animals tab hands you on the first
 morning. Stock it once and it is yours for good. (A farm from before this
@@ -82,13 +88,13 @@ change keeps the herd it already had.)
 
 **And the stable has an inside too, without asking.** The barn makes you walk
 in; the stable does not, because the point of buying a cow is watching it be
-there. Its east face is a row of posts under the eave rather than a wall, so
-from the field you are looking straight down five open stalls — straw on the
+there. One side of it is a row of posts under the eave rather than a wall, so
+from the beds you are looking straight down five open stalls — straw on the
 floor, a trough at the back of each one, and whoever you have bought standing
 in them. Walk in and the roof steps aside the same way the barn's does.
 
-**And there is somewhere to take that load.** A country road leaves the yard
-past the market stall and winds sixty metres over the hills to a market
+**And there is somewhere to take that load.** The bazaar is up the street (below),
+and out of town by the highway a country road winds over the hills to a market
 village — stalls, a couple of houses, a signpost. Walk to the car with
 something sellable in the barn and she loads it up; the camera drops in behind
 the bumper and you drive. The steering only bites once you are moving and the
@@ -109,7 +115,7 @@ stops at it.
 
 **There are two more lanes, and two places to want.** The country house and
 the grand villa are the two ways the game ends, and each now stands at the end
-of a road of its own. One branch leaves the market road west of the farm and
+of a road of its own. One branch leaves the market road west of the old farm and
 climbs the meadow to a stone cottage with a bush garden; the other runs east
 off the long bend to a villa with a cypress avenue and a fountain on the
 forecourt. Drive out, park, get out and walk the grounds — but the doors do
@@ -121,11 +127,11 @@ goes and its button says so instead of offering a price; once you have been,
 the card says what you found there and will sell it to you.
 
 **There is a town, Farm City, and it sells different things from the
-market.** North past the orchard, at the end of the longest drive in the game,
+market.** North past the old orchard, at the end of the longest drive in the game,
 is a town on its own level ground — a square, and a High Street running
 forty units east out of it. Two roads go there, and they make a loop: the
-city road arrives at the square, and a second road forks off it beside the
-farm and climbs into town at High Street's east end. Fingerposts at every
+city road arrives at the square, and a second road forks off it beside where the
+farm was and climbs into town at High Street's east end. Fingerposts at every
 junction on the map say where each road leads, and a "Welcome to Farm City"
 board stands on each road at the edge of town.
 
@@ -265,11 +271,11 @@ with them. The two shops are deliberately not the same shop:
   the farm, and **pesticide** that keeps a ripe crop standing 25% a level
   longer before it spoils.
 
-**And there is a second town: Khoni.** Past the villa's turning a road runs
-east off the edge of the farm's map, and at the end of it is Khoni, in the
-west of Georgia, on its real street plan: every street on a map of the
-middle of the town, traced and scaled, from the highway down past Khoni
-Park to St. Nino Street. You can drive or walk all of it. A map in the corner
+**And home is a town too: Khoni.** It is on its real street plan: every street
+on a map of the middle of the town, traced and scaled, from the highway down
+past Khoni Park to St. Nino Street, where number 7 is. You can drive or walk all
+of it. The highway goes out to the country road, a little way past the villa's
+turning. A map in the corner
 opens to show the whole town, and turning into a street the real map names
 shows that name in Georgian and English. The snow of the Caucasus stands
 along the north. Along the streets are over a hundred houses of the kind
@@ -298,7 +304,7 @@ got.
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
 
-**Selling still works from the farm; buying does not.** Goods leave the farm
+**Selling still works from home; buying does not.** Goods leave the yard
 over the same counter at the same prices they always did — a buyer comes to
 you. Barns are the market's and tools are Farm City's, and both show what they
 would cost while staying greyed out until she is standing in the right place —
@@ -796,6 +802,11 @@ of its ground and nothing is put down in front of its gates, that the narrow gat
 opens for somebody on foot and the wide one for the car and not on to it, that she
 can walk all round the house and through no part of it, that it has the red roof,
 the pink doors and the tall trees of the photograph, and what it costs to draw.
+And that the farm is there: that a game begins in the yard with everything a save
+from before the move had in it, that the beds, the stable and the barn are inside
+the wall and clear of the house and each other, that the first picture has her and
+the beds in it, that the car is loaded there and nowhere else, and that where the
+farm was is a meadow with nothing left of it to walk into.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

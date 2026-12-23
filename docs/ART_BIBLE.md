@@ -6943,6 +6943,83 @@ have two triangles each, and the scrolls have fewer pieces. The worst is 72,619.
 
 It is on the map of the town, as No. 7.
 
+## 69. St. Nino Street 7, step five: the move
+
+The game begins behind the house now. The beds, the stable with whoever is in it,
+the barn with what is in that, the car and she herself are at number 7, and every
+save arrives with everything it had: nothing about the move is in a save at all.
+
+### One frame moved, and not thirty things
+
+Everything of the farm's was placed about a nought in the middle of the beds: the
+tiles, the crops, the walls she is stopped by, the stalls, where a hen may walk,
+how far she reaches. All that is as it was. It hangs from one group, `yard`, that
+stands at (-0.8, -8.2) on number 7's ground plan and is turned to its street, and
+two functions go between the one set of numbers and the other. She is in the
+town's numbers wherever she goes, like everybody else there; `me()` is where that
+is in the yard's.
+
+The barn's five walls and the stable's three are filed with the town's own solid
+things, so whatever asks what is in the way gets the same answer for them as for
+a garden fence.
+
+### Room for it
+
+| | Across | Deep |
+| --- | --- | --- |
+| What there is behind the house | 26 | 12.5 |
+| The stable | 6 | 8.6 |
+| The beds | 5.6 | 5.6 |
+| The barn | 6.3 | 8.4 |
+
+The stable is beside the beds on the left and the barn on the right, as they
+were, with three units to walk in on one side and four on the other. Between the
+stable and the house there is just room to go. Two trees of the front garden were
+in her way round the side of the house, and have moved.
+
+### Errands from the front gate
+
+A job goes in a straight line. From the front garden that line is through the
+house, so she goes round it first, by the side with the worn path, and then as
+before. Out in the street or the country a job waits until she is home, and says
+so.
+
+### What is where
+
+- **At home:** beds, animals, stores, bed. The car is loaded there and nowhere
+  else; anywhere else it has what it was loaded with.
+- **In Khoni:** the bazaar, and everything step seven will do with it.
+- **Out of town by the highway:** the market, Farm City, the two houses to dream
+  of. Where the farm was is grass, with the pond and the orchard still there.
+
+The board out there that said *Farm* says *Orchard*, and the one on the way out
+of Khoni says *Farm City*.
+
+### What it cost, and what it saved
+
+The yard was built out of boxes, each with its own colour and its own draw: 54 of
+them, for 1,800 triangles, all in the picture from the street. They are put
+together now, one draw for each part that is ever hidden by itself. From the
+worst place in the road outside it is 114 draws and 87,000 triangles on a desktop,
+where the street alone was 100 and 87,000.
+
+The town is built before the first picture now, and not on the way there. Finding
+room for 123 plots was the slow part: it asked for a new list for every pair of
+rectangles it compared. The same plots, to the last corner, now take 217 ms and
+not 471.
+
+It still has to be waited for: the first picture is there after 2.9 seconds on
+this machine, which has no graphics card, and it was there after 1.9. Step eight
+is where that is got back.
+
+### What the tests had to be told
+
+Twenty of the 515 failed the first time. Nineteen took it that she starts in the
+country: they used the country's compass, or pushed forwards to get to the beds,
+which are behind her now, or asked for the pond. The other had made up an errand
+to a bakery that is not there, and Khoni, which used to be told of an errand when
+she drove in, struck it off. The game was right each time.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

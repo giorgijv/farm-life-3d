@@ -69,11 +69,16 @@ const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => {
   requestAnimationFrame(tick);
 }), n);
 
+/** Out in the country, where Farm City and the market are: the game begins at
+    home, in Khoni. */
+const outOfTown = (page) => page.evaluate(() => window.Farm3DScene.toOldFarm());
+
 test.describe('A day in town: what is open', () => {
   test('a shop is locked until it opens and once it has shut, and says when that is', async ({ page }) => {
     // Into all six, building each room: 25 seconds here, over a minute on CI.
     test.slow();
     await load(page);
+    await outOfTown(page);
     const opening = await page.evaluate(() => window.Farm3DBridge.opening);
     const doors = await page.evaluate(() => window.Farm3DScene.shopDoors());
     expect(doors.length).toBe(6);
@@ -100,6 +105,7 @@ test.describe('A day in town: what is open', () => {
 
   test('whoever is in the shop when it shuts is served, and let out', async ({ page }) => {
     await load(page);
+    await outOfTown(page);
     await at(page, 19.9);
     expect(await page.evaluate(() => window.Farm3DScene.enter('hardware'))).toBe(true);
     await at(page, 20.2);
@@ -113,6 +119,7 @@ test.describe('A day in town: what is open', () => {
     // Two shops' windows to be photographed first: 53 seconds on CI.
     test.slow();
     await load(page);
+    await outOfTown(page);
     const doors = await page.evaluate(() => window.Farm3DScene.shopDoors());
     const { outside, out } = doors.find((d) => d.id === 'bakery');
     await page.evaluate(([x, z]) => window.Farm3DScene.putFarmerAt(x, z), [outside.x + out.x * 5, outside.z + out.z * 5]);
@@ -148,7 +155,8 @@ test.describe('A day in town: what is open', () => {
     await page.evaluate(() => {
       const s = window.Farm3DScene;
       const m = s.market();
-      s.board();
+      s.board(); // at home, where the load is
+      s.travel('country');
       s.putCarAt(m.x, m.z, 0);
     });
     await expect.poll(() => page.evaluate(() => window.said.filter((t) => t.startsWith('🔒 The market is shut')).length)).toBe(1);

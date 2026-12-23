@@ -441,7 +441,7 @@ test.describe('landscape', () => {
        for the same reason. */
     await page.evaluate(async () => {
       const deadline = performance.now() + 14_000;
-      window.Farm3DScene.drive(0, -1);
+      window.Farm3DScene.drive(0, 1); // the beds are between her and the camera
       await new Promise((resolve) => {
         const tick = () => {
           if (window.Farm3DScene.reachable() !== null || performance.now() > deadline) {

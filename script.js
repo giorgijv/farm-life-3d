@@ -1739,16 +1739,29 @@ function helpSections() {
       lines: [
         'Sell produce for coins, and check what you are holding. Prices are fixed '
         + 'unless you buy Market Contacts.',
-        'The market village also sells barns. Selling works from the farm — a buyer '
+        'The market village also sells barns. Selling works from home — a buyer '
         + `comes to you — but buying means driving there, between ${opensAt('market')} and `
         + `${clockText(OPENING.market.to)}.`,
       ],
     },
     {
+      emoji: '🏡', title: 'Khoni',
+      lines: [
+        'Home is number 7, St. Nino Street, in Khoni: the house with the red roof. '
+        + 'The beds are behind it, with the stable on one side of them and the barn on '
+        + 'the other, and the way round is past the house on the right. The car is on '
+        + 'the drive, and the gates open for you.',
+        'Whatever you ask for on the Farm and Animals tabs is seen to in the yard, so '
+        + 'if you are out it waits until you are back.',
+        'The rest of the town is there to be walked round. The highway north goes out '
+        + 'to the market and to Farm City, and the minibus brings you home.',
+      ],
+    },
+    {
       emoji: '🏙️', title: 'Farm City',
       lines: [
-        'North past the orchard, at the end of the longest drive on the map, is a '
-        + 'town, Farm City, whose Hardware & Feed sells the tools over its counter. Going is optional; the whole game '
+        'Out of Khoni by the highway and on past the old orchard, at the end of the '
+        + 'longest drive on the map, is a town, Farm City, whose Hardware & Feed sells the tools over its counter. Going is optional; the whole game '
         + 'can be farmed without ever driving up there.',
         `${UPGRADE_ORDER.length} permanent upgrades give late-game coins somewhere to go: `
         + 'faster crops, faster animals, bigger harvests, better prices, a tractor '
@@ -3668,7 +3681,7 @@ let cityOpen = true;
    selling still works from the farm, which is not true of anything the city
    sells. */
 const SHUT_SHORT = '🚗 At the market';
-const SHUT_LONG = 'Drive the car to the market to buy this — selling works from the farm.';
+const SHUT_LONG = 'Drive the car to the market to buy this — selling works from home.';
 const CITY_SHORT = '🏙️ Farm City';
 const CITY_LONG = 'Walk into Hardware & Feed on Farm City\'s High Street and up to its '
   + 'counter to buy this — the tools are sold there, not at the farm.';
@@ -4414,7 +4427,7 @@ function sleepUntilMorning() {
   if (asleep || !canSleep()) return false;
   if (!whereabouts.home) {
     SFX.error();
-    showToast(`🏠 ${FARMERS[state.farmer].emoji} sleeps at home. Go back to the farm first.`);
+    showToast(`🏠 ${FARMERS[state.farmer].emoji} sleeps at home. Go back to number 7 first.`);
     return false;
   }
   asleep = true;

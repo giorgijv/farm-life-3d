@@ -1,6 +1,6 @@
 # St. Nino Street 7
 
-*Built so far: steps 1 to 4. What each step came to is in `ART_BIBLE.md`, from
+*Built so far: steps 1 to 5. What each step came to is in `ART_BIBLE.md`, from
 section 65.*
 
 The farm moves into Khoni, to number 7 on St. Nino Street, and the day there

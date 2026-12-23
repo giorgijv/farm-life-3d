@@ -64,7 +64,7 @@ const SAYS = {
     'The dogs here follow anybody. One followed the minibus once.',
   ],
   anyone: [
-    'You’re the one with the farm up the road, aren’t you?',
+    'You’re from number 7, aren’t you? With the beds round the back.',
     'Mind the cows. They have right of way, and they know it.',
     'Have you been round the park? It’s the best of the town.',
     'Follow your nose to the bread. You can’t miss it.',

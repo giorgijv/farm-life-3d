@@ -56,6 +56,7 @@ import { meadow } from './meadow.js';
 import { inSquares } from './squares.js';
 import { mapLabels, MAP } from './khonimap.js';
 import { SITES } from './khonisites.js';
+import { LOT, PLAN, lotToTown, townToLot } from './nino7.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -111,6 +112,78 @@ function startScene(bridge) {
       z: (row - (GRID - 1) / 2) * STEP,
     };
   }
+
+  /* The yard: the beds, the stable and the animals in it, the barn and what is
+     in that. It stands behind the house at number 7, St. Nino Street
+     (nino7.js), and it is laid out square to itself, with the beds in the
+     middle at nought and the house to the south of it, which is +z. So
+     everything about it is in the yard's own numbers, here and below, and the
+     group it all hangs from is what puts it in its place in the town.
+
+     She is in the town's numbers, like everybody else there. me() is where
+     that is in the yard's; out in the country it is nowhere near. */
+  const yard = new THREE.Group();
+  yard.name = 'yard';
+  {
+    const [x, z] = lotToTown(PLAN.yard.x, PLAN.yard.z);
+    yard.position.set(x, 0, z);
+    yard.rotation.y = LOT.yaw;
+    yard.updateMatrixWorld(true);
+  }
+  const yardToTown = (x, z) => lotToTown(x + PLAN.yard.x, z + PLAN.yard.z);
+  const townToYard = (x, z) => {
+    const [u, v] = townToLot(x, z);
+    return { x: u - PLAN.yard.x, z: v - PLAN.yard.z };
+  };
+  const NOWHERE = { x: 1e6, z: 1e6 };
+  const me = () => (town ? townToYard(at.x, at.z) : NOWHERE);
+  /* What is built for the yard is boxes, dozens of them, each of one colour:
+     fifty draws for eight hundred triangles, and all of them in the picture
+     from the street. So they are put together, one draw for each `part` that is
+     ever hidden by itself (a roof, a wall with its trim), with the colour on the
+     corners. A part is left where it was and only what is drawn changes. */
+  const yardPaint = new THREE.MeshStandardMaterial({
+    name: 'yard-paint', vertexColors: true, roughness: 0.87, metalness: 0, flatShading: true,
+  });
+  yardPaint.toneMapped = false;
+  function inOnePiece(part) {
+    part.updateMatrixWorld(true);
+    const home = part.matrixWorld.clone().invert();
+    const pieces = [];
+    const old = [];
+    part.traverse((o) => { if (o.isMesh) old.push(o); });
+    for (const o of old) {
+      const times = o.isInstancedMesh ? o.count : 1;
+      for (let k = 0; k < times; k += 1) {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.deleteAttribute('uv');
+        const at = new THREE.Matrix4();
+        if (o.isInstancedMesh) o.getMatrixAt(k, at);
+        g.applyMatrix4(at.premultiply(o.matrixWorld).premultiply(home));
+        const n = g.attributes.position.count;
+        const { r, g: gr, b } = o.material.color;
+        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [r, gr, b][i % 3]), 3));
+        pieces.push(g);
+      }
+    }
+    const geometry = mergeGeometries(pieces, false);
+    for (const g of pieces) g.dispose();
+    for (const o of old) if (o !== part) { o.removeFromParent(); }
+    part.clear();
+    if (part.isMesh) { part.geometry = geometry; part.material = yardPaint; } else part.add(new THREE.Mesh(geometry, yardPaint));
+    return part;
+  }
+  /** The same for a whole building: `parts` by themselves, the rest together. */
+  function inFewPieces(building, parts) {
+    const rest = new THREE.Group();
+    rest.name = `${building.object.name}-fabric`;
+    for (const o of [...building.object.children]) if (!parts.includes(o)) rest.add(o);
+    building.object.add(rest);
+    for (const o of [...parts, rest]) inOnePiece(o);
+  }
+
+  /** Is she at home: inside the wall of number 7, and on foot or not? */
+  const atHome = (who = at) => !!town && town.nino7.inside(who.x, who.z);
 
   /* -------------------------------------------------------------- */
   /* Renderer, scene, camera, lights                                   */
@@ -644,14 +717,9 @@ function startScene(bridge) {
      it was written for the animal pen, which stood off to the east and is
      now a building on the other side of the farm. Kept rather than inlined
      because a fence around something is a thing this farm is likely to want
-     again, and the parameters cost nothing.
-
-     It also returns what it built, for the same historical reason: the
-     pen's fence had to be able to not be there until it was paid for. The
-     crop field's caller ignores the return, and for now it is the only
-     caller there is. */
+     again, and the parameters cost nothing. */
   function buildFence(cx, cz, halfX, halfZ) {
-    const built = [];
+    const fence = new THREE.Group();
     [
       { pos: [cx, 0.25, cz + halfZ], scaleX: halfX * 2, rotY: 0 },
       { pos: [cx, 0.25, cz - halfZ], scaleX: halfX * 2, rotY: 0 },
@@ -662,8 +730,7 @@ function startScene(bridge) {
       rail.position.set(...pos);
       rail.scale.x = scaleX;
       rail.rotation.y = rotY;
-      scene.add(casts(rail));
-      built.push(rail);
+      fence.add(rail);
     });
 
     const posts = new THREE.InstancedMesh(postGeo, fenceMat, 4);
@@ -674,9 +741,8 @@ function startScene(bridge) {
       m4.makeTranslation(x, 0.35, z);
       posts.setMatrixAt(i, m4);
     });
-    scene.add(casts(posts));
-    built.push(posts);
-    return built;
+    fence.add(posts);
+    yard.add(casts(inOnePiece(fence)));
   }
 
   buildFence(0, 0, yardHalf, yardHalf);
@@ -695,7 +761,7 @@ function startScene(bridge) {
     m4.makeTranslation(x, 0, z);
     tileMesh.setMatrixAt(i, m4);
   }
-  scene.add(casts(tileMesh));
+  yard.add(casts(tileMesh));
 
   const LOCKED_TILE = new THREE.Color(0x3d3a34);
   const UNLOCKABLE_TILE = new THREE.Color(0x8a6a3a);
@@ -734,7 +800,7 @@ function startScene(bridge) {
     selection.add(head, stem);
   }
   selection.visible = false;
-  scene.add(selection);
+  yard.add(selection);
 
   /* -------------------------------------------------------------- */
   /* Crops — the real thing, once there is enough of one to show       */
@@ -753,14 +819,14 @@ function startScene(bridge) {
     new THREE.MeshStandardMaterial({ roughness: 0.85 }),
     PLOT_COUNT,
   );
-  scene.add(casts(stalkMesh));
+  yard.add(casts(stalkMesh));
 
   const headMesh = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.3, 0), // faceted, deliberately low-poly
     new THREE.MeshStandardMaterial({ roughness: 0.55 }),
     PLOT_COUNT,
   );
-  scene.add(casts(headMesh));
+  yard.add(casts(headMesh));
 
   const ROTTEN_STALK = 0x8a8267;
   const ROTTEN_HEAD = 0x6b6250;
@@ -856,7 +922,7 @@ function startScene(bridge) {
         const mesh = new THREE.InstancedMesh(geometry, material, PLOT_COUNT);
         for (let i = 0; i < PLOT_COUNT; i += 1) hideInstance(mesh, i, 0, 0);
         mesh.boundingSphere = overTheField();
-        scene.add(casts(mesh));
+        yard.add(casts(mesh));
         return mesh;
       });
     }).catch((err) => console.warn(`farm: ${id} did not load`, err));
@@ -971,6 +1037,7 @@ function startScene(bridge) {
     // as it places an instance. See cropDrawTop, and where it is applied at
     // the end of this function.
     for (const id of CROP_MODEL_IDS) cropDrawTop[id] = 0;
+    let rotten = 0;
 
     for (let i = 0; i < PLOT_COUNT; i++) {
       const { x, z } = tileWorldPos(i);
@@ -984,6 +1051,7 @@ function startScene(bridge) {
       tileMesh.setColorAt(i, tmpColor);
 
       const plot = plots[i];
+      if (plot.rotten && !locked) rotten += 1;
       if (locked || !plot.crop) {
         hideInstance(stalkMesh, i, x, z);
         hideInstance(headMesh, i, x, z);
@@ -1042,6 +1110,9 @@ function startScene(bridge) {
     for (const id of CROP_MODEL_IDS) {
       for (const mesh of cropMeshes[id] ?? []) mesh.count = cropDrawTop[id];
     }
+    // And the shapes that mean "rotten" only while something is.
+    stalkMesh.visible = rotten > 0;
+    headMesh.visible = rotten > 0;
 
     tileMesh.instanceMatrix.needsUpdate = true;
     if (tileMesh.instanceColor) tileMesh.instanceColor.needsUpdate = true;
@@ -1193,8 +1264,11 @@ function startScene(bridge) {
      the walk bounds, the foliage scatter box and the rain box are all
      computed from these four numbers, so this is the only place the farm's
      size is written down. */
-  const FARM_LEFT = -11.9;  // the stable stands out here, where the house did
-  const FARM_RIGHT = 13.4;  // and the barn out here, past the field
+  /* The farm has gone since, to number 7 in Khoni, and what it was built up on
+     is a meadow with a pond, an orchard and the old stall by the road. The
+     ground is the size it was: it is where the roads were laid from. */
+  const FARM_LEFT = -11.9;
+  const FARM_RIGHT = 13.4;
   const FARM_NORTH = -15.0; // orchard
   const FARM_SOUTH = 10.5;  // dooryard
 
@@ -1655,66 +1729,6 @@ ${shader.fragmentShader.replace(
     }
     colorAttr.needsUpdate = true;
   }
-
-  /* -------------------------------------------------------------- */
-  /* The paths between the rooms                                       */
-  /* -------------------------------------------------------------- */
-
-  /* Worn ground rather than laid stones: a ribbon of geometry just above the
-     terrain, in one mesh and one draw call. The kit does have path tiles, and
-     they were the obvious answer until the numbers were checked — the terrain
-     is 72 segments across 92 units, so a vertex is 1.28 units apart and a
-     path 0.8 wide would not have registered in its colours at all, while
-     tiling actual meshes along two routes is dozens of draw calls for
-     something nobody looks at directly. Three rectangles is what it takes.
-
-     They are laid where a farm would wear them: a spine down the west side of
-     the field joining the dooryard to the orchard, and a branch east across
-     to the pasture gate and on to the barn. */
-  const PATH_Y = -0.065; // above the terrain's -0.08, below anything standing on it
-  /* The spine was widened westward only when the farm grew around it. Its
-     eastern lip is load-bearing: the pond's own comment measures the pond's
-     clearance against a spine that stops at x = -3.15, and moving that edge
-     would have made a carefully checked note quietly false. */
-  const PATH_RECTS = [
-    { x0: -4.25, x1: -3.15, z0: FARM_NORTH + 1.6, z1: FARM_SOUTH - 1.2 }, // the spine
-    /* One rectangle east rather than two. It was laid when the pasture gate
-       and the barn door were on the same line, and it ran along the pen's
-       southern fence before carrying on to the barn's west wall; the pen is
-       gone and the barn is what it serves now, which changes nothing about
-       where it goes. Its own z stayed exactly where it was for the same
-       reason the spine's east lip did — the pond's comment measures against
-       this rectangle ending at z = 3.95, half a unit short of the water's
-       northern lip at 4.13. */
-    { x0: -4.25, x1: 8.9, z0: 3.15, z1: 3.95 },
-    /* West to the stable, which is the walk this branch has always been:
-       the farmhouse's door was on this line too. It stops at the building
-       line rather than running under the eave — the floor inside is swept
-       earth of its own, and a path carrying on into it would have laid one
-       ground texture over another. */
-    { x0: -5.7, x1: -3.15, z0: 1.1, z1: 1.9 },
-  ];
-
-  function buildPaths() {
-    const positions = [];
-    const indices = [];
-    for (const r of PATH_RECTS) {
-      const base = positions.length / 3;
-      positions.push(r.x0, PATH_Y, r.z0, r.x1, PATH_Y, r.z0, r.x1, PATH_Y, r.z1, r.x0, PATH_Y, r.z1);
-      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  const paths = new THREE.Mesh(
-    buildPaths(),
-    new THREE.MeshStandardMaterial({ color: 0x9c8663, roughness: 1 }),
-  );
-  scene.add(catches(paths));
 
   /* -------------------------------------------------------------- */
   /* The pond                                                          */
@@ -2849,29 +2863,13 @@ ${shader.fragmentShader.replace(
   const POLICE_FRONT = 2.8;
 
   const PROPS = [
-    /* --- the stable, west: the building the livestock lives in ---
-       The farmhouse stood here — `city-suburban/building-type-a` at 4.8,
-       measuring 5.96 by 7.52 — and it is gone, for the reason recorded in
-       stable.js: a kit building is a closed shell, and this side of the
-       farm needed a building you can see into. The stable is built rather
-       than loaded and is placed with the rest of the things that have a
-       wall list instead of a bounding box, so it is no longer in this list
-       either.
-
-       What is in this list is the planting, and it moved. It used to hug
-       the house's east wall between the building and the path spine, at
-       x -5.3 to -4.9, which is one to two thirds of a unit in front of the
-       stable's open face — directly in the sightline the whole building
-       exists to keep clear, and directly across the walk from the field to
-       a stall. It is banked at the two gable ends instead: the same plants,
-       doing the same softening job, out of both the view and the way. */
+    /* --- where the farm was ---
+       A farmhouse stood to the west here once, then a stable; the beds were
+       in the middle and the barn to the east. They are behind number 7 in
+       Khoni now (see the yard, at the top). What was planted round them has
+       been left, and so has the stall by the road. */
     { id: 'nature/plant_bush', x: -10.4, z: -3.9 },
     { id: 'nature/flower_redA', x: -9.2, z: -3.7 },
-    /* Two of the five went south rather than north, after a shot of the
-       north-west corner showed why: the orchard's own scatter already
-       crowds that gable with conifers taller than the building, and a bush
-       set among them is a bush nobody will ever see. The south end is open
-       ground the dooryard camera looks straight at. */
     { id: 'nature/plant_bush', x: -7.4, z: 6.3 },
     { id: 'nature/flower_yellowA', x: -6.3, z: 7.0 },
     { id: 'survival/box', x: -4.85, z: 5.45, ry: -0.3, h: 0.5, blocks: 'box' },
@@ -2879,17 +2877,6 @@ ${shader.fragmentShader.replace(
     { id: 'nature/plant_bush', x: -6.4, z: 8.8 },
     { id: 'nature/grass_large', x: -7.0, z: 8.1 },
 
-    /* --- the barn, east: closing that side of the farm ---
-       Taller than the stable, which is what a barn is for, and set far
-       enough east that the path branch can reach its west wall without
-       running under the building. Same edge-hugging logic as the stable
-       opposite it. */
-    /* The barn itself is no longer in this list. It is built rather than
-       loaded (see barn.js) because a kit building is a closed shell and this
-       one has to be walked into, and it is placed below with the rest of the
-       things that have a wall list instead of a bounding box. */
-    { id: 'survival/barrel', x: 7.95, z: 4.6, ry: 0.9, h: 0.75, blocks: 'box' },
-    { id: 'survival/barrel', x: 8.4, z: 4.5, ry: 0.2, h: 0.7, blocks: 'box' },
     { id: 'nature/log', x: 6.8, z: 5.6, ry: 0.7 },
     { id: 'nature/rock_largeA', x: 9.2, z: 7.0, ry: 0.6 },
     { id: 'nature/plant_bush', x: 8.1, z: 6.3 },
@@ -3295,7 +3282,8 @@ ${shader.fragmentShader.replace(
         object.traverse((obj) => {
           for (const mat of [obj.material ?? []].flat()) windify(mat).toneMapped = false;
         });
-        scene.add(casts(object));
+        // The car is wherever she is, which by now is Khoni; the rest stays here.
+        (prop.id === HER_CAR && town ? town.scene : scene).add(casts(object));
         // After scene.add and the position/rotation above, so the box it
         // measures is the one the player will actually walk into.
         addSolid(prop, object);
@@ -3357,7 +3345,7 @@ ${shader.fragmentShader.replace(
     return [q.x, q.z];
   };
   const SIGN_PLACES = {
-    farm: { label: 'Farm', at: routeEnd('market', 'start') },
+    farm: { label: 'Orchard', at: routeEnd('market', 'start') }, // where the farm was
     market: { label: 'Market', at: routeEnd('market', 'end') },
     house: { label: 'Country House', at: routeEnd('house', 'end') },
     villa: { label: 'Villa', at: routeEnd('villa', 'end') },
@@ -3949,18 +3937,19 @@ ${shader.fragmentShader.replace(
      other solid. */
   const BARN_AT = { x: 10.25, z: -1.2 };
   const barn = buildBarn();
+  inFewPieces(barn, [...barn.shell.map((piece) => piece.mesh), barn.roof]);
   barn.object.position.set(BARN_AT.x, 0, BARN_AT.z);
   barn.object.traverse((obj) => {
     for (const m of [obj.material ?? []].flat()) m.toneMapped = false;
   });
-  scene.add(casts(barn.object));
+  yard.add(casts(barn.object));
 
-  /* Its walls, offset into world space. Pushed straight onto the same list
-     the loaded buildings use, so every consumer — the walk, the car, the
-     foliage scatter, the test surface — sees a barn made of five walls
-     without knowing that it is anything other than five more solids. */
+  /* Its walls, on the yard's ground plan. Khoni files them with its own when
+     it is built (khoniBuilt below), so everything there that has to get round
+     a wall sees a barn made of five of them. */
+  const YARD_WALLS = [];
   for (const w of barn.walls) {
-    SOLIDS.boxes.push({
+    YARD_WALLS.push({
       id: 'barn',
       minX: w.minX + BARN_AT.x, maxX: w.maxX + BARN_AT.x,
       minZ: w.minZ + BARN_AT.z, maxZ: w.maxZ + BARN_AT.z,
@@ -4013,7 +4002,8 @@ ${shader.fragmentShader.replace(
       /* `origin`, not `at` — which is what this argument was called first
          time round, and `at` is the farmer's own position two thousand
          lines up. It read correctly and meant something else. */
-      const toCamera = { x: camera.position.x - origin.x, z: camera.position.z - origin.z };
+      const eye = townToYard(camera.position.x, camera.position.z);
+      const toCamera = { x: eye.x - origin.x, z: eye.z - origin.z };
       piece.mesh.visible = piece.normal.x * toCamera.x + piece.normal.z * toCamera.z <= 0;
     }
   }
@@ -4044,14 +4034,15 @@ ${shader.fragmentShader.replace(
       (PEN_ROW_Z[kind] + PEN_ROW_Z[PEN_ROWS[i]]) / 2 - STABLE_AT.z
     )),
   });
+  inFewPieces(stable, [...stable.shell.map((piece) => piece.mesh), stable.roof, stable.bedding]);
   stable.object.position.set(STABLE_AT.x, 0, STABLE_AT.z);
   stable.object.traverse((obj) => {
     for (const m of [obj.material ?? []].flat()) m.toneMapped = false;
   });
-  scene.add(casts(stable.object));
+  yard.add(casts(stable.object));
 
   for (const w of stable.walls) {
-    SOLIDS.boxes.push({
+    YARD_WALLS.push({
       id: 'stable',
       minX: w.minX + STABLE_AT.x, maxX: w.maxX + STABLE_AT.x,
       minZ: w.minZ + STABLE_AT.z, maxZ: w.maxZ + STABLE_AT.z,
@@ -4078,7 +4069,8 @@ ${shader.fragmentShader.replace(
       stableStocked = owned;
       stable.bedding.visible = owned;
     }
-    revealInterior(stable, STABLE_AT, insideStable(at.x, at.z));
+    const { x, z } = me();
+    revealInterior(stable, STABLE_AT, insideStable(x, z));
   }
 
   /* -------------------------------------------------------------- */
@@ -4126,7 +4118,7 @@ ${shader.fragmentShader.replace(
           material.toneMapped = false;
           const mesh = new THREE.InstancedMesh(geometry, material, STOCK_SLOTS);
           mesh.count = 0;
-          scene.add(casts(mesh));
+          yard.add(casts(mesh));
           return mesh;
         });
         /* The survival kit is authored small — its barrel comes out of the
@@ -4202,7 +4194,8 @@ ${shader.fragmentShader.replace(
   }
 
   function syncBarn() {
-    revealInterior(barn, BARN_AT, insideBarn(at.x, at.z));
+    const { x, z } = me();
+    revealInterior(barn, BARN_AT, insideBarn(x, z));
     syncStock();
   }
 
@@ -4229,10 +4222,10 @@ ${shader.fragmentShader.replace(
     };
   }
 
-  /* Where grass may not stand: the tile grid and the pen it would otherwise
-     grow through, the paths it would otherwise cover, and the footprint of
-     anything solid. Reuses the same shapes buildFence, the pen and
-     PATH_RECTS already defined rather than tracing new ones.
+  /* Where grass may not stand: the towns, and the footprint of anything solid.
+     The farm's own yard was here once, and had its beds, paths and floors on
+     this list. It is behind number 7 in Khoni now, and grass has grown over
+     where it was.
 
      The building clearings used to be two hand-written circles — r = 1.7 at
      the farmhouse, r = 1.9 at the barn — which were roughly right for two
@@ -4243,23 +4236,6 @@ ${shader.fragmentShader.replace(
      which is what the `dressed` await below is for. */
   const FOLIAGE_CLEARANCE = 0.3; // how far back a tuft stands from a wall or a trunk
   function inFarmClearing(x, z) {
-    if (Math.abs(x) <= yardHalf + 0.35 && Math.abs(z) <= yardHalf + 0.35) return true;
-    /* The stable's floor, for the same reason as the barn's below — three
-       walls, so the room between them is open ground as far as SOLIDS is
-       concerned. Grown by half a unit past the interior on purpose: the
-       floor slab oversails the building line under the eave, and a tuft of
-       grass standing on the threshold is a tuft of grass growing through a
-       floor. The barn has no equivalent because it has no open side. */
-    if (Math.abs(x - STABLE_AT.x) <= STABLE_WIDTH / 2 + 0.5
-      && Math.abs(z - STABLE_AT.z) <= STABLE_DEPTH / 2 + 0.2) return true;
-    for (const r of PATH_RECTS) {
-      if (x >= r.x0 - 0.35 && x <= r.x1 + 0.35 && z >= r.z0 - 0.35 && z <= r.z1 + 0.35) return true;
-    }
-    /* The barn's floor, which the loop below cannot rule out on its own: its
-       solids are five walls rather than one footprint, so the room between
-       them is open ground as far as SOLIDS is concerned, and the first build
-       grew a fine crop of grass across the threshing floor. */
-    if (insideBarn(x, z)) return true;
     /* The city square, for a different reason: nothing is wrong with the
        ground there, but the hillside fringe reaches thirteen units past the
        farm — to z -28, where the city starts at -22 — so it sowed pines
@@ -5192,7 +5168,7 @@ ${lit}`;
       });
 
       object.visible = false;
-      scene.add(casts(object));
+      yard.add(casts(object));
       slot.object = object;
       slot.mixer = mixer;
       slot.actions = actions;
@@ -5572,8 +5548,18 @@ ${lit}`;
     // A second tap on a tile already on the list is the player being
     // impatient, not a second job.
     if (!isPlotSpokenFor(idx)) jobQueue.push({ type: 'plot', plot: idx, kind });
+    if (!atHome()) sayLater();
     return true;
   });
+
+  /* She may be the other side of the town, or of the hills, when it is asked
+     for. It is kept until she is in at the gate, and said so. */
+  let saidLater = -Infinity;
+  function sayLater() {
+    if (performance.now() - saidLater < 4000) return;
+    saidLater = performance.now();
+    bridge.announce('📝 Noted, for when you are home.');
+  }
 
   // Same contract, for the pen: which action a tap meant is already known
   // (it came from a specific button on a specific animal's card), so there
@@ -5582,6 +5568,7 @@ ${lit}`;
     if (reducedMotion()) return false;
     if (!bridge.getState().farmer) return false;
     if (!isAnimalSpokenFor(kind, id)) jobQueue.push({ type: 'animal', kind, id, action, extra });
+    if (!atHome()) sayLater();
     return true;
   });
 
@@ -5630,6 +5617,21 @@ ${lit}`;
      there to walk to, and the cost of being wrong in it is the same shuffle
      the detour exists to avoid — not worth a third leg. */
   function jobTarget(job) {
+    const who = me();
+    /* She is asked from wherever in the garden she happens to be, and the yard
+       is behind the house: round it first, by the way that is kept clear on
+       the right of it, or behind it if she is already on the far side. */
+    const [u, v] = [who.x + PLAN.yard.x, who.z + PLAN.yard.z];
+    const { house, lane } = PLAN;
+    const back = house.z - house.d / 2; // the line of the back of the house
+    if (v > back - 0.3) {
+      const way = (x, z) => ({ x: x - PLAN.yard.x, z: z - PLAN.yard.z, via: true });
+      const middle = (lane.x0 + lane.x1) / 2;
+      const beside = house.x + house.w / 2;
+      if (u > beside + 0.25) return way(middle, back - 0.75);
+      if (u < house.x - house.w / 2 - 0.2 && v < house.z + house.d / 2) return way(u, back - 0.55);
+      return way(middle, house.z + house.d / 2 + 4.1); // past the foot of the stair
+    }
     const spot = job.type === 'plot' ? tileWorldPos(job.plot) : animalWorldPos(job.kind, job.id);
     const target = { x: spot.x, z: spot.z + STAND_OFF };
     if (!insideStable(target.x, target.z)) return target;
@@ -5638,10 +5640,10 @@ ${lit}`;
        a straight line and needs no help. "Lined up" is both tests, not just
        the x one — east of the opening but level with a gable end is exactly
        the corner the detour is for. */
-    const squareOn = at.x >= STABLE_DOOR.x
-      && at.z > STABLE_INSIDE.minZ + STABLE_JAMB
-      && at.z < STABLE_INSIDE.maxZ - STABLE_JAMB;
-    if (insideStable(at.x, at.z) || squareOn) return target;
+    const squareOn = who.x >= STABLE_DOOR.x
+      && who.z > STABLE_INSIDE.minZ + STABLE_JAMB
+      && who.z < STABLE_INSIDE.maxZ - STABLE_JAMB;
+    if (insideStable(who.x, who.z) || squareOn) return target;
 
     return {
       x: STABLE_DOOR.x + STABLE_MUSTER,
@@ -5923,12 +5925,12 @@ ${lit}`;
     if (carStands()) pushOut(carSolid(), BODY_RADIUS, out);
   }
 
-  /* Her car, for somebody on foot on the farm. SOLIDS has a box for it, but
-     that is where it starts the day, square on: driven anywhere, it could be
+  /* Her car, for somebody on foot. SOLIDS has a box for it, but that is where
+     the country was drawn with it, square on: driven anywhere, it could be
      walked straight through, and there was something in the way beside the
      gate that nobody could see. */
   const HER_CAR = 'car/sedan';
-  const carStands = () => !inside && !town && !inCar && !!carObject;
+  const carStands = () => !inside && !inCar && !!carObject;
   const midCar = { x: 0, z: 0 };
   function insideCar(x, z) {
     if (!carStands()) return false;
@@ -6357,11 +6359,11 @@ ${lit}`;
       return;
     }
 
-    /* In a shop, the farm's errands wait. A tile tapped from in here is a
-       walk across the town and the hills, and she would start it by walking
-       into the shop's back wall; they are kept, the way they are kept while
-       she is at the wheel, and started once she is back out on the street. */
-    if (inside || town) {
+    /* Anywhere but at home, the farm's errands wait. A tile tapped from a
+       shop is a walk across the town and the hills, and she would start it by
+       walking into the shop's back wall; they are kept, the way they are kept
+       while she is at the wheel, and started once she is in at the gate. */
+    if (!atHome()) {
       stance = 'idle';
       if (town) turnStep(dt);
       return;
@@ -6376,12 +6378,13 @@ ${lit}`;
         return;
       }
       const target = jobTarget(activeJob);
+      const [tx, tz] = yardToTown(target.x, target.z);
       /* Reaching a waypoint is not arriving. Without this she crouches down
          at the stable's threshold and milks the cow from the doorway —
          which is what the first build did, because the arrival test cannot
          tell one target from another and the detour's muster point is, by
          construction, somewhere she can reach. */
-      if (stepToward(target.x, target.z, dt) && !target.via) {
+      if (stepToward(tx, tz, dt) && !target.via) {
         stance = 'crouching';
         crouchLeft = CROUCH_MS;
       } else {
@@ -6394,6 +6397,7 @@ ${lit}`;
        was the only way to know where she would be next time; now the player
        decides, and putting her back would be undoing their last instruction. */
     stance = 'idle';
+    turnStep(dt);
   }
 
   /* -------------------------------------------------------------- */
@@ -6550,17 +6554,15 @@ ${lit}`;
 
   /* For going to bed, and for what there is to hear. The bell is Khoni's, so it
      is loud under the church, there all over the town, and only just there
-     from the farm. */
-  const HOME_GROUND = 17;
+     from out in the country. */
   function syncWhereabouts() {
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: false, place: 'khoni', bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), place: 'khoni', bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
-    const home = !inside && Math.hypot(who.x - VIEW_CX, who.z) < HOME_GROUND;
-    bridge.setWhereabouts?.({ home, place: inside ? 'shop' : home ? 'farm' : 'road', bell: 0.12 });
+    bridge.setWhereabouts?.({ home: false, place: inside ? 'shop' : 'road', bell: 0.12 });
   }
 
   function syncShop() {
@@ -6893,9 +6895,10 @@ ${lit}`;
 
   function boardCar() {
     if (inCar || !carObject || seat) return false;
-    /* Loaded from the barn, so only within reach of it. In Khoni she gets
-       back into the car with whatever it already had in it. */
-    if (!town) {
+    /* Loaded from the barn, so only at home. Anywhere else she gets back into
+       the car with whatever it already had in it. */
+    const home = atHome();
+    if (home) {
       cargo = bridge.haulable();
       stackCrates(cargo);
     }
@@ -6907,10 +6910,11 @@ ${lit}`;
        chase — see that function for why being unable to look around was the
        worst thing about the drive. */
     lastDragAt = performance.now();
-    if (town) return true;
-    bridge.announce(cargo.length
-      ? `🚚 Loaded ${cargo.map((c) => c.emoji).join('')} — take the road south.`
-      : '🚗 Nothing to sell, but the road is there.');
+    if (home) {
+      bridge.announce(cargo.length
+        ? `🚚 Loaded ${cargo.map((c) => c.emoji).join('')} — to the bazaar, or out of town to the market.`
+        : '🚗 Nothing to sell, but the road is there.');
+    }
     return true;
   }
 
@@ -7029,8 +7033,9 @@ ${lit}`;
     }
 
     let best = null;
+    const who = town ? me() : at;
     const consider = (candidate, pos) => {
-      const d = Math.hypot(pos.x - at.x, pos.z - at.z);
+      const d = Math.hypot(pos.x - who.x, pos.z - who.z);
       if (d > REACH || (best && d >= best.distance)) return;
       best = { ...candidate, distance: d };
     };
@@ -7038,13 +7043,36 @@ ${lit}`;
       if (!carObject) return;
       const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
       if (d <= REACH + 1.4 && (!best || d < best.distance)) {
-        best = { type: 'car', distance: d, load: town ? 0 : bridge.haulable().length };
+        best = { type: 'car', distance: d, load: 0 };
       }
     };
 
-    // None of the farm is in reach from Khoni, though its numbers would be.
-    if (town) return townTarget();
+    /* At home, whatever there is to do in the yard; and then whatever there is
+       to do in the town, which goes on round it. */
+    if (town) {
+      if (atHome()) yardTarget(world, consider);
+      return best ?? townTarget();
+    }
 
+    /* A shop's door, from the pavement in front of it. */
+    for (const id of Object.keys(ENTERABLE)) {
+      const door = doorOf(id);
+      if (!door) continue;
+      const d = Math.hypot(door.outside.x - at.x, door.outside.z - at.z);
+      if (d <= DOOR_REACH && (!best || d < best.distance)) {
+        best = { type: 'enter', id, name: door.name, distance: d };
+      }
+    }
+
+    /* The car, offered last so a door still wins. Its own reach is wider: she
+       is walking up to a vehicle, and the sedan is a metre and a half wide
+       before she gets to the door handle. */
+    considerCar();
+    return best;
+  }
+
+  /** Whatever in the yard there is something to do to, offered to `consider`. */
+  function yardTarget(world, consider) {
     for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
       const intent = bridge.plotIntent(i);
       // plotIntent is null for a tile there is nothing useful to do to.
@@ -7058,23 +7086,6 @@ ${lit}`;
         if (intent) consider({ type: 'animal', kind, id: animal.id, intent }, animalSlot(kind, index));
       });
     }
-
-    /* A shop's door, from the pavement in front of it. */
-    for (const id of Object.keys(ENTERABLE)) {
-      const door = doorOf(id);
-      if (!door) continue;
-      const d = Math.hypot(door.outside.x - at.x, door.outside.z - at.z);
-      if (d <= DOOR_REACH && (!best || d < best.distance)) {
-        best = { type: 'enter', id, name: door.name, distance: d };
-      }
-    }
-
-    /* The car, offered last so a crop underfoot still wins. Its own reach is
-       wider than a plot's: she is walking up to a vehicle, not bending over
-       a tile, and the sedan is a metre and a half wide before she gets to
-       the door handle. */
-    considerCar();
-    return best;
   }
 
   /* Reported to the UI rather than drawn here: the prompt is a real button in
@@ -7803,8 +7814,8 @@ ${lit}`;
      things there is only one of — the light, the sky, the rain, the car, the
      load in the back of it, and her.
 
-     Nothing about the town is saved, because she is never left in it: a
-     reload puts her and the car back at the farm, as it always has. */
+     Nothing about where she is is saved: a reload puts her in her own yard and
+     the car on the drive. */
   let khoni = null;
   let townMap = null;
   const khoniRoad = routeById('khoni').samples;
@@ -7821,6 +7832,15 @@ ${lit}`;
     });
     // The same colour object, so it is always the same sky.
     khoni.scene.background = scene.background;
+    khoni.scene.add(yard);
+    for (const w of YARD_WALLS) {
+      const [x, z] = yardToTown((w.minX + w.maxX) / 2, (w.minZ + w.maxZ) / 2);
+      khoni.solids.box(x, z, w.maxX - w.minX, w.maxZ - w.minZ, LOT.yaw, w.maxY, w.id);
+    }
+    // And the two of them whole, for a camera to keep out of.
+    for (const [p, w, d, id] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH, 'barn'], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH, 'stable']]) {
+      khoni.views.box(...yardToTown(p.x, p.z), w + 0.4, d + 0.4, LOT.yaw, 4.6, id);
+    }
     talk = buildTalk({ town: khoni });
     if (canvas.parentElement) {
       townMap = buildTownMap({
@@ -7828,6 +7848,14 @@ ${lit}`;
       });
     }
     return khoni;
+  }
+
+  /* Is any of the yard to be seen from where she is? It is behind a house and a
+     wall, so not from far. */
+  const YARD_IN_SIGHT = 62;
+  function syncYard() {
+    yard.visible = !!town && Math.hypot(camera.position.x - yard.position.x, camera.position.z - yard.position.z) < YARD_IN_SIGHT;
+    return yard.visible;
   }
 
   /* From one scene to the other, with the car on the road in the new one and
@@ -7838,6 +7866,10 @@ ${lit}`;
     offer = null;
     speech?.quiet();
     const to = place ? place.scene : scene;
+    /* What she is leaving is kept, so that going back is quick, but not on the
+       graphics card, which a phone has none too much of. Whatever is drawn
+       again is sent there again. */
+    if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
     for (const o of [hemi, sun, sun.target, sky, heavens.group, rainMesh, farmer, carObject, cargoCrates]) if (o) to.add(o);
     town = place;
     carAt.x = x;
@@ -7855,10 +7887,6 @@ ${lit}`;
       sky.position.set(0, 0, 0);
       rainMesh.position.set(0, 0, 0);
       sun.target.position.set(VIEW_CX, 0, 0);
-      /* The town is kept, so that going back is quick, but not on the
-         graphics card, which a phone has none too much of. Whatever is drawn
-         again is sent there again. */
-      khoni?.scene.traverse((o) => o.geometry?.dispose());
     }
     shadowBox(town ? TOWN_SHADOW_HALF : 22);
     setActiveScene(to);
@@ -7881,6 +7909,37 @@ ${lit}`;
     blackUntilDrawn();
   }
 
+  /* Where every day starts, and every visit: in her own yard, by the beds,
+     with the car on the drive. The town is put up round her now rather than
+     when somebody first drives to it. */
+  function wakeAtHome() {
+    const place = khoniBuilt();
+    const [x, z] = lotToTown(PLAN.drive.x, PLAN.drive.z);
+    travelTo(place, { x, z, heading: LOT.yaw });
+    [at.x, at.z] = yardToTown(HOME.x, HOME.z);
+    facing = LOT.yaw + Math.PI;
+    settleIn(place);
+    const [ex, ez] = yardToTown(HOME_VIEW.x, HOME_VIEW.z);
+    controls.target.set(at.x, CAM_LOOK_Y, at.z);
+    camera.position.set(ex, HOME_VIEW.y, ez);
+    controls.update();
+  }
+  /* What she is first seen from: over the beds from the bottom of the garden,
+     with the house she lives in behind them. */
+  const HOME_VIEW = { x: 5.5, y: 6.4, z: -9 };
+
+  function settleIn(place) {
+    place.people.arrive();
+    place.traffic.arrive();
+    place.strays.arrive();
+    lastTownAt = 0;
+    /* Whoever is waiting for something from last time is still waiting,
+       unless it is somewhere that is not there any more. */
+    const errand = bridge.khoni.errand();
+    if (errand && !talk.placeOf(errand.place)) bridge.khoni.drop();
+    else if (errand) somebodyWaits(errand);
+  }
+
   function goToKhoni() {
     if (town || inside) return false;
     let place = null;
@@ -7891,15 +7950,7 @@ ${lit}`;
       return false;
     }
     travelTo(place, place.gate);
-    place.people.arrive();
-    place.traffic.arrive();
-    place.strays.arrive();
-    lastTownAt = 0;
-    /* Whoever is waiting for something from last time is still waiting,
-       unless it is somewhere that is not there any more. */
-    const errand = bridge.khoni.errand();
-    if (errand && !talk.placeOf(errand.place)) bridge.khoni.drop();
-    else if (errand) somebodyWaits(errand);
+    settleIn(place);
     bridge.announce('🏘️ Khoni — ხონი');
     return true;
   }
@@ -7912,7 +7963,7 @@ ${lit}`;
     const i = Math.round(khoniRoad.length * 0.72);
     const q = khoniRoad[i];
     travelTo(null, { x: q.x, z: q.z, heading: Math.atan2(-khoniTangent(i).x, -khoniTangent(i).z) });
-    bridge.announce('🏡 Back on the road to the farm.');
+    bridge.announce('🛣️ Out of town. Farm City and the market are along this road.');
     return true;
   }
   const khoniTangent = (i) => {
@@ -7947,7 +7998,7 @@ ${lit}`;
     if (now - saidRoadEndsAt < 5000) return;
     saidRoadEndsAt = now;
     bridge.announce(town.exitAt(x, z)
-      ? '🛣️ The road goes on, but this is the edge of Khoni. The farm is back up the highway.'
+      ? '🛣️ The road goes on, but this is the edge of Khoni. Farm City is up the highway.'
       : '🌾 Nothing but fields out here. Khoni is behind you.');
   }
 
@@ -8036,7 +8087,7 @@ ${lit}`;
     if (awayFrom(centre.stop) < 3.2 && !traffic.hailed() && !traffic.coming()) add(awayFrom(centre.stop) * 0.4 + 0.5, inTown('wave', '🚐 Wave for the minibus'));
     if (carObject) {
       const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
-      if (d <= REACH + 1.4) found.push([Math.max(0.1, d - 0.8), { type: 'car', distance: d, load: 0 }]);
+      if (d <= REACH + 1.4) found.push([Math.max(0.1, d - 0.8), { type: 'car', distance: d, load: atHome() ? bridge.haulable().length : 0 }]);
     }
     found.sort((a, b) => a[0] - b[0]);
     const target = found[0]?.[1] ?? null;
@@ -8130,8 +8181,9 @@ ${lit}`;
   /* The minibus takes her to her own gate, and somebody brings the car. */
   function rideHome() {
     if (!town.traffic.boarding(at.x, at.z, 8)) return false;
-    travelTo(null, { x: 4.2, z: 8.4, heading: 0 });
-    bridge.announce('🚐 Home. A neighbour has driven your car back.');
+    const [x, z] = lotToTown(PLAN.drive.x, PLAN.drive.z);
+    travelTo(town, { x, z, heading: LOT.yaw });
+    bridge.announce('🚐 Home: number 7, St. Nino Street. A neighbour has driven your car back.');
     return true;
   }
 
@@ -8398,7 +8450,7 @@ ${lit}`;
      construction, is what keeps this true as the farmer and the herd —
      built above but never named here — join the scene without each one
      having to remember to opt out. */
-  scene.traverse((obj) => {
+  for (const built of [scene, yard]) built.traverse((obj) => {
     if (obj === sky || !obj.material) return;
     for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
       mat.toneMapped = false;
@@ -8686,17 +8738,6 @@ ${lit}`;
     }
   }
 
-  /* Every shader the scene already has, compiled now, as part of loading.
-     Three.js otherwise compiles a material's program the first frame
-     something drawn with it is in view, and Farm City brought half a dozen
-     new ones — stone, brick, two atlases, water, the flag, the clock's
-     hands. On a software rasteriser each costs a noticeable fraction of a
-     second, and all of them landed on the first frames of play, which the
-     walk credits in full: the phone test that steers her onto a plot with
-     the stick went from four runs in four to two in three. Models that
-     arrive later still compile when they first draw, as they always have. */
-  renderer.compile(scene, camera);
-
   /* How much work is outstanding. The tests wait on this rather than on a
      stopwatch, and it is the honest question to ask when debugging: has the
      tap been taken, and has it been carried out? */
@@ -8746,8 +8787,53 @@ ${lit}`;
     },
     /* Khoni. Where she is; the journey without the drive; the town as it was
        built; its streets, to steer by; and what the corner map is showing. */
-    place: () => (town ? town.id : 'farm'),
-    travel: (to) => (to === 'khoni' ? goToKhoni() : goToFarm()),
+    place: () => (town ? town.id : 'country'),
+    /* As if she had just driven in at the edge of town, wherever she was; or
+       out of it, into the country. */
+    travel: (to) => {
+      if (to !== 'khoni') return goToFarm();
+      if (town) goToFarm();
+      return goToKhoni();
+    },
+    /* Out in the country where the farm used to be, which is where most of
+       what is asked about the country is asked from: the car where the road
+       begins, with her in it if she was, or by where the beds were if not,
+       and the camera looking north. */
+    toOldFarm: () => {
+      if (town) goToFarm();
+      carAt.x = 4.2;
+      carAt.z = 8.4;
+      carHeading = 0;
+      carSpeed = 0;
+      placeCar();
+      if (inCar) return;
+      Object.assign(at, HOME);
+      facing = 0;
+      controls.target.set(VIEW_CX, CAM_LOOK_Y, 0);
+      camera.position.set(VIEW_CX, CAM_HEIGHT, CAM_BACK);
+      controls.update();
+    },
+    /* The yard's own ground plan, which plotAt, animalAt, barn and stable are
+       on: where she is in it, putting her in it, and where a point of it is
+       in the town. */
+    yardAt: () => me(),
+    putInYard: (x, z) => {
+      if (!town) goToKhoni();
+      inCar = false;
+      [at.x, at.z] = yardToTown(x, z);
+      jobQueue.length = 0;
+      activeJob = null;
+      stance = 'idle';
+      return me();
+    },
+    yardPoint: (x, z) => yardToTown(x, z),
+    /** The stick, held whichever way that is on the yard's own ground plan. */
+    driveInYard: (x, z) => {
+      const turn = LOT.yaw - cameraYaw();
+      setDrive(x * Math.cos(turn) + z * Math.sin(turn), z * Math.cos(turn) - x * Math.sin(turn));
+    },
+    yardWalls: () => YARD_WALLS.map((w) => ({ ...w })),
+    atHome: () => atHome(inCar ? carAt : at),
     khoni: () => khoniBuilt().report(),
     khoniStreets: () => {
       const { nodes, edges, exits, bounds, greens } = khoniBuilt().streets;
@@ -9086,8 +9172,8 @@ ${lit}`;
     barn: () => ({
       door: { x: BARN_DOOR.x, z: BARN_DOOR.z },
       inside: { ...BARN_INSIDE },
-      walls: SOLIDS.boxes.filter((b) => b.id === 'barn').length,
-      indoors: insideBarn(at.x, at.z),
+      walls: YARD_WALLS.filter((b) => b.id === 'barn').length,
+      indoors: insideBarn(me().x, me().z),
       roofVisible: barn.roof.visible,
       /* How many of the shell's walls are currently drawn. Outdoors this is
          all of them; indoors the ones between the camera and the room are
@@ -9116,9 +9202,9 @@ ${lit}`;
     stable: () => ({
       opening: { x: STABLE_DOOR.x, z: STABLE_DOOR.z },
       inside: { ...STABLE_INSIDE },
-      walls: SOLIDS.boxes.filter((b) => b.id === 'stable').length,
+      walls: YARD_WALLS.filter((b) => b.id === 'stable').length,
       stalls: stable.stallCount,
-      indoors: insideStable(at.x, at.z),
+      indoors: insideStable(me().x, me().z),
       roofVisible: stable.roof.visible,
       wallsDrawn: stable.shell.filter((piece) => piece.mesh.visible).length,
     }),
@@ -9325,6 +9411,7 @@ ${lit}`;
        level without having to trust a screenshot's eye for slope. */
     groundAt: (x, z) => terrainHeight(x, z),
     blocked: (x, z) => {
+      if (town) return town.solids.hit(x, z, BODY_RADIUS - 0.01) !== null || insideCar(x, z);
       const out = { x: 0, z: 0 };
       keepOutOfSolids(x, z, out);
       return out.x !== x || out.z !== z;
@@ -9428,7 +9515,7 @@ ${lit}`;
        and the ground cover is the farm's green rather than the kit's mint. */
     materialFacts: () => {
       const facts = { metallic: [], unlit: [], grass: null, roughness: {} };
-      scene.traverse((obj) => {
+      for (const built of [scene, yard]) built.traverse((obj) => {
         if (!obj.isMesh) return;
         for (const mat of [obj.material ?? []].flat()) {
           /* Additive materials are exempt: they are light, not surfaces —
@@ -9721,15 +9808,17 @@ ${lit}`;
     syncSky(now);
     syncWeather(now);
     syncWind(now);
-    /* The farm's own water, crops, animals and buildings, which nobody in
-       Khoni can see. They have clocks of their own that pick up from here. */
-    if (!town) {
-      syncWater(now); // after syncSky: it reflects the sky that pass just set
+    /* The pond is in the country, and the yard is behind number 7: whichever
+       of them cannot be seen from here is left alone. They have clocks of
+       their own that pick up again. */
+    if (!town) syncWater(now); // after syncSky: it reflects the sky that pass just set
+    const yardSeen = syncYard();
+    if (yardSeen) {
       syncPlots(now);
       syncAnimals(now);
     }
     poseFarmer(now);
-    if (!town) {
+    if (yardSeen) {
       syncBarn();
       syncStable();
     }
@@ -9786,5 +9875,20 @@ ${lit}`;
       if (blackFor === 0) fadeEl.classList.remove('on');
     }
   }
+  /* Every shader the scene already has, compiled now, as part of loading.
+     Three.js otherwise compiles a material's program the first frame
+     something drawn with it is in view, and Farm City brought half a dozen
+     new ones — stone, brick, two atlases, water, the flag, the clock's
+     hands. On a software rasteriser each costs a noticeable fraction of a
+     second, and all of them landed on the first frames of play, which the
+     walk credits in full: the phone test that steers her onto a plot with
+     the stick went from four runs in four to two in three. Models that
+     arrive later still compile when they first draw, as they always have.
+
+     Khoni's, that is, since that is where she is by then. The country's are
+     compiled in the dark as she drives out into it. */
+  wakeAtHome();
+  renderer.compile(activeScene, camera);
+
   requestAnimationFrame(frame);
 }

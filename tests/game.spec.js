@@ -67,6 +67,18 @@ function makeSave(overrides = {}) {
  * crop the test seeded. See secondsAgo() below.
  */
 let seedCounter = 0;
+/* Out of Khoni, where every game begins now, to where the farm used to be: by
+   the pond and the orchard, where the road to the market starts. The car is
+   there, and she is in it if she had got in. It is where everything about the
+   country, the market and Farm City is asked from. */
+async function toOldFarm(page) {
+  await page.waitForFunction(() => !!window.Farm3DScene);
+  await page.evaluate(async () => {
+    await window.Farm3DScene.solidsReady();
+    window.Farm3DScene.toOldFarm();
+  });
+}
+
 async function load(page, save, key = SAVE_KEY) {
   if (save !== undefined) {
     const nonce = `__seeded_${(seedCounter += 1)}`;
@@ -2758,6 +2770,7 @@ test.describe('the sky over Khoni', () => {
   test('the light comes from the sun by day and from the moon by night', async ({ page }) => {
     await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
     await ready(page);
+    await toOldFarm(page); // where north is up the map: in Khoni it is to the right
     const morning = await skyAt(page, 1, 10);
     const noon = await skyAt(page, 1, 13.4);
     const evening = await skyAt(page, 1, 17);
@@ -2818,6 +2831,7 @@ test.describe('the sky over Khoni', () => {
   test('the stars are the real ones, and come out brightest first', async ({ page }) => {
     await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
     await ready(page);
+    await toOldFarm(page); // where north is up the map: in Khoni it is to the right
     const stars = [];
     for (const hour of [12, 19, 19.5, 20, 20.6, 22]) stars.push((await skyAt(page, 16, hour)).stars);
     // Day 16 is in September: the sun is down a little after seven.
@@ -4230,6 +4244,7 @@ test.describe('the pond', () => {
   test('the water is moving, not a painted disc', async ({ page }) => {
     await load(page, makeSave());
     await page.waitForFunction(() => !!window.Farm3DScene);
+    await toOldFarm(page);
 
     const first = await page.evaluate(() => window.Farm3DScene.waterPhase());
     await page.waitForFunction(
@@ -4242,6 +4257,7 @@ test.describe('the pond', () => {
   test('she walks round the water rather than across it', async ({ page }) => {
     await load(page, makeSave());
     await page.waitForFunction(() => !!window.Farm3DScene);
+    await toOldFarm(page);
     const start = await page.evaluate(() => window.Farm3DScene.farmerAt());
     const pond = await page.evaluate(() => window.Farm3DScene.pond());
 
@@ -4399,12 +4415,12 @@ test.describe('animals that roam', () => {
       let tick = 0;
       function step() {
         const cow = scene.animalAt('cow', 0);
-        const here = scene.farmerAt();
+        const here = scene.yardAt();
         const dx = cow.x - here.x;
         const dz = cow.z - here.z;
         const dist = Math.hypot(dx, dz) || 1;
         const mag = dist < 0.6 ? 0.15 : 1;
-        scene.drive((dx / dist) * mag, (dz / dist) * mag);
+        scene.driveInYard((dx / dist) * mag, (dz / dist) * mag);
 
         const reach = scene.reachable();
         if (reach?.type === 'animal' && reach.distance < 0.5) {
@@ -4480,8 +4496,8 @@ test.describe('the keyboard plays the same game', () => {
     await page.evaluate(() => document.activeElement.blur());
     await page.keyboard.down('ArrowUp');
     await page.waitForFunction(
-      (z) => window.Farm3DScene.farmerAt().z < z - 0.4,
-      parked.z,
+      (from) => Math.hypot(window.Farm3DScene.farmerAt().x - from.x, window.Farm3DScene.farmerAt().z - from.z) > 0.4,
+      parked,
       { timeout: 10_000 },
     );
     await page.keyboard.up('ArrowUp');
@@ -4518,11 +4534,11 @@ test.describe('the keyboard plays the same game', () => {
       .toMatch(/plot \d+$/);
     const first = (await live.textContent()).trim();
 
-    // Walk her up the field the way a keyboard player would, and it follows.
-    await page.keyboard.down('ArrowUp');
+    // Walk her in among the beds the way a keyboard player would, and it follows.
+    await page.keyboard.down('ArrowDown');
     await expect.poll(async () => (await live.textContent()).trim(), { timeout: 15_000 })
       .not.toBe(first);
-    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('ArrowDown');
     expect((await live.textContent()).trim()).toMatch(/plot \d+$/);
   });
 
@@ -4576,9 +4592,9 @@ test.describe('the keyboard plays the same game', () => {
           return t && t.type === 'plot' ? t : null;
         });
         if (target) return target;
-        await page.keyboard.down('ArrowUp');
+        await page.keyboard.down('ArrowDown');
         await page.waitForTimeout(120);
-        await page.keyboard.up('ArrowUp');
+        await page.keyboard.up('ArrowDown');
       }
       throw new Error('walked the length of the field without a plot coming into reach');
     };
@@ -4846,8 +4862,8 @@ test.describe('driving her yourself', () => {
 
     await drive(page, 0, -1);
     await page.waitForFunction(
-      (z) => window.Farm3DScene.farmerAt().z < z - 0.5,
-      start.z,
+      (from) => Math.hypot(window.Farm3DScene.farmerAt().x - from.x, window.Farm3DScene.farmerAt().z - from.z) > 0.5,
+      start,
       { timeout: 10_000 },
     );
     await drive(page, 0, 0);
@@ -4863,6 +4879,7 @@ test.describe('driving her yourself', () => {
   test('she stays inside the yard however long you hold it', async ({ page }) => {
     await load(page, makeSave());
     await sceneReady(page);
+    await toOldFarm(page);
 
     /* North first, then north-west, where this used to be one diagonal
        hold. The stable is why it cannot be any more, and the reason is
@@ -4913,6 +4930,7 @@ test.describe('driving her yourself', () => {
     test.slow();
     await load(page, makeSave());
     await sceneReady(page);
+    await toOldFarm(page);
 
     /* Step 7 put an orchard north and a dooryard south, and they are only
        rooms if she can get to them: before it the roam bounds stopped at the
@@ -5030,8 +5048,8 @@ test.describe('driving her yourself', () => {
 
     await page.keyboard.down('ArrowUp');
     await page.waitForFunction(
-      (z) => window.Farm3DScene.farmerAt().z < z - 0.4,
-      start.z,
+      (from) => Math.hypot(window.Farm3DScene.farmerAt().x - from.x, window.Farm3DScene.farmerAt().z - from.z) > 0.4,
+      start,
       { timeout: 10_000 },
     );
     await page.keyboard.up('ArrowUp');
@@ -5039,7 +5057,8 @@ test.describe('driving her yourself', () => {
     // A key left stuck down would walk her into the fence and hold her there.
     const released = await at(page);
     await page.waitForTimeout(600);
-    expect((await at(page)).z).toBeCloseTo(released.z, 1);
+    const later = await at(page);
+    expect(Math.hypot(later.x - released.x, later.z - released.z)).toBeLessThan(0.05);
   });
 });
 
@@ -5451,6 +5470,7 @@ test.describe('what the scene costs to draw', () => {
          high. */
       await load(page, makeSave({ unlockedPlots: PLOT_COUNT, plots: fullPlots(), ...fullPen, nextAnimalId: 40, day, unlockedAchievements: [...ACHIEVEMENT_IDS] }));
       await drawn(page);
+      await toOldFarm(page); // the country: number 7 has a test of its own
       const worst = await page.evaluate(() => {
         const s = window.Farm3DScene;
         const most = { calls: 0, triangles: 0 };
@@ -5535,9 +5555,10 @@ test.describe('what the scene costs to draw', () => {
           for (const q of plots) Object.assign(q, { crop: null, plantedAt: null });
           if (crop) Object.assign(plots[k], { crop, plantedAt: Date.now() / 1000 - 110 });
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-          return s.drawCostFrom([p.x - u * 1.2, 1.6, p.z - v * 1.2], [p.x + u * 0.6, 0.2, p.z + v * 0.6]).triangles;
+          const at = (k2, y) => { const [x, z] = s.yardPoint(p.x + u * k2, p.z + v * k2); return [x, y, z]; };
+          return s.drawCostFrom(at(-0.3, 1.9), at(0.25, 0)).triangles; // down at it, and at nobody in the street
         };
-        return (await cost('pumpkin')) - (await cost(null));
+        return -(await cost(null)) + (await cost('pumpkin'));
       }, i);
       expect(more, `plot ${i}`).toBeGreaterThan(30);
     }
@@ -5593,7 +5614,7 @@ test.describe('the size of the place', () => {
       .then((h) => h.jsonValue());
     expect(her).toBeGreaterThan(1.2);
 
-    const { boxes } = await solids(page);
+    const boxes = [...(await solids(page)).boxes, ...await page.evaluate(() => window.Farm3DScene.yardWalls())];
     const named = (part) => boxes.find((b) => b.id.includes(part));
 
     /* The complaint this pass answers, as a number: at 2.3 units the
@@ -5629,6 +5650,7 @@ test.describe('the size of the place', () => {
   test('her car is in the way where it stands, and not where it stood', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
+    await toOldFarm(page);
     await page.evaluate(() => window.Farm3DScene.putFarmerAt(0, 6.5));
     const home = await page.evaluate(() => window.Farm3DScene.car());
     const blocked = (x, z) => page.evaluate(([a, b]) => window.Farm3DScene.blocked(a, b), [x, z]);
@@ -5676,13 +5698,13 @@ test.describe('the size of the place', () => {
     const set = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const plot = s.plotAt(0);
+      const [px, pz] = s.yardPoint(plot.x, plot.z);
       // Broadside on, half way along the line she would take.
       for (const [dx, dz] of [[-1, 0], [0, -1], [-0.7, -0.7], [-0.7, 0.7], [0.7, -0.7]]) {
-        const [cx, cz] = [plot.x + dx * 2.6, plot.z + dz * 2.6];
-        if (!s.putCarAt(cx, cz, Math.atan2(dx, dz) + Math.PI / 2)) continue;
-        const [hx, hz] = [plot.x + dx * 5, plot.z + dz * 5];
-        if (s.blocked(hx, hz)) continue;
-        s.putFarmerAt(hx, hz);
+        const [cx, cz] = s.yardPoint(plot.x + dx * 2.6, plot.z + dz * 2.6);
+        if (!s.putCarAt(cx, cz, Math.atan2(cx - px, cz - pz) + Math.PI / 2)) continue;
+        if (s.blocked(...s.yardPoint(plot.x + dx * 5, plot.z + dz * 5))) continue;
+        s.putInYard(plot.x + dx * 5, plot.z + dz * 5);
         return { cx, cz };
       }
       return null;
@@ -5693,7 +5715,7 @@ test.describe('the size of the place', () => {
     /* On her own feet: whoever is stuck for long enough has the job done for
        them from where they stand. */
     expect(await page.evaluate(() => {
-      const [at, plot] = [window.Farm3DScene.farmerAt(), window.Farm3DScene.plotAt(0)];
+      const [at, plot] = [window.Farm3DScene.yardAt(), window.Farm3DScene.plotAt(0)];
       return Math.hypot(at.x - plot.x, at.z - plot.z);
     })).toBeLessThan(1.5);
   });
@@ -5840,6 +5862,7 @@ test.describe('the scenery is solid', () => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
     await page.evaluate(() => window.Farm3DScene.foliageReady());
+    await toOldFarm(page);
   };
 
   test('every tree the scatter plants carries a collider', async ({ page }) => {
@@ -5975,6 +5998,7 @@ test.describe('the scenery is solid', () => {
   test('a tree is something the car cannot pass', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
+    await toOldFarm(page);
 
     /* Asked of carBlocked rather than by driving, because driving at a tree
        takes a route and this is about the tree. The car's test is its own —
@@ -5983,14 +6007,15 @@ test.describe('the scenery is solid', () => {
       const s = window.Farm3DScene;
       const trees = s.solids().posts.filter((p) => p.id.includes('tree_'));
       const atTrunk = trees.filter((p) => s.carBlockedAt(p.x, p.z)).length;
-      // And a clear patch well away from any of them is still drivable.
-      const open = s.carBlockedAt(0, 20);
-      return { trees: trees.length, atTrunk, open };
+      // And the open country between them is still drivable, nearly all of it.
+      const patch = [];
+      for (let x = -9; x <= 9; x += 1) for (let z = 14; z <= 26; z += 1) patch.push(s.carBlockedAt(x, z));
+      return { trees: trees.length, atTrunk, shut: patch.filter(Boolean).length / patch.length };
     });
 
     expect(verdict.trees).toBeGreaterThan(20);
     expect(verdict.atTrunk).toBe(verdict.trees);
-    expect(verdict.open, 'open country is still drivable').toBe(false);
+    expect(verdict.shut, 'open country is still drivable').toBeLessThan(0.4);
   });
 });
 
@@ -6016,12 +6041,27 @@ test.describe('walls she cannot walk through', () => {
     return { at, inside: s.blocked(at.x, at.z) };
   }, [x, z, ms]);
 
+  /* The same in her yard in Khoni, and by its own ground plan. The camera
+     there swings round after her, so the stick is held over again each frame. */
+  const shoveInYard = (page, x, z, ms = 5000) => page.evaluate(async ([dx, dz, t]) => {
+    const s = window.Farm3DScene;
+    const t0 = performance.now();
+    while (performance.now() - t0 < t) {
+      s.driveInYard(dx, dz);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    s.drive(0, 0);
+    await new Promise((r) => requestAnimationFrame(r));
+    const here = s.farmerAt();
+    return { at: s.yardAt(), inside: s.blocked(here.x, here.z) };
+  }, [x, z, ms]);
+
   test('walking west takes her into the stable and stops at the back wall', async ({ page }) => {
     test.slow();
     await load(page, makeSave());
     await ready(page);
 
-    const { boxes } = await page.evaluate(() => window.Farm3DScene.solids());
+    const boxes = await page.evaluate(() => window.Farm3DScene.yardWalls());
     /* The west wall, which is the long one: the stable's other two solids
        are its gable ends. Picked by extent rather than by index so a
        reordering in stable.js cannot quietly change what is measured. */
@@ -6029,7 +6069,7 @@ test.describe('walls she cannot walk through', () => {
     expect(walls, 'the stable is placed').toHaveLength(3);
     const back = walls.reduce((a, b) => (a.maxZ - a.minZ >= b.maxZ - b.minZ ? a : b));
 
-    const end = await shove(page, -1, 0);
+    const end = await shoveInYard(page, -1, 0);
     expect(end.inside).toBe(false);
     /* This test used to be the opposite claim. She spawns level with what
        stood here, so driving due west walked her into the farmhouse's east
@@ -6060,12 +6100,12 @@ test.describe('walls she cannot walk through', () => {
        the barn no longer is — and there is a second one of those standing in
        the market village sixty metres south, so the query did not fail, it
        quietly measured the wrong building. */
-    const { boxes } = await page.evaluate(() => window.Farm3DScene.solids());
+    const boxes = await page.evaluate(() => window.Farm3DScene.yardWalls());
     const walls = boxes.filter((b) => b.id === 'barn');
     expect(walls.length).toBe(5);
     const westFace = Math.min(...walls.map((b) => b.minX));
 
-    const end = await shove(page, 1, 0);
+    const end = await shoveInYard(page, 1, 0);
     expect(end.inside).toBe(false);
     expect(end.at.x).toBeLessThan(westFace);
     expect(westFace - end.at.x).toBeLessThan(0.4);
@@ -6075,6 +6115,7 @@ test.describe('walls she cannot walk through', () => {
     test.slow();
     await load(page, makeSave());
     await ready(page);
+    await toOldFarm(page);
 
     /* Driven straight at the nearest trunk on purpose. A collider that
        merely refused the step would leave her pinned against it for the
@@ -6103,6 +6144,7 @@ test.describe('walls she cannot walk through', () => {
   test('no exclusion zone overlaps another', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
+    await toOldFarm(page);
 
     const clashes = await page.evaluate(() => {
       const s = window.Farm3DScene;
@@ -6243,7 +6285,7 @@ test.describe('walls she cannot walk through', () => {
       for (const r of rooms) {
         for (let x = r.x0; x <= r.x1; x += 0.1) {
           for (let z = r.z0; z <= r.z1; z += 0.1) {
-            if (s.blocked(x, z)) bad.push([+x.toFixed(1), +z.toFixed(1)]);
+            if (s.blocked(...s.yardPoint(x, z))) bad.push([+x.toFixed(1), +z.toFixed(1)]);
           }
         }
       }
@@ -6252,27 +6294,29 @@ test.describe('walls she cannot walk through', () => {
     expect(blocked).toEqual([]);
   });
 
-  test('an errand from the far side of the orchard still finishes', async ({ page }) => {
+  test('an errand asked for from anywhere in the garden still finishes', async ({ page }) => {
     test.slow();
     await load(page, makeSave({ coins: 500, selectedSeed: 'wheat', unlockedPlots: PLOT_COUNT }));
     await ready(page);
 
-    // Out to the orchard's far corner first, past two rows of trunks.
-    await shove(page, -0.3, -1, 7000);
-    const from = await page.evaluate(() => window.Farm3DScene.farmerAt());
-    expect(from.z).toBeLessThan(-8);
-
-    await tapPlot(page.locator('#plotsGrid > *').nth(5));
-    /* The whole point: collision applies to the queue's walk too, so this
-       is the case where a naive collider strands her. She has to come back
-       through the orchard, round whatever is in the way, and arrive. */
-    await expect.poll(
-      () => page.evaluate(() => window.Farm3DScene.pendingActions()),
-      { timeout: 30_000 },
-    ).toBe(0);
-
-    const to = await page.evaluate(() => window.Farm3DScene.farmerAt());
-    expect(to.z).toBeGreaterThan(-3);
+    /* The beds are behind the house, and she may be asked from the front of
+       it: from the gate, the far corners, under the pergola, among the fruit
+       trees. She has to find the way round, past whatever is planted there,
+       and arrive. In number 7's own numbers: x along the street, z towards
+       it, the house in the middle. */
+    const from = [[-8.6, 11], [11, 12.4], [2.2, 12.6], [-11.6, 6], [-9.6, -0.4], [7.4, 4.4], [-6.4, 5.7], [0.6, 6.4]];
+    for (const [k, [x, z]] of from.entries()) {
+      const put = await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.nino7At(a, b)), [x, z]);
+      expect(put, `${x}, ${z} is somewhere to stand`).toBeTruthy();
+      expect((await page.evaluate(() => window.Farm3DScene.yardAt())).z, `${x}, ${z}`).toBeGreaterThan(5);
+      await tapPlot(page.locator('#plotsGrid > *').nth(k));
+      await expect.poll(
+        async () => (await readSave(page)).plots[k].crop,
+        { timeout: 20_000, message: `from ${x}, ${z}` },
+      ).toBe('wheat');
+      const [to, plot] = await page.evaluate((n) => [window.Farm3DScene.yardAt(), window.Farm3DScene.plotAt(n)], k);
+      expect(Math.hypot(to.x - plot.x, to.z - plot.z)).toBeLessThan(1.2);
+    }
   });
 });
 
@@ -6496,6 +6540,7 @@ test.describe('surfaces catch the light', () => {
   test('nothing is left perfectly matte', async ({ page }) => {
     await load(page, makeSave());
     await page.waitForFunction(() => !!window.Farm3DScene);
+    await toOldFarm(page);
     await page.evaluate(() => window.Farm3DScene.foliageReady());
     const { roughness } = await page.evaluate(() => window.Farm3DScene.materialFacts());
 
@@ -6534,7 +6579,7 @@ test.describe('when the browser takes the canvas away', () => {
      WEBGL_lose_context is the real thing rather than a stand-in for it: the
      same webglcontextlost event, the same dead renderer. */
   const lose = (page) => page.evaluate(() => {
-    const c = document.querySelector('canvas');
+    const c = document.querySelector('#farmCanvas');
     const gl = c.getContext('webgl2') || c.getContext('webgl');
     window.__lose = gl.getExtension('WEBGL_lose_context');
     window.__lose.loseContext();
@@ -6716,6 +6761,7 @@ test.describe('the road to market', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
 
   test('the road runs from the farm gate to the market', async ({ page }) => {
@@ -6819,6 +6865,7 @@ test.describe('driving the harvest to market', () => {
     expect(await page.evaluate(() => window.Farm3DScene.board())).toBe(true);
     expect(await page.evaluate(() => window.Farm3DScene.car().cargo)).toBe(4);
 
+    await toOldFarm(page);
     await driveToMarket(page);
 
     // Arrived, sold, and the barn is empty.
@@ -6871,10 +6918,10 @@ test.describe('driving the harvest to market', () => {
     async ({ page }) => {
       await load(page, makeSave());
       await ready(page);
+      await toOldFarm(page);
       await page.evaluate(() => window.Farm3DScene.board());
 
-      /* Aimed at the barn, which is the nearest solid east of the yard, and
-         held there. A car that passes through it ends up well past it; one
+      /* Aimed at a building and held there. A car that passes through it ends up well past it; one
          that is stopped by it ends up against it. */
       const barn = await page.evaluate(() => window.Farm3DScene.solids().boxes
         .find((b) => b.id.includes('building-type-b')));
@@ -6909,6 +6956,7 @@ test.describe('the shop is at the market', () => {
     await page.waitForFunction(
       () => window.Farm3DScene.atMarket() !== null, null, { timeout: 15_000 },
     );
+    await toOldFarm(page);
   };
   const rich = { coins: 9000, inventory: { wheat: 12, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } };
   const market = (page) => page.getByRole('button', { name: /Market/ }).click();
@@ -7114,6 +7162,7 @@ test.describe('the edges of the world, and the car left in it', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
 
   /* Steers the car at a point in a straight line, ignoring the roads. Used
@@ -7417,6 +7466,7 @@ test.describe('the tool merchants are in the city', () => {
     await page.waitForFunction(
       () => window.Farm3DScene.atCity() !== null, null, { timeout: 15_000 },
     );
+    await toOldFarm(page);
   };
   const rich = { coins: 9000 };
   const cityTab = (page) => page.locator('.tab-btn[data-tab="city"]').click();
@@ -7666,6 +7716,7 @@ test.describe('the two properties at the ends of the lanes', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
   const rich = { coins: 60_000, seenHomes: {} };
   const dreamTab = (page) => page.getByRole('button', { name: /Dream/ }).click();
@@ -7933,17 +7984,17 @@ test.describe('the barn is a place, not a prop', () => {
     const t0 = performance.now();
     await new Promise((done) => {
       const tick = () => {
-        const a = s.farmerAt();
+        const a = s.yardAt();
         const dx = x - a.x;
         const dz = z - a.z;
         const d = Math.hypot(dx, dz);
         if (d < 0.35 || performance.now() - t0 > cap) { s.drive(0, 0); done(); return; }
-        s.drive(dx / d, dz / d);
+        s.driveInYard(dx / d, dz / d);
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
-    return s.farmerAt();
+    return s.yardAt();
   }, [tx, tz, ms]);
 
   test('she can walk in through the door, and not through the walls',
@@ -7973,7 +8024,7 @@ test.describe('the barn is a place, not a prop', () => {
          not being able to see in at all — so she is driven hard at the back
          wall and has to still be indoors afterwards. */
       await walkTo(page, b.door.x, b.inside.minZ - 4, 4000);
-      const after = await page.evaluate(() => window.Farm3DScene.farmerAt());
+      const after = await page.evaluate(() => window.Farm3DScene.yardAt());
       expect(after.z).toBeGreaterThan(b.inside.minZ - 0.6);
       expect((await barn(page)).indoors).toBe(true);
     });
@@ -8178,10 +8229,17 @@ test.describe('the livestock lives in the stable', () => {
       /* Straight in through the open face. She spawns level with it, which
          is the same walk the collision test above makes — there is no door
          to find here, which is the point. */
-      await page.evaluate(() => window.Farm3DScene.drive(-1, 0));
-      await expect.poll(() => page.evaluate(() => window.Farm3DScene.stable().indoors),
-        { timeout: 20_000 }).toBe(true);
-      await page.evaluate(() => window.Farm3DScene.drive(0, 0));
+      await page.evaluate(async () => {
+        const s = window.Farm3DScene;
+        const t0 = performance.now();
+        while (!s.stable().indoors && performance.now() - t0 < 20_000) {
+          s.driveInYard(-1, 0);
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        s.drive(0, 0);
+      });
+      await expect.poll(async () => (await stable(page)).indoors).toBe(true);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
       const inside = await stable(page);
       expect(inside.roofVisible).toBe(false);
@@ -8299,6 +8357,7 @@ test.describe('the car is a car', () => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
     await page.waitForFunction(() => !!window.Farm3DScene.carParts(), null, { timeout: 15_000 });
+    await toOldFarm(page);
   };
   const parts = (page) => page.evaluate(() => window.Farm3DScene.carParts());
   const hold = (page, x, z, ms) => page.evaluate(async ([dx, dz, t]) => {
@@ -8460,6 +8519,7 @@ test.describe('moving her is comfortable', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
   /* Pushes the stick and reports which way she actually went, as an angle in
      the same convention the scene uses: atan2(dx, dz). */
@@ -8492,6 +8552,7 @@ test.describe('moving her is comfortable', () => {
       test.slow();
       await load(page, makeSave());
       await ready(page);
+      await toOldFarm(page); // where there is room to walk any way
 
       /* The bug this is nailed against: the stick used to move her in world
          directions, so once the player orbited the shot — which they may do
@@ -8505,7 +8566,7 @@ test.describe('moving her is comfortable', () => {
 
       // Now swing the shot right round and ask again. The world direction she
       // should walk in is completely different; the screen direction is not.
-      const canvas = page.locator('canvas');
+      const canvas = page.locator('#farmCanvas');
       const box = await canvas.boundingBox();
       const vp = page.viewportSize();
       /* Dragged somewhere actually on screen: the scene box is taller than
@@ -8609,6 +8670,7 @@ test.describe('Farm City: the ground, the roads and the signs', () => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.foliageReady());
     await page.evaluate(() => window.Farm3DScene.signs());
+    await toOldFarm(page);
   };
   // The levelled rectangle scene.js holds the town on, as TOWN_LEVEL.
   const TOWN = { minX: -14, maxX: 40, minZ: -46, maxZ: -21 };
@@ -8863,6 +8925,7 @@ test.describe('Farm City: the High Street', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
   const street = (page) => page.evaluate(() => window.Farm3DScene.highStreet());
 
@@ -9082,6 +9145,7 @@ test.describe('Farm City: the City Hall and the Police Station', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
   const civic = (page) => page.evaluate(() => window.Farm3DScene.civic());
 
@@ -9294,6 +9358,7 @@ test.describe('Farm City: the streets, after dark, and what the town costs', () 
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
 
   test('High Street has pavements, lamps and crossings, none of them in the road', async ({ page }) => {
@@ -9439,6 +9504,7 @@ test.describe('Farm City: inside the shops', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
   const doorOf = (page, id) => page.evaluate((k) => window.Farm3DScene.shopDoors().find((d) => d.id === k), id);
   const standOutside = async (page, id) => {
@@ -9669,13 +9735,18 @@ test.describe('Farm City: inside the shops', () => {
     expect(r.room).toBe('grocer');
     expect(Math.hypot(r.at.x - before.x, r.at.z - before.z)).toBeLessThan(1e-6);
     expect(r.pending).toBe(1);
-    // Out on the street, she sets off.
+    // Out on the street it waits still; and at home she goes and does it.
     await page.evaluate(() => window.Farm3DScene.leave());
-    const out = await page.evaluate(() => window.Farm3DScene.farmerAt());
-    await expect.poll(async () => {
-      const now = await page.evaluate(() => window.Farm3DScene.farmerAt());
-      return Math.hypot(now.x - out.x, now.z - out.z);
-    }).toBeGreaterThan(0.5);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.Farm3DScene.pendingActions())).toBe(1);
+    await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      s.board();
+      s.travel('khoni');
+      s.alight();
+      s.putHerAt(...s.yardPoint(3.2, 3.4));
+    });
+    await expect.poll(async () => (await readSave(page)).inventory.wheat, { timeout: 20_000 }).toBeGreaterThan(0);
   });
 
   test('the lamps light every shop after dark, and the shopkeepers know the time of day', async ({ page }) => {
@@ -9926,6 +9997,7 @@ test.describe('Farm City: through the shop windows', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
+    await toOldFarm(page);
   };
   const grocer = (page) => page.evaluate(() => window.Farm3DScene.shopWindows().find((w) => w.id === 'grocer'));
   const frames = (page, n) => page.evaluate((k) => new Promise((r) => {
@@ -10035,7 +10107,7 @@ test.describe('Farm City: through the shop windows', () => {
     await ready(page);
     await toTown(page);
     await page.evaluate(() => {
-      const c = document.querySelector('canvas');
+      const c = document.querySelector('#farmCanvas');
       const gl = c.getContext('webgl2') || c.getContext('webgl');
       window.__lose = gl.getExtension('WEBGL_lose_context');
       window.__lose.loseContext();

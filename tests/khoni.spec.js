@@ -206,12 +206,14 @@ test.describe('Khoni: the map', () => {
 });
 
 test.describe('Khoni: the road there', () => {
-  test('driving out east past the turning brings her into Khoni, and back up the highway brings her home', async ({ page }) => {
+  test('driving out east past the turning brings her into Khoni, and back up the highway takes her out again', async ({ page }) => {
     test.slow();
     await load(page, makeSave({ inventory: { wheat: 3, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
     await page.evaluate(() => window.Farm3DScene.board());
     const loaded = await page.evaluate(() => window.Farm3DScene.car().cargo);
     expect(loaded).toBe(1);
+    // Out of town with it first, and then back in the way anybody arrives.
+    await page.evaluate(() => window.Farm3DScene.travel('country'));
 
     const road = await page.evaluate(() => window.Farm3DScene.roadNetwork().find((r) => r.id === 'khoni').pts);
     // It branches off the market road, and does not end short of the edge.
@@ -247,8 +249,8 @@ test.describe('Khoni: the road there', () => {
     await page.evaluate(([px, pz, h]) => window.Farm3DScene.putCarAt(px, pz, h),
       [highway.pts[14][0], highway.pts[14][1], Math.atan2(-dx, -dz)]);
     const home = await driveAlong(page,
-      [...highway.pts.slice(0, 13).reverse(), [x.x + x.dx * 6, x.z + x.dz * 6]], 'farm');
-    expect(home.place).toBe('farm');
+      [...highway.pts.slice(0, 13).reverse(), [x.x + x.dx * 6, x.z + x.dz * 6]], 'country');
+    expect(home.place).toBe('country');
     const h = await page.evaluate(() => {
       const f = window.Farm3DScene;
       const car = f.car();
@@ -256,7 +258,7 @@ test.describe('Khoni: the road there', () => {
     });
     expect(h.on.distance).toBeLessThan(2.5);
     expect(h.on.along).toBeGreaterThan(0.3);
-    // Facing the farm, which is west, and not the way she just came.
+    // Facing west, along the road to everywhere else, and not the way she just came.
     expect(Math.sin(h.car.heading)).toBeLessThan(-0.7);
   });
 
@@ -277,6 +279,8 @@ test.describe('Khoni: the road there', () => {
         }
         return false;
       };
+      await wait();
+      window.said.length = 0; // what was said getting in, and on the way
       const put = [near(s.market())];
       await wait();
       put.push(near(s.dreamSites().villa));
@@ -387,7 +391,7 @@ test.describe('Khoni: on foot', () => {
     expect(r.at.x).toBeCloseTo(bounds.maxX, 3);
   });
 
-  test('a job left waiting on the farm is still waiting, and is not started from here', async ({ page }) => {
+  test('a job for the yard, asked for from the edge of town, waits until she is home', async ({ page }) => {
     await load(page, makeSave({ coins: 500, selectedSeed: 'wheat' }));
     await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); window.Farm3DScene.alight(); });
     const at = await page.evaluate(() => window.Farm3DScene.farmerAt());
@@ -396,21 +400,25 @@ test.describe('Khoni: on foot', () => {
     const now = await page.evaluate(() => ({ at: window.Farm3DScene.farmerAt(), jobs: window.Farm3DScene.pendingActions() }));
     expect(now.jobs).toBe(1);
     expect(Math.hypot(now.at.x - at.x, now.at.z - at.z)).toBeLessThan(0.01);
+    await expect(page.locator('#toast')).toHaveText('📝 Noted, for when you are home.');
+    // In at the gate of number 7, and she goes and does it.
+    await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-8.6, 11)); });
+    await expect.poll(async () => (await readSave(page)).plots[0].crop, { timeout: 25_000 }).toBe('wheat');
   });
 });
 
 test.describe('Khoni: the picture', () => {
-  test('the farm is not drawn while she is here, and costs nothing', async ({ page }) => {
+  test('the country is not drawn while she is here, and costs nothing', async ({ page }) => {
     await arrive(page);
     await frames(page, 8);
     const cost = await page.evaluate(() => window.Farm3DScene.drawCost());
     expect(cost.calls).toBeGreaterThan(5);
     expect(cost.calls).toBeLessThan(120);
-    // And going home, it is the farm again and not this.
+    // And driving out of town, it is the country and not this.
     await page.evaluate(() => window.Farm3DScene.travel('farm'));
     await frames(page, 8);
     const farm = await page.evaluate(() => ({ cost: window.Farm3DScene.drawCost(), place: window.Farm3DScene.place() }));
-    expect(farm.place).toBe('farm');
+    expect(farm.place).toBe('country');
     expect(farm.cost.calls).toBeGreaterThan(20);
   });
 
@@ -473,9 +481,10 @@ test.describe('Khoni: the picture', () => {
 
   test('the corner map is there only in Khoni, opens to the whole town, and names the street', async ({ page }) => {
     await load(page);
-    await expect(page.locator('#townMap')).toHaveCount(0);
-    await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); });
     const map = page.locator('#townMap');
+    await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('country'); });
+    await expect(map).toBeHidden();
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
     await expect(map).toBeVisible();
     await expect(map).toHaveAccessibleName('Open the map of Khoni');
     const small = await map.boundingBox();
@@ -1578,25 +1587,27 @@ const errandTo = (page, more, [x, z]) => page.evaluate(([e, a, b]) => {
 }, [more, x, z]);
 
 test.describe('Khoni: on a phone', () => {
-  test('back on the farm, nothing of the town is left on the graphics card', async ({ page }) => {
+  test('out of town, nothing of it is left on the graphics card, nor of the country in town', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await load(page);
-    await frames(page, 4);
     const kept = () => page.evaluate(() => window.Farm3DScene.drawCost().geometries);
+    await page.evaluate(() => window.Farm3DScene.travel('farm'));
+    await frames(page, 4);
     const before = await kept();
     await page.evaluate(() => window.Farm3DScene.travel('khoni'));
     await frames(page, 4);
     const there = await kept();
-    expect(there).toBeGreaterThan(before + 40);
+    expect(there).toBeGreaterThan(40);
     await page.evaluate(() => window.Farm3DScene.travel('farm'));
     await frames(page, 4);
-    // Give or take what of the farm was first in sight on the way back.
-    expect(await kept()).toBeLessThan(before + (there - before) * 0.45);
+    // Each time only what is in sight there, and none of the other.
+    expect(await kept()).toBeLessThan(before * 1.15);
 
     // And it is all there again next time.
     await page.evaluate(() => window.Farm3DScene.travel('khoni'));
     await frames(page, 4);
     expect((await page.evaluate(() => window.Farm3DScene.drawCost())).triangles).toBeGreaterThan(20_000);
+    expect(await kept()).toBeLessThan(there * 1.15);
   });
 
   test('of the ground, only what is in the picture is drawn', async ({ page }) => {
@@ -1808,7 +1819,7 @@ test.describe('Khoni: living there', () => {
     await frames(page, 3);
     expect(await life(page)).toMatchObject({ parcel: true, clip: 'hold' });
     await expect(page.locator('#errandNote')).toContainText('🫙 → Natela');
-    // Not at the farm, and not at the wheel.
+    // Not out in the country, and not at the wheel.
     await page.evaluate(() => window.Farm3DScene.travel('farm'));
     await frames(page, 3);
     expect((await life(page)).parcel).toBe(false);
@@ -1827,7 +1838,7 @@ test.describe('Khoni: living there', () => {
   });
 
   test('an errand is still there after a reload, and a made-up one is not', async ({ page }) => {
-    const good = { kind: 'fetch', good: 'egg', qty: 3, pay: 24, who: 'Otar', ka: 'ოთარი', sort: 'papa', place: 'bread-1', where: 'the bread oven' };
+    const good = { kind: 'fetch', good: 'egg', qty: 3, pay: 24, who: 'Otar', ka: 'ოთარი', sort: 'papa', place: 'church', where: 'St. George’s' };
     const asked = async (errand) => {
       const p = await page.context().newPage();
       await load(p, makeSave({ errand }));
@@ -1985,10 +1996,11 @@ test.describe('Khoni: living there', () => {
     expect(bus.still).toBe('ride');
     await frames(page);
     await press(page);
-    expect(await page.evaluate(() => window.Farm3DScene.place())).toBe('farm');
+    expect(await page.evaluate(() => [window.Farm3DScene.place(), window.Farm3DScene.atHome()])).toEqual(['khoni', true]);
     const home = await page.evaluate(() => ({ her: window.Farm3DScene.farmerAt(), car: window.Farm3DScene.car() }));
     // The car is home too, and she is beside it and not in it.
-    expect(Math.hypot(home.car.x - 4.2, home.car.z - 8.4)).toBeLessThan(0.1);
+    const drive = await page.evaluate(() => window.Farm3DScene.nino7At(-6.2, 7.8));
+    expect(Math.hypot(home.car.x - drive[0], home.car.z - drive[1])).toBeLessThan(0.1);
     expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeGreaterThan(1.2);
     expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeLessThan(3);
     await frames(page);

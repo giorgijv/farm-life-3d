@@ -42,15 +42,16 @@ export function corners({ x, z, w, d, yaw }, pad = 0) {
 
 /** Do two convex shapes, given by their corners, overlap? */
 export function overlap(a, b) {
-  for (const poly of [a, b]) {
+  for (let which = 0; which < 2; which += 1) {
+    const poly = which ? b : a;
     for (let i = 0; i < poly.length; i += 1) {
       const p = poly[i];
       const q = poly[(i + 1) % poly.length];
       const nx = q[1] - p[1];
       const nz = p[0] - q[0];
       let a0 = Infinity; let a1 = -Infinity; let b0 = Infinity; let b1 = -Infinity;
-      for (const [x, z] of a) { const t = x * nx + z * nz; a0 = Math.min(a0, t); a1 = Math.max(a1, t); }
-      for (const [x, z] of b) { const t = x * nx + z * nz; b0 = Math.min(b0, t); b1 = Math.max(b1, t); }
+      for (let k = 0; k < a.length; k += 1) { const t = a[k][0] * nx + a[k][1] * nz; if (t < a0) a0 = t; if (t > a1) a1 = t; }
+      for (let k = 0; k < b.length; k += 1) { const t = b[k][0] * nx + b[k][1] * nz; if (t < b0) b0 = t; if (t > b1) b1 = t; }
       if (a1 <= b0 + 1e-6 || b1 <= a0 + 1e-6) return false;
     }
   }
