@@ -353,11 +353,13 @@ and some of them never give it back — the farm no longer just goes blank. The
 scene says what happened, comes back on its own the moment the browser lets it,
 and offers a reload if it never does. Your farm is saved either way.
 
-How much of that you see depends on what you are playing on. Shadows and the
-post-processing chain are switched on only where there is a GPU to draw
-them; a machine without one gets the same farm, lit the same way, without
-the parts it cannot afford. Everything else — the lighting, the colours, the
-wind — is the same everywhere.
+How much of that you see depends on what you are playing on. Where there is a
+graphics card the light is worked out from the air it comes through: a sun that
+reddens as it goes down, shade lit by the sky that is there at that hour, shadows
+that are sharp at the foot of a thing and soft at the far end, and haze. There are
+four levels of it. The game picks one for the machine and draws less finely if it
+falls behind; you can pick for yourself under Market → The picture. A machine
+without a card gets the same farm drawn plainly.
 
 On a phone the yard gets the screen. The tab row and the top bar each fold to
 a single line, and the scene takes whatever is left rather than sitting in a
@@ -598,6 +600,13 @@ offline once loaded.
 - `almanac.js` — where the sun, the moon and the stars are over Khoni, given
   the time
 - `heavens.js` — the stars and the moon, drawn
+- `graphics.js` — how much picture a machine is asked for, in four levels
+- `air.js` — what sunlight does on its way through the air: the colour of the sun
+  and of the sky at any height of it
+- `daylight.js` — the light that makes, the shadows and the haze, given to every
+  material there is
+- `picture.js` — from light to a picture: corners, glow, film, and how finely it is
+  drawn
 - `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
@@ -835,6 +844,11 @@ be near, and that the map marks the way. And of what it costs: that what is too 
 to see from far off is not drawn and not missed, that the first picture does not wait
 for the country, which is there however soon she drives out to it, and that the page
 asks for every file the game is made of.
+
+`tests/graphics.spec.js` covers the picture: that the sun reddens and the sky is
+blue for the reasons they are, that each machine gets the level it can draw and a
+player the one they choose, that a picture that falls behind gives way and gets it
+back, and that sun and shade, noon, dusk and night come out in the right order.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

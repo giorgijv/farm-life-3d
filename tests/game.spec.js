@@ -4096,13 +4096,13 @@ test.describe('asset pipeline', () => {
 
   test('the vendored three.js modules are listed and served too', async ({ request }) => {
     /* They are in the manifest rather than hand-copied into sw.js because
-       following EffectComposer's imports took that set from four files to
-       sixteen in a single run of tools/vendor.mjs. A list maintained by hand
-       would have been wrong the moment it did, and a module missing from the
-       precache is an offline farm that loads to a blank canvas. */
+       what one of them imports can change with the release, and a module
+       missing from the precache is an offline farm that loads to a blank
+       canvas. */
     const manifest = await (await request.get('/assets/manifest.json')).json();
-    expect(manifest.vendor.length).toBeGreaterThan(10);
-    expect(manifest.vendor).toContain('./vendor/jsm/postprocessing/EffectComposer.js');
+    expect(manifest.vendor).toContain('./vendor/jsm/loaders/GLTFLoader.js');
+    // Which nobody asks for by name: GLTFLoader imports it.
+    expect(manifest.vendor).toContain('./vendor/jsm/utils/BufferGeometryUtils.js');
 
     const missing = [];
     for (const file of manifest.vendor) {
@@ -4152,45 +4152,20 @@ test.describe('asset pipeline', () => {
 /* Sustained-play performance                                          */
 /* ------------------------------------------------------------------ */
 
-test.describe('post-processing budget', () => {
-  /** The scene reports its own tier; 2 is bloom + AO, 1 bloom, 0 neither. */
-  const scene = (page, fn) => page.evaluate(fn);
-
-  test('the scene measures what it costs, and says which tier it settled on', async ({ page }) => {
+test.describe('what a picture costs', () => {
+  test('the scene measures how far apart its pictures land, and goes on drawing', async ({ page }) => {
     await load(page, makeSave());
     await page.waitForFunction(() => !!window.Farm3DScene);
 
-    /* The point of this pair is that the budget is actually running. A tier
-       is asserted only to be one of the three, never to be a particular one:
-       which tier a machine can afford is the whole question, and a CI worker
-       sharing a software rasteriser with three siblings is entitled to a
-       different answer than a desktop GPU. Pinning the expectation to 2 here
-       would be a test that fails precisely when the feature works. */
+    /* What is done about it is tests/graphics.spec.js's: this machine has no
+       graphics card, and is drawn for as plainly as there is already. */
     await expect.poll(
-      () => scene(page, () => window.Farm3DScene.frameIntervalMs()),
+      () => page.evaluate(() => window.Farm3DScene.frameIntervalMs()),
       { timeout: 15_000 },
     ).toBeGreaterThan(0);
-
-    expect([0, 1, 2]).toContain(await scene(page, () => window.Farm3DScene.quality()));
-  });
-
-  test('a tab left open long enough to be judged still draws', async ({ page }) => {
-    await load(page, makeSave());
-    await page.waitForFunction(() => !!window.Farm3DScene);
-
-    // Past the warm-up and the settle window, which is where a step-down can
-    // first happen — the scene has to survive changing its own quality.
-    await expect.poll(
-      () => scene(page, () => window.Farm3DScene.frameIntervalMs()),
-      { timeout: 15_000 },
-    ).toBeGreaterThan(0);
-    const before = await scene(page, () => window.Farm3DScene.quality());
-
+    expect(await page.evaluate(() => window.Farm3DScene.graphics().level)).toBe('simple');
     await page.waitForTimeout(2500);
-    const after = await scene(page, () => window.Farm3DScene.quality());
-
-    // Steps down only, never back up, so the tier can fall but not climb.
-    expect(after).toBeLessThanOrEqual(before);
+    expect(await page.evaluate(() => window.Farm3DScene.frameIntervalMs())).toBeGreaterThan(0);
     await expect(page.locator('#plotsGrid .plot')).toHaveCount(PLOT_COUNT);
   });
 });
@@ -5497,7 +5472,7 @@ test.describe('what the scene costs to draw', () => {
        one thing that took this farm over its ceiling. */
     const cost = async (i) => {
       const plots = Array.from({ length: PLOT_COUNT }, () => ({ crop: null, plantedAt: null }));
-      plots[i] = { crop: 'pumpkin', plantedAt: ago(110) };
+      plots[i] = { crop: 'pumpkin', plantedAt: ago(130) }; // it takes 120
       await load(page, makeSave({ unlockedPlots: PLOT_COUNT, day: 10, plots }));
       await drawn(page);
       await expect.poll(() => page.evaluate((k) => window.Farm3DScene.cropStageAt(k), i)).toBe('pumpkin-ripe');

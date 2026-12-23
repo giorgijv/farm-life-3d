@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { inSquares } from './squares.js';
 import { Blocks } from './blocks.js';
 import { buildLook } from './townlook.js';
+import { PARS as AIR_PARS } from './daylight.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
 import { LOT, buildNino7 } from './nino7.js';
 import { layShops, buildCentre } from './khonicentre.js';
@@ -385,7 +386,7 @@ function layStreets(blocks, streets) {
 /* What stands behind the town: low wooded hills all round, and to the north,
    a long way behind them, the snow of the Caucasus. A band that goes wherever
    the camera goes, so it is never any nearer. */
-function buildHorizon() {
+function buildHorizon(air) {
   const STEPS = 240;
   const R = 100;
   const north = Math.atan2(MAP.north.x, MAP.north.z);
@@ -464,19 +465,34 @@ function buildHorizon() {
      is drawn a hair in front of the sky, which three.js draws at the far end
      of everything, and so behind all of the town however far off that is. */
   const material = new THREE.ShaderMaterial({
-    uniforms: { haze: { value: new THREE.Color() }, light: { value: 1 } },
+    uniforms: { haze: { value: new THREE.Color() }, light: { value: 1 }, ...air?.uniforms, airSun: { value: air?.lit.sun }, airLevel: { value: air?.lit.level } },
     vertexShader: `
       attribute vec3 color;
       attribute float depth;
       varying vec3 vInk;
       varying float vDepth;
+      varying vec3 vWay;
       void main() {
         vInk = color;
         vDepth = depth;
+        vWay = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
         gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
         gl_Position.z = gl_Position.w * ( length( position.xz ) > ${(R - 0.5).toFixed(1)} ? 0.99999 : 0.9999 );
       }`,
-    fragmentShader: `
+    fragmentShader: air ? `
+      ${AIR_PARS}
+      uniform vec3 airSun;
+      uniform vec3 airLevel;
+      varying vec3 vInk;
+      varying float vDepth;
+      varying vec3 vWay;
+      void main() {
+        vec3 way = normalize( vWay );
+        // Lit like anything else, by a sun that is behind some of it.
+        float side = 0.5 - 0.5 * dot( way.xz, airToward.xz );
+        vec3 c = vInk * ( airSun * ( 0.06 + 0.17 * side ) + airLevel * 0.3 );
+        gl_FragColor = vec4( airSqueeze( mix( c, airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 ), mix( 0.35, 1.0, vDepth ) ) ), 1.0 );
+      }` : `
       uniform vec3 haze;
       uniform float light;
       varying vec3 vInk;
@@ -591,14 +607,17 @@ function buildBoards(places, solids, anisotropy) {
 /* The town                                                              */
 /* -------------------------------------------------------------------- */
 
-/** Builds Khoni. `groundColour(target, x, z, season)` is the farm's own grass,
+/** Builds Khoni. `air` is daylight.js's, on a machine that has it: then the
+    haze and the hills are lit by that, and one sees as far as it says.
+    `groundColour(target, x, z, season)` is the farm's own grass,
     so it is the same season in both places. */
-export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: townLook = buildLook() }) {
+export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: townLook = buildLook(), air = null }) {
+  const far = air?.sight ?? HAZE.far;
   const streets = buildStreets();
   const { bounds } = streets;
   const scene = new THREE.Scene();
   scene.name = 'khoni';
-  scene.fog = new THREE.Fog(0xbfe4f5, HAZE.near, HAZE.far);
+  scene.fog = new THREE.Fog(0xbfe4f5, HAZE.near, far);
   const solids = new Solids();
   // What a camera cannot see through, which is not what she cannot walk through.
   const views = new Solids();
@@ -607,7 +626,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   /* The grass. Its colour is repainted when the season turns, so it is a mesh
      of its own rather than part of the blocks. */
   const STEP = 6;
-  const PAD = 132;
+  const PAD = Math.ceil((far + 10) / STEP) * STEP;
   const nx = Math.ceil((bounds.maxX - bounds.minX + PAD * 2) / STEP);
   const nz = Math.ceil((bounds.maxZ - bounds.minZ + PAD * 2) / STEP);
   const grassGeo = new THREE.PlaneGeometry(nx * STEP, nz * STEP, nx, nz).rotateX(-Math.PI / 2);
@@ -638,7 +657,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
      sixth of everything drawn, most of it behind her. Not left out past the
      haze as the blocks are, though: grass that has gone wholly into the haze
      is still what keeps the sky from showing below the horizon. */
-  const grassMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-grass' });
+  const grassMaterial = townLook.matte({ vertexColors: true, name: 'khoni-grass' });
   for (const geo of inSquares(grassGeo, STEP * 16)) {
     const mesh = new THREE.Mesh(geo, grassMaterial);
     mesh.name = 'grass';
@@ -723,7 +742,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     mesh.customDepthMaterial = townLook.shade;
   }));
 
-  const horizon = buildHorizon();
+  const horizon = buildHorizon(air);
   scene.add(horizon);
   scene.traverse((o) => { if (o.material) o.material.toneMapped = false; });
 
@@ -755,8 +774,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   }
 
   function look(from, thin = THIN) {
-    blocks.cull(from, HAZE.far + 2, { near: 58 }, thin);
-    horizon.position.set(from.x, from.y * (1 - 99 / HAZE.far), from.z);
+    blocks.cull(from, far + 2, { near: far * 0.48 }, thin);
+    horizon.position.set(from.x, from.y * (1 - 99 / far), from.z);
   }
 
   const past = (x, z) => x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ;
@@ -812,7 +831,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       paintGround(now);
       townLook.update({ hour, night, season: now, now: ms, wind });
       centre.light(townLook.uniforms.uLamp.value);
-      hazeAt(sunAlt, moonlight, scene.fog.color);
+      if (!air) hazeAt(sunAlt, moonlight, scene.fog.color);
       horizon.material.uniforms.haze.value.copy(scene.fog.color);
       horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
       look(camera.position);

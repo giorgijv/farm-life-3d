@@ -13,10 +13,8 @@ app shell already makes.
   resolve unchanged. They reach `three` itself through the same import map
   entry as everything else. Same license. The set is whatever `JSM_ENTRIES`
   in that script names plus everything those files import, followed
-  transitively — sixteen files as of step 4's post-processing chain, of which
-  only six are asked for by name. The rest are here because something else
-  imports them (`utils/BufferGeometryUtils.js` for GLTFLoader,
-  `math/SimplexNoise.js` for SSAOPass, and so on). The authoritative list is
+  transitively (`utils/BufferGeometryUtils.js` is here because GLTFLoader
+  imports it). The authoritative list is
   the `vendor` array in `assets/manifest.json`, which the same script writes
   and the service worker precaches from, rather than a copy kept by hand here
   or in `sw.js`.

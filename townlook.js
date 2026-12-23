@@ -30,12 +30,13 @@ const COMES_AND_GOES = `
     farm: her, her animals, her car. Their undersides were lit by a green
     field, and half of her face was as dark as a beard. */
 const bounced = new WeakSet();
-export function bouncedLight(material, uInTown) {
+export function bouncedLight(material, uInTown, rich = false) {
   if (!material || bounced.has(material)) return material;
   bounced.add(material);
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before?.call(material, shader, renderer);
+    if (rich) return; // there the light from below is the street's own (daylight.js)
     shader.uniforms.uInTown = uInTown;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uInTown;')
@@ -47,7 +48,13 @@ export function bouncedLight(material, uInTown) {
   return material;
 }
 
-export function buildLook() {
+/* `rich` is for a machine with a graphics card: there a wall is a rough thing
+   and a window a smooth one, and each answers to the light as it would. */
+export function buildLook({ rich = false } = {}) {
+  /** Paint with no shine to it: what nearly everything here is covered with. */
+  const matte = (more) => (rich
+    ? new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...more })
+    : new THREE.MeshLambertMaterial(more));
   const u = {
     uLit: { value: 0 }, // the share of the town's windows with a light on
     uGlow: { value: 0 }, // and how much that light shows, against the day
@@ -61,7 +68,7 @@ export function buildLook() {
     uWind: { value: 1 },
   };
 
-  const solid = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-solid' });
+  const solid = matte({ vertexColors: true, name: 'khoni-solid' });
   solid.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
@@ -110,8 +117,10 @@ export function buildLook() {
       /* The farm's sky lights the shaded side of a thing from below with the
          green of a field. Here there is pale road and pavement at the foot of
          every wall, and that is what it throws back. */
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      .replace('#include <aomap_fragment>', rich ? '#include <aomap_fragment>' : `#include <aomap_fragment>
         reflectedLight.indirectDiffuse *= mix( vec3( 2.0, 1.75, 1.7 ), vec3( 1.2 ), clamp( vUp, 0.0, 1.0 ) );`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        if ( isGlass ) { roughnessFactor = 0.08; diffuseColor.rgb *= 0.35; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if ( isLamp ) totalEmissiveRadiance += vec3( 1.0, 0.72, 0.36 ) * 1.3 * uLamp;
         if ( isGlass ) {
@@ -123,7 +132,7 @@ export function buildLook() {
         }`);
   };
 
-  const ground = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-ground' });
+  const ground = matte({ vertexColors: true, name: 'khoni-ground' });
   ground.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.fragmentShader = shader.fragmentShader
@@ -148,6 +157,7 @@ export function buildLook() {
   };
 
   return {
+    matte,
     materials: { ground, solid, near: solid },
     /** For what casts a shadow and is not there all the year round. */
     shade,

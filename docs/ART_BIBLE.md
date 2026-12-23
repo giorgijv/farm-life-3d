@@ -7383,6 +7383,117 @@ house front, the roof and the big trees are from it. The street plan is from a m
 What is behind the house is not a copy of anybody's garden: it is what a yard in that
 part of the country has in it, laid out so that the game can be played there.
 
+## 73. The picture, step one: light and lens
+
+The first step of [the graphics plan](GRAPHICS_PLAN.md). Until now every colour in
+the game was the colour somebody had picked, a little darker away from the sun, with
+effects laid over it afterwards. Now the light is worked out, everything is lit by
+it, and a camera takes the picture.
+
+### The light
+
+`air.js` is the arithmetic: sunlight going through a hundred kilometres of air that
+scatters blue more than red, with some haze low down and ozone high up. It knows
+nothing about drawing. Given the height of the sun it says what colour the sun is by
+the time it gets here, and what colour the sky is in every direction. From the one
+sum come
+
+- the sun, which goes from white to orange and is out when it sets;
+- the sky and the haze down the street, which are the same colour because one fades
+  into the other;
+- the light in the shade, which is what that sky sheds: bluer from above, brighter
+  on the side the sun is, and warm from below where the ground sends some back;
+- what a smooth thing mirrors.
+
+It takes 10 ms when the game starts and 3 ms for a new height of the sun, done a few
+rows a picture. Four sizes of the tables it keeps were compared: at the size they are
+usually made they took 90 ms, and at the one in use the worst place in the worst sky
+is two and a half per cent out.
+
+`daylight.js` puts it where everything can reach it. Four of three.js's own pieces of
+shader are rewritten before any material has been made from them, so that a hen, a
+bus and a church are lit alike and nobody had to go round and tell them.
+
+### Shadows
+
+A shadow used to be as soft at one end as at the other, and all of them stopped
+thirty metres off. In life the shadow of a post is sharp at its foot and soft
+at the top. The new ones look for what is in the way first, and soften by how far off
+that is: a hundredth of the distance, which is how wide the sun is.
+
+There are two pictures of them. One is of the 48 metres round her and is drawn every
+time. The other is of the 260 metres round that, and is drawn again only when she has
+gone 24 metres, the sun has moved half a degree or a few seconds have gone by.
+
+Three things went wrong on the way and are worth knowing about:
+
+- **Dots along every edge.** Each point asks in a few places of its own, and one that
+  asked in a poor set of places got a poor answer. The four points of a square now
+  put their answers together, which costs nothing and is worth four times the asking.
+- **Light under the garden beds.** three.js draws the far side of things into the
+  shadow picture, so that nothing shades itself by accident, and light then gets in
+  under whatever stands on the ground. Here each point knows how the ground slopes
+  and allows for exactly that, and the near side can be drawn.
+- **One dark line right across the picture**, a fiftieth from the bottom. The dark in
+  corners is worked out at half size, and was reading the depth exactly half way
+  between two points; in one row the rounding went the other way.
+
+### The lens
+
+`picture.js`. Light is drawn as light, as many times brighter than white as it likes.
+Then the dark that gathers in corners and under things, which is worked out from
+depth; the glow round what is too bright; and the curve film has. The first curve
+tried was AgX as three.js has it, and everything looked as if it had been left in a
+window: it is made for a scene with far more range in it than a street. The one in
+use is straight through the middle, so that paint is the colour it was mixed.
+
+An edge is smoothed by looking at it four times and taking the average, and the
+average of a white gate in the sun and a dark road is nearly the gate, so the edge
+came out in steps. The light is written down squeezed into nought to one, averaged
+like that, and let out again.
+
+How bright the picture is goes by how high the sun is, as an eye would have it. Not
+by the light on the ground alone, which is what was tried first: an hour before
+sunset there is hardly any, and the wall across the road that faces the sun came out
+four times too bright. It is judged by both. And dusk came out darker than midnight
+until a test compared the two.
+
+### Four levels
+
+| | For | Shadows | Corners | Sight |
+| --- | --- | --- | --- | --- |
+| Simple | no graphics card | none | none | 122 m |
+| Medium | telephones and tablets | 1536 + 1024 across | looked for one way | 150 m |
+| High | computers | 2048 twice, softening | two ways | 210 m |
+| Ultra | asked for | 4096 + 2048, softening | three ways | 300 m |
+
+Simple is, to the point, what the game drew before; it is what these tests are drawn
+with. The machine picks and a player may pick instead, under Market → The picture,
+which is kept beside the save and not in it. `?graphics=high` in the address wins over
+both.
+
+A machine that falls behind draws the picture smaller and stretches it, in five
+steps, and gives the size back when it has kept up for nine seconds; then
+twenty-seven, if it turns out not to be able to hold it. One long stall is not
+falling behind. When it is as small as it goes the dark in corners goes, and after
+that the next lower level is used for a week.
+
+### What it costs
+
+Walking down the street, a picture was 44,000 triangles in the middle and 70,000 at
+most, with its shadows. It is 36,000 and 124,000: the most is when the wide shadow is
+drawn again. three.js's own effects are gone from the page, twelve files of them, and
+the four that replace them are the same size to within a thirtieth: 61 KB for 59.
+
+What it costs a real graphics card is not known here. This machine has none, and draws
+the high level in 365 ms where it drew the old one in 138. That says how much more
+arithmetic there is in a point of the picture and nothing about how long it takes a
+card, which is why it can give way.
+
+Of the tests that were there already one failed, once: *one pumpkin costs one
+pumpkin*. It planted one 110 seconds old and waited for it to be ripe, and a pumpkin
+takes 120. It had only ever passed because the page took ten seconds to load.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

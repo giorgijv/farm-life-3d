@@ -1815,6 +1815,15 @@ function helpSections() {
       ],
     },
     {
+      emoji: '🖼️', title: 'How it looks',
+      lines: [
+        'The game looks at what your device has to draw with and picks one of four '
+        + 'levels of picture, then draws a little less finely if it falls behind. '
+        + 'You can pick for yourself under Market → The picture: lower if it is '
+        + 'slow or warm in the hand, higher if you have a strong graphics card.',
+      ],
+    },
+    {
       emoji: '💾', title: 'Saving',
       lines: [
         'Progress saves automatically to this browser. Because that is per-browser, '
@@ -2175,6 +2184,74 @@ function renderClockChoice(containerId) {
   const today = document.getElementById('skyToday');
   const line = skyToday();
   if (today && today.textContent !== line) today.textContent = line;
+}
+
+/* How much picture this machine is asked to draw. scene.js reads the choice
+   as it starts (graphics.js says what each level is made of), so changing it
+   starts the page again. It is about the machine and not about the farm: it is
+   kept beside the save and not in it. */
+const PICTURE_KEY = 'farmLife3dGraphics';
+const PICTURES = [
+  ['auto', '✨ Let the game choose', 'It looks at what this device has to draw with, and draws a little less finely if it falls behind.'],
+  ['simple', '🌱 Simple', 'Flat light and the least work. For a device with no graphics card, or a battery to save.'],
+  ['medium', '🌿 Medium', 'Real light, soft shadows and haze. What most phones get.'],
+  ['high', '🌳 High', 'Finer, further, and with shadows that soften the way real ones do.'],
+  ['ultra', '🏔️ Ultra', 'Everything there is. For a computer with a strong graphics card.'],
+];
+const pictureAsked = () => {
+  try {
+    const kept = window.localStorage.getItem(PICTURE_KEY);
+    return PICTURES.some(([key]) => key === kept) ? kept : 'auto';
+  } catch {
+    return 'auto';
+  }
+};
+
+function renderPictureChoice() {
+  const wrap = document.getElementById('pictureChoice');
+  if (wrap.children.length !== PICTURES.length) {
+    wrap.innerHTML = '';
+    for (const [key, name, blurb] of PICTURES) {
+      const btn = document.createElement('button');
+      btn.className = 'difficulty-btn';
+      btn.dataset.picture = key;
+      for (const [cls, text] of [['difficulty-name', name], ['difficulty-blurb', blurb]]) {
+        const span = document.createElement('span');
+        span.className = cls;
+        span.textContent = text;
+        btn.appendChild(span);
+      }
+      btn.onclick = () => setPicture(key);
+      wrap.appendChild(btn);
+    }
+  }
+  const asked = pictureAsked();
+  for (const btn of wrap.children) {
+    const on = btn.dataset.picture === asked;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  }
+  const now = PICTURES.find(([key]) => key === document.documentElement.dataset.picture);
+  const line = now ? `Drawn now at: ${now[1]}` : '';
+  const says = document.getElementById('pictureNow');
+  if (says.textContent !== line) says.textContent = line;
+}
+
+function setPicture(key) {
+  if (key === pictureAsked()) return;
+  try {
+    window.localStorage.setItem(PICTURE_KEY, key);
+  } catch {
+    showToast('This browser keeps nothing between visits, so there is nowhere to write that down.');
+    return;
+  }
+  SFX.click();
+  saveState();
+  // An address that asks for a level of its own would win over the choice.
+  const url = new URL(window.location.href);
+  url.searchParams.delete('graphics');
+  window.location.replace(url);
+  if (url.href === window.location.href) window.location.reload();
 }
 
 /* What the sky has in it today, in a line, under the choice of clock. */
@@ -4980,6 +5057,7 @@ function render() {
     renderBarns();
     renderDifficultyChoice('difficultyChoice');
     renderClockChoice('clockChoice');
+    renderPictureChoice();
     renderFarmerChoice();
   } else if (activeTab === 'city') {
     renderUpgrades();

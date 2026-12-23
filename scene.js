@@ -34,12 +34,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { GammaCorrectionShader } from 'three/addons/shaders/GammaCorrectionShader.js';
+import { choose, tooMuch } from './graphics.js';
+import { buildDaylight } from './daylight.js';
+import { buildPicture } from './picture.js';
 import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } from './assets.js';
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
@@ -86,6 +83,7 @@ function startScene(bridge) {
   const canvas = document.getElementById('farmCanvas');
   const grid = document.getElementById('plotsGrid');
   if (!container || !canvas || !grid) return;
+  const level = choose(); // how much picture this machine is asked for
 
   const PLOT_COUNT = bridge.PLOT_COUNT;
 
@@ -146,7 +144,7 @@ function startScene(bridge) {
   /* What the town is painted with, made here because the yard is painted with
      it too: the same snow lies on its roofs, and the same evening on its walls.
      Khoni is handed it when it is built, and keeps it up to date. */
-  const paints = buildLook();
+  const paints = buildLook({ rich: !!level.spec });
   const yardPaint = paints.materials.solid;
 
   /** Is she at home: inside the wall of number 7, and on foot or not? */
@@ -156,31 +154,33 @@ function startScene(bridge) {
   /* Renderer, scene, camera, lights                                   */
   /* -------------------------------------------------------------- */
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  /* How much picture this machine is asked for (graphics.js), which has to be
+     known before there is anything to draw it with. `rich` is what that is
+     made of, and null on a machine with no graphics card: there it is all as
+     it was, drawn straight on to the canvas. */
+  const rich = level.spec;
+  document.documentElement.dataset.picture = level.level; // for the Market tab to say
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !rich, powerPreference: 'high-performance' });
   // Capped rather than left at the device's real ratio: a 3x phone screen
   // would otherwise ask for nine times the pixels for no visible gain.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, rich ? rich.ratio : 2);
+  renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   /* Step 14's instrument. Left to itself, renderer.info resets at the start
-     of every renderer.render() call — which is once per *pass*, so on the
-     composer tiers the counts would describe only the last fullscreen quad
-     rather than the frame, and would quietly read as "3 draw calls" for a
-     scene drawing hundreds. Reset once per frame in frame(), by hand,
-     instead: then the numbers mean the same thing at every quality tier,
-     which is the whole point of having them. */
+     of every renderer.render() call — which is once per *pass*, so where the
+     picture is made in several (picture.js) the counts would describe only
+     the last of them and would quietly read as "1 draw call" for a scene
+     drawing hundreds. Reset once per frame in frame(), by hand, instead:
+     then the numbers mean the same thing at every level, which is the whole
+     point of having them. */
   renderer.info.autoReset = false;
-  /* Not an early start on step 4's post-processing pass — this is here
-     because the sky below does not work without it. Sky.js's atmospheric
-     model outputs unclamped HDR radiance by design (the same Preetham
-     model most engines use it for); with the default NoToneMapping every
-     pixel above 1.0 just clips to flat white, which is exactly what an
-     early screenshot here showed before this line existed — hills in
-     silhouette against a blown-out sheet, not a sky. three.js's own Sky.js
-     example pairs it with this same tone mapping and exposure for that
-     reason, not as a style choice. Step 4 still has real work of its own —
-     bloom, SSAO, colour grading through EffectComposer — layered on top of
-     a tone-mapped render, not overlapping with what makes this render
-     tone-mapped in the first place. */
+  /* This is here because the plain sky below does not work without it.
+     Sky.js's atmospheric model outputs unclamped HDR radiance by design;
+     with the default NoToneMapping every pixel above 1.0 just clips to flat
+     white — hills in silhouette against a blown-out sheet, not a sky.
+     three.js's own Sky.js example pairs it with this same tone mapping and
+     exposure for that reason, not as a style choice. Nothing else in the
+     scene asks for it, and picture.js has a curve of its own. */
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.5;
 
@@ -196,25 +196,23 @@ function startScene(bridge) {
      which is what CI runs and what nobody plays on.
 
      The scene already knows how to answer that question separately for the
-     two kinds of machine. rendererIsSoftware() gates the whole
-     post-processing chain, the foliage density, the stalls' head count and the
-     rain; a shadow map is the same sort of cost and belongs behind the same
-     gate. On hardware it is the single biggest thing this scene was
-     missing — without it every building, tree and animal floats a little,
-     because nothing in the frame says where the ground is relative to
-     anything standing on it. On the software path nothing changes at all:
-     the map is never enabled, never rendered, never sampled, and the two
-     earlier measurements stand untouched.
+     two kinds of machine. rendererIsSoftware() gates the picture chain, the
+     foliage density, the stalls' head count and the rain; a shadow map is the
+     same sort of cost and belongs behind the same gate. On hardware it is the
+     single biggest thing this scene was missing — without it every building,
+     tree and animal floats a little, because nothing in the frame says where
+     the ground is relative to anything standing on it. On the software path
+     nothing changes at all: the map is never enabled, never rendered, never
+     sampled, and the two earlier measurements stand untouched.
 
-     PCFSoft rather than PCF or VSM: the edges want to be soft here. One
-     2048 map covers the whole farm (see the shadow camera further down),
-     which at this scene's size works out near two centimetres a texel. */
+     How it is drawn and softened out of doors is daylight.js's. The shops
+     have lamps of their own and three.js's soft edges, which is what this
+     type is. */
   const shadowsAfforded = !rendererIsSoftware();
   renderer.shadowMap.enabled = shadowsAfforded;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   /* Asked for once a frame from frame() instead, rather than left to
-     rebuild itself at the top of every render call — see there for what
-     that was costing on the composer tiers. */
+     rebuild itself at the top of every render call: a frame has several. */
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
@@ -243,72 +241,25 @@ function startScene(bridge) {
      player panning the camera would have watched the hills get clipped
      away. Nothing is drawn out there but terrain and sky, so the extra
      depth range costs only precision, of which this scene has plenty. */
-  const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, rich ? 420 : 200);
   // A shop's window display is on a layer of its own (interiors.js).
   camera.layers.enable(DISPLAY_LAYER);
 
-  /* The sky's fill, and the reason the scene used to read as flat. With no
-     shadow and no occlusion, ambient light this strong is the *only* light
-     on every surface the sun does not face, so a wall in shade and a wall
-     in sun differed by very little and nothing in the frame had a lit side
-     and a dark side. Now that the sun casts, the fill can come down and let
-     it do the modelling — which is what makes a roof read as a roof rather
-     than as a green shape. Kept high enough that shaded sides are still
-     legible colour rather than black, which is what a blue sky actually
-     does to them. */
-  const HEMI_PEAK = shadowsAfforded ? 0.58 : 0.85;
+  /* The sky's fill, on a machine with no graphics card. Where there is one the
+     sky's light comes from the sky (daylight.js), and this is put out. */
+  const HEMI_PEAK = 0.85;
   const hemi = new THREE.HemisphereLight(0xdcefff, 0x3d5a2c, HEMI_PEAK);
   scene.add(hemi);
 
-  /* The sun: colour, intensity and position all driven from daySkyState()
-     each frame, below, rather than fixed here. It casts now (see the
-     renderer, above), so its low angle at dawn and dusk reaches the ground
-     as a long shadow across the yard rather than only as warmer light on
-     the faces turned toward it.
-
-     Stronger than it was, by exactly what the hemisphere gave up. The pair
-     is what sets the contrast between a lit face and a shaded one; turning
-     the fill down without turning the key up would just have made a darker
-     scene rather than a better-modelled one. */
-  const SUN_PEAK = shadowsAfforded ? 1.75 : 1.15;
+  /* The sun, or by night the moon: colour, intensity and position are all
+     driven from daySkyState() each frame, below, rather than fixed here. */
+  const SUN_PEAK = rich ? 1.75 : 1.15;
   const sun = new THREE.DirectionalLight(0xfff3d6, SUN_PEAK);
   scene.add(sun);
   scene.add(sun.target);
 
-  /* How far out the sun is placed. Nothing about the *lighting* cares — a
-     directional light is a direction, and the old radius of nine units gave
-     exactly the same shading as ninety would. The shadow camera does care:
-     it stands where the light stands and looks at the target, so anything
-     further from the target than the light itself falls behind its near
-     plane and stops casting. At nine units that was most of the farm.
-     Sixty puts the whole of it comfortably in front. */
+  // How far out it is placed, which nothing cares about: it is a direction.
   const SUN_DISTANCE = 60;
-
-  if (shadowsAfforded) {
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    /* One orthographic box over the whole farm rather than a frustum that
-       follows her. Half-extent 22 from the camera's own aim point reaches
-       every corner of the ground plus the tallest pine, which at 2048 is
-       about 2.1cm a texel — soft-edged at the farmer's scale, which with
-       PCFSoft is the look wanted anyway, and sharp enough that a fence post
-       still casts a post. The alternative, a tight frustum tracking the
-       farmer, buys crispness underfoot and costs every shadow she is not
-       standing next to; on a farm this size, where the whole point is that
-       the buildings sit in their own light, that is the wrong trade. */
-    const shadowCam = sun.shadow.camera;
-    shadowCam.left = -22;
-    shadowCam.right = 22;
-    shadowCam.top = 22;
-    shadowCam.bottom = -22;
-    shadowCam.near = 5;
-    shadowCam.far = SUN_DISTANCE * 2 + 30;
-    /* Bias against the acne a shallow sun angle produces on the terrain's
-       own large, near-flat triangles; normalBias does most of the work and
-       costs no peter-panning, the small constant bias cleans up the rest. */
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.035;
-  }
 
   /* Which meshes take part, set at each place something is added to the
      scene rather than swept up in one pass afterwards — half of what stands
@@ -532,7 +483,6 @@ function startScene(bridge) {
     const byMoon = heaven.sun.alt < -1.5;
     const lamp = byMoon ? heaven.moon : heaven.sun;
     aloft({ az: lamp.az, alt: Math.max(3, lamp.alt) }, sun.position);
-    if (town) aimSunInTown();
     sun.position.multiplyScalar(SUN_DISTANCE).add(sun.target.position);
     sun.intensity = SUN_PEAK * (byMoon ? 0.3 * moonlight : day) * cloud;
     if (byMoon) sun.color.copy(MOONLIGHT);
@@ -556,6 +506,24 @@ function startScene(bridge) {
       THREE.MathUtils.smoothstep(-heaven.sun.alt, -11, 0.5) * (1 - THREE.MathUtils.smoothstep(-heaven.sun.alt, 1, 11)),
       THREE.MathUtils.smoothstep(heaven.sun.alt, -5, 5),
     );
+
+    if (daylight) {
+      aloft(heaven.sun, toSun);
+      const lit = daylight.update({
+        alt: heaven.sun.alt, toward: toSun, cloud, moonlight, dark: skyUniforms.farmNight.value,
+        snow: bridge.currentSeason() === 'winter', mirror: !inside,
+      });
+      sky.material.uniforms.sunPosition.value.copy(toSun);
+      aloft({ az: lamp.az, alt: Math.max(3, lamp.alt) }, toSun);
+      // By day the sum says what the sun is; by night there is the moon.
+      if (!byMoon) {
+        sun.intensity = Math.max(lit.sun.x, lit.sun.y, lit.sun.z);
+        if (sun.intensity > 0) sun.color.setRGB(lit.sun.x, lit.sun.y, lit.sun.z).multiplyScalar(1 / sun.intensity);
+      }
+      hemi.intensity = 0;
+      scene.fog.color.copy(lit.rim);
+      scene.background.copy(lit.rim);
+    }
 
     heavens.update({
       sky: heaven,
@@ -623,6 +591,17 @@ function startScene(bridge) {
      through more and more air on its way down: half of it is gone by six
      degrees, and there is none once it has set. */
   const SUNLIGHT = [[-1, 0], [0, 0.07], [3, 0.3], [8, 0.62], [15, 0.88], [25, 1]];
+  const toSun = new THREE.Vector3(0, 1, 0); // or to the moon, if that is what is up
+  /** Points the shadows at what is to be drawn, and gives back what to do when
+      it has been. */
+  function aimDaylight(from = null) {
+    if (inside) return () => {};
+    const who = from ? from.position : inCar ? carAt : at;
+    const yaw = from ? new THREE.Euler().setFromQuaternion(from.quaternion, 'YXZ').y : cameraYaw();
+    const movers = town ? [...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes, farmer, carObject] : [farmer, carObject];
+    return daylight.aim(activeScene, toSun, who.x, who.z, yaw, movers);
+  }
+
   function sunlight(alt) {
     if (alt <= SUNLIGHT[0][0]) return 0;
     for (let i = 1; i < SUNLIGHT.length; i += 1) {
@@ -631,41 +610,6 @@ function startScene(bridge) {
       if (alt <= a) return was + ((alt - b) / (a - b)) * (l - was);
     }
     return 1;
-  }
-
-  /* And there it cannot hang over the middle of the place, as it does on the
-     farm: the town is eight times the length of the box that casts shadows.
-     So the box goes with her, most of it ahead of her, where she is looking.
-
-     Moved in whole steps of the shadow map's own squares, across the light:
-     moved smoothly, the edge of every shadow crawls as she walks. */
-  const TOWN_SHADOW_HALF = 30;
-  const sunX = new THREE.Vector3();
-  const sunY = new THREE.Vector3();
-  const sunAim = new THREE.Vector3();
-  function aimSunInTown() {
-    const yaw = cameraYaw();
-    const who = inCar ? carAt : at;
-    sunAim.set(who.x - Math.sin(yaw) * 14, 0, who.z - Math.cos(yaw) * 14);
-    const texel = (TOWN_SHADOW_HALF * 2) / 2048;
-    sunX.set(0, 1, 0).cross(sun.position).normalize();
-    sunY.copy(sun.position).cross(sunX);
-    for (const axis of [sunX, sunY]) {
-      const d = sunAim.dot(axis);
-      sunAim.addScaledVector(axis, Math.round(d / texel) * texel - d);
-    }
-    sun.target.position.copy(sunAim);
-  }
-
-  /* The size of that box: the farm's, set above, or the town's. */
-  function shadowBox(half) {
-    if (!shadowsAfforded) return;
-    const c = sun.shadow.camera;
-    c.left = -half;
-    c.right = half;
-    c.top = half;
-    c.bottom = -half;
-    c.updateProjectionMatrix();
   }
 
   /* -------------------------------------------------------------- */
@@ -1835,11 +1779,8 @@ ${shader.fragmentShader.replace(
     ));
     geo.setIndex(index);
     /* The shader below never reads these — its normals are the ripples',
-       computed per pixel. They are here for SSAOPass, which draws the whole
-       scene a second time with MeshNormalMaterial swapped in to build its
-       normal buffer, and which would be reading an attribute that does not
-       exist. A flat disc's computed normals are all straight up, so this is
-       one array and no judgement calls. */
+       computed per pixel. They are here so that anything that draws the scene
+       with a material of its own finds the attribute it expects. */
     geo.computeVertexNormals();
     return geo;
   }
@@ -4560,21 +4501,12 @@ ${shader.fragmentShader.replace(
      and that chunk compiles to nothing unless three.js has defined
      TONE_MAPPING for the program. three.js defines it only when rendering to
      the canvas: render into a *render target* and tone mapping is switched
-     off, on the reasoning that a composer chain will do it at the end. This
-     chain deliberately does not — see buildPostProcessing, which picks
-     GammaCorrectionShader over OutputPass precisely so ACES is not applied
-     to the whole image.
+     off. So wherever the sky was drawn into one it was not tone-mapped at
+     all, and Sky.js's unclamped radiance clipped to flat white. Measured
+     rather than guessed — the same sky pixel read (208, 220, 226) drawn
+     straight to the canvas and (255, 255, 255) through one.
 
-     So on the direct path the sky was tone-mapped and looked right, and on
-     both composer tiers it was not tone-mapped at all: Sky.js's unclamped
-     Preetham radiance went into the buffer raw and clipped to flat white.
-     Measured rather than guessed — the same sky pixel reads (208, 220, 226)
-     drawn straight to the canvas and (255, 255, 255) through the composer.
-     It had been so since the composer was added, and survived because the
-     direct path is the one CI and every software-rendered screenshot use.
-
-     Doing it here means the answer stops depending on which tier the
-     machine earned. The curve is three.js's own ACES — the Hill fit it uses
+     Doing it here means the answer stops depending on where it is drawn. The curve is three.js's own ACES — the Hill fit it uses
      for ACESFilmicToneMapping, its 0.6 exposure normalisation included —
      under private names, so that the renderer's own copy, which it still
      prepends on the direct path, cannot collide with it. toneMapped goes
@@ -4626,8 +4558,16 @@ ${shader.fragmentShader.replace(
   const CLOUD_OCTAVES = shadowsAfforded ? 5 : 3;
   const heavens = buildHeavens({ clouds: skyUniforms, octaves: CLOUD_OCTAVES });
   scene.add(heavens.group);
+  /* And a machine with a graphics card has a sky worked out from the air, and
+     all its light from that (daylight.js). */
+  const daylight = rich ? buildDaylight(renderer, rich, { sun, clouds: skyUniforms, octaves: CLOUD_OCTAVES }) : null;
+  if (daylight) {
+    sky.material = daylight.dome;
+    scene.add(daylight.probe, daylight.wide, daylight.wide.target);
+    daylight.adopt(heavens.group);
+  }
   sky.material.toneMapped = false;
-  sky.material.onBeforeCompile = (shader) => {
+  if (!daylight) sky.material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, skyUniforms);
     const lit = shader.fragmentShader.replace(
       '#include <tonemapping_fragment>',
@@ -7576,10 +7516,6 @@ ${lit}`;
      occlusion would otherwise go on shading the street behind a shop. */
   function setActiveScene(next) {
     activeScene = next;
-    if (post) {
-      post.renderPass.scene = next;
-      post.ssao.scene = next;
-    }
   }
 
   /* Where the camera was relative to her outside, to put it back there. */
@@ -7767,14 +7703,19 @@ ${lit}`;
     if (khoni) return khoni;
     khoni = buildKhoni({
       look: paints,
+      air: daylight,
       hours: bridge.opening,
       season: bridge.currentSeason(),
       anisotropy: textureAnisotropy(),
       // The farm's own grass, on ground with no slope to it.
       groundColour: (target, x, z, season) => terrainVertexColor(target, x, z, 1, season),
     });
+    /* Nobody needs a patch of dark painted under their feet where there are
+       real shadows, and real dark in corners. */
+    if (rich) for (const m of khoni.people.meshes) if (m.name === 'underfoot') m.material.visible = false;
     // The same colour object, so it is always the same sky.
     khoni.scene.background = scene.background;
+    if (rich) daylight.adopt(khoni.scene);
     khoni.scene.add(yard);
     for (const w of YARD_WALLS) {
       const [x, z] = yardToTown((w.minX + w.maxX) / 2, (w.minZ + w.maxZ) / 2);
@@ -7814,7 +7755,7 @@ ${lit}`;
        graphics card, which a phone has none too much of. Whatever is drawn
        again is sent there again. */
     if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
-    for (const o of [hemi, sun, sun.target, sky, heavens.group, rainMesh, farmer, carObject]) if (o) to.add(o);
+    for (const o of [hemi, sun, sun.target, daylight?.probe, daylight?.wide, daylight?.wide.target, sky, heavens.group, rainMesh, farmer, carObject]) if (o) to.add(o);
     town = place;
     uInTown.value = town ? 1 : 0;
     carAt.x = x;
@@ -7833,7 +7774,6 @@ ${lit}`;
       rainMesh.position.set(0, 0, 0);
       sun.target.position.set(VIEW_CX, 0, 0);
     }
-    shadowBox(town ? TOWN_SHADOW_HALF : 22);
     setActiveScene(to);
     townMap?.show(!!town);
 
@@ -8457,28 +8397,16 @@ ${lit}`;
   });
 
   /* -------------------------------------------------------------- */
-  /* Post-processing, and the budget that decides how much of it runs  */
+  /* From light to a picture, and what it is costing                   */
   /* -------------------------------------------------------------- */
 
-  /* Three tiers, because this scene has to look like a game on a desktop GPU
-     and still not starve a software-rendered Chromium sharing a CI box with
-     three of its siblings. That is not a hypothetical: shadows were tried and
-     dropped twice on exactly that path (see the note by the renderer above),
-     both times discovered by a red CI run rather than by measurement. So the
-     budget below is wired in from the start, and the scene steps itself down
-     rather than being told what a machine can afford. */
-  const QUALITY = { FULL: 2, BLOOM: 1, PLAIN: 0 };
+  /* A machine with a graphics card draws light, and then makes a picture of
+     it (picture.js). One without draws the picture straight on to the canvas,
+     which is all it can do in time, and none of that is made or compiled. */
+  const picture = rich ? buildPicture(renderer, rich, {
+    pixelRatio, haze: daylight.uniforms.airHaze, tooMuch: () => level.asked === 'auto' && tooMuch(level.level),
+  }) : null;
 
-  /* Ask the driver what it is before drawing anything, because finding out by
-     measurement is not free. A software rasteriser draws this scene's full
-     chain at about 800ms a frame, so the budget below needs several draws —
-     five seconds or so — to reach the obvious conclusion, and it pays that on
-     every page load. Across a test suite that loads the page a few hundred
-     times it took the run from under seven minutes to over twenty, against a
-     CI timeout of ten: the measurement was costing far more than the feature
-     was worth. The string is a hint rather than a contract, which is why the
-     measured budget still runs underneath it and still has the last word on
-     hardware that reports itself as real and then doesn't keep up. */
   /* How hard to filter the town's lettered textures — the signs, the
      shopfronts, the civic buildings. On a GPU, anisotropic filtering is
      close to free and keeps lettering sharp seen at a slant, so it gets the
@@ -8493,139 +8421,24 @@ ${lit}`;
   }
 
   function rendererIsSoftware() {
-    try {
-      const gl = renderer.getContext();
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-      return /swiftshader|llvmpipe|softwarerasterizer|software/i.test(name);
-    } catch {
-      return false; // Refused the question: fall back to measuring.
-    }
+    return !rich;
   }
 
-  let quality = rendererIsSoftware() ? QUALITY.PLAIN : QUALITY.FULL;
+  /* What is measured is how far apart the draws actually land, not how long
+     the draw call takes to return. Timing the call was tried first and is
+     worthless here: GL queues the work and returns, so everything measured one
+     to two milliseconds and the most expensive thing came out *fastest*. The
+     gap between frames, by contrast, is the thing the player and the test
+     runner both actually feel, and it counts GPU time, driver time and the
+     rest of the page's main thread along with it.
 
-  /* Nothing below is built at all when the answer was already "plain". The
-     chain is not free to merely exist: two half-float render targets for the
-     composer, three more for the ambient occlusion, five mip levels for the
-     bloom, and every one of their shaders compiled — all of it allocated at
-     load, on a machine that has already said it cannot afford to draw any of
-     it. Building it anyway kept the suite 46% slower than baseline even after
-     the tier itself was being chosen correctly. Since the budget only ever
-     steps down, starting at the bottom means these are never wanted, so the
-     honest thing is not to make them.
-
-     Everything after this therefore has to cope with `post` being null, which
-     is exactly the set of places that would otherwise have to cope with a
-     composer that is built but must not be used. */
-  const post = quality === QUALITY.PLAIN ? null : buildPostProcessing();
-
-  function buildPostProcessing() {
-    const composer = new EffectComposer(renderer);
-    const renderPass = new RenderPass(scene, camera);
-    composer.addPass(renderPass);
-
-    /* Contact shadows in all but name, and the one effect here that pays for
-       itself in the view the game actually opens on. With shadow mapping ruled
-       out twice on cost, this is what grounds a crop or a fence post on the
-       terrain it stands on instead of leaving it floating, and unlike a shadow
-       map it costs the same whatever the scene is lit by or how many things
-       are casting.
-
-       The three numbers are not in the same units, which is worth stating
-       because getting it wrong produces a pure white — entirely absent — AO
-       buffer that looks exactly like a pass that isn't running. kernelRadius
-       is world units (metres here). minDistance and maxDistance are compared
-       against a depth difference normalised across the camera's near and far
-       planes, 0.1 and 100 — so one of *those* units is about a hundred metres,
-       and a centimetre of contact shadow is 0.0001, not 0.01. The first
-       attempt read them as the same thing and used 0.0015 and 0.06, i.e. 15cm
-       to 6m, which rejected every sample a 28cm kernel could produce. */
-    const ssao = new SSAOPass(scene, camera, 1, 1);
-    ssao.kernelRadius = 0.6;
-    ssao.minDistance = 0.0001; // ~1cm
-    ssao.maxDistance = 0.008;  // ~80cm
-    composer.addPass(ssao);
-
-    /* Bloom has almost nothing to do from the camera the game opens on, which
-       frames no sky at all (see the long note by camera.position above): only
-       the sky is tone-mapped, so it is effectively the one surface here that
-       ever gets near this threshold, and it is out of shot. What this pass is
-       for is the view a player reaches by dragging the camera up to the
-       horizon, and the default view step 6 can finally afford once the plot
-       buttons stop having to cover the field.
-
-       Strength and radius are far below a first guess for that reason in
-       reverse: with the sky in frame it is about a third of the picture, and
-       bloom spreads brightness outward, so 0.32 strength at 0.62 radius did
-       not read as a glow at all — it poured milk over the hills until they
-       vanished, at midday and dusk alike. At a tight 0.15/0.3 the sky keeps
-       its warmth and the hills keep their edges. Verified by screenshot from
-       the step-6 framing, not from this one, where it would have looked like
-       a no-op either way. */
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.15, 0.3, 0.8);
-    composer.addPass(bloom);
-
-    /* sRGB conversion and nothing else, which is the whole reason this is
-       GammaCorrectionShader and not the OutputPass that would normally close a
-       composer chain. OutputPass also applies renderer.toneMapping to the
-       finished image, and this scene's tone mapping is a per-material
-       decision, not a per-image one: the sky needs ACES because its HDR output
-       clips to white without it, and everything else must not have ACES
-       because step 9's day/night curve was tuned without it and its toe
-       crushes night to black. That is enforced by material.toneMapped just
-       above, which a pass over the composited image would silently overrule —
-       the exact trap the art bible flagged for this step. */
-    composer.addPass(new ShaderPass(GammaCorrectionShader));
-
-    return { composer, ssao, bloom, renderPass };
-  }
-
-  /* What the budget measures is how far apart the draws actually land, not
-     how long the draw call takes to return. Timing the call was tried first
-     and is worthless here: GL queues the work and returns, so all three tiers
-     measured one to two milliseconds and the most expensive one came out
-     *fastest*. The gap between frames, by contrast, is the thing the player
-     and the test runner both actually feel, and it counts GPU time, driver
-     time and the rest of the page's main thread along with it. */
-  // FRAME_INTERVAL_MS below asks for 30fps; this is the point below ~18fps
-  // where the scene is judged to be costing the page more than it is worth.
-  const BUDGET_INTERVAL_MS = 55;
-  const BUDGET_SETTLE = 20;       // draws at a tier before a marginal verdict
-  const BUDGET_WARMUP = 3;        // the first draws compile shaders; ignore them
-  /* How far over budget counts as past arguing about. A machine three times
-     over is not having a bad moment, it is the wrong machine for this tier,
-     and waiting out the full window to say so is its own bug: at the 800ms
-     frames measured on the software rasteriser CI uses, twenty draws is
-     sixteen seconds, and most test pages do not live that long. So a verdict
-     that extreme is acted on after three draws, while a marginal one still
-     has to survive the full window before costing anyone their bloom. */
-  const BUDGET_OBVIOUS = 3;
-  let drawsSeen = 0;
-  let drawsAtTier = 0;
+     A moving average rather than a bucket that empties: a bucket has no
+     answer at all for most of its life, which makes it useless to anything
+     asking what this scene is costing. */
   let intervalEma = 0;
-
-  /* A moving average rather than a bucket that empties: a bucket has no
-     answer at all for most of its life, which makes it useless both to the
-     rule below and to anything asking what this scene is costing. */
   function chargeFrame(intervalMs) {
-    drawsSeen += 1;
-    drawsAtTier += 1;
     intervalEma = intervalEma ? intervalEma * 0.9 + intervalMs * 0.1 : intervalMs;
-    if (drawsSeen <= BUDGET_WARMUP) return;
-    if (quality === QUALITY.PLAIN || intervalEma <= BUDGET_INTERVAL_MS) return;
-    const settle = intervalEma > BUDGET_INTERVAL_MS * BUDGET_OBVIOUS ? 3 : BUDGET_SETTLE;
-    if (drawsAtTier <= settle) return;
-
-    /* Steps down only, never back up. An oscillating quality setting is worse
-       to look at than the lower tier it keeps returning to, and the thing
-       being measured — how much machine this page is being given — does not
-       usually improve mid-session. */
-    quality = quality === QUALITY.FULL ? QUALITY.BLOOM : QUALITY.PLAIN;
-    post.ssao.enabled = quality >= QUALITY.FULL;
-    post.bloom.enabled = quality >= QUALITY.BLOOM;
-    drawsAtTier = 0;
-    intervalEma = 0; // the old tier's cost says nothing about the new one
+    picture?.took(intervalMs);
   }
 
   /* -------------------------------------------------------------- */
@@ -8744,7 +8557,9 @@ ${lit}`;
     pendingActions: () => jobQueue.length + (activeJob ? 1 : 0),
     /* What the budget above settled on, so a test can assert the scene
        degrades rather than dying on a machine that cannot afford it. */
-    quality: () => quality,
+    /* How much picture this machine is being given, and how much of that it is
+       keeping up with: its level, who chose it, and the size it is drawn at. */
+    graphics: () => ({ level: level.level, asked: level.asked, card: level.card, ...picture?.state() }),
     frameIntervalMs: () => intervalEma,
     /* Which authored clip is driving the farmer, or null before her model has
        arrived — the honest question to ask of the animation, in the same way
@@ -8927,7 +8742,12 @@ ${lit}`;
       town.look(cam.position, thin);
       townLook(cam);
       sky.position.copy(cam.position);
-      renderer.render(town.scene, cam);
+      if (picture) {
+        renderer.shadowMap.needsUpdate = true;
+        const putBack = aimDaylight(cam);
+        picture.render(town.scene, cam);
+        putBack();
+      } else renderer.render(town.scene, cam);
       const url = canvas.toDataURL('image/png');
       sky.position.copy(from);
       town.look(from);
@@ -9475,8 +9295,8 @@ ${lit}`;
       hemiPeak: HEMI_PEAK,
       shadowExtent: shadowsAfforded ? sun.shadow.camera.right : 0,
       shadowMapSize: shadowsAfforded ? sun.shadow.mapSize.x : 0,
-      // The sky does its own tone mapping now, on every tier — see the sky
-      // section for the bug that made that necessary.
+      // The sky does its own tone mapping — see the sky section for the bug
+      // that made that necessary.
       skySelfToneMapped: sky.material.toneMapped === false,
     }),
     /* Where a plot actually sits in the world. The same question
@@ -9614,7 +9434,7 @@ ${lit}`;
     renderer.setSize(w, h, false);
     // The composer keeps its own render targets, which are useless at the
     // wrong size — a resize that skipped this would stretch the last frame.
-    if (post) post.composer.setSize(w, h);
+    picture?.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -9903,8 +9723,12 @@ ${lit}`;
        adds up to 117,384. Costs nothing when shadows are off, where
        needsUpdate is never read. */
     if (shadowsAfforded) renderer.shadowMap.needsUpdate = true;
-    if (post && quality !== QUALITY.PLAIN) post.composer.render();
-    else renderer.render(activeScene, camera);
+    if (picture) {
+      const putBack = aimDaylight();
+      // A room by lamplight is let in for longer than a street.
+      picture.render(activeScene, camera, inside ? { squeeze: false, exposure: 1.7 } : {});
+      putBack();
+    } else renderer.render(activeScene, camera);
     if (blackFor > 0) {
       blackFor -= 1;
       /* Neither of the first two is a fair measure of the machine: both have
