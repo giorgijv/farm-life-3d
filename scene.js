@@ -44,7 +44,7 @@ import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } f
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
-import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, stores, yardWorks } from './farmyard.js';
+import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, roofRack, stores, yardWorks } from './farmyard.js';
 import { bouncedLight, buildLook } from './townlook.js';
 import { buildSigns } from './signs.js';
 import { buildHighStreet, FRONT } from './highstreet.js';
@@ -3922,8 +3922,7 @@ ${shader.fragmentShader.replace(
   }
 
   function syncStock() {
-    const inv = bridge.getState().inventory ?? {};
-    const held = (key) => Math.max(0, Math.floor(inv[key] ?? 0));
+    const held = (key) => bridge.load.homeQty(key); // and not what she has out with her
     for (const { key, mesh } of bays) mesh.count = Math.min(STOCK_STACK, Math.ceil(held(key) / PER_CONTAINER));
     const maize = Math.min(1, held('corn') / 30);
     cobs.visible = maize > 0;
@@ -5205,7 +5204,7 @@ ${lit}`;
      once-through crouch — carried over to a built figure untouched. */
   const FARMER_CLIP = {
     idle: 'idle', walking: 'walk', returning: 'walk', crouching: 'pick-up',
-    carrying: 'carry', bringing: 'bring', holding: 'hold', sitting: 'sit',
+    carrying: 'carry', bringing: 'bring', holding: 'hold', lugging: 'lug', hefting: 'heft', sitting: 'sit',
   };
   const CLIP_FADE = 0.16; // seconds of crossfade between two of them
 
@@ -5319,6 +5318,14 @@ ${lit}`;
     return true;
   });
 
+  // And for an armful out of the storehouse, asked for on the Market tab.
+  bridge.setStoreHandler(() => {
+    if (reducedMotion() || !bridge.getState().farmer) return false;
+    if (activeJob?.type !== 'store' && !jobQueue.some((j) => j.type === 'store')) jobQueue.push({ type: 'store' });
+    if (!atHome()) sayLater();
+    return true;
+  });
+
   // Where a queued animal currently sits — its index can shift as animals
   // are bought and sold, so this is asked fresh each time rather than
   // captured once when the job was queued. An animal that no longer exists
@@ -5402,6 +5409,21 @@ ${lit}`;
     return null;
   }
 
+  /* Out of the hen run is out through its gate, all the way, before anything
+     else is thought of: what she is going to may be on the other side of it, and
+     from the gateway the straight line there leads back in. */
+  let throughGate = false; // begun, and to be gone through with
+  function outOfTheRun(who, target) {
+    const { holds, out, into } = ROOMS[1];
+    const off = Math.abs(who.z - out.z);
+    const inside = holds(who.x, who.z);
+    if (holds(target.x, target.z)) throughGate = false;
+    else if (inside || (who.x > RUN.minX - 0.35 && who.x <= RUN.minX && off < 0.4)) throughGate = true;
+    else if (who.x < out.x + 0.12 || who.x > RUN.maxX || off > 0.7) throughGate = false;
+    if (!throughGate) return null;
+    return { ...(!inside || off < 0.2 || who.x < RUN.minX + 0.3 ? out : into), via: true };
+  }
+
   function jobTarget(job) {
     const who = me();
     /* She is asked from wherever in the garden she happens to be, and the yard
@@ -5418,16 +5440,19 @@ ${lit}`;
       if (u < house.x - house.w / 2 - 0.2 && v < house.z + house.d / 2) return way(u, back - 0.55);
       return way(middle, house.z + house.d / 2 + 4.1); // past the foot of the stair
     }
-    const spot = job.type === 'plot' ? tileWorldPos(job.plot) : animalWorldPos(job.kind, job.id);
+    const spot = job.type === 'plot' ? tileWorldPos(job.plot)
+      : job.type === 'store' ? { x: BARN_DOOR.x, z: BARN_DOOR.z - 1.5 - STAND_OFF }
+        : animalWorldPos(job.kind, job.id);
     const target = { x: spot.x, z: spot.z + STAND_OFF };
     if (job.type === 'animal' && job.kind === 'chicken') target.z = Math.min(target.z, RUN.maxZ - 0.45);
+    const leaving = outOfTheRun(who, target);
+    if (leaving) return leaving;
     /* Out of the storehouse, and everything else is round the corner of it. A
        straight line from the door cuts that corner and takes her in again. */
     const corner = BARN_AT.x - BARN_WIDTH / 2;
     const inDoorway = Math.abs(who.x - BARN_DOOR.x) < 0.12 && who.z < BARN_DOOR.z + 0.55;
-    if (who.x > corner - 0.45 && who.z > BARN_DOOR.z - 0.1 && !insideBarn(who.x, who.z) && !inDoorway) {
-      return { x: corner - 0.6, z: BARN_DOOR.z + 0.6, via: true };
-    }
+    const goingIn = insideBarn(target.x, target.z);
+    if (!goingIn && !insideBarn(who.x, who.z) && !inDoorway && who.x > corner - 0.45 && who.z > BARN_DOOR.z - 0.1) return { x: corner - 0.6, z: BARN_DOOR.z + 0.6, via: true };
     const door = throughDoors(who, target);
     if (door) return door;
     if (!insideStable(target.x, target.z)) return target;
@@ -5501,7 +5526,9 @@ ${lit}`;
     const job = activeJob;
     activeJob = null;
     stance = 'idle';
-    if (job.type === 'plot') {
+    if (job.type === 'store') {
+      storeAct('take');
+    } else if (job.type === 'plot') {
       if (bridge.plotIntent(job.plot) === job.kind) bridge.runPlotIntent(job.plot, job.kind);
     } else if (bridge.animalActionValid(job.kind, job.id, job.action, job.extra)) {
       bridge.runAnimalAction(job.kind, job.id, job.action, job.extra);
@@ -6184,7 +6211,10 @@ ${lit}`;
       return;
     }
 
-    if (!activeJob && jobQueue.length > 0) activeJob = jobQueue.shift();
+    if (!activeJob && jobQueue.length > 0) {
+      activeJob = jobQueue.shift();
+      if (activeJob.type !== 'store') handsFree();
+    }
 
     if (activeJob) {
       if (stance === 'crouching') {
@@ -6243,8 +6273,6 @@ ${lit}`;
   let carSpeed = 0;
   let carHeading = 0;
   const carAt = { x: 4.2, z: 8.4 };
-  let cargo = [];
-  let cargoCrates = null;
   let arrived = false;
   let knocked = false; // there, and it was shut
   // One flag per viewing place, so arriving at the villa does not disarm the
@@ -6433,12 +6461,6 @@ ${lit}`;
       bridge.announce(sold
         ? '🛒 Sold the load at the market!'
         : '🛒 You arrive at the market with an empty boot.');
-      // Emptied as well as unstacked: `cargo` is also what decides whether
-      // she walks with her arms full once she gets out, and a farmer
-      // carrying an invisible crate home from a completed sale is the kind
-      // of thing nobody reports and everybody notices.
-      cargo = [];
-      stackCrates([]);
     }
     // Leaving again re-arms the arrival, so a second run sells a second load.
     if ((arrived || knocked) && Math.hypot(carAt.x - MARKET.x, carAt.z - MARKET.z) > MARKET_RADIUS) arrived = knocked = false;
@@ -6579,6 +6601,10 @@ ${lit}`;
       carParts.body.add(m);
       return m;
     };
+    const rack = roofRack(yardPaint);
+    rack.position.set(0, ROOF.y, ROOF.z);
+    rack.add(roofLoad);
+    carParts.body.add(casts(rack));
     const rear = make(0xd8200c);
     const front = make(0xfff0c4);
     /* Placed off the body's measured box rather than by eye: it runs x ±0.75,
@@ -6683,29 +6709,87 @@ ${lit}`;
     carObject.rotateY(carHeading);
     carObject.rotateX(-Math.atan2(front - back, CAR_WHEELBASE * 2));
     carObject.rotateZ(Math.atan2(left - right, CAR_TRACK * 2));
-    if (cargoCrates) cargoCrates.position.copy(carObject.position);
-    if (cargoCrates) cargoCrates.rotation.copy(carObject.rotation);
   }
 
-  /* What she loaded, stacked in the back. One small box per kind of good
-     rather than per unit — a hundred carrots is a hundred carrots, and this
-     is a picture of the errand, not an inventory. */
-  function stackCrates(load) {
-    if (cargoCrates) {
-      cargoCrates.removeFromParent();
-      cargoCrates.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
-      cargoCrates = null;
+  /* What she has with her, to be seen: in crates, like those in the storehouse
+     and drawn by the same hand. Two in her arms are all she can carry. Six go on
+     the roof of the car, on a rack, which is how anything gets to a bazaar there;
+     everything she is taking is in one of them, and what there is most of is in
+     more than one. */
+  const TO_A_CRATE = 12;
+  const ON_THE_ROOF = 6;
+  const ROOF = { y: 1.17, z: -0.2 }; // the middle of the rack, on the car's own body
+  const crateOf = Object.fromEntries(bays.map(({ key, mesh }) => [key, mesh]));
+  const armful = new THREE.Group();
+  const roofLoad = new THREE.Group();
+  armful.name = 'armful';
+  roofLoad.name = 'roof-load';
+  /* What is not in a crate of its own goes on top of what is. */
+  const LOOSE = ['wheat', 'wool', 'egg', 'milk'];
+  /** As many crates as that comes to, but one of everything first. */
+  function cratesOf(goods, most) {
+    const each = [...goods].sort((a, b) => b.qty - a.qty).slice(0, most).map(({ key, qty }) => ({ key, qty, n: 1 }));
+    for (let n = each.length; n && n < most; n += 1) {
+      const next = each.reduce((a, b) => (b.qty / b.n > a.qty / a.n ? b : a));
+      if (next.qty / next.n <= TO_A_CRATE) break;
+      next.n += 1;
     }
-    if (!load.length) return;
-    cargoCrates = new THREE.Group();
-    const crate = new THREE.MeshStandardMaterial({ color: 0x9a7346, roughness: 0.95, flatShading: true });
-    load.slice(0, 4).forEach((item, i) => {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), crate);
-      box.position.set(-0.18 + (i % 2) * 0.36, 0.62 + Math.floor(i / 2) * 0.31, -0.5);
-      cargoCrates.add(casts(box));
+    return each.flatMap(({ key, n }) => Array(n).fill(key)).sort((a, b) => LOOSE.indexOf(a) - LOOSE.indexOf(b));
+  }
+  function stack(group, keys, size, place) {
+    group.clear(); // the shapes in it are the storehouse's
+    keys.forEach((key, i) => {
+      const { geometry, material } = crateOf[key];
+      const crate = new THREE.Mesh(geometry, material);
+      crate.name = `load-${key}`;
+      crate.scale.setScalar(size);
+      crate.position.set(...place(i));
+      group.add(casts(crate));
     });
-    (town ? town.scene : scene).add(cargoCrates);
-    placeCar();
+  }
+  const CRATE_LOW = 0.74; // where the lower one is held
+  let loadShown = '';
+  /** Once a frame: is what is drawn what she has? */
+  function syncLoad() {
+    const [arms, car] = [bridge.load.arms(), bridge.load.car()];
+    const now = `${bridge.load.list(arms)}|${bridge.load.list(car)}`;
+    armful.visible = !inCar;
+    // Not from close behind it, or it is all that there is to be seen.
+    roofLoad.visible = !inCar || Math.hypot(camera.position.x - carAt.x, camera.position.z - carAt.z) > 5;
+    if (now === loadShown) return;
+    loadShown = now;
+    if (!armful.parent) farmer.add(armful);
+    stack(armful, cratesOf(arms, 2), 0.8, (i) => [0, CRATE_LOW + i * 0.21, 0.36]);
+    stack(roofLoad, cratesOf(car, ON_THE_ROOF), 0.76, (i) => (i < 4
+      ? [i % 2 ? 0.232 : -0.232, 0.03, i < 2 ? -0.19 : 0.19]
+      : [i % 2 ? 0.232 : -0.232, 0.24, 0]));
+  }
+  const armsFull = () => bridge.load.arms().length > 0;
+
+  /** Is the car near enough to that to be unloaded there? */
+  const CAR_IS_BY = 24;
+  const carIsBy = (x, z) => !!carObject && !inCar && Math.hypot(carAt.x - x, carAt.z - z) < CAR_IS_BY;
+
+  const hoursOfBazaar = () => (bridge.isOpen('bazaar')
+    ? `open until ${bridge.shutsAt('bazaar')}`
+    : `shut until ${bridge.opensAt('bazaar')}`);
+  /** At the storehouse: an armful out of it, or back into it. */
+  function storeAct(act) {
+    if (act !== 'take') {
+      bridge.load.putBack();
+      bridge.announce('🧺 All back on the shelf.');
+      return true;
+    }
+    const goods = bridge.load.take();
+    if (!goods.length) return false;
+    bridge.announce(`🧺 ${bridge.load.list(goods)} to carry. The bazaar is ${hoursOfBazaar()}.`);
+    return true;
+  }
+  /* She cannot dig with her arms full. */
+  function handsFree() {
+    if (!armsFull()) return;
+    bridge.load.putBack();
+    bridge.announce('🧺 That has gone back in the storehouse for now.');
   }
 
   function boardCar() {
@@ -6713,10 +6797,7 @@ ${lit}`;
     /* Loaded from the barn, so only at home. Anywhere else she gets back into
        the car with whatever it already had in it. */
     const home = atHome();
-    if (home) {
-      cargo = bridge.haulable();
-      stackCrates(cargo);
-    }
+    const cargo = bridge.load.stow(home);
     inCar = true;
     carSpeed = 0;
     arrived = false;
@@ -6727,7 +6808,7 @@ ${lit}`;
     lastDragAt = performance.now();
     if (home) {
       bridge.announce(cargo.length
-        ? `🚚 Loaded ${cargo.map((c) => c.emoji).join('')} — to the bazaar, or out of town to the market.`
+        ? `🚚 Loaded ${cargo.map((c) => c.emoji).join('')} — to the bazaar, ${hoursOfBazaar()}, or out of town to the market.`
         : '🚗 Nothing to sell, but the road is there.');
     }
     return true;
@@ -6737,6 +6818,7 @@ ${lit}`;
     if (!inCar) return false;
     inCar = false;
     carSpeed = 0;
+    if (atHome(carAt)) bridge.load.unloadCar(); // into the storehouse, where it came from
     /* Put down beside the driver's door rather than wherever she was when
        she got in, which could be sixty metres away at the other end of the
        road. Offset across the car's own heading so she never lands inside
@@ -6889,6 +6971,8 @@ ${lit}`;
   /** Whatever in the yard there is something to do to, offered to `consider`. */
   const PLOT_REACH = PLOT_LONG / 2 - 0.35;
   function yardTarget(world, consider) {
+    const act = armsFull() ? 'back' : bridge.load.home().length ? 'take' : null;
+    if (act) consider({ type: 'store', act }, insideBarn(me().x, me().z) ? me() : BARN_DOOR);
     for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
       const intent = bridge.plotIntent(i);
       // plotIntent is null for a tile there is nothing useful to do to.
@@ -6924,6 +7008,7 @@ ${lit}`;
   function syncPrompt() {
     bridge.showPrompt(nearestTarget());
     syncErrand();
+    syncLoad();
   }
 
   /* The camera keeps her in the middle of the picture without taking the look
@@ -7693,7 +7778,7 @@ ${lit}`;
        graphics card, which a phone has none too much of. Whatever is drawn
        again is sent there again. */
     if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
-    for (const o of [hemi, sun, sun.target, sky, heavens.group, rainMesh, farmer, carObject, cargoCrates]) if (o) to.add(o);
+    for (const o of [hemi, sun, sun.target, sky, heavens.group, rainMesh, farmer, carObject]) if (o) to.add(o);
     town = place;
     uInTown.value = town ? 1 : 0;
     carAt.x = x;
@@ -7844,6 +7929,7 @@ ${lit}`;
   let askedBy = null; // what whoever asked looked like, to know them again
   let lastWhat = null;
   const ERRAND_INK = '#8a3fb0';
+  const BAZAAR_INK = '#2f8f4e';
 
   const townHour = () => bridge.daySkyState().hour;
   const townNow = () => ({
@@ -7874,7 +7960,11 @@ ${lit}`;
     const place = errand && talk.placeOf(errand.place);
     const waiting = people.waiting();
     const there = place && (awayFrom(place) < 2.2 || (waiting && awayFrom(waiting) < 2.2));
-    if (there && errand.ready && !seat) return inTown('deliver', `${errand.emoji} Hand over the ${brief(errand)}`);
+    if (there && errand.ready && !seat) {
+      if (errand.kind !== 'fetch' || bridge.khoni.brought(carIsBy(at.x, at.z))) return inTown('deliver', `${errand.emoji} Hand over the ${brief(errand)}`);
+      if (bridge.khoni.brought(true)) return inTown('far', `🚗 The ${brief(errand)}: in the car`);
+      return inTown('fetch', `🏠 The ${brief(errand)}: still at home`);
+    }
     if (bus) return inTown('ride', '🚐 Get on, and home');
 
     const found = [];
@@ -7896,22 +7986,27 @@ ${lit}`;
     // Whoever is waiting for something has only that on their mind.
     if (there && somebody && somebody.p === waiting) add(somebody.score, inTown('short', `💬 ${errand.who}: ${errand.have} of ${errand.qty} ${errand.emoji}`));
     else if (somebody) add(somebody.score, inTown('talk', `💬 Talk to ${talk.nameOf(somebody.p)[0]}`, { p: somebody.p }));
-    if (bridge.haulable().length) {
-      for (const s of centre.stalls) {
-        const d = awayFrom(s.buyer);
-        if (d <= 1.7 && !bridge.isOpen('bazaar')) add(d * 0.4 + 0.6, inTown('shut', `🔒 The bazaar opens at ${bridge.opensAt('bazaar')}`));
-        if (d > 1.7 || !people.spots.some((k) => k.stall === s && k.by)) continue;
-        const wish = bridge.khoni.wish();
-        const extra = bridge.haulable().some((h) => h.key === wish.key);
-        add(d * 0.4, inTown('sell', `🧺 Sell here${extra ? ` — ${wish.emoji} pays extra` : ''}`));
-      }
+    /* At a stall. What can be sold at it is what she has brought, and that is
+       what is in her arms and in the car, if the car is by. */
+    const boot = bridge.load.car().length > 0;
+    for (const s of centre.stalls) {
+      const d = awayFrom(s.buyer);
+      if (d > 1.7) continue;
+      const by = carIsBy(s.buyer.x, s.buyer.z);
+      const worth = bridge.load.worth(by);
+      if (!worth && !boot && !bridge.load.home().length) continue;
+      if (!bridge.isOpen('bazaar')) { add(d * 0.4 + 0.6, inTown('shut', `🔒 The bazaar opens at ${bridge.opensAt('bazaar')}`)); continue; }
+      if (!people.spots.some((k) => k.stall === s && k.by)) { add(d * 0.4 + 0.7, inTown('away', '🧺 Nobody at this stall')); continue; }
+      if (worth) add(d * 0.4, inTown('sell', `🧺 Sell it all for ${worth}💰`, { by }));
+      else if (boot) add(d * 0.4 + 0.3, inTown('far', '🚗 Your load is in the car'));
+      else add(d * 0.4 + 0.6, inTown('bare', '🧺 Sell something here'));
     }
     const bench = people.seatNear(at.x, at.z, facing);
     if (bench) add(bench.score, inTown('sit', '🪑 Sit down', { spot: bench.spot }));
     if (awayFrom(centre.stop) < 3.2 && !traffic.hailed() && !traffic.coming()) add(awayFrom(centre.stop) * 0.4 + 0.5, inTown('wave', '🚐 Wave for the minibus'));
     if (carObject) {
       const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
-      if (d <= REACH + 1.4) found.push([Math.max(0.1, d - 0.8), { type: 'car', distance: d, load: atHome() ? bridge.haulable().length : 0 }]);
+      if (d <= REACH + 1.4) found.push([Math.max(0.1, d - 0.8), { type: 'car', distance: d, load: atHome() ? bridge.load.home().length + bridge.load.arms().length : 0 }]);
     }
     found.sort((a, b) => a[0] - b[0]);
     const target = found[0]?.[1] ?? null;
@@ -7984,7 +8079,11 @@ ${lit}`;
       if (e && p) says(p, talk.short(e));
       return !!e;
     }
-    if (target.what === 'sell') return bridge.khoni.sell() > 0;
+    if (target.what === 'sell') return bridge.khoni.sell(target.by) > 0;
+    if (target.what === 'far') { bridge.announce('🚗 It is too far to carry from there. Bring the car nearer.'); return true; }
+    if (target.what === 'away') { bridge.announce('🧺 Nobody is behind this one just now. Try the next stall.'); return true; }
+    if (target.what === 'bare') { bridge.announce('🧺 They would buy what you have, but it is at home. Load up at the storehouse, or drive it here.'); return true; }
+    if (target.what === 'fetch') { bridge.announce(`🧺 ${brief(bridge.khoni.errand())}: it is at home. What somebody is waiting for goes in first when you load up.`); return true; }
     if (target.what === 'shut') { bridge.announce(`🔒 Nobody is selling now. The bazaar opens at ${bridge.opensAt('bazaar')}.`); return true; }
     if (target.what === 'sit') {
       if (target.spot.by || target.spot.coming) return false;
@@ -8007,6 +8106,7 @@ ${lit}`;
     if (!town.traffic.boarding(at.x, at.z, 8)) return false;
     const [x, z] = lotToTown(PLAN.drive.x, PLAN.drive.z);
     travelTo(town, { x, z, heading: LOT.yaw });
+    bridge.load.unloadCar();
     bridge.announce('🚐 Home: number 7, St. Nino Street. A neighbour has driven your car back.');
     return true;
   }
@@ -8070,7 +8170,7 @@ ${lit}`;
     if (carried || parcel) {
       parcelBuilt().visible = carried;
       if (seat) parcel.position.set(0, 0.79, 0.24);
-      else parcel.position.set(0, 1.02, 0.34);
+      else parcel.position.set(0, armsFull() ? 0.98 + 0.21 * armful.children.length : 1.02, 0.34);
     }
   }
   /* And in Khoni, whatever is being said: once the camera is where this
@@ -8126,7 +8226,11 @@ ${lit}`;
   function errandMark() {
     const errand = bridge.khoni.errand();
     const place = errand && talk.placeOf(errand.place);
-    return place ? [{ x: place.x, z: place.z, ink: ERRAND_INK }] : [];
+    const marks = place ? [{ x: place.x, z: place.z, ink: ERRAND_INK }] : [];
+    if (!armsFull() && !bridge.load.car().length) return marks;
+    // And with something to sell, which way the bazaar is.
+    const { x, z } = town.centre.stop;
+    return [...marks, { x, z, ink: BAZAAR_INK }];
   }
   function townLife(dt) {
     const { hour, heaven } = bridge.daySkyState();
@@ -8227,10 +8331,9 @@ ${lit}`;
     const moving = stance === 'walking' || stance === 'returning';
     if (stance === 'crouching') playClip(FARMER_CLIP.crouching, { once: true, seconds: CROUCH_MS / 1000 });
     else if (seat && !seat.leaving) playClip(FARMER_CLIP.sitting);
-    /* In Khoni the crates are in the back of the car. What she has in her
-       arms there is whatever somebody has given her to take. */
+    // Her own crates before whatever somebody in Khoni has given her to take.
+    else if (armsFull()) playClip(moving ? FARMER_CLIP.lugging : FARMER_CLIP.hefting);
     else if (town && parcelShown()) playClip(moving ? FARMER_CLIP.bringing : FARMER_CLIP.holding);
-    else if (cargo.length && moving && !town) playClip(FARMER_CLIP.carrying);
     else playClip(moving ? FARMER_CLIP.walking : FARMER_CLIP.idle);
 
     /* The walk cycle is played at the speed she is actually covering ground,
@@ -8260,6 +8363,9 @@ ${lit}`;
        on, and so are the feet of everybody in it. */
     const feet = (town ? GROUND : groundAt(at.x, at.z)) + stepUp(poseDt);
     farmer.position.set(at.x, seat ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
+    // Sat down, her crates are on the ground by her knee.
+    if (seat) armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
+    else armful.position.set(0, 0, 0);
     farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
   }
 
@@ -8825,6 +8931,12 @@ ${lit}`;
     // Which of the town's small things are being drawn this frame.
     townDetail: () => TOWN_DETAIL.map((d) => ({ name: d.object.name, visible: d.object.visible })),
     alight: () => leaveCar(),
+    store: (act) => storeAct(act),
+    handsFree: () => handsFree(),
+    // Where one of the livestock might take it into its head to go next.
+    wander: (kind) => somewhere(kind),
+    /** What she can be seen to have in her arms. */
+    armful: () => ({ drawn: armful.visible && armful.children.length > 0, crates: armful.children.map((c) => c.name.slice(5)) }),
     /* The shops she can go into: their doors as seen from the pavement,
        going in and coming out, and the room she is in. */
     shopDoors: () => Object.keys(ENTERABLE).map((id) => ({ id, ...doorOf(id) })),
@@ -9088,7 +9200,7 @@ ${lit}`;
       }
       return out;
     },
-    car: () => ({ x: carAt.x, z: carAt.z, heading: carHeading, speed: carSpeed, cargo: cargo.length }),
+    car: () => ({ x: carAt.x, z: carAt.z, heading: carHeading, speed: carSpeed, cargo: bridge.load.car().length, roof: roofLoad.children.map((c) => c.name.slice(5)) }),
     /* The pond, as numbers. A test cannot look at a canvas and say whether
        that is water, but it can ask whether she is standing in it, and it can
        watch the shader's clock to know the ripples are actually running

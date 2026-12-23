@@ -156,7 +156,7 @@ export function buildTalk({ town, random = Math.random }) {
     const own = SAYS[child ?? p.do] ?? SAYS.anyone;
     const lines = [...own, ...own];
     if (now.wish && !child && p.do !== 'priest' && p.do !== 'game') {
-      const today = `Everyone at the bazaar is after ${WANTED[now.wish.key]} today. They’ll pay half as much again.`;
+      const today = `Everyone at the bazaar is after ${WANTED[now.wish.key]} today. They’ll pay three quarters more.`;
       lines.push(today);
       if (p.do === 'sell') lines.push(today, today);
     }

@@ -76,6 +76,7 @@ function isOpen(place, hour = state.hour) {
 }
 /** What is said at a door that is locked. */
 const opensAt = (place) => clockText(OPENING[place].from);
+const shutsAt = (place) => clockText(OPENING[place].to);
 
 const hourMs = (s = state) => (CLOCKS[s.clock] || CLOCKS.quick).hourMs;
 const dayMs = (s = state) => DAY_HOURS * hourMs(s);
@@ -1738,11 +1739,17 @@ function helpSections() {
     {
       emoji: '🛒', title: 'Market',
       lines: [
-        'Sell produce for coins, and check what you are holding. Prices are fixed '
-        + 'unless you buy Market Contacts.',
-        'The market village also sells barns. Selling works from home — a buyer '
-        + `comes to you — but buying means driving there, between ${opensAt('market')} and `
-        + `${clockText(OPENING.market.to)}.`,
+        'What the farm makes is sold at the bazaar in Khoni, which pays a quarter more than '
+        + 'the buyer who comes to the gate, and three quarters more for one thing a day. '
+        + `It is open from ${opensAt('bazaar')} to ${shutsAt('bazaar')}.`,
+        `Load up at the storehouse and ${farmerPronouns().they} can carry ${ARMFUL} things there, the `
+        + 'dearest first. Or take the car: everything in the store goes on the roof, and you '
+        + 'can sell it at any stall if the car is parked near by. A green mark on the map '
+        + 'shows the way.',
+        'If you would rather not go, the Market tab sells to the buyer at the gate. Prices '
+        + 'only change if you buy Market Contacts.',
+        'The market village out of town sells barns, and buying one means driving there, '
+        + `between ${opensAt('market')} and ${clockText(OPENING.market.to)}.`,
       ],
     },
     {
@@ -2700,6 +2707,7 @@ function promptLabel(target) {
   }
   if (target.type === 'leave') return '🚪 Back out to High Street';
   if (target.type === 'counter') return '🔧 See the tools for sale';
+  if (target.type === 'store') return target.act === 'take' ? '🧺 Load up for the bazaar' : '🧺 Put it all back';
   // Khoni's say for themselves what they are: see townTarget in scene.js.
   if (target.town) return target.label;
   if (target.type === 'plot') return PLOT_PROMPT[target.intent]?.() ?? '';
@@ -2761,7 +2769,9 @@ function runPrompt() {
   /* At Hardware & Feed's counter: the tools are on the Farm City tab, and
      standing here is what opens it for buying. */
   if (target.type === 'counter') { setActiveTab('city'); return true; }
+  if (target.type === 'store') return !!window.Farm3DScene?.store(target.act);
   if (target.town) return !!window.Farm3DScene?.townAct(target);
+  window.Farm3DScene?.handsFree();
   if (target.type === 'plot') {
     const kind = plotIntent(target.plot);
     if (!kind) return false;
@@ -2816,6 +2826,7 @@ window.Farm3DBridge = {
   animalActionValid: animalActionStillValid,
   runAnimalAction,
   setAnimalActionHandler(handler) { animalActionHandler = handler; },
+  setStoreHandler(handler) { storeHandler = handler; },
   /* The same clock the 2D sky reads, so the sun over the 3D yard is never
      telling a different time of day than the strip above the UI. */
   daySkyState,
@@ -2831,17 +2842,26 @@ window.Farm3DBridge = {
   },
   /* What she can take to market, and what happens when she gets there.
 
-     `haul` is only ever read to decide whether there is a point in loading
-     the car and to stack the right crates in the back; the sale itself runs
-     sellAll over the live inventory on arrival, so a load that never arrives
-     costs nothing and a load that arrives cannot be sold twice. The 2D
-     Market tab is untouched and sells exactly as it did — this is a second
-     road to the same prices, not a replacement for the counter. */
-  haulable: () => Object.keys(GOODS).filter((k) => state.inventory[k] > 0)
-    .map((k) => ({ key: k, emoji: GOODS[k].emoji, qty: state.inventory[k] })),
+     Nothing leaves the inventory until it is paid for, so a load that never
+     arrives costs nothing and a load that arrives cannot be sold twice; see
+     "What she has with her" above. The Market tab is untouched and sells
+     exactly as it did, to a buyer who comes to the gate. */
+  load: {
+    arms: () => goodsAt('arms'),
+    car: () => goodsAt('car'),
+    home: () => goodsAt('home'),
+    homeQty: (key) => whereIs(key).home,
+    take: takeArmful,
+    putBack() { load.arms = {}; },
+    stow: stowInCar,
+    unloadCar() { load.car = {}; },
+    worth: bazaarWorth,
+    list: listOf,
+  },
   sellHaul() {
-    const sold = Object.keys(GOODS).filter((k) => state.inventory[k] > 0);
-    for (const key of sold) sellAll(key);
+    const sold = [...goodsAt('car')];
+    for (const { key, qty } of sold) sellAll(key, qty);
+    load.car = {};
     return sold.length;
   },
   announce: showToast,
@@ -2851,6 +2871,7 @@ window.Farm3DBridge = {
   khoni: {
     wish: () => ({ key: bazaarWish(), emoji: GOODS[bazaarWish()].emoji }),
     sell: sellAtBazaar,
+    brought: (carIsBy) => errandReady() && (state.errand.kind !== 'fetch' || broughtTo(carIsBy).some((g) => g.key === state.errand.good && g.qty >= state.errand.qty)),
     canBring: () => canBring().map((key) => ({ key, emoji: GOODS[key].emoji, price: goodPrice(key), have: state.inventory[key] })),
     // A coin on an easy farm goes further than one on a hard one.
     fee: (coins) => Math.max(1, Math.round(coins * difficulty().price)),
@@ -2897,6 +2918,7 @@ window.Farm3DBridge = {
   /* Whether a place has its door open at this hour, and what is said if not. */
   isOpen,
   opensAt,
+  shutsAt,
   opening: OPENING,
   canSleep,
   sleep: sleepUntilMorning,
@@ -3588,6 +3610,7 @@ function runAnimalAction(kind, id, action, extra) {
    same contract, same fallback to running on the spot with no scene, no
    farmer chosen, or reduced motion. */
 let animalActionHandler = null;
+let storeHandler = null;
 
 function handleAnimalTap(kind, id, action, extra) {
   const blocked = action === 'feed' ? feedBlocker(ANIMALS[kind])
@@ -3770,8 +3793,28 @@ function renderUpgrades() {
 /* Market tab                                                           */
 /* ------------------------------------------------------------------ */
 
+/* What the bazaar is good for today, and the way to it that is a button. */
+function renderBazaar() {
+  const wish = GOODS[bazaarWish()];
+  document.getElementById('bazaarSays').textContent = 'The bazaar in Khoni pays a quarter more than a buyer who '
+    + `comes to the gate, and today three quarters more for ${wish.emoji} ${wish.name.toLowerCase()}. It is open from `
+    + `${opensAt('bazaar')} to ${shutsAt('bazaar')}. The farmer can carry ${ARMFUL} things there; the car takes the lot.`;
+  const btn = document.getElementById('loadUpBtn');
+  const arms = goodsAt('arms');
+  btn.textContent = arms.length ? `🧺 On the way there: ${listOf(arms)}` : '🧺 Load up at the storehouse';
+  btn.disabled = arms.length > 0 || goodsAt('home').length === 0;
+}
+document.getElementById('loadUpBtn').addEventListener('click', () => {
+  // She walks there and does it, if there is a she and a there; see scene.js.
+  if (storeHandler?.()) { setActiveTab('farm'); return; }
+  const goods = takeArmful();
+  if (goods.length) showToast(`🧺 ${listOf(goods)} to carry`);
+  render();
+});
+
 function renderMarket() {
   renderSoundSettings();
+  renderBazaar();
 
   const goods = Object.entries(GOODS);
   const sellList = document.getElementById('sellList');
@@ -3786,6 +3829,7 @@ function renderMarket() {
         <div>${good.name}</div>
         <div class="market-have">Have: 0</div>
         <div class="market-price">${good.sellPrice}💰 each</div>
+        <div class="market-bazaar"></div>
       `;
       const btn = document.createElement('button');
       btn.addEventListener('click', () => sellAll(key));
@@ -3801,6 +3845,8 @@ function renderMarket() {
     item.querySelector('.market-have').textContent = `Have: ${qty}`;
     // Priced through goodPrice so the Market Contacts upgrade shows up here.
     item.querySelector('.market-price').textContent = `${price}💰 each`;
+    item.querySelector('.market-bazaar').textContent = `🧺 ${bazaarPrice(key)}💰`;
+    item.classList.toggle('wished', key === bazaarWish());
     const btn = item.querySelector('button');
     btn.textContent = `Sell All (${qty * price}💰)`;
     btn.disabled = qty <= 0;
@@ -3833,20 +3879,19 @@ function renderMarket() {
   });
 }
 
-/** All of one good, out of the stores and into the purse. */
-function moveGood(key, price) {
-  const earned = state.inventory[key] * price;
+/** So many of one good, out of the stores and into the purse. */
+function moveGood(key, price, qty = state.inventory[key]) {
+  const earned = qty * price;
   state.coins += earned;
   state.stats.totalCoinsEarned += earned;
-  state.inventory[key] = 0;
+  state.inventory[key] -= qty;
   return earned;
 }
 
-function sellAll(key) {
-  const qty = state.inventory[key];
+function sellAll(key, qty = state.inventory[key]) {
   if (qty <= 0) return;
   const good = GOODS[key];
-  const earned = moveGood(key, goodPrice(key));
+  const earned = moveGood(key, goodPrice(key), qty);
   SFX.sell();
   const goodIndex = Object.keys(GOODS).indexOf(key);
   View.float({ good: goodIndex }, `+${earned} 💰`, 'coins');
@@ -3859,25 +3904,86 @@ function sellAll(key) {
 /* Khoni: the bazaar and the errands                                     */
 /* ------------------------------------------------------------------ */
 
-/* The bazaar pays what the market pays, except for the one thing everybody
-   happens to be after that day, which goes for half as much again. A new one
-   every day and everything in its turn, so it is worth asking and worth the
-   drive now and then, and never a better counter than the one at home. */
-const BAZAAR_EXTRA = 1.5;
+/* What she has with her: what is in her arms, and what is on the roof of the
+   car. It is a note of which of the goods in `state.inventory` have gone with
+   her, and not a second count of them. They stay in that until somebody has paid
+   for them, so nothing can be lost on the way or sold twice, whatever is eaten,
+   sold at the gate or blown away meanwhile. Nor is it saved: a game opens at
+   home, with everything back on its shelf. */
+const ARMFUL = 24;
+const load = { arms: {}, car: {} };
+/** How many of a good are where. */
+function whereIs(key) {
+  const has = Math.max(0, Math.floor(state.inventory[key]));
+  const arms = Math.min(load.arms[key] ?? 0, has);
+  const car = Math.min(load.car[key] ?? 0, has - arms);
+  return { arms, car, home: has - arms - car };
+}
+function goodsAt(place) {
+  return Object.keys(GOODS)
+    .map((key) => ({ key, emoji: GOODS[key].emoji, qty: whereIs(key)[place] }))
+    .filter((g) => g.qty > 0);
+}
+function listOf(goods) {
+  return goods.map((g) => `${g.qty}${g.emoji}`).join(' ');
+}
+
+/* An armful is two crates. First whatever somebody is waiting for, and then the
+   dearest, by what the bazaar pays for it today. */
+function takeArmful() {
+  load.arms = {};
+  let room = ARMFUL;
+  const put = (key, most) => {
+    const n = Math.min(room, whereIs(key).home, most);
+    if (n > 0) { load.arms[key] = (load.arms[key] ?? 0) + n; room -= n; }
+  };
+  if (state.errand?.kind === 'fetch') put(state.errand.good, state.errand.qty);
+  for (const key of Object.keys(GOODS).sort((a, b) => bazaarPrice(b) - bazaarPrice(a))) put(key, ARMFUL);
+  return goodsAt('arms');
+}
+/** On to the car: everything there is, at home; anywhere else, what she has in her arms. */
+function stowInCar(atHome) {
+  const all = {};
+  for (const key of Object.keys(GOODS)) {
+    const { arms, car, home } = whereIs(key);
+    all[key] = arms + car + (atHome ? home : 0);
+  }
+  Object.assign(load, { arms: {}, car: all });
+  return goodsAt('car');
+}
+
+/* The bazaar pays a quarter more than whoever comes to the gate, because it is
+   she who has brought it; and for the one thing everybody happens to be after
+   that day, three quarters more. A new one every day and everything in its turn.
+   Going there once a day with all there is should be worth the time it takes,
+   and staying at home should still be a living. */
+const BAZAAR_PAYS = 1.25;
+const BAZAAR_WISH = 1.75;
 const bazaarWish = () => {
   const keys = Object.keys(GOODS);
   return keys[(state.day * 3 + 1) % keys.length];
 };
-const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_EXTRA : 1));
+const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS));
 
-function sellAtBazaar() {
-  const keys = Object.keys(GOODS).filter((k) => state.inventory[k] > 0);
-  if (!keys.length) return 0;
-  const wish = keys.includes(bazaarWish()) ? GOODS[bazaarWish()] : null;
-  const list = keys.map((k) => `${state.inventory[k]}${GOODS[k].emoji}`).join(' ');
-  const earned = keys.reduce((sum, k) => sum + moveGood(k, bazaarPrice(k)), 0);
+/** What there is to sell there: in her arms, and in the car if that is by. */
+function broughtTo(carIsBy) {
+  return Object.keys(GOODS)
+    .map((key) => { const { arms, car } = whereIs(key); return { key, emoji: GOODS[key].emoji, qty: arms + (carIsBy ? car : 0) }; })
+    .filter((g) => g.qty > 0);
+}
+function bazaarWorth(carIsBy) {
+  return broughtTo(carIsBy).reduce((sum, g) => sum + g.qty * bazaarPrice(g.key), 0);
+}
+
+function sellAtBazaar(carIsBy = false) {
+  const goods = broughtTo(carIsBy);
+  if (!goods.length) return 0;
+  const wish = goods.find((g) => g.key === bazaarWish());
+  const earned = goods.reduce((sum, g) => sum + moveGood(g.key, bazaarPrice(g.key), g.qty), 0);
+  load.arms = {};
+  if (carIsBy) load.car = {};
   SFX.sell();
-  showToast(`🧺 Sold ${list} for ${earned}💰${wish ? ` — everyone wanted ${wish.emoji}` : ''}`);
+  showToast(`🧺 Sold ${listOf(goods)} for ${earned}💰${wish ? ` — everyone wanted ${wish.emoji}` : ''}`);
   saveState();
   render();
   return earned;

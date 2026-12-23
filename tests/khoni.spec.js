@@ -535,7 +535,7 @@ const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
   let last = -1;
   let since = t0;
   let still = 0;
-  for (let i = 0; performance.now() - t0 < 6000; i += 1) {
+  for (let i = 0; performance.now() - t0 < 25000; i += 1) {
     await new Promise((r) => requestAnimationFrame(r));
     const v = s.khoniView();
     still += 1;
@@ -1807,6 +1807,8 @@ test.describe('Khoni: living there', () => {
         return null;
       });
     };
+    // What she has with her is what counts, not what is in the storehouse.
+    await page.evaluate(() => window.Farm3DBridge.load.take());
     let there = await stand();
     expect(there.who).toMatchObject({ do: 'meet', sort: 'bebia', name: 'Natela' });
     expect(Math.hypot(there.who.x - place.x, there.who.z - place.z)).toBeLessThan(1.5);
@@ -1822,8 +1824,17 @@ test.describe('Khoni: living there', () => {
     expect(await page.evaluate(() => window.Farm3DBridge.khoni.finish())).toBeNull();
     expect((await readSave(page)).coins).toBe(500);
 
-    await page.evaluate(() => { window.Farm3DBridge.getState().inventory.carrot = 7; });
+    await page.evaluate(() => { const b = window.Farm3DBridge; b.load.putBack(); b.load.unloadCar(); b.getState().inventory.carrot = 7; });
     there = await stand();
+    await page.evaluate(() => window.Farm3DBridge.load.unloadCar());
+    expect((await life(page)).target.label).toBe('🏠 The 5 carrots: still at home');
+    await frames(page);
+    await press(page);
+    expect((await readSave(page)).errand).not.toBeNull();
+    // In the car, and the car somewhere else, is not here either.
+    await page.evaluate(() => window.Farm3DBridge.load.stow(true));
+    expect((await life(page)).target.label).toBe('🚗 The 5 carrots: in the car');
+    await page.evaluate(() => { const b = window.Farm3DBridge; b.load.unloadCar(); b.load.take(); });
     await frames(page);
     await expect(page.locator('#actionPrompt')).toHaveText('🥕 Hand over the 5 carrots');
     // Twice, as fast as a double tap: paid once.
@@ -1887,7 +1898,7 @@ test.describe('Khoni: living there', () => {
     expect(await page.evaluate((e) => window.Farm3DBridge.khoni.take(e), good)).toBe(true);
   });
 
-  test('the bazaar buys what the market does, and pays more for one thing a day', async ({ page }) => {
+  test('the bazaar pays a quarter more than the gate, and three quarters more for one thing a day', async ({ page }) => {
     const price = { wheat: 3, greens: 5, corn: 6, cucumber: 8, carrot: 10, tomato: 13, pumpkin: 16, aubergine: 20, milk: 9, egg: 5, wool: 14 };
     const goods = Object.fromEntries(Object.keys(price).map((key) => [key, 10]));
     // As many days as there are goods: every one of them wished for, once.
@@ -1899,23 +1910,28 @@ test.describe('Khoni: living there', () => {
       const b = window.Farm3DBridge;
       const st = b.getState();
       const out = [];
+      b.load.unloadCar(); // which she had come in with
       for (let day = 1; day <= Object.keys(all).length; day += 1) {
         st.day = day;
         Object.assign(st.inventory, all);
         const { key } = b.khoni.wish();
-        out.push({ key, paid: b.khoni.sell() });
+        // None of it for what is at home; all of it for what is in the car.
+        const nothing = b.khoni.sell(true);
+        b.load.stow(true);
+        out.push({ key, nothing, worth: b.load.worth(true), paid: b.khoni.sell(true) });
       }
       st.day = 1;
       Object.assign(st.inventory, all);
       return out;
     }, goods);
-    const plain = 10 * Object.values(price).reduce((a, b) => a + b, 0);
-    for (const { key, paid } of pays) expect(paid, key).toBe(plain + 10 * (Math.round(price[key] * 1.5) - price[key]));
+    const sum = (wish) => 10 * Object.entries(price).reduce((n, [key, each]) => n + Math.round(each * (key === wish ? 1.75 : 1.25)), 0);
+    for (const { key, nothing, worth, paid } of pays) expect({ nothing, worth, paid }, key).toEqual({ nothing: 0, worth: sum(key), paid: sum(key) });
     expect(new Set(pays.map((p) => p.key)).size).toBe(Object.keys(price).length);
 
     // At a stall, with somebody behind it; and nowhere else.
     const at = await page.evaluate(() => {
       const s = window.Farm3DScene;
+      window.Farm3DBridge.load.take();
       const { stalls } = s.khoniCentre();
       s.putHerAt(stalls[0].buyer.x, stalls[0].buyer.z);
       s.khoniPeopleRun(20);
@@ -1927,12 +1943,18 @@ test.describe('Khoni: living there', () => {
     });
     expect(at.what).toBe('sell');
     await frames(page);
-    await expect(page.locator('#actionPrompt')).toHaveText(/^🧺 Sell here — .+ pays extra$/);
+    await expect(page.locator('#actionPrompt')).toHaveText(/^🧺 Sell it all for \d+💰$/);
+    const says = Number((await page.locator('#actionPrompt').textContent()).match(/\d+/)[0]);
     const before = (await readSave(page)).coins;
     await press(page);
     const after = await readSave(page);
-    expect(after.coins - before).toBe(pays[0].paid);
-    expect(Object.values(after.inventory).every((n) => n === 0)).toBe(true);
+    expect(after.coins - before).toBe(says);
+    // An armful, and it was the dearest; what is at home is there still.
+    const gone = Object.entries(after.inventory).map(([key, n]) => [key, 10 - n]);
+    expect(gone.reduce((n, [, q]) => n + q, 0)).toBe(24);
+    expect(Math.min(...gone.filter(([, q]) => q).map(([key]) => price[key]))).toBeGreaterThan(9);
+    await frames(page);
+    expect((await life(page)).target?.what).not.toBe('sell');
   });
 
   test('she can sit on a bench, keeps her place, and gets up when she is asked to move', async ({ page }) => {

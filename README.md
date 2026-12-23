@@ -101,11 +101,21 @@ from the beds you are looking straight down four open stalls — straw on the
 floor, a trough at the back of each one, and whoever you have bought standing
 in them. Walk in and the roof steps aside the same way the storehouse's does.
 
-**And there is somewhere to take that load.** The bazaar is up the street (below),
-and out of town by the highway a country road winds over the hills to a market
-village — stalls, a couple of houses, a signpost. Walk to the car with
-something sellable in the barn and she loads it up; the camera drops in behind
-the bumper and you drive. The steering only bites once you are moving and the
+**And there is somewhere to take that load: the bazaar in Khoni,** up the street
+and round the corner, open from seven to six. In the storehouse she loads up two
+crates, twenty-four things, the dearest first and whatever somebody has asked for
+before that, and carries them out of the gate and along the pavement; it is a
+little over a minute's walk. Or she takes the car, and everything there is goes
+with it, in crates on the roof. What she has with her is what she can sell, and
+the car has to be parked near enough to unload. The bazaar pays a quarter more
+than the buyer who comes to the gate, and three quarters more for the one thing
+everybody is after that day. The map shows the way, a bench is a good place to put
+the crates down, and there is no digging with both arms full: ask her to, and they
+go back on their shelves.
+
+Out of town by the highway a country road winds over the hills to a market
+village as well — stalls, a couple of houses, a signpost — where barns are sold.
+The camera drops in behind the bumper and you drive. The steering only bites once you are moving and the
 tightest bend is tighter than the car's turning circle at full speed, so you
 have to lift off for the corners, and the grass is less than half as fast as
 the tarmac. The wheels turn with the road and the front pair steer where you
@@ -300,8 +310,7 @@ bazaar, and now and then a cow in the road that everybody waits for.
 And there are things to do there. Stop to talk to anybody and they stop too,
 say hello in Georgian and pass the time of day; some have an errand to ask,
 eggs for a grandmother's gate or a jar of something across town, and pay for
-it. The bazaar buys the harvest, and gives half as much again for whatever
-everyone is after that day. The benches can be sat on, and the minibus will
+it. The bazaar buys the harvest off her arms or out of her car. The benches can be sat on, and the minibus will
 take you home.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
@@ -312,9 +321,8 @@ got.
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
 
-**Selling still works from home; buying does not.** Goods leave the yard
-over the same counter at the same prices they always did — a buyer comes to
-you. Barns are the market's and tools are Farm City's, and both show what they
+**Selling still works from home; buying does not.** A buyer comes to the gate,
+at the same prices as ever, for whoever would rather not carry anything. Barns are the market's and tools are Farm City's, and both show what they
 would cost while staying greyed out until she is standing in the right place —
 the market square, or outside Hardware & Feed —
 which means the car and the road. Everything else on the Market tab —
@@ -815,7 +823,16 @@ And that the farm is there: that a game begins in the yard with everything a sav
 from before the move had in it, that the beds, the stable and the barn are inside
 the wall and clear of the house and each other, that the first picture has her and
 the beds in it, that the car is loaded there and nowhere else, and that where the
-farm was is a meadow with nothing left of it to walk into.
+farm was is a meadow with nothing left of it to walk into. Of the kitchen garden:
+that there is a plot in reach from anywhere on the paths, that all eight crops come
+up as themselves and can be picked, that the hens stay in their run and she gets to
+every job through gates and doorways, that crib, hay and shelves show what is in
+them, that the orchard has its blossom, cherries, colour and bare branches in their
+seasons, and that there is light to work by after dark. And of going to market: that
+an armful is the dearest there is and comes off the shelves, that she puts it down
+to dig, that the Market tab sends her for it, that only what she has with her is
+sold and only in opening hours, that the car carries the lot on its roof and has to
+be near, and that the map marks the way.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

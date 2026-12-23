@@ -217,9 +217,12 @@ export function buildFarmer(gender, overrides = {}) {
      waist above it has something to narrow away from. A single box here —
      which is what the kit had — is most of why the old figure read as a
      rectangle with legs. */
+  /* Up as far as the shirt comes down: they used to leave a hand's breadth of
+     daylight between them, which from across a field nobody saw. */
+  const RISE = 0.42 * HU;
   hips.add(part(trousers, {
-    top: 0.62 * HU * look.shoulders, bottom: 0.54 * HU, length: 0.85 * HU, sides: 6, depth: 0.72,
-  }));
+    top: 0.5 * HU * look.shoulders, bottom: 0.54 * HU, length: 0.85 * HU + RISE, sides: 6, depth: 0.72,
+  }).translateY(RISE));
 
   const chest = bone('chest', 0, CHEST_UP, 0);
   hips.add(chest);
@@ -236,13 +239,13 @@ export function buildFarmer(gender, overrides = {}) {
     length: CHEST_UP * 0.72, sides: 4, depth: 0.66, twist: Math.PI / 4,
   }));
 
-  /* The belt, sitting on the seam the two torso pieces already meet at, so it
-     hides the join as well as making it. */
+  /* The belt, round the hem of the shirt, so it hides the join as well as
+     making it. */
   const beltBand = part(belt, {
-    top: 0.615 * HU * look.waist, bottom: 0.615 * HU * look.waist,
-    length: 0.17 * HU, sides: 4, depth: 0.68, twist: Math.PI / 4,
+    top: 0.63 * HU, bottom: 0.63 * HU,
+    length: 0.2 * HU, sides: 4, depth: 0.69, twist: Math.PI / 4,
   });
-  beltBand.position.y = 0.09 * HU;
+  beltBand.position.y = -CHEST_UP * 0.72 + 0.13 * HU;
   chest.add(beltBand);
 
   const neck = bone('neck', 0, NECK_UP, 0);
@@ -561,18 +564,23 @@ function buildClips() {
   /* Something small, held against her with a hand either side of it, which is
      how a jar or a loaf goes across town; walking with it, and standing. */
   const PARCEL = [-0.28, -1.22, 0.04];
-  clips.push(carrying('bring', ...PARCEL));
-  clips.push(new THREE.AnimationClip('hold', 3.2, [
+  const CRATE_ARMS = [-0.2, -1.12, 0.1];
+  const holding = (name, ...how) => new THREE.AnimationClip(name, 3.2, [
     rot('chest', it, [[-0.08, 0, 0], [-0.105, 0.02, 0], [-0.08, 0, 0], [-0.08, 0, 0]]),
     rot('head', it, [[0, 0.05, 0], [0, -0.03, 0], [0, 0.07, 0], [0, 0.05, 0]]),
-    ...arms(...PARCEL),
+    ...arms(...how),
     pos('hips', it, [
       0, HIP_Y, 0,
       0, HIP_Y + 0.004, 0,
       0, HIP_Y, 0,
       0, HIP_Y, 0,
     ]),
-  ]));
+  ]);
+  clips.push(carrying('bring', ...PARCEL));
+  clips.push(holding('hold', ...PARCEL));
+  // And a crate or two of vegetables, with a hand under either end.
+  clips.push(carrying('lug', ...CRATE_ARMS));
+  clips.push(holding('heft', ...CRATE_ARMS));
 
   /* --- sit -------------------------------------------------------- */
   /* On one of Khoni's benches, the way everyone else there sits on them

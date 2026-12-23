@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 
 /* Number 7, St. Nino Street (nino7.js): the place in the photograph, on its
    plot in Khoni. Points are given in its own ground plan, as nino7.js has them:
@@ -102,7 +103,7 @@ const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
   let last = -1;
   let since = t0;
   let still = 0;
-  for (let i = 0; performance.now() - t0 < 6000; i += 1) {
+  for (let i = 0; performance.now() - t0 < 25000; i += 1) {
     await new Promise((r) => requestAnimationFrame(r));
     const v = s.khoniView();
     still += 1;
@@ -585,7 +586,7 @@ test.describe('Number 7: the kitchen garden', () => {
   });
 
   test('the hens keep to their run, and she gets in to them by its gate and by nowhere else', async ({ page }) => {
-    await load(page, makeSave({ nextAnimalId: 20, chickens: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, state: 'hungry', feedAt: null })), inventory: { wheat: 9, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
+    await load(page, makeSave({ nextAnimalId: 20, chickens: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, state: 'producing', feedAt: Date.now() })), inventory: { wheat: 9, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
     const run = await page.evaluate(() => window.Farm3DScene.henRun());
     // Three of them, where there is no graphics card; all six where there is.
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.penAnimals().chicken.length)).toBeGreaterThan(2);
@@ -599,6 +600,10 @@ test.describe('Number 7: the kitchen garden', () => {
       return strays;
     }, run);
     expect(out).toBe(0);
+    // Nor is there anywhere outside it that they would think of going.
+    const thoughts = await page.evaluate(() => Array.from({ length: 400 }, () => window.Farm3DScene.wander('chicken')));
+    expect(thoughts.filter((h) => h.x < run.minX || h.x > run.maxX || h.z < run.minZ || h.z > run.maxZ)).toEqual([]);
+    expect(Math.max(...thoughts.map((h) => h.z)) - Math.min(...thoughts.map((h) => h.z))).toBeGreaterThan(1);
     const from = async (x, z, tx, tz) => {
       expect(await inYard(page, x, z)).toBe(true);
       const [a, b] = await page.evaluate((p) => window.Farm3DScene.yardPoint(...p), [tx, tz]);
@@ -630,9 +635,13 @@ test.describe('Number 7: the kitchen garden', () => {
     expect(await inYard(page, 10.25, -3)).toBe(true);
     await feed('chickenList', 0);
     await expect.poll(() => fed('chickens', 2), { timeout: 25_000 }).toBe('producing');
-    // Out of the run, and in under the byre.
+    // Out of the run, round the corner of the storehouse and in at its door for an armful.
+    await page.evaluate(() => { document.getElementById('loadUpBtn').disabled = false; document.getElementById('loadUpBtn').click(); });
+    await expect.poll(() => page.evaluate(() => window.Farm3DBridge.load.arms().length), { timeout: 25_000 }).toBeGreaterThan(0);
+    // In under the byre, for which she puts it down again.
     await feed('cowList', 0);
     await expect.poll(() => fed('cows', 1), { timeout: 25_000 }).toBe('producing');
+    expect(await page.evaluate(() => window.Farm3DBridge.load.arms())).toEqual([]);
     // From behind the crib to the far end of the furthest bed, and from there back into the run.
     expect(await inYard(page, 6.4, 1.5)).toBe(true);
     await page.locator('#plotsGrid > *').nth(0).evaluate((el) => el.click());
@@ -673,12 +682,15 @@ test.describe('Number 7: the kitchen garden', () => {
         leaf: 'g > r * 1.25 && g > b * 1.25',
         turned: 'r > 90 && r > g * 1.08 && g > b * 1.9',
       });
-      return { ...seen, covered: (await page.evaluate(() => window.Farm3DScene.beds())).covered };
+      const near = await shares(page, { from: [4.7, 3, 9], to: [4.7, 2.7, 5.9], fov: 40 }, { cherries: 'r > 90 && r > g * 2.2 && r > b * 1.8' });
+      return { ...seen, ...near, covered: (await page.evaluate(() => window.Farm3DScene.beds())).covered };
     };
     const [spring, summer, autumn, winter] = [await look(3), await look(10), await look(17), await look(24)];
     expect(spring.blossom).toBeGreaterThan(0.05);
     for (const other of [summer, autumn, winter]) expect(other.blossom).toBeLessThan(spring.blossom / 5);
     expect(summer.leaf).toBeGreaterThan(spring.leaf);
+    expect(summer.cherries).toBeGreaterThan(0.003);
+    for (const other of [spring, winter]) expect(other.cherries).toBeLessThan(summer.cherries / 4);
     expect(autumn.turned).toBeGreaterThan(0.05);
     expect(autumn.turned).toBeGreaterThan(5 * Math.max(summer.turned, winter.turned));
     expect(winter.leaf).toBeLessThan(summer.leaf / 8);
@@ -749,5 +761,185 @@ test.describe('Number 7: the kitchen garden', () => {
     expect(lamps[2]).toBe(0);
     await lit(13);
     expect(await page.evaluate(() => { const s = window.Farm3DScene; return s.lampAt(...s.yardPoint(-1.85, 4.7)); })).toBe(0);
+  });
+});
+
+/** At a stall that somebody is behind, with or without something to sell. */
+const atStall = (page, near = null) => page.evaluate((to) => {
+  const s = window.Farm3DScene;
+  const { stalls } = s.khoniCentre();
+  if (s.place() !== 'khoni') s.travel('khoni');
+  s.putHerAt(stalls[0].buyer.x, stalls[0].buyer.z);
+  s.khoniPeopleRun(20);
+  const list = [...stalls].sort((a, b) => (to ? Math.hypot(a.buyer.x - to[0], a.buyer.z - to[1]) - Math.hypot(b.buyer.x - to[0], b.buyer.z - to[1]) : 0));
+  for (const q of list) {
+    const keeper = s.khoniSpots().some((k) => k.kind === 'sell' && k.by !== null && Math.hypot(k.x - q.seller.x, k.z - q.seller.z) < 0.1);
+    if (keeper && s.putHerAt(q.buyer.x, q.buyer.z, q.buyer.yaw)) return s.khoniLife().target;
+  }
+  return null;
+}, near);
+
+test.describe('Number 7: to market', () => {
+  const GOODS = { wheat: 30, greens: 0, corn: 0, cucumber: 0, carrot: 0, tomato: 10, pumpkin: 5, aubergine: 0, milk: 0, egg: 0, wool: 0 };
+  const has = (page) => page.evaluate(() => { const { arms, car, home } = window.Farm3DBridge.load; const put = (l) => Object.fromEntries(l.map((g) => [g.key, g.qty])); return { arms: put(arms()), car: put(car()), home: put(home()) }; });
+  const coins = (page) => page.evaluate(() => window.Farm3DBridge.getState().coins);
+  const press = async (page) => { await frames(page); await page.evaluate(() => document.getElementById('actionPrompt').click()); await frames(page); };
+
+  test('an armful is the dearest there is, in crates, off the shelves and back again', async ({ page }) => {
+    await load(page, makeSave({ inventory: GOODS }));
+    await stopClock(page, 11);
+    expect(await inYard(page, 10.25, 0.6)).toBe(true);
+    await frames(page, 4);
+    const shelves = () => page.evaluate(() => window.Farm3DScene.barnStock());
+    const before = await shelves();
+    await expect(page.locator('#actionPrompt')).toHaveText('🧺 Load up for the bazaar');
+    await press(page);
+    expect(await has(page)).toEqual({ arms: { pumpkin: 5, tomato: 10, wheat: 9 }, car: {}, home: { wheat: 21 } });
+    // A crate each of the two there is most of.
+    expect(await page.evaluate(() => window.Farm3DScene.armful())).toEqual({ drawn: true, crates: ['tomato', 'wheat'] });
+    expect(await shelves()).toBeLessThan(before);
+    // Carried is not sold: it is all hers still.
+    expect(await page.evaluate(() => window.Farm3DBridge.getState().inventory)).toMatchObject({ wheat: 30, tomato: 10, pumpkin: 5 });
+    expect((await page.evaluate(() => window.said)).at(-1)).toBe('🧺 9🌾 10🍅 5🎃 to carry. The bazaar is open until 18:00.');
+    await expect.poll(() => page.evaluate(() => window.Farm3DScene.khoniLife().clip)).toBe('heft');
+    const walking = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const seen = new Set();
+      s.drive(0, 1);
+      for (let i = 0; i < 12; i += 1) { await new Promise((r) => requestAnimationFrame(r)); seen.add(s.khoniLife().clip); }
+      s.drive(0, 0);
+      return [...seen];
+    });
+    expect(walking).toContain('lug');
+    expect(await inYard(page, 10.25, 0.6)).toBe(true);
+    await frames(page, 4);
+    await expect(page.locator('#actionPrompt')).toHaveText('🧺 Put it all back');
+    await press(page);
+    expect((await has(page)).home).toEqual({ wheat: 30, tomato: 10, pumpkin: 5 });
+    expect(await page.evaluate(() => window.Farm3DScene.armful())).toEqual({ drawn: false, crates: [] });
+    expect(await shelves()).toBe(before);
+  });
+
+  test('she puts it down to dig, and what somebody is waiting for goes in first', async ({ page }) => {
+    await load(page, makeSave({ selectedSeed: 'wheat', inventory: { ...GOODS, pumpkin: 40 } }));
+    await stopClock(page, 11);
+    await page.evaluate(() => window.Farm3DBridge.load.take());
+    expect((await has(page)).arms).toEqual({ pumpkin: 24 });
+    const bed = await page.evaluate(() => window.Farm3DScene.plotAt(5));
+    expect(await inYard(page, bed.x, bed.z)).toBe(true);
+    await frames(page, 4);
+    await expect(page.locator('#actionPrompt')).toHaveText(/Plant/);
+    await press(page);
+    expect(await page.evaluate(() => window.Farm3DBridge.getState().plots.filter((p) => p.crop).length)).toBe(1);
+    expect((await has(page)).arms).toEqual({});
+    await page.evaluate(() => { window.Farm3DBridge.khoni.take({ kind: 'fetch', good: 'wheat', qty: 7, who: 'Natela', ka: 'ნათელა', sort: 'bebia', pay: 30, place: window.Farm3DScene.khoniPlaces()[0].id, where: 'there' }); window.Farm3DBridge.load.take(); });
+    expect((await has(page)).arms).toEqual({ wheat: 7, pumpkin: 17 });
+  });
+
+  test('the Market tab says what the bazaar pays, and sends her for a load', async ({ page }) => {
+    await load(page, makeSave({ inventory: GOODS }));
+    await stopClock(page, 11);
+    await page.locator('button[data-tab="market"]').click();
+    await expect(page.locator('#bazaarSays')).toHaveText(/three quarters more for 🥕 carrot\. It is open from 07:00 to 18:00\. The farmer can carry 24 things there/);
+    const card = (name) => page.locator('.market-item').filter({ hasText: name });
+    await expect(card('Pumpkin').locator('.market-price')).toHaveText('16💰 each');
+    await expect(card('Pumpkin').locator('.market-bazaar')).toHaveText('🧺 20💰');
+    await expect(card('Carrot').locator('.market-bazaar')).toHaveText('🧺 18💰');
+    await expect(page.locator('.market-item.wished')).toHaveCount(1);
+    const button = page.locator('#loadUpBtn');
+    await expect(button).toHaveText('🧺 Load up at the storehouse');
+    await button.click();
+    await expect(page.locator('button[data-tab="farm"]')).toHaveClass(/active/);
+    expect((await has(page)).arms).toEqual({}); // she has to get there first
+    await expect.poll(async () => Object.keys((await has(page)).arms).length, { timeout: 25_000 }).toBe(3);
+    await page.locator('button[data-tab="market"]').click();
+    await expect(button).toHaveText('🧺 On the way there: 9🌾 10🍅 5🎃');
+    await expect(button).toBeDisabled();
+  });
+
+  test('what she has with her is what she sells at a stall, in its opening hours', async ({ page }) => {
+    // With every award won already, or some of what comes in is prizes.
+    const awards = [...fs.readFileSync('script.js', 'utf8').matchAll(/^    id: '(\w+)', emoji/gm)].map((m) => m[1]);
+    await load(page, makeSave({ coins: 0, inventory: GOODS, unlockedAchievements: awards }));
+    await stopClock(page, 11);
+    // Nothing with her, and all of it at home.
+    expect(await atStall(page)).toMatchObject({ what: 'bare' });
+    await press(page);
+    expect(await coins(page)).toBe(0);
+    expect((await page.evaluate(() => window.said)).at(-1)).toContain('it is at home');
+    await page.evaluate(() => window.Farm3DBridge.load.take());
+    // By 24 things, and at a quarter more: five pumpkins, ten tomatoes, nine sheaves.
+    const worth = 5 * 20 + 10 * 16 + 9 * 4;
+    expect(await atStall(page)).toMatchObject({ what: 'sell', label: `🧺 Sell it all for ${worth}💰` });
+    await press(page);
+    expect(await page.evaluate(() => window.Farm3DBridge.getState().inventory)).toMatchObject({ wheat: 21, tomato: 0, pumpkin: 0 });
+    expect(await coins(page)).toBe(worth);
+    expect(await page.evaluate(() => window.Farm3DScene.armful().crates)).toEqual([]);
+    // Where there is nobody behind the stall, it says that. (There is one most days.)
+    await page.evaluate(() => window.Farm3DBridge.load.take());
+    const empty = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      for (const q of s.khoniCentre().stalls) {
+        if (s.khoniSpots().some((k) => k.kind === 'sell' && k.by !== null && Math.hypot(k.x - q.seller.x, k.z - q.seller.z) < 0.1)) continue;
+        if (s.putHerAt(q.buyer.x, q.buyer.z, q.buyer.yaw) && s.khoniLife().target?.what !== 'talk') return s.khoniLife().target;
+      }
+      return null;
+    });
+    if (empty) expect(empty).toMatchObject({ what: 'away', label: '🧺 Nobody at this stall' });
+    // And after six in the evening, to nobody.
+    await page.evaluate(() => window.Farm3DBridge.load.take());
+    await stopClock(page, 19);
+    await atStall(page);
+    const shut = await page.evaluate(() => { const s = window.Farm3DScene; const q = s.khoniCentre().stalls[6].buyer; s.putHerAt(q.x, q.z, q.yaw); return s.khoniLife().target; });
+    expect(shut).toMatchObject({ what: 'shut', label: '🔒 The bazaar opens at 07:00' });
+    await press(page);
+    expect((await has(page)).arms).toEqual({ wheat: 21 });
+  });
+
+  test('the car takes the lot on its roof, and is sold out of only where it is by', async ({ page }) => {
+    await load(page, makeSave({ coins: 0, inventory: GOODS }));
+    await stopClock(page, 11);
+    const [[a, b]] = await plan(page, [-4, 8.2]);
+    expect(await standAt(page, a, b)).not.toBeNull();
+    await press(page);
+    expect(await has(page)).toEqual({ arms: {}, car: { wheat: 30, tomato: 10, pumpkin: 5 }, home: {} });
+    const roof = await page.evaluate(() => window.Farm3DScene.car().roof);
+    expect(new Set(roof)).toEqual(new Set(['pumpkin', 'tomato', 'wheat']));
+    // Left in the street outside, it is a long way from the stalls.
+    const street = await plan(page, [-6.2, 19], [-14, 19], [4, 19], [12, 19]);
+    expect(await page.evaluate((spots) => { const s = window.Farm3DScene; const put = spots.some(([p, q]) => s.putCarAt(p, q, 0)); return put && s.alight(); }, street)).toBe(true);
+    expect(await atStall(page)).toMatchObject({ what: 'far' });
+    await press(page);
+    expect((await page.evaluate(() => window.said)).at(-1)).toContain('too far to carry');
+    expect(await coins(page)).toBe(0);
+    // Up by the stalls, it is all to be had.
+    const by = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const { stop } = s.khoniCentre();
+      for (let r = 0; r < 9; r += 1) for (let a = 0; a < 6.2; a += 0.5) if (s.putCarAt(stop.x + Math.sin(a) * r, stop.z + Math.cos(a) * r, 0)) return [s.car().x, s.car().z];
+      return null;
+    });
+    expect(by).not.toBeNull();
+    const worth = 30 * 4 + 10 * 16 + 5 * 20;
+    expect(await atStall(page, by)).toMatchObject({ what: 'sell', label: `🧺 Sell it all for ${worth}💰` });
+    await press(page);
+    expect(await coins(page)).toBeGreaterThanOrEqual(worth);
+    expect(await has(page)).toEqual({ arms: {}, car: {}, home: {} });
+    await frames(page);
+    expect(await page.evaluate(() => window.Farm3DScene.car().roof)).toEqual([]);
+  });
+
+  test('with something to sell, the map says which way the bazaar is', async ({ page }) => {
+    await load(page, makeSave({ inventory: GOODS }));
+    await stopClock(page, 11);
+    const marks = async () => { await frames(page, 4); return page.evaluate(() => window.Farm3DScene.townMap().marks); };
+    expect(await marks()).toEqual([]);
+    await page.evaluate(() => window.Farm3DBridge.load.take());
+    const [mark, ...more] = await marks();
+    expect(more).toEqual([]);
+    const stop = await page.evaluate(() => window.Farm3DScene.khoniCentre().stop);
+    expect(Math.hypot(mark.x - stop.x, mark.z - stop.z)).toBeLessThan(0.01);
+    const stalls = await page.evaluate(() => window.Farm3DScene.khoniCentre().stalls.map((s) => s.buyer));
+    expect(Math.min(...stalls.map((s) => Math.hypot(s.x - mark.x, s.z - mark.z)))).toBeLessThan(16);
   });
 });

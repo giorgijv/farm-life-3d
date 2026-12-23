@@ -94,6 +94,7 @@ export function buildTownMap({ host, streets, labels }) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   };
 
+  let marked = [];
   let shown = null;
   let shownUntil = 0;
 
@@ -110,6 +111,7 @@ export function buildTownMap({ host, streets, labels }) {
         [{ x, z, ink }] — worth finding. */
     draw({ x, z, heading, car, marks = [] }) {
       if (button.hidden) return;
+      marked = marks;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(button.clientWidth * dpr);
       const h = Math.round(button.clientHeight * dpr);
@@ -180,6 +182,6 @@ export function buildTownMap({ host, streets, labels }) {
       }
       if (!street.hidden && now > shownUntil) street.hidden = true;
     },
-    state: () => ({ hidden: button.hidden, open, street: street.hidden ? null : street.textContent }),
+    state: () => ({ hidden: button.hidden, open, street: street.hidden ? null : street.textContent, marks: marked }),
   };
 }

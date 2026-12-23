@@ -7162,6 +7162,87 @@ three paces away in sixteen seconds. Headway is how far they are now from where 
 were half a second ago, and whoever makes none tries the other side of her: of 180,
 all of them were gone in forty seconds.
 
+## 71. St. Nino Street 7, step seven: to market
+
+Until now the harvest was sold wherever she stood. A tab sold it, a stall bought all
+of it out of a storehouse on the other side of town, and the car had crates in it
+for the look of the thing. Now what she sells at the bazaar is what she has brought.
+
+### What is with her
+
+A good is in one of three places: on a shelf at home, in her arms, or in the car.
+The game still keeps one number for each good, the one it always kept, and the load
+is a note of how many of them have gone with her. Nothing can be lost or doubled by
+that. If some of it is sold at the gate or blown away meanwhile the note is cut down
+to what there is, and it is not saved: a game opens at home, with everything back on
+its shelf.
+
+An armful is two crates, twenty-four things: first whatever somebody has asked for,
+then the dearest, by what the bazaar pays that day. The car takes the lot, up to six
+crates of it on a rack on its roof. The shelves in the storehouse show what is left.
+
+At a stall the button says what it will come to, or why it will not: that she has
+nothing with her, that the car is too far off to unload (24 paces), that the bazaar
+opens at seven. An errand that is for something from the farm is handed over out of
+her arms or the car like everything else, and until it is with her the button at the
+gate says it is still at home.
+
+### Carrying it
+
+Two clips, one walking and one standing, both her walk and her stand from the waist
+down with her arms round a crate. A crate in front of her put her waist in the
+picture for the first time, and there was a gap at it, a finger wide, with daylight
+in it. It had been there since she was built, under the belt. The trousers go up
+into the shirt now.
+
+She cannot dig with her arms full. Asked to, she puts the crates back on their
+shelves first and says so. On a bench they stand on the ground by her knee.
+
+On the roof of the car they were all that could be seen as she set off, with the
+camera still close behind. They are not drawn from nearer than five paces while she
+is driving.
+
+### Finding the way
+
+A green mark on the map is where the bazaar is, for as long as she has something to
+sell. The Market tab says what the bazaar pays, which is a line on each card under
+the gate's price, and a button on it sends her to load up; she walks there and does
+it, like any other job.
+
+That was the first time she had been *sent* to the storehouse, and there were two
+places she did not get there from. The rule that takes her round its corner on the
+way out took her back out as she was going in. And from inside the hens' run she went
+out at its gate and, being then nearest in a straight line through the wire, back in
+again. Both are walked by the test now.
+
+### What a day's work comes to
+
+Played, and not worked out: three farms, the same day from six to six by the quick
+clock, sixteen beds of aubergines picked and sown again as they ripened. One sold at
+the gate. One carried an armful to the bazaar in the afternoon. One took the car
+there with all there was.
+
+| | Picked | There and back | The day came to |
+| --- | --- | --- | --- |
+| At the gate | 192 | | **1,024** |
+| An armful, on foot | 168 | 2 min 30 s | **1,016** |
+| By car, once | 177 | 1 min 10 s | **1,544** |
+
+What each picked was counted at what it was sold for, what was left at the gate's
+price, less the seed. Before this step the day came to the first line whichever way
+it was spent, since a stall gave the gate's price for what was at home, and more
+only for the one thing in favour.
+
+Selling at the gate is as good a living as it was. The walk earns what the time it
+takes would have earned, so it is for whoever likes the walk, or for the day when
+what is in favour is what she has: then an armful is worth 360 more and not 120. The
+car is worth half as much again, once a day. A quarter more on the price is nearly
+twice the profit, because the seed costs the same.
+
+At a stall with nobody behind it the button used to say nothing. Nine to eleven of
+the fifteen have somebody at any one time, so it was not rare, and it is no way to
+greet two crates carried across a town. It says that there is nobody at this one.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -481,6 +481,19 @@ export function plotGround(material) {
 /* What is in the storehouse                                              */
 /* -------------------------------------------------------------------- */
 
+/** The rack on the roof of her car, at nought: two bars across on their feet,
+    and slats along them for the crates to stand on. */
+export function roofRack(material) {
+  return made('roof-rack', material, 1021, (pen) => {
+    for (const z of [-0.3, 0.3]) {
+      pen.box(0, -0.02, z, 0.92, 0.035, 0.035, IRON);
+      for (const x of [-0.4, 0.4]) pen.box(x, -0.08, z, 0.04, 0.07, 0.05, '#55585b');
+    }
+    for (let i = 0; i < 5; i += 1) pen.box((i - 2) * 0.21, 0.013, 0, 0.09, 0.02, 0.8, BOARDS[i % 3]);
+    for (const x of [-0.47, 0.47]) pen.box(x, 0.03, 0, 0.025, 0.07, 0.8, IRON);
+  });
+}
+
 const CRATE = { w: 0.6, d: 0.44, h: 0.24 };
 
 /** One container of each thing there is to sell, standing on nought, and where

@@ -6718,7 +6718,7 @@ test.describe('the farmer is a person', () => {
     // A neck, two arms with elbows and wrists, two legs with knees and
     // ankles. The joints are what a bend needs; a slab has none of them.
     expect(her.joints).toHaveLength(16);
-    expect(her.clips).toEqual(['bring', 'carry', 'hold', 'idle', 'pick-up', 'sit', 'walk']);
+    expect(her.clips).toEqual(['bring', 'carry', 'heft', 'hold', 'idle', 'lug', 'pick-up', 'sit', 'walk']);
   });
 
   test('both farmers are built, and neither is the other', async ({ page }) => {

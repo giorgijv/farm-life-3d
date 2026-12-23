@@ -41,7 +41,7 @@ export function bouncedLight(material, uInTown) {
       .replace('#include <common>', '#include <common>\nuniform float uInTown;')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         float bounceUp = clamp( dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), 0.0, 1.0 );
-        reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), mix( vec3( 2.0, 1.75, 1.7 ), vec3( 1.2 ), bounceUp ), uInTown );`);
+        reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), mix( vec3( 3.1, 2.2, 2.5 ), vec3( 1.2 ), bounceUp ), uInTown );`);
   };
   material.needsUpdate = true;
   return material;
