@@ -5195,18 +5195,18 @@ test.describe('what the scene costs to draw', () => {
     expect(cost.triangles).toBeLessThanOrEqual(TRIANGLE_CEILING);
   });
 
-  test('nor does it cost more in any season, wherever she looks', async ({ page }) => {
-    /* The test above is about day 56, because that is when the rain is at its
-       densest. It is also winter, when the grass is under the snow: and for as
-       long as this suite had asked, nobody had noticed that for the other
-       three quarters of the year the same farm drew 126,000 triangles, 44,000
-       of them grass, nearly all of it behind the camera or a dozen pixels
-       high. */
-    await load(page, makeSave({ unlockedPlots: PLOT_COUNT, plots: fullPlots(), ...fullPen, nextAnimalId: 40, day: 10, unlockedAchievements: [...ACHIEVEMENT_IDS] }));
-    await drawn(page);
-    for (const day of [2, 10, 17]) {
-      await page.evaluate((d) => { window.Farm3DBridge.getState().day = d; }, day);
-      await page.waitForTimeout(400);
+  /* A test to a season, because forty views of the farm is as many as one
+     can draw on a slow machine in the time it is given. */
+  for (const [season, day] of [['spring', 2], ['summer', 10], ['autumn', 17]]) {
+    test(`nor does it cost more in ${season}, wherever she looks`, async ({ page }) => {
+      /* The test above is about day 56, because that is when the rain is at its
+         densest. It is also winter, when the grass is under the snow: and for as
+         long as this suite had asked, nobody had noticed that for the other
+         three quarters of the year the same farm drew 126,000 triangles, 44,000
+         of them grass, nearly all of it behind the camera or a dozen pixels
+         high. */
+      await load(page, makeSave({ unlockedPlots: PLOT_COUNT, plots: fullPlots(), ...fullPen, nextAnimalId: 40, day, unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+      await drawn(page);
       const worst = await page.evaluate(() => {
         const s = window.Farm3DScene;
         const most = { calls: 0, triangles: 0 };
@@ -5223,15 +5223,15 @@ test.describe('what the scene costs to draw', () => {
       });
       /* Measured at 297 and 79,300, and that is one view of the forty, with
          every animal there is behind every wall there is. The next is 263. */
-      expect(worst.calls, `day ${day}`).toBeLessThanOrEqual(CALL_CEILING + 15);
-      expect(worst.triangles, `day ${day}`).toBeLessThanOrEqual(90_000);
-    }
-    // And the grass is there, near and far.
-    const g = await page.evaluate(() => window.Farm3DScene.grass());
-    expect(g.near).toBeGreaterThan(5);
-    expect(g.far).toBeGreaterThan(g.near);
-    expect(g.near + g.far).toBeLessThanOrEqual(g.all);
-  });
+      expect(worst.calls, season).toBeLessThanOrEqual(CALL_CEILING + 15);
+      expect(worst.triangles, season).toBeLessThanOrEqual(90_000);
+      // And the grass is there, near and far.
+      const g = await page.evaluate(() => window.Farm3DScene.grass());
+      expect(g.near).toBeGreaterThan(5);
+      expect(g.far).toBeGreaterThan(g.near);
+      expect(g.near + g.far).toBeLessThanOrEqual(g.all);
+    });
+  }
 
   test('an empty field does not pay for crops it is not growing', async ({ page }) => {
     /* The bug step 14 went looking for and found. Crop stages hide by
