@@ -166,7 +166,7 @@ export const ROADS = {
 };
 /* The streets round the centre have pavements too. Further out there is a
    grass verge, as there is. */
-const PAVED = new Set(['H1-A', 'A-B', 'B-C', 'D-E', 'E-E2', 'E2-F', 'F-K', 'E-jpS', 'jpS-Z', 'Z-U', 'U-jpE', 'V0-V', 'NIN-Y']);
+const PAVED = new Set(['H1-A', 'A-B', 'B-C', 'D-E', 'E-E2', 'E2-F', 'F-K', 'E-jpS', 'jpS-Z', 'Z-U', 'U-jpE', 'V0-V']);
 const STREET_PAVE = 1.3;
 
 /* Roads that run off the picture. The first is the way in from the farm.

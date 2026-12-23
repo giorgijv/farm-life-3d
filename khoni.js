@@ -23,6 +23,7 @@ import { inSquares } from './squares.js';
 import { Blocks } from './blocks.js';
 import { buildLook } from './townlook.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
+import { LOT, buildNino7 } from './nino7.js';
 import { layShops, buildCentre } from './khonicentre.js';
 import { BAZAAR } from './khonisites.js';
 import { layWalks } from './walks.js';
@@ -690,14 +691,19 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
   /* The shops along the main road, then the plots along the other streets,
      clear of the shops and the signs, and what grows between them all. */
   const lots = layShops(streets);
-  const homes = layPlots(streets, boards, lots).map((plot) => buildPlot(blocks, solids, views, plot));
-  const planted = plantGaps(blocks, solids, views, streets, homes, boards, lots);
+  /* And clear of hers: number 7, St. Nino Street. */
+  const spoken = [...lots, LOT];
+  const homes = layPlots(streets, boards, spoken).map((plot) => buildPlot(blocks, solids, views, plot));
+  const planted = plantGaps(blocks, solids, views, streets, homes, boards, spoken);
 
   const townLook = buildLook();
+  const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
+  scene.add(nino7.swing);
+  const gates = [...homes, ...nino7.doorsteps.map((gate) => ({ gate }))];
   const centre = buildCentre({
-    blocks, solids, views, streets, shops: lots, homes, scene, uniforms: townLook.uniforms, anisotropy,
+    blocks, solids, views, streets, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
   });
-  const parked = parkCars({ streets, solids, views, homes, centre });
+  const parked = parkCars({ streets, solids, views, homes: gates, centre });
   // Laid last, since what is in the way is everything above.
   const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR } });
   scene.add(blocks.build(townLook.materials, (mesh, layer) => {
@@ -768,6 +774,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
     blocks,
     bounds,
     homes,
+    nino7,
     centre,
     walks,
     gate,

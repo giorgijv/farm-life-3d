@@ -597,6 +597,7 @@ offline once loaded.
 - `khoni.js` — Khoni itself: the ground, the streets, what is solid in it
   and what is on the horizon
 - `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
+- `nino7.js` — number 7, St. Nino Street: its wall, gates, house and trees
 - `khonisites.js` — where its public buildings stand
 - `khonicentre.js` — those buildings, the park, the bazaar, the shops and
   their signs, and the street lamps
@@ -789,6 +790,12 @@ the worst state the game can reach must stay inside a stated ceiling of draw
 calls and triangles, in every season, and a farm behind another tab must draw nothing
 whatever, which is the difference between a phone spending its battery on a
 scene nobody is looking at and not.
+
+`tests/nino7.spec.js` covers number 7, St. Nino Street: that nobody else has any
+of its ground and nothing is put down in front of its gates, that the narrow gate
+opens for somebody on foot and the wide one for the car and not on to it, that she
+can walk all round the house and through no part of it, that it has the red roof,
+the pink doors and the tall trees of the photograph, and what it costs to draw.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

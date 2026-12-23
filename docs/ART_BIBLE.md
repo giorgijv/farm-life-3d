@@ -6883,6 +6883,66 @@ the night.
 Fifteen things were broken on purpose, one at a time, and the tests noticed all
 of them.
 
+## 68. St. Nino Street 7, step four: the place in the photograph
+
+One picture from the road is all there is to go by, so what is built is what can
+be seen in it (`nino7.js`):
+
+| In the photograph | Here |
+| --- | --- |
+| A low wall of field stones, mossy, with grass outside it | Six-sided stones on the street side of a wall 1.08 high, moss in patches and more of it near the top, capped with rough slabs |
+| A white iron gate for a car and a narrow one beside it, on posts with knobs | Two leaves and a wicket, close bars at the bottom, scrolls and spears above |
+| Set back from the wall, on a short asphalt drive that widens to the road | The same, with its two low kerbs |
+| One floor over a low one, plastered, the plaster going | 8.8 by 6.6, with the damp drawn on it |
+| A rusted red tin roof | In sheets, no two gone the same way |
+| A small carved gable of its own over a pair of pink doors | Fretwork, five rings, a finial, two thin posts |
+| A stair up the outside between white railings with scrolls in them | Nine steps and two railings |
+| A great broad-leaved tree on the left, most of the way across the house | 9.4 high |
+| A tall palm on the right in a skirt of its own dead leaves | 8.6 high, 118 rags and 36 leaves |
+| Fruit trees and hazels behind the wall | Six and eight |
+| Two wires over it all | The street's own, from pole to pole |
+
+The number on the plate is the address asked for; nobody's name is anywhere and
+nor is anything else that was in the picture and not part of the place.
+
+What is behind the house cannot be seen from the road. It is grass for now, 26
+units by 11, and it is where the farm goes.
+
+### Where it stands
+
+St. Nino Street is 65 units long and goes east from the main road (the map has
+north to the right). The plot is on the south side of it near the main road, 26
+along the street and 28 deep, which is all the depth there is before the next
+street over. So the front of the house looks north and is in its own shade for
+most of the day, as it is in the photograph.
+
+The street had pavements, from when it was only a line on a map. In the
+photograph there is a grass verge, so now there is one here. The plots of the
+rest of the street were laid out again round hers.
+
+### Gates
+
+They open for whoever is coming: the wide pair for a car, and the narrow one for
+somebody on foot. What is shut is in the way. The wide pair stays open as long as
+the car is standing between them.
+
+### Leaves
+
+Khoni's trees are heaps of twenty-sided balls, which is right for a tree across
+the street and looks like a pile of green boulders on a tree one is standing
+under. Hers have scales of leaf over the balls: 1,600 triangles for all of them,
+on the layer that is not drawn past 58 units. They were wound inside out to
+begin with, and showed only as a fringe.
+
+### What it costs
+
+Number 7 is 12,000 triangles. The first go was 15,400, and on a phone it put the
+corner down the road at 74,883 in one picture, against 72,814 for the worst place
+in Khoni before it. The stones on the garden side of the wall are larger now and
+have two triangles each, and the scrolls have fewer pieces. The worst is 72,619.
+
+It is on the map of the town, as No. 7.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

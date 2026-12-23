@@ -1,0 +1,635 @@
+/* nino7.js — number 7, St. Nino Street: the farm's place in Khoni.
+ *
+ * It is built from one street photograph, so what is here is what can be seen
+ * from the road: a low mossy wall of field stones with a grass verge outside
+ * it; a white iron gate for the car and a narrow one beside it for people, on
+ * white posts with knobs on; a short asphalt drive; one great broad-leaved tree
+ * to the left of it and a tall palm, still wearing its dead leaves, to the
+ * right; and behind them a plastered house of one floor over a low one, with a
+ * rusted red tin roof, a stair up the outside of it between curling white
+ * railings, and a small carved gable of its own over a pair of pink doors.
+ *
+ * What is behind the house in the photograph nobody can see. Here it is the
+ * working yard, which is where one is kept in this part of the country: grass
+ * and fruit trees in front, vegetables and animals at the back.
+ *
+ * Everything is in the plot's own frame: x along the street, to the right as
+ * the house is looked at, and z towards the street. It is written into the
+ * town's own blocks (blocks.js), so standing still it costs nothing that the
+ * rest of the street does not. The gates are not, because they open.
+ */
+import * as THREE from 'three';
+import { Blocks, KIND } from './blocks.js';
+import { dice, tree, standing, glazing, LEAF } from './khonihomes.js';
+
+/** Where it is, on the town's map, and which way it looks. */
+export const LOT = { x: 32.6, z: 113.1, w: 26, d: 28, yaw: 1.307 };
+
+const HW = LOT.w / 2;
+const HD = LOT.d / 2;
+
+/** Where things stand in it. */
+export const PLAN = {
+  wall: HD - 0.35, // the line of the wall on the street
+  gate: { z: HD - 1.9, x0: -7.9, x1: -4.5 }, // set back, as the photograph has it
+  wicket: { x0: -9.35, x1: -7.9 },
+  house: { x: -4.4, z: 1.9, w: 8.8, d: 6.6, low: 1.75, high: 2.85 },
+  door: 1.75, // along the front of the house, from its middle
+  oak: { x: -10.8, z: 7.9, h: 9.4 },
+  palm: { x: 6.4, z: 10.9, h: 8.6 },
+};
+
+const PLASTER = '#d6cdbb';
+const PLASTER_LOW = '#b3aa99';
+const TIN = '#9d4b36';
+const WHITE = '#f1f1ec';
+const PINK = '#c9998c';
+const PINK_DARK = '#b38276';
+const STONES = ['#a19d8f', '#b3ac9b', '#8f8d82', '#bdb3a0', '#a89a88', '#7f7f76', '#c4b8a2'];
+const MOSS = ['#6f8347', '#7f9150', '#5e7340'];
+
+/* -------------------------------------------------------------------- */
+/* The wall                                                              */
+/* -------------------------------------------------------------------- */
+
+/* Field stones laid as they came. The wall is one long box the colour of what
+   is between them, and each stone is a face standing a little proud of it, on
+   both sides; the top is capped with rougher ones, and moss. */
+function stoneWall(pen, near, solids, xa, za, xb, zb, h, seed) {
+  const l = Math.hypot(xb - xa, zb - za);
+  const turn = Math.atan2(-(zb - za), xb - xa);
+  const roll = dice(seed);
+  const T = 0.42;
+  const body = pen.from((xa + xb) / 2, (za + zb) / 2, turn);
+  const face = near.from((xa + xb) / 2, (za + zb) / 2, turn);
+  body.box(0, 0, 0, l, h, T, '#6f6b5f');
+  for (const side of ['f', 'k']) {
+    // Coarser on the garden's side, where there is grass up against it.
+    const big = side === 'f' ? 1 : 1.5;
+    for (let y = 0.02; y < h - 0.1;) {
+      const rh = Math.min(h - y, roll.range(0.17, 0.27) * big);
+      for (let x = -l / 2; x < l / 2 - 0.1;) {
+        const sw = Math.min(l / 2 - x, roll.range(0.24, 0.62) * big);
+        const out = roll.range(0.012, 0.05);
+        const damp = y < 0.3 ? 0.86 : 1;
+        face.tone(damp * roll.range(0.9, 1.1));
+        // Moss in patches, and more of it near the top where the rain sits.
+        const damped = 0.07 + 0.2 * Math.max(0, Math.sin(x * 0.9 + seed)) * (y / h);
+        const hex = roll.chance(damped) ? roll.pick(MOSS) : roll.pick(STONES);
+        /* Six sides to most of them, no corner where a mason would have it,
+           and a course that wanders up and down. */
+        const j = (k = 0.04) => roll.range(-k, k);
+        const lift = Math.sin(x * 1.7 + y * 9 + seed) * 0.035;
+        const [a, b] = [x + 0.015, x + sw - 0.015];
+        const [c, d] = [Math.max(0, y + lift + 0.01), Math.min(h, y + rh + lift - 0.01)];
+        const z = T / 2 + out;
+        const m = (c + d) / 2;
+        const p = [
+          [a + sw * 0.16 + j(), c + j(0.02)], [b - sw * 0.16 + j(), c + j(0.02)], [b, m + j()],
+          [b - sw * 0.16 + j(), d + j(0.02)], [a + sw * 0.16 + j(), d + j(0.02)], [a, m + j()],
+        ].map(([u, v]) => (side === 'f' ? [u, v, z] : [-u, v, -z]));
+        if (side === 'f') face.quad(p[0], p[1], p[2], p[5], hex).quad(p[5], p[2], p[3], p[4], hex);
+        else face.quad(p[0], p[1], p[3], p[4], hex);
+        x += sw;
+      }
+      y += rh;
+    }
+  }
+  for (let x = -l / 2; x < l / 2 - 0.05;) {
+    const sw = Math.min(l / 2 - x, roll.range(0.4, 0.85));
+    const up = roll.range(0.05, 0.14);
+    body.tone(roll.range(0.92, 1.08)).box(x + sw / 2, h, 0, sw - 0.03, up, T + 0.06, roll.pick(STONES));
+    if (roll.chance(0.55)) face.tone(1).ball(x + sw / 2, h + up, roll.range(-0.1, 0.12), sw * 0.42, 0.05, 0.17, roll.pick(MOSS), 0.3, seed + x);
+    x += sw;
+  }
+  body.tone(1);
+  face.tone(1);
+  solids.wall(...pen.world(xa, za), ...pen.world(xb, zb), T, h + 0.1);
+}
+
+/* -------------------------------------------------------------------- */
+/* White iron                                                            */
+/* -------------------------------------------------------------------- */
+
+/** A strip from `a` to `b`, both sides of it, in the plane z = `z`. */
+function strip(pen, a, b, t, z, hex) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const [nx, ny] = [(-(b[1] - a[1]) / l) * (t / 2), ((b[0] - a[0]) / l) * (t / 2)];
+  const p = [[a[0] - nx, a[1] - ny, z], [b[0] - nx, b[1] - ny, z], [b[0] + nx, b[1] + ny, z], [a[0] + nx, a[1] + ny, z]];
+  pen.quad(...p, hex);
+  pen.quad(p[3], p[2], p[1], p[0], hex);
+}
+/** Part of a ring: `from` and `to` in turns, `n` straight pieces. */
+function curl(pen, x, y, r, from, to, z, hex, t = 0.028, n = 6) {
+  let last = null;
+  for (let i = 0; i <= n; i += 1) {
+    const a = (from + ((to - from) * i) / n) * Math.PI * 2;
+    const p = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+    if (last) strip(pen, last, p, t, z, hex);
+    last = p;
+  }
+}
+
+/* One leaf of a gate, hung at x = 0 and reaching to x = `w`: close bars at the
+   bottom, every other one going on up through a band of scrolls to a spear. */
+function gateLeaf(pen, w, h) {
+  const z = 0;
+  const [low, mid, top] = [0.1, h * 0.44, h * 0.8];
+  for (const y of [low, mid, top]) pen.box(w / 2, y, 0, w, 0.045, 0.045, WHITE, 'B');
+  for (const x of [0.03, w - 0.03]) pen.box(x, low - 0.04, 0, 0.05, h * 0.86, 0.05, WHITE);
+  const n = Math.max(4, Math.round(w / 0.125));
+  for (let i = 1; i < n; i += 1) {
+    const x = (w * i) / n;
+    const tall = i % 2 === 0;
+    strip(pen, [x, low], [x, tall ? h * 0.93 : mid], 0.022, z, WHITE);
+    if (!tall) continue;
+    // The spear, and the two scrolls that hold it.
+    pen.drum(x, h * 0.93, 0, 0.035, 0, 0.11, WHITE, 4);
+    const r = Math.min(0.075, w / n * 0.62);
+    const y = (mid + top) / 2;
+    for (const s of [-1, 1]) {
+      curl(pen, x + s * r, y + r * 1.05, r, s > 0 ? 0.5 : 0, s > 0 ? -0.2 : 0.7, z, WHITE, 0.02, 4);
+      curl(pen, x + s * r, y - r * 1.05, r, s > 0 ? 0.5 : 0, s > 0 ? 1.2 : -0.7, z, WHITE, 0.02, 4);
+    }
+  }
+}
+
+/** A white post with a turned knob on it. */
+function gatePost(pen, solids, x, z, h) {
+  pen.drum(x, 0, z, 0.115, 0.1, h, WHITE, 8);
+  pen.drum(x, h, z, 0.15, 0.13, 0.06, WHITE, 8);
+  pen.ball(x, h + 0.16, z, 0.1, 0.11, 0.1, WHITE);
+  pen.drum(x, h + 0.24, z, 0.045, 0, 0.14, WHITE, 5);
+  solids.post(...pen.world(x, z), 0.14, h);
+}
+
+/* -------------------------------------------------------------------- */
+/* The house                                                             */
+/* -------------------------------------------------------------------- */
+
+/* A row of sawn teeth hanging from (xa, y) to (xb, y), which is what the
+   eaves here are finished with; `lean` lets it run up a gable. */
+function fretwork(pen, xa, ya, xb, yb, z, deep, step, hex) {
+  const n = Math.max(1, Math.round(Math.hypot(xb - xa, yb - ya) / step));
+  for (let i = 0; i < n; i += 1) {
+    const at = (f) => [xa + (xb - xa) * f, ya + (yb - ya) * f];
+    const [ax, ay] = at(i / n);
+    const [bx, by] = at((i + 1) / n);
+    const [mx, my] = [(ax + bx) / 2, (ay + by) / 2 - deep];
+    pen.tri([ax, ay, z], [mx, my, z], [bx, by, z], hex);
+    pen.tri([bx, by, z], [mx, my, z], [ax, ay, z], hex);
+  }
+}
+
+/* The stair out in front, and the railing down each side of it: three bows of
+   iron from the door to the ground, with a scroll in every one. */
+function stair(pen, near, x, z, w, h) {
+  const n = Math.round(h / 0.19);
+  const run = 0.29;
+  const deck = 1.05; // the landing at the door
+  pen.box(x, 0, z + deck / 2, w, h, deck, '#a9a294');
+  pen.box(x, h, z + deck / 2, w + 0.08, 0.05, deck + 0.04, '#c4bdad', 'B');
+  for (let i = 0; i < n - 1; i += 1) {
+    const y = h - ((i + 1) * h) / n;
+    pen.tone(i % 2 ? 0.97 : 1.03).box(x, 0, z + deck + i * run + run / 2, w, y, run, '#b8b1a2', 'k');
+  }
+  pen.tone(1);
+  const out = deck + (n - 1) * run;
+  for (const s of [-1, 1]) {
+    // Square to the front, so it is drawn in a frame turned to look sideways.
+    const rail = near.from(x + s * (w / 2 - 0.05), z, -Math.PI / 2);
+    const bar = pen.from(x + s * (w / 2 - 0.05), z, -Math.PI / 2);
+    const top = 0.86;
+    // Along the landing, down in a bow, and out flat at the bottom in a curl.
+    const pts = [[0.02, h + top], [deck, h + top]];
+    for (let i = 1; i <= 7; i += 1) {
+      const f = i / 7;
+      pts.push([deck + (out - deck) * f, h + top - (h - 0.12) * (f * 0.72 + 0.28 * f * f * (3 - 2 * f))]);
+    }
+    for (let i = 1; i < pts.length; i += 1) {
+      strip(bar, pts[i - 1], pts[i], 0.055, 0, WHITE);
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const foot = (u) => (u <= deck ? h : Math.max(0, h - ((u - deck) / (out - deck)) * h));
+      const m = Math.max(1, Math.round((bx - ax) / 0.16));
+      for (let k = 0; k < m; k += 1) {
+        const f = (k + 0.5) / m;
+        const u = ax + (bx - ax) * f;
+        strip(rail, [u, foot(u) + 0.03], [u, ay + (by - ay) * f], 0.02, 0, WHITE);
+      }
+      if (i % 2 === 0) {
+        const u = (ax + bx) / 2;
+        curl(rail, u, (foot(u) + (ay + by) / 2) / 2 + 0.05, 0.14, 0, 1, 0.012, WHITE, 0.024, 8);
+      }
+    }
+    curl(bar, out + 0.03, 0.12 + top - 0.13, 0.13, 0.25, -0.55, 0, WHITE, 0.05, 7);
+    bar.box(out - 0.02, 0, 0, 0.07, top + 0.02, 0.07, WHITE);
+  }
+  return out;
+}
+
+function house(pen, near, solids, views) {
+  const { w, d, low, high } = PLAN.house;
+  const top = low + high;
+  const roll = dice(77);
+  const body = { w, d, x: 0, z: 0 };
+  pen.box(0, 0, 0, w, low, d, PLASTER_LOW, 't');
+  pen.box(0, low, 0, w, high, d, PLASTER, 't');
+  // The course between the two floors, and the corners picked out.
+  pen.box(0, low - 0.09, 0, w + 0.12, 0.16, d + 0.12, '#d9d1c1', 'B');
+  for (const x of [-1, 1]) for (const z of [-1, 1]) pen.box(x * (w / 2 - 0.12), low + 0.07, z * (d / 2 - 0.12), 0.36, high - 0.1, 0.36, '#ddd6c8', 't');
+  /* Where the damp has got at the plaster: it is an old house. */
+  for (const [side, u, y, pw, ph, hex] of [
+    ['r', -1.6, 0.05, 1.7, 0.7, '#9b9484'], ['r', 1.5, 0.3, 0.9, 0.5, '#a39c8c'], ['r', 0.5, 3.2, 0.8, 1.1, '#bdb4a2'],
+    ['f', -3.4, 0.05, 1.2, 0.6, '#9b9484'], ['l', 0.6, 0.05, 2.1, 0.65, '#9b9484'], ['k', -1.2, 0.05, 2.6, 0.6, '#9b9484'],
+    ['r', -2.6, 2.0, 0.5, 1.6, '#bcb3a1'], ['l', -1.9, 2.3, 0.7, 1.3, '#bdb4a2'],
+  ]) near.panel(side, w, d, u, y, pw, ph, 0.012, hex);
+
+  /* Up at the top of the stair: a pair of pink doors with a light over them,
+     and beside them a window nearly as tall as they are. */
+  const door = PLAN.door;
+  const sill = low + 0.05;
+  pen.panel('f', w, d, door, sill, 1.72, 2.36, 0.03, WHITE);
+  for (const s of [-1, 1]) {
+    pen.panel('f', w, d, door + s * 0.37, sill + 0.02, 0.7, 1.86, 0.06, PINK);
+    for (const [y, ph] of [[0.14, 0.42], [0.66, 1.08]]) near.panel('f', w, d, door + s * 0.37, sill + y, 0.46, ph, 0.075, PINK_DARK);
+    for (const [y, ph] of [[0.2, 0.3], [0.74, 0.92]]) near.panel('f', w, d, door + s * 0.37, sill + y, 0.32, ph, 0.085, PINK);
+    pen.of(KIND.glass(0.12)).panel('f', w, d, door + s * 0.37, sill + 1.95, 0.66, 0.32, 0.06, '#5f7a8a').of(1);
+  }
+  near.box(door + 0.07, sill + 0.92, d / 2 + 0.1, 0.04, 0.12, 0.04, '#5b5148');
+  glazing(pen, body, 'f', door - 1.95, sill + 0.35, 0.95, 1.9, WHITE, roll, 3);
+  glazing(pen, body, 'f', -2.95, sill + 0.35, 0.95, 1.9, WHITE, roll, 3);
+  for (const u of [-1.5, 1.5]) for (const s of ['l', 'r']) glazing(pen, body, s, u, sill + 0.55, 0.95, 1.5, WHITE, roll);
+  for (const u of [-2.6, 0, 2.6]) glazing(pen, body, 'k', u, sill + 0.55, 0.95, 1.5, WHITE, roll);
+  // Below, the store: a plank door by the stair and barred slits.
+  pen.panel('f', w, d, -1.9, 0, 1.15, 1.5, 0.03, '#6f5a45');
+  for (let i = 0; i < 4; i += 1) near.panel('f', w, d, -2.32 + i * 0.28, 0.04, 0.24, 1.4, 0.045, i % 2 ? '#7d6650' : '#86705a');
+  for (const [s, u] of [['r', -1.4], ['r', 1.4], ['l', 0], ['k', -2.4], ['k', 2.4]]) near.panel(s, w, d, u, 0.75, 0.6, 0.42, 0.02, '#4a4a48');
+
+  /* The roof: rusted red tin in sheets, no two of them gone the same way. */
+  const rise = 1.65;
+  const [rw, rd] = [w + 0.95, d + 0.95];
+  const ridge = w - d + 1.2;
+  pen.roof(0, top, 0, rw, rd, rise, ridge, TIN, TIN, 0.1);
+  // Where it has gone, patch over patch, and the seams running up it.
+  const e = top + 0.1;
+  for (const s of [1, -1]) {
+    for (let i = 0; i < 15; i += 1) {
+      const u = -rw / 2 + 0.35 + (i * (rw - 0.7)) / 14;
+      const full = Math.max(0, Math.min(1, (rw / 2 - Math.abs(u)) / (rw / 2 - ridge / 2)));
+      const at = (x, f) => [s * x, e + (top + rise - e) * f + 0.02, s * (rd / 2) * (1 - f)];
+      const edge = (f) => (f > full ? null : f);
+      near.tone(roll.range(0.82, 0.96)).quad(at(u - 0.02, 0), at(u + 0.02, 0), at(u + 0.02, full), at(u - 0.02, full), '#7e3b2b');
+      const f0 = roll.range(0, 0.5);
+      const f1 = Math.min(full, f0 + roll.range(0.15, 0.4));
+      if (edge(f0) === null || f1 <= f0 + 0.05 || u > rw / 2 - 1.3) continue;
+      near.tone(roll.range(0.86, 1.22)).quad(at(u + 0.03, f0), at(u + 0.6, f0), at(u + 0.6, Math.min(f1, full - 0.06)), at(u + 0.03, f1), roll.pick(['#a8573c', '#8a4230', '#b5694a', '#93503b']));
+    }
+  }
+  near.tone(1);
+  // White teeth under the eaves, a little urn at each corner, and a stack.
+  for (const [pn, half, deep] of [[near, rw / 2, rd / 2], [near.from(0, 0, Math.PI), rw / 2, rd / 2]]) fretwork(pn, -half + 0.05, top, half - 0.05, top, deep - 0.04, 0.17, 0.22, '#dfe3e0');
+  for (const t of [Math.PI / 2, -Math.PI / 2]) fretwork(near.from(0, 0, t), -rd / 2 + 0.05, top, rd / 2 - 0.05, top, rw / 2 - 0.04, 0.17, 0.22, '#dfe3e0');
+  for (const x of [-1, 1]) {
+    pen.drum(x * (rw / 2 - 0.1), top + 0.06, rd / 2 - 0.1, 0.07, 0.1, 0.16, '#d8dcd9', 6);
+    pen.drum(x * (rw / 2 - 0.1), top + 0.22, rd / 2 - 0.1, 0.1, 0, 0.22, '#d8dcd9', 6);
+  }
+  pen.box(-2.1, top + rise * 0.4, -1.2, 0.5, rise * 0.95, 0.5, '#a5644c');
+  pen.box(-2.1, top + rise * 1.33, -1.2, 0.62, 0.08, 0.62, '#8d8c86', 'B');
+
+  /* The gable over the door, carved, on two thin posts. */
+  const porch = pen.from(door, d / 2);
+  const lace = near.from(door, d / 2);
+  const [pw, pd, py] = [2.35, 1.25, low + 2.62];
+  const gable = 0.95;
+  const roofed = (s) => {
+    const a = [s * (pw / 2 + 0.12), py, 0]; const b = [s * (pw / 2 + 0.12), py, pd + 0.12];
+    const c = [0, py + gable, pd + 0.12]; const f = [0, py + gable, 0];
+    if (s > 0) porch.quad(b, a, f, c, TIN).quad(c, f, a, b, '#cfd3cf'); else porch.quad(a, b, c, f, TIN).quad(f, c, b, a, '#cfd3cf');
+  };
+  roofed(1);
+  roofed(-1);
+  for (const s of [-1, 1]) porch.box(s * (pw / 2 - 0.08), low + 0.05, pd - 0.16, 0.08, 2.6, 0.08, WHITE, 't');
+  porch.box(0, py - 0.06, pd - 0.16, pw, 0.09, 0.07, WHITE, 'B');
+  const face = pd + 0.13;
+  for (const s of [-1, 1]) {
+    strip(porch, [s * (pw / 2 + 0.14), py - 0.02], [0, py + gable], 0.1, face, '#e6eae7');
+    fretwork(lace, s * (pw / 2 + 0.1), py, 0, py + gable - 0.04, face + 0.01, 0.17, 0.17, '#e6eae7');
+    curl(lace, s * 0.42, py + 0.27, 0.17, 0, 1, face - 0.03, WHITE, 0.035, 9);
+    curl(lace, s * 0.8, py + 0.13, 0.09, 0, 1, face - 0.03, WHITE, 0.03, 7);
+    // And in the corners under the beam.
+    curl(lace, s * (pw / 2 - 0.34), py - 0.32, 0.22, s > 0 ? 0 : 0.25, s > 0 ? 0.25 : 0.5, pd - 0.16, WHITE, 0.035, 4);
+  }
+  curl(lace, 0, py + 0.5, 0.15, 0, 1, face - 0.03, WHITE, 0.035, 9);
+  fretwork(lace, -pw / 2, py - 0.06, pw / 2, py - 0.06, pd - 0.12, 0.13, 0.15, '#e6eae7');
+  strip(porch, [0, py + gable - 0.05], [0, py + gable + 0.42], 0.05, face, WHITE);
+  curl(lace, 0, py + gable + 0.2, 0.09, 0, 1, face + 0.01, WHITE, 0.03, 7);
+
+  const out = stair(pen, near, door, d / 2, 1.7, low);
+  solids.box(...pen.world(0, 0), w, d, LOT.yaw, top + rise, 'house');
+  views.box(...pen.world(0, 0), w + 0.5, d + 0.5, LOT.yaw, top + rise, 'house');
+  solids.box(...pen.world(door, d / 2 + out / 2), 1.75, out, LOT.yaw, 1.4, 'stair');
+  return { out, top: top + rise };
+}
+
+/* -------------------------------------------------------------------- */
+/* The two trees                                                         */
+/* -------------------------------------------------------------------- */
+
+/* The leaves on the outside of a crown: scales of green lying over one another,
+   each standing off the heap a little. From across the street they are what
+   makes it a tree and not a stack of boulders; past that they are not drawn. */
+function leafage(near, x, y, z, rx, ry, rz, n, size, greens, r) {
+  near.of(KIND.leaf(0.45));
+  for (let i = 0; i < n; i += 1) {
+    const v = 1 - (2 * (i + 0.5)) / n;
+    const a = i * 2.39996 + r.range(-0.3, 0.3);
+    const u = Math.sqrt(1 - v * v);
+    if (v < -0.75) continue;
+    const o = [Math.cos(a) * u, v, Math.sin(a) * u];
+    const at = [x + o[0] * rx, y + o[1] * ry, z + o[2] * rz];
+    const side = [-Math.sin(a), 0, Math.cos(a)];
+    // Hanging: from the middle out, and down.
+    const down = [o[0] * (0.35 + v * 0.5), -0.85 + Math.abs(v) * 0.25, o[2] * (0.35 + v * 0.5)];
+    const k = size * r.range(0.7, 1.3);
+    const w = r.range(0.42, 0.62);
+    const p = (d, s) => at.map((c, j) => c + o[j] * (0.1 + 0.16 * d) * k + down[j] * d * k + side[j] * s * k);
+    near.tone(r.range(0.84, 1.2)).tri(p(-0.45, w), p(0.75, r.range(-0.2, 0.2)), p(-0.45, -w), r.pick(greens));
+  }
+  near.tone(1).of(1);
+}
+
+/* Broad at the bottom and coming to a rough point, leaves nearly to the
+   ground: heaps of them, the lower the wider. */
+function greatTree(pen, near, h) {
+  pen.of(1).drum(0, 0, 0, 0.36, 0.24, h * 0.4, '#6f5c47', 7, false);
+  const r = dice(701);
+  const rings = [[0.21, 0.235, 6, 0.125], [0.37, 0.235, 6, 0.135], [0.53, 0.175, 5, 0.13], [0.68, 0.11, 4, 0.115], [0.81, 0.045, 3, 0.095]];
+  const greens = ['#5c8f3e', '#679a43', '#548638', '#72a34a'];
+  const lit = ['#6fa546', '#7fb452', '#5f9640', '#8bbb58', '#6a9e45'];
+  let k = 0;
+  for (const [y, off, n, size] of rings) {
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2 + y * 9;
+      const s = h * size * r.range(0.9, 1.12);
+      pen.of(KIND.leaf(r.range(0.2, 0.8))).tone(r.range(0.9, 1.1))
+        .ball(Math.cos(a) * h * off, h * (y + r.range(-0.02, 0.02)), Math.sin(a) * h * off, s, s * 0.8, s, r.pick(greens), 0.22, 40 + k);
+      leafage(near, Math.cos(a) * h * off, h * y, Math.sin(a) * h * off, s, s * 0.8, s, 34, 0.36, lit, r);
+      k += 1;
+    }
+  }
+  pen.of(KIND.leaf(0.5)).tone(1).ball(0, h * 0.45, 0, h * 0.2, h * 0.3, h * 0.2, '#4f7f36', 0.12, 9);
+  pen.ball(0, h * 0.91, 0, h * 0.055, h * 0.1, h * 0.055, '#72a34a', 0.2, 5).of(1);
+  leafage(near, 0, h * 0.91, 0, h * 0.055, h * 0.1, h * 0.055, 26, 0.3, lit, r);
+}
+
+/* The palm of these gardens: a fan palm from China that stands the frost. Its
+   leaves are hands on long stalks, and when they die they hang where they
+   were, so the trunk goes up through a thatch of thirty years of them. */
+function greatPalm(pen, near, h) {
+  const r = dice(702);
+  const crown = h * 0.84;
+  pen.of(1).drum(0, 0, 0, 0.21, 0.17, crown, '#6d5a45', 7, false);
+  const dead = ['#8d7a5c', '#7b6a50', '#a08c69', '#6b5b45', '#b09a72'];
+  // The skirt: long rags, thickest under the leaves and thinning to the foot.
+  for (let i = 0; i < 118; i += 1) {
+    const a = r() * Math.PI * 2;
+    const y = h * (0.27 + 0.55 * Math.sqrt(r()));
+    const wide = 0.32 + 0.85 * Math.max(0, (y / h - 0.3) / 0.5) * r.range(0.6, 1.15);
+    const long = h * r.range(0.09, 0.2);
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const t = r.range(0.07, 0.16);
+    const p = [c * 0.16, y, s * 0.16];
+    const q = [c * wide, y - long * 0.35, s * wide];
+    const e = [c * wide * r.range(0.75, 1.05), y - long, s * wide * r.range(0.75, 1.05)];
+    const [nx, nz] = [-s * t, c * t];
+    const hex = r.pick(dead);
+    const pn = i % 3 ? near : pen;
+    const both = (...k) => { pn.quad(...k, hex); pn.quad(k[3], k[2], k[1], k[0], hex); };
+    both([p[0] - nx, p[1], p[2] - nz], [p[0] + nx, p[1], p[2] + nz], [q[0] + nx, q[1], q[2] + nz], [q[0] - nx, q[1], q[2] - nz]);
+    pn.tri([q[0] - nx, q[1], q[2] - nz], [q[0] + nx, q[1], q[2] + nz], e, hex);
+    pn.tri([q[0] + nx, q[1], q[2] + nz], [q[0] - nx, q[1], q[2] - nz], e, hex);
+  }
+  // A thatch, so the gaps between the rags are not sky.
+  pen.drum(0, h * 0.42, 0, 0.27, 0.74, h * 0.38, '#77664d', 7, false);
+  // The hands: the oldest hang, the youngest stand up.
+  const LEAVES = 36;
+  for (let i = 0; i < LEAVES; i += 1) {
+    const f = i / (LEAVES - 1);
+    const a = i * 2.39996;
+    const lift = -0.85 + 2.15 * f; // the angle its stalk leaves at
+    const stalk = h * r.range(0.085, 0.14);
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const o = [c * Math.cos(lift), Math.sin(lift), s * Math.cos(lift)]; // along the stalk
+    const side = [-s, 0, c];
+    const up = [-c * Math.sin(lift), Math.cos(lift), -s * Math.sin(lift)];
+    const root = [c * 0.14, crown - 0.1 + f * 0.25, s * 0.14];
+    const hub = root.map((v, k) => v + o[k] * stalk);
+    const hex = i < 3 ? '#a98f4e' : i < 7 ? '#8f9a4c' : r.pick(['#4d7d3b', '#588a42', '#456f36', '#64954a']);
+    const add = (p, q, u, v = 0) => p.map((k, n) => k + q[n] * u + side[n] * v);
+    const quad = [add(root, o, 0, -0.03), add(root, o, 0, 0.03), add(hub, o, 0, 0.02), add(hub, o, 0, -0.02)];
+    pen.tone(1).quad(...quad, '#6f8a45').quad(...quad.slice().reverse(), '#6f8a45');
+    const blade = h * r.range(0.115, 0.14);
+    for (let k = -4; k <= 4; k += 1) {
+      const t = k * 0.36;
+      const long = blade * (1 - Math.abs(k) * 0.05);
+      const [ct, st] = [Math.cos(t), Math.sin(t)];
+      const droop = 0.18 + Math.abs(k) * 0.035;
+      const tip = hub.map((v, n) => v + (o[n] * ct + side[n] * st) * long - up[n] * long * droop);
+      const at = (u) => hub.map((v, n) => v + (o[n] * Math.cos(t + u) + side[n] * Math.sin(t + u)) * long * 0.52);
+      const [l, m] = [at(-0.17), at(0.17)];
+      const pn = k % 2 ? near : pen;
+      pn.tone(0.94 + 0.12 * ((k + i) & 1));
+      pn.tri(hub, l, m, hex).tri(m, l, hub, hex).tri(l, tip, m, hex).tri(m, tip, l, hex);
+    }
+  }
+  pen.tone(1);
+  near.tone(1);
+}
+
+/** Hazels: a dozen rods out of one root, and a round heap of leaves. */
+function hazel(pen, near, h, seed) {
+  const r = dice(seed);
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + r();
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const q = pen.of(1).from(c * 0.16, s * 0.16);
+    q.of(1).drum(0, 0, 0, 0.05, 0.035, h * 0.45, '#7a664c', 4, false);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2 + r();
+    const k = h * r.range(0.24, 0.31);
+    pen.of(KIND.leaf(r.range(0, 0.5))).tone(r.range(0.92, 1.08)).ball(Math.cos(a) * h * 0.2, h * r.range(0.48, 0.66), Math.sin(a) * h * 0.2, k, k * 0.9, k, r.pick(LEAF), 0.2, seed + i);
+    if (i < 4) leafage(near, Math.cos(a) * h * 0.2, h * 0.57, Math.sin(a) * h * 0.2, k * 1.05, k, k * 1.05, 16, 0.3, ['#7fae4f', '#6c9c42', '#8fbb5c'], r);
+  }
+  pen.tone(1).of(1);
+}
+
+/* -------------------------------------------------------------------- */
+/* All of it                                                             */
+/* -------------------------------------------------------------------- */
+
+export function buildNino7({ blocks, solids, views, materials, road }) {
+  const pen = blocks.at(LOT.x, LOT.z, LOT.yaw).on('solid');
+  const near = blocks.at(LOT.x, LOT.z, LOT.yaw).on('near');
+  const { gate, wicket, wall } = PLAN;
+  const flat = (pts, y, hex, snow = 0.85) => { blocks.snow = snow; blocks.flat('ground', ...pts.map(([x, z]) => pen.world(x, z)), y, hex); };
+  const oblong = (x0, z0, x1, z1, y, hex, snow) => flat([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y, hex, snow);
+
+  /* The ground: the lawn in front, the working yard behind, the path between,
+     and the drive, which is asphalt from the road to the gate and grass with
+     two wheel tracks in it after that. */
+  oblong(-HW, -HD, HW, HD, 0.012, '#83b356');
+  oblong(-HW + 0.3, -HD + 0.3, HW - 0.3, -2.6, 0.018, '#93a75a', 0.8);
+  const edge = HD + (road ?? 2.2);
+  flat([[wicket.x0 - 0.9, edge], [gate.x1 + 1.5, edge], [gate.x1 + 0.1, gate.z - 0.4], [wicket.x0 - 0.1, gate.z - 0.4]], 0.03, '#62605e', 0.55);
+  for (const x of [gate.x0 + 0.85, gate.x1 - 0.85]) oblong(x - 0.22, 6.6, x + 0.22, gate.z - 0.4, 0.026, '#a49a78', 0.7);
+  const { house: H, door } = PLAN;
+  const foot = H.z + H.d / 2 + 3.4;
+  oblong(H.x + door - 0.6, foot - 0.4, H.x + door + 0.6, foot + 0.9, 0.026, '#b7ad92', 0.6);
+  flat([[H.x + door - 0.6, foot + 0.3], [H.x + door + 0.6, foot + 0.9], [gate.x1 - 0.6, gate.z - 0.3], [gate.x1 - 1.8, gate.z - 0.3]], 0.025, '#b0a688', 0.65);
+  // Round the right of the house to the back.
+  const side = H.x + H.w / 2 + 1.25;
+  flat([[H.x + door + 0.5, foot - 0.3], [H.x + door + 0.5, foot + 0.6], [side + 0.55, 2.4], [side - 0.55, 2.4]], 0.024, '#a39c74', 0.75);
+  oblong(side - 0.55, -3.4, side + 0.55, 2.5, 0.024, '#a39c74', 0.75);
+
+  /* The wall on the street, both sides of the gate, each turning in to its
+     post; to the left a low kerb of concrete goes on out to the road. */
+  const h = 1.08;
+  stoneWall(pen, near, solids, gate.x1 + 0.32, wall, HW, wall, h, 71);
+  stoneWall(pen, near, solids, gate.x1 + 0.12, gate.z + 0.1, gate.x1 + 0.32, wall, h, 72);
+  stoneWall(pen, near, solids, -HW, wall, wicket.x0 - 0.35, wall, h, 73);
+  stoneWall(pen, near, solids, wicket.x0 - 0.35, wall, wicket.x0 - 0.1, gate.z + 0.1, h, 74);
+  pen.bar(wicket.x0 - 0.45, wall + 0.25, wicket.x0 - 0.95, edge - 0.5, 0, 0.3, 0.3, '#aaa28f');
+  pen.bar(gate.x1 + 0.5, wall + 0.25, gate.x1 + 1.1, edge - 0.7, 0, 0.24, 0.3, '#9c9686');
+
+  /* The other three sides: posts and wire, with hazels grown along it. */
+  const fence = (xa, za, xb, zb) => {
+    const l = Math.hypot(xb - xa, zb - za);
+    const n = Math.round(l / 2.4);
+    for (let i = 0; i <= n; i += 1) pen.box(xa + ((xb - xa) * i) / n, 0, za + ((zb - za) * i) / n, 0.11, 1.3, 0.11, '#9b9384');
+    for (const y of [0.35, 0.75, 1.15]) near.bar(xa, za, xb, zb, y, 0.02, 0.02, '#8f8f8a');
+    solids.wall(...pen.world(xa, za), ...pen.world(xb, zb), 0.12, 1.3);
+  };
+  fence(-HW, wall, -HW, -HD);
+  fence(HW, wall, HW, -HD);
+  fence(-HW, -HD, HW, -HD);
+
+  const { x: hx, z: hz } = H;
+  const home = house(pen.from(hx, hz), near.from(hx, hz), solids, views);
+
+  for (const x of [wicket.x0, gate.x0, gate.x1]) gatePost(pen, solids, x, gate.z, 1.95);
+  // The number, white on blue, on the gatepost where the postwoman looks.
+  const plate = near.from((wicket.x0 + wicket.x1) / 2, gate.z + 0.02);
+  const PLATE_Y = 1.18;
+  plate.box(0, PLATE_Y, 0.03, 0.34, 0.26, 0.02, '#2a56a5', 'B');
+  strip(plate, [-0.07, PLATE_Y + 0.2], [0.075, PLATE_Y + 0.2], 0.035, 0.045, '#ffffff');
+  strip(plate, [0.065, PLATE_Y + 0.21], [-0.02, PLATE_Y + 0.05], 0.035, 0.046, '#ffffff');
+
+  const plant = (what, x, z, hgt, r, crown) => {
+    const type = crown ?? 'round';
+    what(pen.from(x, z), near.from(x, z), hgt);
+    standing(solids, views, ...pen.world(x, z), r, type, hgt);
+  };
+  plant((p, n, k) => greatTree(p, n, k), PLAN.oak.x, PLAN.oak.z, PLAN.oak.h, 0.42);
+  plant((p, n, k) => greatPalm(p, n, k), PLAN.palm.x, PLAN.palm.z, PLAN.palm.h, 0.34, 'palm');
+  // The front garden: what fruits, on the lawn, in no particular rows.
+  const FRUIT = [[1.7, 9.3, 3.9], [4.1, 6.2, 4.5], [8.6, 8.1, 4.1], [6.6, 3.2, 3.9], [10.4, 4.9, 4.3], [3.1, 11.6, 3.5]];
+  const fruiting = dice(712);
+  FRUIT.forEach(([x, z, k], i) => {
+    const turn = i * 1.7;
+    const r = tree(pen.from(x, z, turn), 'fruit', k, 710 + i);
+    leafage(near.from(x, z, turn), 0, k * 0.66, 0, k * 0.3, k * 0.25, k * 0.3, 84, 0.25, ['#7fb04d', '#6fa044', '#8ab957'], fruiting);
+    standing(solids, views, ...pen.world(x, z), r, 'fruit', k);
+  });
+  const HAZEL = [
+    [11.7, 11.6, 3.5], [9.3, 12, 2.9], [11.9, 8.6, 3.7], [12, 1.6, 3.4], [11.9, -1.4, 3.1],
+    [-12.1, 5.4, 3.1], [-12, 1.8, 3.4], [-12.1, 12.1, 2.3],
+  ];
+  HAZEL.forEach(([x, z, k], i) => { hazel(pen.from(x, z), near.from(x, z), k, 720 + i); solids.post(...pen.world(x, z), 0.35, k, 'tree'); });
+
+  /* Grass that has not been cut lately, along the foot of the wall and round
+     the trees, outside it as well as in. */
+  const tuft = dice(703);
+  for (let i = 0; i < 230; i += 1) {
+    const out = i % 3 === 0;
+    const x = tuft.range(-HW + 0.3, HW - 0.3);
+    const z = out ? tuft.range(HD, HD + 1.1) : tuft.range(3, HD - 0.8);
+    if (x > wicket.x0 - 1.4 && x < gate.x1 + 1.7 && z > 5.6) continue;
+    if (Math.abs(x - hx) < H.w / 2 + 0.4 && z < foot + 1) continue;
+    const k = tuft.range(0.1, 0.26);
+    const a = tuft() * 6.28;
+    const [c, s] = [Math.cos(a) * 0.09, Math.sin(a) * 0.09];
+    const hex = tuft.pick(['#6fa046', '#7dad4e', '#8dba58', '#629140']);
+    near.of(KIND.leaf(0.3)).tri([x - c, 0.01, z - s], [x + c, 0.01, z + s], [x + s * 0.6, k, z - c * 0.6], hex);
+    near.tri([x + c, 0.01, z + s], [x - c, 0.01, z - s], [x + s * 0.6, k, z - c * 0.6], hex);
+  }
+  near.of(1);
+
+  /* The gates, which swing. Each leaf is a mesh of its own, hung on its post:
+     three more draws, when there is anybody near enough to see them. */
+  const leaves = [];
+  const swing = new THREE.Group();
+  swing.name = 'nino7-gates';
+  const hang = (x, w, way) => {
+    const one = new Blocks(400);
+    gateLeaf(one.at(0, 0).on('solid'), w, 1.82);
+    const group = one.build({ solid: materials.near });
+    const pivot = new THREE.Group();
+    pivot.add(group);
+    const [px, pz] = pen.world(x, gate.z);
+    pivot.position.set(px, 0, pz);
+    if (way < 0) group.scale.x = -1;
+    group.children.forEach((m) => { m.matrixAutoUpdate = true; m.castShadow = true; });
+    swing.add(pivot);
+    leaves.push({ pivot, way, open: 0, car: w > 1.5 });
+  };
+  const half = (gate.x1 - gate.x0) / 2;
+  hang(gate.x0 + 0.13, half - 0.15, 1);
+  hang(gate.x1 - 0.13, half - 0.15, -1);
+  hang(wicket.x0 + 0.13, wicket.x1 - wicket.x0 - 0.28, 1);
+  leaves[2].car = false;
+  const [gx, gz] = pen.world((gate.x0 + gate.x1) / 2, gate.z);
+  const [wx, wz] = pen.world((wicket.x0 + wicket.x1) / 2, gate.z);
+  /* What is shut is in the way. An open gate's is put out of reach. */
+  const bar = solids.box(gx, gz, gate.x1 - gate.x0, 0.12, LOT.yaw, 1.8, 'gate');
+  const near7 = (p, x, z, r) => p && Math.hypot(p.x - x, p.z - z) < r;
+
+  /** As the rest of the town knows a home (buildPlot in khonihomes.js). */
+  const [ox, oz] = pen.world((gate.x0 + gate.x1) / 2, HD + 0.6);
+  const [mx, mz] = pen.world(hx, hz);
+  return {
+    lot: LOT,
+    swing,
+    house: { x: mx, z: mz, w: H.w, d: H.d, yaw: LOT.yaw, h: home.top },
+    /* Outside the car's gate and outside the narrow one: nothing is to be
+       parked or put up in front of either. */
+    doorsteps: [{ x: ox, z: oz }, (([x, z]) => ({ x, z }))(pen.world((wicket.x0 + wicket.x1) / 2, HD + 0.6))],
+    /** The plot's own frame, to the town's. */
+    world: (x, z) => pen.world(x, z),
+    inside(x, z) {
+      const c = Math.cos(LOT.yaw); const s = Math.sin(LOT.yaw);
+      const dx = x - LOT.x; const dz = z - LOT.z;
+      return Math.abs(dx * c - dz * s) < HW && Math.abs(dx * s + dz * c) < HD;
+    },
+    gate: { x: gx, z: gz },
+    wicket: { x: wx, z: wz },
+    door: (() => { const [x, z] = pen.world(hx + door, foot + 0.2); return { x, z }; })(),
+    /* They open by themselves for whoever is coming: the wide pair for a car,
+       and stay open while there is one between them, and the narrow one for
+       somebody on foot. */
+    update(dt, her, car) {
+      for (const l of leaves) {
+        const wanted = l.car
+          ? (!her.foot && near7(her, gx, gz, 9.5)) || near7(car, gx, gz, 3.4)
+          : her.foot && near7(her, wx, wz, 3.2);
+        l.open += ((wanted ? 1 : 0) - l.open) * (1 - Math.exp(-(l.car ? 4.2 : 6) * Math.min(dt, 0.25)));
+        if (Math.abs((wanted ? 1 : 0) - l.open) < 0.002) l.open = wanted ? 1 : 0;
+        // Inwards, off the drive.
+        l.pivot.rotation.y = LOT.yaw + l.way * l.open * 1.75;
+      }
+      bar.x = leaves[0].open > 0.5 ? 1e6 : gx;
+    },
+    gates: () => leaves.map((l) => ({ car: l.car, open: l.open })),
+  };
+}

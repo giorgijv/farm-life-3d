@@ -7824,7 +7824,7 @@ ${lit}`;
     talk = buildTalk({ town: khoni });
     if (canvas.parentElement) {
       townMap = buildTownMap({
-        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, khoni.centre.landmarks),
+        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, [...khoni.centre.landmarks, { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
       });
     }
     return khoni;
@@ -8263,6 +8263,7 @@ ${lit}`;
       herCar,
       camera,
     };
+    town.nino7.update(dt, now.her, herCar);
     town.people.update(dt, now);
     town.traffic.update(dt, now);
     now.cars = townCars();
@@ -8287,7 +8288,7 @@ ${lit}`;
     });
     if (townMap && !townMap.built) {
       townMap.built = true;
-      townMap.drawSheet([...town.homes.map((h) => h.house), ...town.centre.shops, ...town.centre.places]);
+      townMap.drawSheet([...town.homes.map((h) => h.house), town.nino7.house, ...town.centre.shops, ...town.centre.places]);
     }
     syncSpeech(now);
     if (!townMap) return;
@@ -8800,6 +8801,11 @@ ${lit}`;
       };
     },
     khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
+    /* Number 7: where it is, how its gates stand, and a point of its own
+       ground plan on the town's. */
+    nino7: () => { const n = khoniBuilt().nino7; return JSON.parse(JSON.stringify({ lot: n.lot, house: n.house, gate: n.gate, wicket: n.wicket, door: n.door, doorsteps: n.doorsteps, gates: n.gates() })); },
+    nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
+    inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
     khoniCentre: () => {
       const { places, shops, seats, lamps, stalls, park, stop } = khoniBuilt().centre;
       return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, park, stop }));

@@ -1,0 +1,310 @@
+import { test, expect } from '@playwright/test';
+
+/* Number 7, St. Nino Street (nino7.js): the place in the photograph, on its
+   plot in Khoni. Points are given in its own ground plan, as nino7.js has them:
+   x along the street, to the right of whoever looks at the house, and z towards
+   the street, which is past z = 14. */
+
+const SAVE_KEY = 'farmLife3dSave_v1';
+
+const makeSave = (overrides = {}) => ({
+  coins: 100,
+  day: 1,
+  hour: 12,
+  clock: 'quick',
+  clockAsked: true,
+  selectedSeed: null,
+  unlockedPlots: 8,
+  plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null })),
+  pasture: true,
+  cows: [],
+  chickens: [],
+  sheep: [],
+  nextAnimalId: 1,
+  inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+  stats: { totalHarvested: 0, totalCoinsEarned: 0 },
+  unlockedAchievements: [],
+  upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 },
+  muted: true,
+  musicOn: false,
+  volume: 0.7,
+  onboarded: true,
+  farmer: 'female',
+  farmerFedUntil: Date.now() + 9e8,
+  lastSeenAt: Date.now(),
+  ...overrides,
+});
+
+/** The farm, loaded, with every message it announces kept. */
+async function load(page, save = makeSave()) {
+  await page.addInitScript(([k, v]) => {
+    if (sessionStorage.getItem('seeded')) return;
+    localStorage.setItem(k, JSON.stringify(v));
+    sessionStorage.setItem('seeded', '1');
+  }, [SAVE_KEY, save]);
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.Farm3DScene);
+  await page.evaluate(() => window.Farm3DScene.solidsReady());
+  await page.evaluate(() => {
+    window.said = [];
+    const b = window.Farm3DBridge;
+    const say = b.announce;
+    b.announce = (t) => { window.said.push(t); say(t); };
+  });
+}
+
+/** Stops the day at an hour. One goes by here in a minute, and a test that
+    wants to see the evening can take longer than that to look. */
+const stopClock = (page, hour) => page.evaluate((h) => {
+  Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => h, set() {}, enumerable: true, configurable: true });
+}, hour);
+
+const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => {
+  let i = 0;
+  const tick = () => { i += 1; if (i >= k) done(); else requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}), n);
+
+/** Drives along a list of points with the stick until the last of them, or
+    until she is somewhere else, and says where that left her. */
+const driveAlong = (page, pts, until = null, ms = 40000) => page.evaluate(([path, place, limit]) => new Promise((done) => {
+  const s = window.Farm3DScene;
+  const t0 = performance.now();
+  let i = 0;
+  let top = 0;
+  const tick = () => {
+    const c = s.car();
+    top = Math.max(top, c.speed);
+    while (i < path.length - 1 && Math.hypot(path[i][0] - c.x, path[i][1] - c.z) < 4) i += 1;
+    const there = i === path.length - 1 && Math.hypot(path[i][0] - c.x, path[i][1] - c.z) < 3;
+    if (there || s.place() === place || performance.now() - t0 > limit) {
+      s.drive(0, 0);
+      // Where it is a couple of frames on, and how long those really took.
+      const t1 = performance.now();
+      requestAnimationFrame(() => requestAnimationFrame(() => done({ car: c, place: s.place(), there, top, next: s.car(), after: (performance.now() - t1) / 1000 })));
+      return;
+    }
+    const e = Math.atan2(path[i][0] - c.x, path[i][1] - c.z) - c.heading;
+    const turn = Math.atan2(Math.sin(e), Math.cos(e));
+    s.drive(Math.max(-1, Math.min(1, -turn * 2.4)), Math.abs(turn) > 0.6 ? -0.3 : -1);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}), [pts, until, ms]);
+
+/** Puts her down there on foot, and waits for the camera to have settled. */
+const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
+  const s = window.Farm3DScene;
+  if (!s.putHerAt(px, pz)) return null;
+  /* Settled is not having moved for a third of a second, and for some frames,
+     since on a slow machine a third of a second can be only one. */
+  const t0 = performance.now();
+  let last = -1;
+  let since = t0;
+  let still = 0;
+  for (let i = 0; performance.now() - t0 < 6000; i += 1) {
+    await new Promise((r) => requestAnimationFrame(r));
+    const v = s.khoniView();
+    still += 1;
+    if (Math.abs(v.distance - last) > 0.004) { last = v.distance; since = performance.now(); still = 0; }
+    if (i > 5 && still > 4 && performance.now() - since > 330) return v;
+  }
+  return s.khoniView();
+}, [x, z]);
+
+/** Walks her at a point until she is there or the time is up. */
+const walkTo = (page, x, z, ms = 6000) => page.evaluate(([px, pz, limit]) => new Promise((done) => {
+  const s = window.Farm3DScene;
+  const t0 = performance.now();
+  const tick = () => {
+    const p = s.farmerAt();
+    const dx = px - p.x;
+    const dz = pz - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.35 || performance.now() - t0 > limit) {
+      s.drive(0, 0);
+      done({ x: p.x, z: p.z, left: d });
+      return;
+    }
+    // The stick is read across the screen, so the way there is turned by the camera.
+    const yaw = s.cameraYaw();
+    s.drive((dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d, (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}), [x, z, ms]);
+
+/** Points of its ground plan, on the town's. */
+const plan = (page, ...pts) => page.evaluate((list) => list.map(([x, z]) => window.Farm3DScene.nino7At(x, z)), pts);
+/** Her, or the car, on its ground plan. */
+const onPlan = (page, p) => page.evaluate(([x, z]) => {
+  const { lot } = window.Farm3DScene.nino7();
+  const [c, s] = [Math.cos(lot.yaw), Math.sin(lot.yaw)];
+  return { x: (x - lot.x) * c - (z - lot.z) * s, z: (x - lot.x) * s + (z - lot.z) * c };
+}, [p.x, p.z]);
+const gates = (page) => page.evaluate(() => Object.groupBy(window.Farm3DScene.nino7().gates, (g) => (g.car ? 'wide' : 'narrow')));
+const open = async (page, which) => Math.min(...(await gates(page))[which].map((g) => g.open));
+
+/** In Khoni, on foot, at a point of the plan. */
+async function atNumberSeven(page, x, z, save) {
+  await load(page, save);
+  await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); window.Farm3DScene.alight(); });
+  await frames(page);
+  const [[a, b]] = await plan(page, [x, z]);
+  expect(await standAt(page, a, b)).not.toBeNull();
+}
+
+test.describe('Number 7, St. Nino Street', () => {
+  test('it stands in St. Nino Street, on ground nobody else has, with its drive clear', async ({ page }) => {
+    await load(page);
+    const n = await page.evaluate(() => window.Farm3DScene.nino7());
+    for (const d of n.doorsteps) {
+      expect((await page.evaluate(([x, z]) => window.Farm3DScene.khoniPlaceName(x, z), [d.x, d.z]))?.en).toBe('St. Nino Street');
+    }
+    // Nobody's gate, door or house is on it, and nobody's plot is.
+    const others = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      return s.khoniHomes().filter((h) => {
+        const [c, k] = [Math.cos(h.yaw), Math.sin(h.yaw)];
+        for (let u = -h.w / 2; u <= h.w / 2; u += 1) for (let v = -h.d / 2; v <= h.d / 2; v += 1) if (s.inNino7(h.x + u * c + v * k, h.z - u * k + v * c)) return true;
+        return false;
+      }).map((h) => h.id);
+    });
+    expect(others).toEqual([]);
+    // From the middle of the road to the gate there is nothing in a car's way.
+    const way = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const hits = [];
+      for (let z = 12.9; z < 18; z += 0.3) for (const x of [-7.2, -6.2, -5.2]) { const h = s.khoniHit(...s.nino7At(x, z)); if (h) hits.push([x, z, h.id]); }
+      return hits;
+    });
+    expect(way).toEqual([]);
+    // And it is on the map of the town, by its number.
+    await page.evaluate(() => {
+      window.lettered = [];
+      const write = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (t, ...at) { window.lettered.push(t); return write.call(this, t, ...at); };
+      window.Farm3DScene.board();
+      window.Farm3DScene.travel('khoni');
+    });
+    await page.locator('#townMap').focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => window.lettered)).toContain('No. 7');
+  });
+
+  test('the narrow gate opens for somebody on foot and shuts behind them; the wide one is not for them', async ({ page }) => {
+    await atNumberSeven(page, -8.6, 18.5);
+    expect(await open(page, 'narrow')).toBe(0);
+    const [[ax, az], [bx, bz], [cx, cz]] = await plan(page, [-8.6, 13.6], [-8.6, 10.8], [-6.2, 8.6]);
+    expect((await walkTo(page, ax, az)).left).toBeLessThan(0.4);
+    await expect.poll(() => open(page, 'narrow')).toBeGreaterThan(0.9);
+    expect(await open(page, 'wide')).toBe(0);
+    expect((await walkTo(page, bx, bz)).left).toBeLessThan(0.4);
+    expect((await walkTo(page, cx, cz)).left).toBeLessThan(0.4);
+    await expect.poll(() => open(page, 'narrow')).toBe(0);
+    // Out again by the wide one: it is shut, and stays shut.
+    const [[dx, dz], [ex, ez]] = await plan(page, [-6.2, 10.5], [-6.2, 15]);
+    await walkTo(page, dx, dz);
+    const p = await onPlan(page, await walkTo(page, ex, ez, 2500));
+    expect(p.z).toBeLessThan(12.1);
+    expect(await open(page, 'wide')).toBe(0);
+  });
+
+  test('the wide gate opens for the car, stays open while it is in the way, and shuts behind it', async ({ page }) => {
+    await load(page);
+    await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); });
+    const [[x, z], [u, v], [k, l]] = await plan(page, [-6.2, 19], [-6.2, 12.6], [-6.2, 7.8]);
+    const heading = Math.atan2(u - x, v - z);
+    await page.evaluate(([a, b, h]) => window.Farm3DScene.putCarAt(a, b, h), [x, z, heading]);
+    await expect.poll(() => open(page, 'wide')).toBeGreaterThan(0.95);
+    expect(await open(page, 'narrow')).toBe(0);
+    // Got out of in the gateway, the gate does not shut on it.
+    await page.evaluate(([a, b, h]) => { window.Farm3DScene.putCarAt(a, b, h); window.Farm3DScene.alight(); }, [u, v, heading]);
+    await page.waitForTimeout(1500);
+    expect(await open(page, 'wide')).toBeGreaterThan(0.95);
+    // Driven in off the road, and left on the drive.
+    await page.evaluate(([a, b, h]) => { window.Farm3DScene.board(); window.Farm3DScene.putCarAt(a, b, h); }, [x, z, heading]);
+    const r = await driveAlong(page, [[u, v], [k, l]], null, 15_000);
+    expect(r.there).toBe(true);
+    expect((await onPlan(page, r.next)).z).toBeLessThan(12);
+    // How far up the drive that was is a matter of its brakes. Parked:
+    await page.evaluate(([a, b, h]) => { window.Farm3DScene.putCarAt(a, b, h); window.Farm3DScene.alight(); }, [k, l, heading]);
+    await expect.poll(() => open(page, 'wide'), { timeout: 10_000 }).toBe(0);
+  });
+
+  test('she can walk all round the house, and through no wall, fence or tree of it', async ({ page }) => {
+    await atNumberSeven(page, -2, 11);
+    const round = await plan(page, [1.6, 7.6], [1.6, -3.2], [-4.4, -3.4], [-10.6, -3.2], [-10.6, 3.6]);
+    for (const [i, [x, z]] of round.entries()) expect((await walkTo(page, x, z)).left, `leg ${i}`).toBeLessThan(0.4);
+    // The house itself; then the stone wall; then the wire at the back.
+    const [[hx, hz], [ix, iz], [wx, wz], [ox, oz], [fx, fz], [bx, bz]] = await plan(page, [-10.4, 1.4], [-4.4, 1.4], [0.2, 12.4], [0.2, 16], [4, -12], [4, -17]);
+    for (const [from, to, axis, side] of [[[hx, hz], [ix, iz], 'x', -8.8], [[wx, wz], [ox, oz], 'z', 13.7], [[fx, fz], [bx, bz], 'z', -14]]) {
+      expect(await standAt(page, ...from)).not.toBeNull();
+      const p = await onPlan(page, await walkTo(page, ...to, 2000));
+      expect(Math.abs(p[axis])).toBeLessThan(Math.abs(side) + (axis === 'x' ? 0.8 : 0));
+      if (axis === 'x') expect(p.x).toBeLessThan(-8.8);
+    }
+  });
+
+  test('from the street it is the place in the photograph', async ({ page }) => {
+    await atNumberSeven(page, 4, 18);
+    await stopClock(page, 12);
+    /* From over the road: how much of each half of the picture is what. The
+       roof's rust and the doors' pink are the only reds there are; the tree is
+       on the left of the gate and the palm on the right of everything, taller
+       than the roof. */
+    const seen = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const a = s.nino7At(-3.2, 22.5);
+      const b = s.nino7At(-1.6, 0);
+      const img = new Image();
+      img.src = s.khoniPicture([a[0], 2.3, a[1]], [b[0], 2.6, b[1]], 62);
+      await img.decode();
+      const [w, h] = [200, Math.round((200 * img.height) / img.width)];
+      const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+      g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data;
+      const find = (is) => {
+        const at = { n: 0, x: 0, y: 0, top: 1 };
+        for (let i = 0; i < d.length; i += 4) {
+          if (!is(d[i], d[i + 1], d[i + 2])) continue;
+          const [x, y] = [(i / 4) % w, Math.floor(i / 4 / w)];
+          at.n += 1; at.x += x / w; at.y += y / h; at.top = Math.min(at.top, y / h);
+        }
+        return { share: at.n / (w * h), x: at.x / at.n, y: at.y / at.n, top: at.top };
+      };
+      const leaf = (r, k, q) => k > r * 1.25 && k > q * 1.25;
+      return {
+        roof: find((r, k, q) => r > 65 && r > k * 1.8 && r > q * 1.8),
+        doors: find((r, k, q) => r > 70 && r > k * 1.24 && r < k * 1.6 && k - q > 0 && k - q < 12),
+        green: find(leaf),
+      };
+    });
+    expect(seen.roof.share).toBeGreaterThan(0.004);
+    expect(seen.roof.y).toBeLessThan(0.5);
+    expect(seen.doors.share).toBeGreaterThan(0.002);
+    expect(seen.doors.y).toBeGreaterThan(seen.roof.y);
+    expect(seen.green.share).toBeGreaterThan(0.15);
+    expect(seen.green.top).toBeLessThan(0.1);
+  });
+
+  test('and it does not cost more to stand at than the rest of the town', async ({ page }) => {
+    await atNumberSeven(page, -5, 17);
+    for (const [name, x, z] of [['the gate', -5, 17], ['the house', 1, 9], ['up the road', 20, 18], ['down the road', -22, 18]]) {
+      const [[a, b]] = await plan(page, [x, z]);
+      const worst = await page.evaluate(([px, pz]) => {
+        const s = window.Farm3DScene;
+        const most = { calls: 0, triangles: 0 };
+        for (let k = 0; k < 12; k += 1) {
+          const [u, v] = [Math.sin((k * Math.PI) / 6), Math.cos((k * Math.PI) / 6)];
+          const c = s.drawCostFrom([px - u * 8.5, 3.6, pz - v * 8.5], [px + u * 3, 1.1, pz + v * 3]);
+          most.calls = Math.max(most.calls, c.calls);
+          most.triangles = Math.max(most.triangles, c.triangles);
+        }
+        return most;
+      }, [a, b]);
+      expect(worst.calls, name).toBeLessThan(130);
+      expect(worst.triangles, name).toBeLessThan(92_000);
+    }
+  });
+});
