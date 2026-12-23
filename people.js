@@ -34,7 +34,7 @@ const PLAIN = 19; // and further off than this, without a face
 const NEAR = 66; // as far as places are kept filled
 const FAR = 88; // where the forgotten are forgotten
 const BODY = 0.27;
-const GROUND = 0.06;
+export const GROUND = 0.06;
 
 /* The sixteen numbers of a pose, by name: the order folk.js wants them in. */
 const P = { thighL: 0, thighR: 1, kneeL: 2, kneeR: 3, armL: 4, armR: 5, elbowL: 6, elbowR: 7, lean: 8, turn: 9, nod: 10, up: 11, outL: 12, outR: 13, twist: 14, roll: 15 };
@@ -314,6 +314,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
   let rain = 0;
   let clock = 0;
   // `spot` is the seat she has taken, if she has: she counts as company.
+  let drawn = 0; // of everybody, in the last picture
   const her = { id: 'her', x: 0, z: 0, foot: true, spot: null };
 
   function person(x, z, sort, door = false) {
@@ -1137,8 +1138,10 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
         if (d < 78 && inPicture(p.x, p.z, 0.1)) list.push([d, p]);
       }
       list.sort((a, b) => a[0] - b[0]);
+      if (her.foot) folk.shade(her.x, GROUND, her.z);
       for (const [far, p] of list) if (p.out) folk.add(p.x, p.y, p.z, p.yaw, p.who.height, p.who.girth, p.who.style, p.lit, p.inks, p.out, far > PLAIN);
-      return folk.end();
+      drawn = folk.end();
+      return drawn;
     },
     /** How far a car at (x, z) could go before the nearest person in its way,
         measured from its nose. */
@@ -1199,6 +1202,6 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null,
       onRoad: streets.onRoad(p.x, p.z, -0.4),
     })),
-    report: () => ({ people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),
+    report: () => ({ drawn, patches: folk.patches(), people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),
   };
 }

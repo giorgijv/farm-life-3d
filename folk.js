@@ -337,7 +337,7 @@ export function buildFolk(most, uniforms) {
   const under = new THREE.InstancedMesh(patch, new THREE.MeshBasicMaterial({
     color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false, name: 'khoni-underfoot',
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
-  }), most);
+  }), most + 1);
   under.name = 'underfoot';
   under.frustumCulled = false;
   under.count = 0;
@@ -352,13 +352,14 @@ export function buildFolk(most, uniforms) {
   };
 
   let n = 0;
+  let feet = 0; // patches, of which one may be somebody's who is drawn elsewhere
   return {
     meshes: [...layers.map((l) => l.mesh), under],
     triangles: layers[0].geo.attributes.position.count / 3,
     plain: layers[1].geo.attributes.position.count / 3,
     /** A person's five colours, ready to be written out. */
     inks: ({ skin, hair, top, bottom, extra }) => [ink(skin), ink(hair), ink(top), ink(bottom), ink(extra)],
-    begin() { n = 0; for (const l of layers) l.n = 0; },
+    begin() { n = 0; feet = 0; for (const l of layers) l.n = 0; },
     /** One more person: where, which way they face, how they are built, how
         much lamplight is on them, and how they are standing. `p` is the
         shader's own sixteen numbers in its own order. `far` is whether they
@@ -378,9 +379,15 @@ export function buildFolk(most, uniforms) {
       attrs.iTop.setXYZ(i, ...inks[2]);
       attrs.iBottom.setXYZ(i, ...inks[3]);
       attrs.iExtra.setXYZ(i, ...inks[4]);
-      m.makeScale(height, 1, height).setPosition(x, y + 0.03, z);
-      under.setMatrixAt(n, m);
+      this.shade(x, y, z, height);
       n += 1;
+    },
+    patches: () => under.count,
+    /** The patch alone, for someone who is drawn elsewhere. */
+    shade(x, y, z, height = 1) {
+      m.makeScale(height, 1, height).setPosition(x, y + 0.03, z);
+      under.setMatrixAt(feet, m);
+      feet += 1;
     },
     end() {
       for (const l of layers) {
@@ -388,7 +395,7 @@ export function buildFolk(most, uniforms) {
         l.mesh.visible = l.n > 0;
         if (l.n) for (const a of Object.values(l.attrs)) a.needsUpdate = true;
       }
-      under.count = n;
+      under.count = feet;
       under.instanceMatrix.needsUpdate = true;
       return n;
     },

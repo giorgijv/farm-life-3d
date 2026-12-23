@@ -717,6 +717,8 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     tally.went += 1;
     if (seen(c.x, c.z)) tally.inSight += 1;
   }
+  /** Is there nothing where a car is to be put down? A cow counts. */
+  const room = (x, z) => !(cars.some((c) => Math.hypot(c.x - x, c.z - z) < 8) || people.close(x, z, 3) || town.strays?.near(x, z).length || (hers && Math.hypot(hers.x - x, hers.z - z) < 9));
   function another(filling) {
     for (let k = 0; k < 10; k += 1) {
       const l = roll.from(lanes.filter((q) => !q.dead).map((q) => [q, q.beyond ? (q.dir < 0 ? 40 : 0) : q.length * { highway: 2.4, main: 2.6, street: 0.8, lane: 0.12 }[q.cls]]));
@@ -725,7 +727,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       const d = Math.hypot(p.x - her.x, p.z - her.z);
       if (d > (l.beyond ? REACH + 40 : REACH - 22) || d < (filling ? 12 : 24)) continue;
       if (!filling && !l.beyond && seen(p.x, p.z)) continue;
-      if (cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 8) || people.close(p.x, p.z, 3) || (hers && Math.hypot(hers.x - p.x, hers.z - p.z) < 9)) continue;
+      if (!room(p.x, p.z)) continue;
       const kind = roll.from(Object.entries(KINDS).map(([q, v]) => [q, q === 'van' ? 0.4 : v.often]));
       // With room to stop at the junction in front of it, if it has to.
       if (l.next.length && l.length - s < KINDS[kind].long + 4.5) continue;
@@ -814,11 +816,13 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         shown[far ? 'far' : 'near'] += 1;
         look.add({ far, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, paint: c.paint, ...more });
       };
+      if (hers) look.shade(hers.x, hers.z, hers.heading, hers.wide, hers.long);
       for (const c of parked) show(c, {});
       for (const c of cars) show(c, { roll: c.roll, steer: c.steer, lights: c.lights, brake: c.brake, blink: flash * c.blink, pitch: c.pitch });
       look.end();
     },
     sendBus,
+    room,
     /** She has waved for the minibus: one comes, whatever the hour. */
     hail() { hailed = clock + 90; },
     hailed: () => hailed > clock,
@@ -832,6 +836,6 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     /* Two in the middle of a junction at once, on paths that cross: what
        giving way is for, asked of where they are and not of who was let go. */
     crossing: () => cars.filter((c) => c.way[0].turn && cars.some((o) => o.id > c.id && o.way[0].turn && c.way[0].against.has(o.way[0]))).length,
-    report: () => ({ shown: { ...shown }, cars: cars.length, parked: parked.length, routes: routes.length, lanes: lanes.length, dead: lanes.filter((l) => l.dead).length, triangles: look.triangles, ...tally }),
+    report: () => ({ shown: { ...shown }, shades: look.shades(), cars: cars.length, parked: parked.length, routes: routes.length, lanes: lanes.length, dead: lanes.filter((l) => l.dead).length, triangles: look.triangles, ...tally }),
   };
 }

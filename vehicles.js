@@ -343,6 +343,9 @@ export function buildVehicles(uniforms, most = 26) {
       place(under, x, z, yaw, k.wide * 1.12, k.long * 1.06);
       if (lights > 0.3) place(beam, x, z, yaw, 1, 1, k.long);
     },
+    shades: () => under.count,
+    /** The shade alone, for a car that is drawn elsewhere. */
+    shade(x, z, yaw, wide, long) { place(under, x, z, yaw, wide * 1.12, long * 1.06); },
     end() {
       for (const s of every) {
         s.geo.instanceCount = s.n;

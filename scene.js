@@ -49,7 +49,10 @@ import { buildCivic } from './civic.js';
 import { buildStreetscape } from './streetscape.js';
 import { buildInterior, lampsLit, DISPLAY_LAYER } from './interiors.js';
 import { buildShopWindow, buildDarkroom, photoSizeFor, VANTAGE, VANTAGE_NEAR } from './windows.js';
-import { buildKhoni } from './khoni.js';
+import { buildKhoni, pushOut } from './khoni.js';
+import { GROUND } from './people.js';
+import { meadow } from './meadow.js';
+import { inSquares } from './squares.js';
 import { mapLabels } from './khonimap.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
@@ -812,6 +815,15 @@ function startScene(bridge) {
      for, and drawn nowhere until it arrives — a plot just shows nothing at
      that stage for the one frame it might take. */
   const cropMeshes = {}; // model id -> InstancedMesh[]
+  /* Where to look for them: anywhere on the field. Left to itself three.js
+     works this out once, from whatever is there at the first picture, which
+     is usually nothing, in the middle: and a pumpkin she was standing over was
+     not drawn if the middle of the field was out of the picture. */
+  function overTheField() {
+    const ball = new THREE.Sphere();
+    for (let i = 0; i < PLOT_COUNT; i += 1) ball.radius = Math.max(ball.radius, Math.hypot(tileWorldPos(i).x, tileWorldPos(i).z) + 1.5);
+    return ball;
+  }
   function loadCropModel(id) {
     return loadMeshes(id).then(({ meshes }) => {
       cropMeshes[id] = meshes.map(({ geometry, material }) => {
@@ -819,6 +831,7 @@ function startScene(bridge) {
         windify(material);
         const mesh = new THREE.InstancedMesh(geometry, material, PLOT_COUNT);
         for (let i = 0; i < PLOT_COUNT; i += 1) hideInstance(mesh, i, 0, 0);
+        mesh.boundingSphere = overTheField();
         scene.add(casts(mesh));
         return mesh;
       });
@@ -828,16 +841,8 @@ function startScene(bridge) {
   // than guessing at a delay — same reason foliageReady exists in §15.
   const cropModelsReady = Promise.all(CROP_MODEL_IDS.map(loadCropModel));
 
-  /** Hides every crop-stage model's instance i — the default for a frame
-      before whichever one is actually growing there gets shown. */
-  function hideCropStage(i) {
-    for (const id of CROP_MODEL_IDS) {
-      for (const mesh of cropMeshes[id] ?? []) hideInstance(mesh, i, 0, 0);
-    }
-  }
-
-  /* The highest instance each crop-stage model actually reached this frame,
-     which is what its InstancedMesh.count is set to at the end of syncPlots.
+  /* How many plots are showing each crop-stage model this frame, which is
+     what its InstancedMesh.count is set to at the end of syncPlots.
      Step 14 measured why this exists: hiding an instance by scaling it to
      nothing leaves it in the draw, so all eight stage models were submitting
      all sixteen instances every frame whether or not a single seed was in
@@ -845,7 +850,15 @@ function startScene(bridge) {
      and nineteen draw calls, on a farm with nothing planted. Planting the
      whole field cost exactly nothing on top of that, which is what gave the
      game away: a cost that does not move when the thing it is drawing
-     changes is a cost being paid for nothing. */
+     changes is a cost being paid for nothing.
+
+     They are packed: the first plot to show a model is its instance 0, and
+     so on. For a while each kept its plot's own number and the count was the
+     highest number reached, so three ripe pumpkins on the last row were drawn
+     as sixteen, thirteen of them nothing, and while a mixed field was going
+     from one stage to the next it paid for most of the field several times
+     over: 100,508 triangles for about three seconds, on a ceiling of
+     100,000. */
   const cropDrawTop = {};
 
   /** Shows model id's instance i at (x, y, z) with the plot's own fixed
@@ -855,13 +868,12 @@ function startScene(bridge) {
       setColorAt call and leaves every other instance in it at black until
       it too is told otherwise; skipping the "no tint" case for an instance
       that has never wilted would only go wrong the day a neighbour that
-      shares this same mesh finally does. Assumes hideCropStage(i) already
-      ran this frame — this only ever turns one stage's visibility back on,
-      never off. */
+      shares this same mesh finally does. */
   function showCropStage(id, i, x, y, z, colorHex) {
     const meshes = cropMeshes[id];
     if (!meshes) return; // still being fetched; nothing to draw yet
-    cropDrawTop[id] = Math.max(cropDrawTop[id] ?? 0, i + 1);
+    const slot = cropDrawTop[id];
+    cropDrawTop[id] += 1;
     const spin = cropSpin(i);
     for (const mesh of meshes) {
       tmpMatrix.compose(
@@ -869,30 +881,32 @@ function startScene(bridge) {
         tmpQuat.setFromAxisAngle(Y_UP, spin),
         tmpScale.set(1, 1, 1),
       );
-      mesh.setMatrixAt(i, tmpMatrix);
-      mesh.setColorAt(i, tmpColor.set(colorHex));
+      mesh.setMatrixAt(slot, tmpMatrix);
+      mesh.setColorAt(slot, tmpColor.set(colorHex));
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 
-  /** Which crop-stage model, if any, currently has a visible (non-zero
-      scale) instance at plot i — the honest question a test can ask instead
-      of trusting that hideCropStage and showCropStage never disagree about
-      whose turn it is. Reads the matrix straight back off the mesh rather
-      than re-deriving the answer from game state, so it can catch this
-      code lying about itself, not just echo it. */
+  /** Which crop-stage model, if any, is currently drawn on plot i — the
+      honest question a test can ask instead of trusting that syncPlots
+      put it there. Reads the matrices straight back off the meshes, as far
+      as they are drawn, rather than re-deriving the answer from game state,
+      so it can catch this code lying about itself, not just echo it. */
   function activeCropStage(i) {
     const pos = new THREE.Vector3();
     const quat = new THREE.Quaternion();
     const scale = new THREE.Vector3();
     const m = new THREE.Matrix4();
+    const spot = tileWorldPos(i);
     for (const id of CROP_MODEL_IDS) {
       const mesh = (cropMeshes[id] ?? [])[0];
       if (!mesh) continue;
-      mesh.getMatrixAt(i, m);
-      m.decompose(pos, quat, scale);
-      if (scale.x > 0.001) return id;
+      for (let slot = 0; slot < mesh.count; slot += 1) {
+        mesh.getMatrixAt(slot, m);
+        m.decompose(pos, quat, scale);
+        if (scale.x > 0.001 && Math.hypot(pos.x - spot.x, pos.z - spot.z) < 0.01) return id;
+      }
     }
     return null;
   }
@@ -946,7 +960,6 @@ function startScene(bridge) {
       tileMesh.setColorAt(i, tmpColor);
 
       const plot = plots[i];
-      hideCropStage(i);
       if (locked || !plot.crop) {
         hideInstance(stalkMesh, i, x, z);
         hideInstance(headMesh, i, x, z);
@@ -998,18 +1011,10 @@ function startScene(bridge) {
       selection.position.set(spot.x, 0, spot.z); // the pin carries its own height
     }
 
-    /* Draw each stage model only as far as this frame actually used it —
+    /* Draw each stage model only as often as this frame actually used it —
        zero, and three.js skips the draw call outright rather than issuing
-       one for sixteen instances that will all collapse to nothing. The
-       instance index stays the plot index rather than being packed down,
-       which is what keeps cropSpin, the wilt tint and activeCropStage all
-       still addressing the plot they mean; the saving is therefore best on
-       an empty or early farm (the common case, and the one every test page
-       load renders) and smallest when a crop sits on the last plot, which
-       is the honest trade for not renumbering anything. hideCropStage still
-       zero-scales, so an instance inside the count but not in use this
-       frame is still invisible — the count is the saving, not the
-       correctness. */
+       one for instances that will all collapse to nothing. What is past the
+       count is whatever was last there, and is not drawn. */
     for (const id of CROP_MODEL_IDS) {
       for (const mesh of cropMeshes[id] ?? []) mesh.count = cropDrawTop[id];
     }
@@ -1598,9 +1603,15 @@ ${shader.fragmentShader.replace(
   )}`;
   };
 
-  const terrain = new THREE.Mesh(buildTerrain(), terrainMaterial);
-  terrain.position.y = -0.08; // the same offset the flat ground used to sit at
-  scene.add(catches(terrain));
+  /* In squares, since the whole of it was drawn wherever the camera looked,
+     18,500 triangles of it. */
+  const terrainGeo = buildTerrain();
+  for (const geo of inSquares(terrainGeo, 48)) {
+    const square = new THREE.Mesh(geo, terrainMaterial);
+    square.name = 'terrain';
+    square.position.y = -0.08; // the same offset the flat ground used to sit at
+    scene.add(catches(square));
+  }
 
   /* Repaints the terrain's own vertex colours for a season, in place —
      buildTerrain's geometry, index and normals never change with the
@@ -1610,7 +1621,7 @@ ${shader.fragmentShader.replace(
      change, not per frame — the same "rebuild on change" idiom the plot
      tiles already use for buildPlotCell. */
   function applySeasonToTerrain(season) {
-    const geo = terrain.geometry;
+    const geo = terrainGeo;
     const posAttr = geo.getAttribute('position');
     const normalAttr = geo.getAttribute('normal');
     const colorAttr = geo.getAttribute('color');
@@ -4087,7 +4098,7 @@ ${shader.fragmentShader.replace(
         stockMeshes[id] = meshes.map(({ geometry, material }) => {
           material.toneMapped = false;
           const mesh = new THREE.InstancedMesh(geometry, material, STOCK_SLOTS);
-          for (let i = 0; i < STOCK_SLOTS; i += 1) hideInstance(mesh, i, 0, 0);
+          mesh.count = 0;
           scene.add(casts(mesh));
           return mesh;
         });
@@ -4149,15 +4160,17 @@ ${shader.fragmentShader.replace(
       }
     });
 
-    // Everything past what is in store is parked out of sight rather than
-    // left holding last week's harvest.
+    /* Only as many as are in store. The rest used to be shrunk to nothing,
+       and drawn: 42 crates and barrels, 22,500 triangles of them, in every
+       picture of a farm whose barn was empty. */
     for (const [id, meshes] of Object.entries(stockMeshes)) {
-      for (let i = used[id]; i < STOCK_SLOTS; i += 1) {
-        for (const mesh of meshes) hideInstance(mesh, i, 0, 0);
-      }
+      for (const mesh of meshes) mesh.count = used[id];
     }
     for (const meshes of Object.values(stockMeshes)) {
-      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of meshes) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere(); // or it is looked for where it last was
+      }
     }
   }
 
@@ -4495,6 +4508,19 @@ ${shader.fragmentShader.replace(
      kit has no snow variant for them either (checked, not assumed — see
      docs/ART_BIBLE.md). */
   const grassMeshes = [];
+  /* Sorted into near, far and out of the picture before each one is drawn,
+     whichever camera it is for: see meadow.js. */
+  const meadows = [];
+  scene.onBeforeRender = (_, __, cam) => { for (const m of meadows) m.sort(cam); };
+  function sow(meshes) {
+    const all = hideIfWinter(meshes.flatMap((mesh) => {
+      const m = meadow(mesh);
+      scene.add(catches(m.far));
+      meadows.push(m);
+      return [mesh, m.far];
+    }));
+    grassMeshes.push(...all);
+  }
 
   // Grass fetched mid-winter should not flash in green before the next
   // syncSeason tick catches it — same reason the fall companion loader
@@ -4526,13 +4552,13 @@ ${shader.fragmentShader.replace(
     scatterInstanced('nature/grass', 540, {
       heightRange: [0.22, 0.34], seed: 1, bounds: FARM_BOUNDS, accept: onFarmGround,
       shadowing: catches, tintSpread: 0.22,
-    }).then((meshes) => grassMeshes.push(...hideIfWinter(meshes)))
+    }).then(sow)
       .catch((err) => console.warn('farm: grass did not load', err)),
 
     scatterInstanced('nature/grass_large', 170, {
       heightRange: [0.34, 0.5], seed: 2, bounds: FARM_BOUNDS, accept: onFarmGround,
       shadowing: catches, tintSpread: 0.22,
-    }).then((meshes) => grassMeshes.push(...hideIfWinter(meshes)))
+    }).then(sow)
       .catch((err) => console.warn('farm: grass_large did not load', err)),
 
     /* The hillside fringe grew too, and not only in number: at 2.1 to 3.1 it
@@ -5581,18 +5607,24 @@ ${lit}`;
      this way she finishes the errand rather than standing against a wall
      forever, which is the failure that matters. */
   function stepToward(tx, tz, dt) {
-    const fromX = at.x;
-    const fromZ = at.z;
-    const dx = tx - fromX;
-    const dz = tz - fromZ;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.001) return true;
-    const step = Math.min(walkSpeed() * dt, dist);
-    moveWithCollision(
-      fromX, fromZ, fromX + (dx / dist) * step, fromZ + (dz / dist) * step, at, false,
-    );
-    facing = Math.atan2(dx, dz);
-    return step >= dist;
+    // Somewhere the car is standing: as near to it as there is room to be.
+    if (insideCar(tx, tz)) ({ x: tx, z: tz } = midCar);
+    let left = walkSpeed() * dt;
+    for (;;) {
+      const [dx, dz] = [tx - at.x, tz - at.z];
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.02) return true;
+      const round = roundHerCar(dx / dist, dz / dist, tx, tz);
+      const [ux, uz] = round ?? [dx / dist, dz / dist];
+      // Round something, a little at a time, however long the frame was.
+      const step = Math.min(left, dist, round ? 0.2 : Infinity);
+      const [fromX, fromZ] = [at.x, at.z];
+      moveWithCollision(fromX, fromZ, fromX + ux * step, fromZ + uz * step, at, false);
+      facing = Math.atan2(ux, uz);
+      if (!round && step >= dist) return true;
+      left -= step;
+      if (left < 1e-4 || !round) return false;
+    }
   }
 
   function finishJob() {
@@ -5739,6 +5771,7 @@ ${lit}`;
     const solids = inside ? inside.solids : SOLIDS;
 
     for (const b of solids.boxes) {
+      if (b.id === HER_CAR) continue; // where it stands, not where it stood
       const minX = b.minX - BODY_RADIUS;
       const maxX = b.maxX + BODY_RADIUS;
       const minZ = b.minZ - BODY_RADIUS;
@@ -5827,6 +5860,43 @@ ${lit}`;
       out.x = p.x + (dx / dist) * rim;
       out.z = p.z + (dz / dist) * rim;
     }
+    if (carStands()) pushOut(carSolid(), BODY_RADIUS, out);
+  }
+
+  /* Her car, for somebody on foot on the farm. SOLIDS has a box for it, but
+     that is where it starts the day, square on: driven anywhere, it could be
+     walked straight through, and there was something in the way beside the
+     gate that nobody could see. */
+  const HER_CAR = 'car/sedan';
+  const carStands = () => !inside && !town && !inCar && !!carObject;
+  const midCar = { x: 0, z: 0 };
+  function insideCar(x, z) {
+    if (!carStands()) return false;
+    midCar.x = x;
+    midCar.z = z;
+    return pushOut(carSolid(), BODY_RADIUS - 0.01, midCar);
+  }
+  /* And the way round it, for the walks she takes by herself: along whichever
+     side of it she has come up against, towards the end of it that is nearer
+     to where she is going. */
+  function roundHerCar(dx, dz, tx, tz) {
+    if (!carStands()) return null;
+    const c = carSolid();
+    const local = (x, z) => [x * c.c - z * c.s, x * c.s + z * c.c]; // across, along
+    const [across, along] = local(at.x - c.x, at.z - c.z);
+    const [wide, long] = [c.hx + BODY_RADIUS + 0.06, c.hz + BODY_RADIUS + 0.06];
+    let [da, dl] = local(dx, dz);
+    if (Math.abs(across + da * 0.3) > wide || Math.abs(along + dl * 0.3) > long) return null;
+    const [ta, tl] = local(tx - c.x, tz - c.z);
+    if (Math.abs(across) > c.hx) {
+      if (da * across >= 0) return null;
+      [da, dl] = [Math.sign(across) * 0.12, Math.sign(tl) || 1];
+    } else {
+      if (dl * along >= 0) return null;
+      [da, dl] = [Math.sign(ta) || 1, Math.sign(along) * 0.12];
+    }
+    const l = Math.hypot(da, dl);
+    return [(da * c.c + dl * c.s) / l, (dl * c.c - da * c.s) / l];
   }
 
   /* The longest piece of a step any collision test is ever shown. Comfortably
@@ -5857,8 +5927,10 @@ ${lit}`;
      safety net below, which is why it answers about the *place* rather than
      resolving a movement into it. */
   function insideSolid(x, z) {
+    if (insideCar(x, z)) return true;
     const solids = inside ? inside.solids : SOLIDS;
     for (const b of solids.boxes) {
+      if (b.id === HER_CAR) continue;
       if (x > b.minX - BODY_RADIUS && x < b.maxX + BODY_RADIUS
         && z > b.minZ - BODY_RADIUS && z < b.maxZ + BODY_RADIUS) return true;
     }
@@ -6367,7 +6439,7 @@ ${lit}`;
     // The edge of the modelled world, before anything in it.
     if (Math.abs(x) > WORLD_EDGE || Math.abs(z) > WORLD_EDGE) return true;
     for (const b of SOLIDS.boxes) {
-      if (b.id === 'car/sedan') continue; // it cannot crash into itself
+      if (b.id === HER_CAR) continue; // it cannot crash into itself
       if (x > b.minX - CAR_RADIUS && x < b.maxX + CAR_RADIUS
         && z > b.minZ - CAR_RADIUS && z < b.maxZ + CAR_RADIUS) return true;
     }
@@ -7688,6 +7760,10 @@ ${lit}`;
       sky.position.set(0, 0, 0);
       rainMesh.position.set(0, 0, 0);
       sun.target.position.set(VIEW_CX, 0, 0);
+      /* The town is kept, so that going back is quick, but not on the
+         graphics card, which a phone has none too much of. Whatever is drawn
+         again is sent there again. */
+      khoni?.scene.traverse((o) => o.geometry?.dispose());
     }
     shadowBox(town ? TOWN_SHADOW_HALF : 22);
     setActiveScene(to);
@@ -8201,7 +8277,10 @@ ${lit}`;
     }
 
     body.mixer.update(poseDt);
-    farmer.position.set(at.x, groundAt(at.x, at.z) + (seat ? seat.share * (seat.spot.high - SEAT_HIGH) : 0), at.z);
+    /* Khoni's streets are laid a few centimetres up from the flat it stands
+       on, and so are the feet of everybody in it. */
+    const feet = town ? GROUND : groundAt(at.x, at.z);
+    farmer.position.set(at.x, seat ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
     farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
   }
 
@@ -8532,6 +8611,7 @@ ${lit}`;
     /* Where she is standing, and what is in reach of it. The tests drive her
        with these rather than by waiting out a walk on a stopwatch. */
     farmerAt: () => ({ x: at.x, z: at.z }),
+    farmerFeet: () => farmer?.position.y ?? null,
     reachable: () => nearestTarget(),
     /* How many instances of each foliage species got scattered, and a way to
        wait for that to be settled rather than guessing at a delay — the
@@ -8589,6 +8669,7 @@ ${lit}`;
     khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })) }),
     khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
+    khoniRoom: (x, z) => khoniBuilt().traffic.room(x, z),
     khoniCow: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds),
     khoniStrays: () => khoniBuilt().strays.state(),
     /* What the action button does in Khoni, and how things stand there: what
@@ -8914,12 +8995,7 @@ ${lit}`;
       let n = 0;
       for (const meshes of Object.values(stockMeshes)) {
         if (!meshes.length) continue;
-        const mesh = meshes[0];
-        for (let i = 0; i < STOCK_SLOTS; i += 1) {
-          mesh.getMatrixAt(i, tmpMatrix);
-          tmpMatrix.decompose(tmpPos, tmpQuat, tmpScale);
-          if (tmpScale.x > 0.0001) n += 1;
-        }
+        n += meshes[0].count;
       }
       return n;
     },
@@ -9060,6 +9136,9 @@ ${lit}`;
     season: () => bridge.currentSeason(),
     orchardReady: () => orchardTrees.length >= PROPS.filter((p) => ORCHARD_TREE_IDS.has(p.id)).length,
     orchardAutumn: () => orchardTrees.length > 0 && orchardTrees.every(({ fall }) => fall.visible),
+    grass: () => ({
+      near: meadows.reduce((n, m) => n + m.near.count, 0), far: meadows.reduce((n, m) => n + m.far.count, 0), all: meadows.reduce((n, m) => n + m.all, 0),
+    }),
     grassShowing: () => grassMeshes.length > 0 && grassMeshes.every((m) => m.visible),
     rainVisible: () => rainMesh.visible,
     rainActive: () => rainActiveCount,
@@ -9143,6 +9222,13 @@ ${lit}`;
       keepOutOfSolids(x, z, out);
       return out.x !== x || out.z !== z;
     },
+    /* And one step on foot, collisions and all; and where a plot is. */
+    stepOnFoot: (fromX, fromZ, x, z) => {
+      const out = { x: fromX, z: fromZ };
+      moveWithCollision(fromX, fromZ, x, z, out, true);
+      return out;
+    },
+    plotAt: (i) => tileWorldPos(i),
     /* The car's version of the same question. Not the same answer: her
        collision resolves a blocked step by sliding along the obstruction,
        the car's stops it dead, and the two use different radii. A test that

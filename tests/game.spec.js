@@ -4963,6 +4963,44 @@ test.describe('what the scene costs to draw', () => {
     expect(cost.triangles).toBeLessThanOrEqual(TRIANGLE_CEILING);
   });
 
+  test('nor does it cost more in any season, wherever she looks', async ({ page }) => {
+    /* The test above is about day 56, because that is when the rain is at its
+       densest. It is also winter, when the grass is under the snow: and for as
+       long as this suite had asked, nobody had noticed that for the other
+       three quarters of the year the same farm drew 126,000 triangles, 44,000
+       of them grass, nearly all of it behind the camera or a dozen pixels
+       high. */
+    await load(page, makeSave({ unlockedPlots: PLOT_COUNT, plots: fullPlots(), ...fullPen, nextAnimalId: 40, day: 10, unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    await drawn(page);
+    for (const day of [2, 10, 17]) {
+      await page.evaluate((d) => { window.Farm3DBridge.getState().day = d; }, day);
+      await page.waitForTimeout(400);
+      const worst = await page.evaluate(() => {
+        const s = window.Farm3DScene;
+        const most = { calls: 0, triangles: 0 };
+        for (const [x, z] of [[0, 6], [5, 0], [-6, 3], [-12, 8], [12, -6]]) {
+          for (let k = 0; k < 8; k += 1) {
+            const [u, v] = [Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)];
+            const g = s.groundAt(x, z);
+            const c = s.drawCostFrom([x - u * 8.5, g + 3.8, z - v * 8.5], [x + u * 3, g + 1.1, z + v * 3]);
+            most.calls = Math.max(most.calls, c.calls);
+            most.triangles = Math.max(most.triangles, c.triangles);
+          }
+        }
+        return most;
+      });
+      /* Measured at 297 and 79,300, and that is one view of the forty, with
+         every animal there is behind every wall there is. The next is 263. */
+      expect(worst.calls, `day ${day}`).toBeLessThanOrEqual(CALL_CEILING + 15);
+      expect(worst.triangles, `day ${day}`).toBeLessThanOrEqual(90_000);
+    }
+    // And the grass is there, near and far.
+    const g = await page.evaluate(() => window.Farm3DScene.grass());
+    expect(g.near).toBeGreaterThan(5);
+    expect(g.far).toBeGreaterThan(g.near);
+    expect(g.near + g.far).toBeLessThanOrEqual(g.all);
+  });
+
   test('an empty field does not pay for crops it is not growing', async ({ page }) => {
     /* The bug step 14 went looking for and found. Crop stages hide by
        scaling an instance to nothing, which leaves it in the draw — so all
@@ -4982,6 +5020,51 @@ test.describe('what the scene costs to draw', () => {
     const planted = await drawn(page);
 
     expect(planted.triangles).toBeGreaterThan(empty.triangles);
+  });
+
+  test('one pumpkin costs one pumpkin, whichever plot it is on', async ({ page }) => {
+    /* Each plot's crop used to keep the plot's own number in the mesh it was
+       drawn from, and the mesh was drawn up to the highest number in use: a
+       pumpkin on the last plot was sixteen pumpkins, fifteen of them scaled
+       to nothing. In a mixed field that was nearly every crop, several times
+       over while they were changing from one stage to the next, and it was the
+       one thing that took this farm over its ceiling. */
+    const cost = async (i) => {
+      const plots = Array.from({ length: PLOT_COUNT }, () => ({ crop: null, plantedAt: null }));
+      plots[i] = { crop: 'pumpkin', plantedAt: ago(65) };
+      await load(page, makeSave({ unlockedPlots: PLOT_COUNT, day: 10, plots }));
+      await drawn(page);
+      await expect.poll(() => page.evaluate((k) => window.Farm3DScene.cropStageAt(k), i)).toBe('nature/crop_pumpkin');
+      // From the one place, whatever her own camera is up to.
+      return (await page.evaluate(() => window.Farm3DScene.drawCostFrom([0, 8, 10], [0, 0, 0]))).triangles;
+    };
+    const [first, last] = [await cost(0), await cost(PLOT_COUNT - 1)];
+    expect(Math.abs(last - first)).toBeLessThan(200);
+  });
+
+  test('a crop is drawn, wherever the middle of the field is', async ({ page }) => {
+    /* three.js decides whether a crop is in the picture by where the crops
+       were in the first picture it drew. That was nowhere, usually, in the
+       middle of the field; and one she stood right over, with the middle
+       behind her, was not drawn. In winter, or the grass would count too. */
+    await load(page, makeSave({ unlockedPlots: PLOT_COUNT, day: 24 }));
+    await drawn(page);
+    for (const i of [0, 3, 12, 15]) {
+      const more = await page.evaluate(async (k) => {
+        const [s, plots] = [window.Farm3DScene, window.Farm3DBridge.getState().plots];
+        const p = s.plotAt(k);
+        const l = Math.hypot(p.x, p.z);
+        const [u, v] = [p.x / l, p.z / l];
+        const cost = async (crop) => {
+          for (const q of plots) Object.assign(q, { crop: null, plantedAt: null });
+          if (crop) Object.assign(plots[k], { crop, plantedAt: Date.now() / 1000 - 65 });
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          return s.drawCostFrom([p.x - u * 1.2, 1.6, p.z - v * 1.2], [p.x + u * 0.6, 0.2, p.z + v * 0.6]).triangles;
+        };
+        return (await cost('pumpkin')) - (await cost(null));
+      }, i);
+      expect(more, `plot ${i}`).toBeGreaterThan(30);
+    }
   });
 
   test('a farm nobody is looking at is not drawn at all', async ({ page }) => {
@@ -5065,6 +5148,78 @@ test.describe('the size of the place', () => {
        it was shorter than she is, so the awning she stands under sat below
        her head. */
     expect(height(named('stall-green'))).toBeGreaterThan(her * 1.4);
+  });
+
+  test('her car is in the way where it stands, and not where it stood', async ({ page }) => {
+    await load(page, makeSave());
+    await ready(page);
+    await page.evaluate(() => window.Farm3DScene.putFarmerAt(0, 6.5));
+    const home = await page.evaluate(() => window.Farm3DScene.car());
+    const blocked = (x, z) => page.evaluate(([a, b]) => window.Farm3DScene.blocked(a, b), [x, z]);
+    expect(await blocked(home.x, home.z)).toBe(true);
+
+    // Out in the yard, at an angle, with nothing else near it.
+    const car = await page.evaluate(() => (window.Farm3DScene.putCarAt(-5, 1, 0.7) ? window.Farm3DScene.car() : null));
+    expect(car).not.toBeNull();
+    expect(await blocked(home.x, home.z), 'nothing where it was').toBe(false);
+    expect(await blocked(car.x, car.z)).toBe(true);
+
+    /* Walked at from all round, she stops at its sides: not short of them, and
+       never inside. */
+    const r = await page.evaluate((c) => {
+      const s = window.Farm3DScene;
+      const out = [];
+      for (let k = 0; k < 8; k += 1) {
+        const a = (k * Math.PI) / 4;
+        const [ux, uz] = [Math.sin(a), Math.cos(a)];
+        let at = { x: c.x + ux * 2.6, z: c.z + uz * 2.6 };
+        if (s.blocked(at.x, at.z)) continue;
+        let least = Infinity;
+        for (let t = 0; t < 40; t += 1) {
+          const far = Math.hypot(c.x - at.x, c.z - at.z) || 1;
+          at = s.stepOnFoot(at.x, at.z, at.x + ((c.x - at.x) / far) * 0.1, at.z + ((c.z - at.z) / far) * 0.1);
+          const [dx, dz] = [at.x - c.x, at.z - c.z];
+          const across = Math.abs(dx * Math.cos(c.heading) - dz * Math.sin(c.heading)) - 0.75;
+          const along = Math.abs(dx * Math.sin(c.heading) + dz * Math.cos(c.heading)) - 1.28;
+          least = Math.min(least, across > 0 && along > 0 ? Math.hypot(across, along) : Math.max(across, along));
+        }
+        out.push(least);
+      }
+      return out;
+    }, car);
+    expect(r.length).toBe(8);
+    for (const least of r) {
+      expect(least).toBeGreaterThan(0.2);
+      expect(least).toBeLessThan(0.4);
+    }
+  });
+
+  test('sent to a plot with the car in between, she goes round it', async ({ page }) => {
+    await load(page, makeSave({ selectedSeed: 'wheat', coins: 500 }));
+    await ready(page);
+    const set = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const plot = s.plotAt(0);
+      // Broadside on, half way along the line she would take.
+      for (const [dx, dz] of [[-1, 0], [0, -1], [-0.7, -0.7], [-0.7, 0.7], [0.7, -0.7]]) {
+        const [cx, cz] = [plot.x + dx * 2.6, plot.z + dz * 2.6];
+        if (!s.putCarAt(cx, cz, Math.atan2(dx, dz) + Math.PI / 2)) continue;
+        const [hx, hz] = [plot.x + dx * 5, plot.z + dz * 5];
+        if (s.blocked(hx, hz)) continue;
+        s.putFarmerAt(hx, hz);
+        return { cx, cz };
+      }
+      return null;
+    });
+    expect(set).not.toBeNull();
+    await tapPlot(page.locator('#plotsGrid .plot.empty').first());
+    await expect.poll(async () => (await readSave(page)).plots[0].crop, { timeout: 20_000 }).toBe('wheat');
+    /* On her own feet: whoever is stuck for long enough has the job done for
+       them from where they stand. */
+    expect(await page.evaluate(() => {
+      const [at, plot] = [window.Farm3DScene.farmerAt(), window.Farm3DScene.plotAt(0)];
+      return Math.hypot(at.x - plot.x, at.z - plot.z);
+    })).toBeLessThan(1.5);
   });
 
   test('the orchard is grown trees, and she can stand under them', async ({ page }) => {

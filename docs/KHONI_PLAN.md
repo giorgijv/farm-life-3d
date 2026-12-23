@@ -1,5 +1,8 @@
 # Khoni: the plan
 
+*All seven steps are built. What each came to, with its measurements and what
+went wrong on the way, is in `ART_BIBLE.md`, sections 58 to 64.*
+
 A second town for the farm, built on the street plan of Khoni in Imereti,
 Georgia. She drives there from the farm, walks and drives round it, and it is
 lived in: people on the pavements, cars on the roads, a park, a church, a

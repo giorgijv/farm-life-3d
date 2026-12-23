@@ -6453,7 +6453,8 @@ standing in the road, which the test for that caught.
 Everything that moves in Khoni takes about a tenth of a second for each second
 of the busiest corner on this machine, which is under 2 ms a frame. With the
 plainer shapes the worst views are 101 draws and about 99,000 triangles,
-against a ceiling of 100,000. That is close, and is step seven's business.
+against a ceiling of 100,000. That is close, and was step seven's business
+(§64).
 
 ## 63. Khoni, step six: living there
 
@@ -6526,6 +6527,84 @@ reach a second and a half longer, or until they are out of earshot. And the
 person waiting at the gate for five carrots, when she turned up with three,
 said good morning and talked about the park. The button now says how many are
 still wanted, and so do they.
+
+## 64. Khoni, step seven: phones, and what it costs
+
+The last step built nothing new. It measured the town on a phone-sized screen,
+walked the whole of it by day, in the evening and in the snow, and put right
+what that showed. Most of what it showed was on the farm.
+
+### The town
+
+| On a 390 x 844 screen, with everybody about | Before | After |
+| --- | --- | --- |
+| Draws, middling view / worst | 76 / 90 | 83 / 97 |
+| Triangles, middling view / worst | 64,638 / 82,857 | 52,580 / 72,814 |
+
+- **The ground** was one sheet of 23,000 triangles, drawn whole from anywhere.
+  It is now the same sheet cut in squares (`squares.js`), and those out of the
+  picture are not drawn. Smaller squares save more triangles and cost more
+  draws; sixteen lattice steps gets nearly all of the first for seven of the
+  second. Leaving out squares that were merely far away was tried and dropped:
+  the sky showed through below the horizon.
+- **What it holds:** 15.8 MB of shapes for the graphics card, built in 0.9 s.
+  They used to stay there after she had driven home. Now they are let go, and
+  put back on the next visit.
+- **Its thinking** (people, traffic, animals) is 1 ms of a frame at sixty
+  frames a second here, and just under 5 on a machine four times as slow, out
+  of the 16 there are.
+
+This machine has no graphics card, so what is given here is what is asked of
+one, not how fast a real phone answers.
+
+### The farm
+
+The farm's ceiling is 100,000 triangles, and the test that holds it there was
+passing. It asked on day 56, because that is when the rain is heaviest. Day 56
+is in winter, when there is no grass. For the other three quarters of the year
+the same view cost 124,000, and 201,000 on a machine that gets all of the
+grass rather than two fifths of it, which is any with a graphics card. That
+was so long before there was a Khoni. Four things were behind it, and all four
+were being drawn without being seen:
+
+| On a phone, in summer, from her own camera | Before | After |
+| --- | --- | --- |
+| Without a graphics card | 119,164 | 59,691 |
+| With one | 196,222 | 81,452 |
+
+- **The grass** (44,000, or 109,000 with a graphics card) was one mesh a
+  species, so all of it or none. Now each tuft is sorted before each picture
+  (`meadow.js`): near ones are drawn as they are, those past thirteen metres
+  with each blade cut from three triangles instead of a dozen or more, and
+  those out of sight not at all. The sorting takes a hundredth of a
+  millisecond.
+- **The stores** (22,500) kept 42 crates and barrels in the barn at all times,
+  the ones that were not needed shrunk to nothing. Nothing still has to be
+  drawn. Now there are as many as there is harvest for.
+- **The land** (18,500) is in squares, like Khoni's.
+- **The crops** had the same fault as the crates: each plot's crop sat at the
+  plot's own number in its mesh, so a pumpkin on the last plot was sixteen
+  pumpkins, fifteen of them too small to see. This one CI had noticed, as a
+  test that failed now and then when the crops happened to change.
+
+The test now asks in spring, summer and autumn as well, from forty places.
+
+### What else the last look found
+
+- **She stood six centimetres down in the street.** Khoni's roads are laid on
+  its ground, and her feet were on the ground. She was also the only one in
+  town with no soft shade under her, and her car the only car.
+- **A crop could vanish at her feet.** three.js works out once, at the first
+  picture, where to look for a set of things drawn together, and for the crops
+  that was usually before there were any. With the middle of the field out of
+  the picture, whatever grew at its edge was not drawn. That is older than
+  Khoni too.
+- **She could walk through her own car on the farm,** if it was not where the
+  game had first put it. It is solid now wherever it stands, and if it is in
+  the way of a job she is sent to, she goes round it.
+- **A car could be put down on a cow.** New cars start out of her sight, clear
+  of other cars and of people. Nobody had told them about cows. It happened
+  about once in half an hour of the town.
 
 ## Verified, not assumed
 

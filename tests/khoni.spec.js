@@ -831,8 +831,8 @@ test.describe('Khoni: the centre', () => {
 
   test('from anywhere in town, it draws within its budget', async ({ page }) => {
     await arrive(page);
-    /* Both ways along every street, from behind the wheel. Measured at 52
-       draws and 85,829 triangles at most; the farm's own ceilings are 300 and
+    /* Both ways along every street, from behind the wheel. Measured at 70
+       draws and 75,000 triangles at most; the farm's own ceilings are 300 and
        100,000. */
     const worst = await page.evaluate(() => {
       const s = window.Farm3DScene;
@@ -852,8 +852,8 @@ test.describe('Khoni: the centre', () => {
       return out;
     });
     expect(worst.calls).toBeGreaterThan(20);
-    expect(worst.calls).toBeLessThan(80);
-    expect(worst.triangles).toBeLessThan(100_000);
+    expect(worst.calls).toBeLessThan(85);
+    expect(worst.triangles).toBeLessThan(90_000);
   });
 });
 
@@ -1446,6 +1446,14 @@ test.describe('Khoni: the traffic', () => {
     expect(r.walked).toBeGreaterThan(10);
     expect(r.lay).toBeGreaterThan(0);
 
+    // No car is put down where one is standing.
+    expect(await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const free = s.khoniStreets().edges.flatMap((e) => e.pts).find(([x, z]) => s.khoniRoom(x, z));
+      s.khoniCow(...free, 1);
+      return s.khoniRoom(...free);
+    })).toBe(false);
+
     // And one that stops to think in front of a car.
     const w = await page.evaluate(() => {
       const s = window.Farm3DScene;
@@ -1459,14 +1467,14 @@ test.describe('Khoni: the traffic', () => {
       if (!c) return null;
       const verge = s.khoniStrays().find((b) => b.kind === 'cow');
       s.khoniCow(c.soon.x, c.soon.z, 60);
-      const out = { stopped: 0, why: null, nearest: Infinity, after: 0 };
+      const out = { stopped: 0, nearest: Infinity, after: 0 };
       for (let t = 0; t < 60 && !(out.stopped && out.after > 2); t += 0.05) {
         s.khoniPeopleRun(0.049, 0.05);
         const now = s.khoniTraffic().cars.find((q) => q.id === c.id);
         if (!now) break;
         const cow = s.khoniStrays().find((b) => b.kind === 'cow');
         if (out.stopped < 20) out.nearest = Math.min(out.nearest, Math.hypot(cow.x - now.x, cow.z - now.z));
-        if (now.v < 0.2) { out.stopped += 1; out.why ??= now.why; }
+        if (now.v < 0.2 && now.why === 'cow') out.stopped += 1; // and not for somebody crossing first
         if (out.stopped === 20) s.khoniCow(verge.x, verge.z, 5); // and has thought
         if (out.stopped) out.after = Math.max(out.after, now.v);
       }
@@ -1474,7 +1482,6 @@ test.describe('Khoni: the traffic', () => {
     });
     expect(w).not.toBeNull();
     expect(w.stopped).toBeGreaterThan(10);
-    expect(w.why).toBe('cow');
     expect(w.nearest).toBeGreaterThan(2);
     // Then it goes on.
     expect(w.after).toBeGreaterThan(2);
@@ -1499,8 +1506,16 @@ test.describe('Khoni: the traffic', () => {
         return most;
       }, [x, z]);
       expect(worst.calls, `${x}, ${z}`).toBeLessThan(130);
-      expect(worst.triangles, `${x}, ${z}`).toBeLessThan(104_000);
+      expect(worst.triangles, `${x}, ${z}`).toBeLessThan(95_000);
       await frames(page, 2);
+      const { shown } = await page.evaluate(() => window.Farm3DScene.khoniTraffic());
+      drawn.near += shown.near;
+      drawn.far += shown.far;
+    }
+    // One comes by before long, if there was none just then.
+    for (let k = 0; k < 40 && !drawn.near; k += 1) {
+      await page.evaluate(() => window.Farm3DScene.khoniPeopleRun(1));
+      await frames(page, 1);
       const { shown } = await page.evaluate(() => window.Farm3DScene.khoniTraffic());
       drawn.near += shown.near;
       drawn.far += shown.far;
@@ -1544,6 +1559,64 @@ const errandTo = (page, more, [x, z]) => page.evaluate(([e, a, b]) => {
   const place = s.khoniPlaces().filter((p) => p.home).sort((p, q) => Math.abs(Math.hypot(p.x - a, p.z - b) - 40) - Math.abs(Math.hypot(q.x - a, q.z - b) - 40))[0];
   return { place, taken: window.Farm3DBridge.khoni.take({ who: 'Natela', ka: 'ნათელა', sort: 'bebia', pay: 30, place: place.id, where: place.where, ...e }) };
 }, [more, x, z]);
+
+test.describe('Khoni: on a phone', () => {
+  test('back on the farm, nothing of the town is left on the graphics card', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await load(page);
+    await frames(page, 4);
+    const kept = () => page.evaluate(() => window.Farm3DScene.drawCost().geometries);
+    const before = await kept();
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await frames(page, 4);
+    const there = await kept();
+    expect(there).toBeGreaterThan(before + 40);
+    await page.evaluate(() => window.Farm3DScene.travel('farm'));
+    await frames(page, 4);
+    // Give or take what of the farm was first in sight on the way back.
+    expect(await kept()).toBeLessThan(before + (there - before) * 0.45);
+
+    // And it is all there again next time.
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await frames(page, 4);
+    expect((await page.evaluate(() => window.Farm3DScene.drawCost())).triangles).toBeGreaterThan(20_000);
+  });
+
+  test('of the ground, only what is in the picture is drawn', async ({ page }) => {
+    await among(page, [0, 0], { hour: 12 });
+    // Up at the sky, from the middle of town, and then straight down at it.
+    const [up, down, whole] = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      return [s.drawCostFrom([0, 60, 0], [0, 200, 1]).triangles, s.drawCostFrom([0, 60, 0], [0, 0, 1]).triangles, s.khoni().ground];
+    });
+    expect(whole).toBeGreaterThan(12_000);
+    expect(up).toBeLessThan(whole * 0.6);
+    expect(down).toBeGreaterThan(up);
+  });
+
+  test('she stands on the street, with a shade at her feet like anybody else', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 12 });
+    // Clear of the tarmac, which is six centimetres up from the ground it is laid on.
+    const feet = await page.evaluate(() => window.Farm3DScene.farmerFeet());
+    expect(feet).toBeGreaterThan(0.055);
+    expect(feet).toBeLessThan(0.09);
+    const shades = () => page.evaluate(() => {
+      const [people, cars] = [window.Farm3DScene.khoniPeople(), window.Farm3DScene.khoniTraffic()];
+      return [people.drawn, people.patches - people.drawn, cars.shades - cars.shown.near - cars.shown.far];
+    });
+    const [others, hers, herCar] = await shades();
+    expect(others).toBeGreaterThan(2);
+    expect([hers, herCar]).toEqual([1, 1]);
+    // Behind the wheel there are no feet to have one.
+    await page.evaluate(() => {
+      const [s, c] = [window.Farm3DScene, window.Farm3DScene.car()];
+      s.putHerAt(c.x + Math.cos(c.heading) * 1.7, c.z - Math.sin(c.heading) * 1.7);
+      s.board();
+    });
+    await frames(page, 2);
+    expect((await shades()).slice(1)).toEqual([0, 1]);
+  });
+});
 
 test.describe('Khoni: living there', () => {
   test('somebody she speaks to stops, turns to her, answers, and then goes on', async ({ page }) => {

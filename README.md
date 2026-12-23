@@ -287,8 +287,7 @@ eggs for a grandmother's gate or a jar of something across town, and pay for
 it. The bazaar buys the harvest, and gives half as much again for whatever
 everyone is after that day. The benches can be sat on, and the minibus will
 take you home.
-It is being built in seven steps, and this is six of them;
-`docs/KHONI_PLAN.md` has the rest.
+`docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
@@ -591,6 +590,10 @@ offline once loaded.
   turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
 - `townmap.js` — the map in the corner, and the name of the street
+- `squares.js` — cuts a sheet of ground up, so only what is in the picture is
+  drawn
+- `meadow.js` — the farm's grass: near tufts in full, far ones plainly, and
+  the rest not at all
 - `assets.js` — loads the 3D models, and normalises them to a world scale
 - `assets/` — the models themselves (CC0, from Kenney), and a manifest the
   service worker precaches from
@@ -757,7 +760,7 @@ overlap, since a seam between two of them is exactly where the game gets
 stuck, and that of all the points she can stand on there is not one she
 cannot get out of again. There is also a **draw budget** —
 the worst state the game can reach must stay inside a stated ceiling of draw
-calls and triangles, and a farm behind another tab must draw nothing
+calls and triangles, in every season, and a farm behind another tab must draw nothing
 whatever, which is the difference between a phone spending its battery on a
 scene nobody is looking at and not.
 
@@ -804,7 +807,9 @@ the right gate and paid for once and only in full, that an errand outlives a
 reload and a tampered one does not, that the bazaar pays more for one thing a
 day and each has its turn, that she can sit down and nobody takes her place,
 that the minibus comes when waved for and takes her home, and that on a phone
-what is said fits inside the picture.
+what is said fits inside the picture. And of what it costs: that of the ground
+only what is in the picture is drawn, and that once she is home nothing of the
+town is left on the graphics card.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

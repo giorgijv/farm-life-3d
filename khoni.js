@@ -19,6 +19,7 @@
  * a unit that keep one surface from fighting another.
  */
 import * as THREE from 'three';
+import { inSquares } from './squares.js';
 import { Blocks } from './blocks.js';
 import { buildLook } from './townlook.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
@@ -618,9 +619,17 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     c.needsUpdate = true;
   }
   paintGround(season);
-  const grass = new THREE.Mesh(grassGeo, new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-grass' }));
-  grass.name = 'grass';
-  scene.add(grass);
+  /* Drawn in squares, which share the one sheet of points: whole, it was a
+     sixth of everything drawn, most of it behind her. Not left out past the
+     haze as the blocks are, though: grass that has gone wholly into the haze
+     is still what keeps the sky from showing below the horizon. */
+  const grassMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'khoni-grass' });
+  for (const geo of inSquares(grassGeo, STEP * 16)) {
+    const mesh = new THREE.Mesh(geo, grassMaterial);
+    mesh.name = 'grass';
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
 
   const laid = layStreets(blocks, streets);
 
@@ -692,7 +701,6 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
   }));
-  grass.receiveShadow = true;
 
   const horizon = buildHorizon();
   scene.add(horizon);
@@ -798,6 +806,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
       solids: solids.count,
       meshes: blocks.meshes.length,
       triangles: blocks.triangles() + grassGeo.index.count / 3,
+      ground: grassGeo.index.count / 3,
       bytes: blocks.bytes(),
       boards,
     }),
