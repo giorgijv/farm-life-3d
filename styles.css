@@ -3106,7 +3106,9 @@ body {
   }
 
   .seed-btn .seed-emoji { grid-area: 2 / 1; font-size: 1.05rem; }
-  .seed-btn .seed-emoji + span { grid-area: 1 / 1 / 2 / 3; }
+  /* Smaller on the narrowest: how wide the letters are is up to the phone, and
+     "Aubergine" is a seventh wider in one phone's than in the next one's. */
+  .seed-btn .seed-emoji + span { grid-area: 1 / 1 / 2 / 3; font-size: min(1em, 2.95vw); }
 
   /* One row of five, not three rows of two.
      Two-up was the old answer and it cost 158px of a 852px phone — more

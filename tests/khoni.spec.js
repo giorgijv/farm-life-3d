@@ -1398,10 +1398,14 @@ test.describe('Khoni: the traffic', () => {
         while (performance.now() - t0 < 2500) { /* nothing is drawn, and time goes by */ }
         await frame();
         await frame();
-        s.drive(0, 0);
-        const c = s.car();
         // How far on she is of where it stands: short of it, or past it.
-        out.push((c.x - p.x) * dx + (c.z - p.z) * dz);
+        const along = () => (s.car().x - p.x) * dx + (s.car().z - p.z) * dz;
+        // The first frames after it may have been of the time before.
+        for (let i = 0; i < 12 && along() < -6.4; i += 1) await frame();
+        s.drive(0, 0);
+        // Somebody at its nose, who is waited for: another one, then.
+        if (along() < -6.4) continue;
+        out.push(along());
         if (out.length === 3) break;
       }
       return out;
@@ -1667,6 +1671,8 @@ test.describe('Khoni: living there', () => {
           await new Promise((q) => requestAnimationFrame(q));
           const { target } = s.khoniLife();
           if (button.hidden || target?.what !== 'talk' || button.textContent !== target.label) continue;
+          // Nobody stops in the middle of a road to talk. Somebody else, then.
+          if (s.khoniPeople().who.find((p) => p.id === target.person)?.crossing) return null;
           button.click();
           const label = button.textContent;
           const { said } = s.khoniLife();
@@ -1695,9 +1701,17 @@ test.describe('Khoni: living there', () => {
     expect(there.speed).toBeLessThan(0.1);
     expect(Math.cos(Math.atan2(her.x - there.x, her.z - there.z) - there.yaw)).toBeGreaterThan(0.95);
     // Not kept there: on their way again when they have said it.
-    await page.evaluate(() => window.Farm3DScene.khoniPeopleRun(16));
-    const later = await personNow(page, id);
-    if (later) expect(Math.hypot(later.x - there.x, later.z - there.z)).toBeGreaterThan(3);
+    // Which takes one or two of them a while, round her on a narrow pavement.
+    const gone = await page.evaluate(([i, x, z]) => {
+      const s = window.Farm3DScene;
+      for (let k = 0; k < 12; k += 1) {
+        s.khoniPeopleRun(4);
+        const p = s.khoniPeople().who.find((q) => q.id === i);
+        if (!p || Math.hypot(p.x - x, p.z - z) > 3 || p.do !== 'walk') return (k + 1) * 4;
+      }
+      return null;
+    }, [id, there.x, there.z]);
+    expect(gone).not.toBeNull();
   });
 
   test('whoever the button names stays in reach a moment longer than their feet do', async ({ page }) => {

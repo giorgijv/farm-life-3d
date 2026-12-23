@@ -349,8 +349,10 @@ test.describe('phone portrait', () => {
 
   test('all eight seeds fit in two rows, with their names inside them', async ({ page }) => {
     await load(page);
-    for (const [width, height] of [[393, 851], [360, 740], [320, 568]]) {
+    // In whatever letters the machine has, and in wide ones, which some phones have.
+    for (const [width, height, font] of [[393, 851], [360, 740], [320, 568], [360, 740, "'DejaVu Sans', Verdana"], [320, 568, "'DejaVu Sans', Verdana"]]) {
       await page.setViewportSize({ width, height });
+      if (font) await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);
       const r = await page.locator('.seed-btn').evaluateAll((els) => ({
         tops: els.map((el) => Math.round(el.getBoundingClientRect().top)),
         high: Math.min(...els.map((el) => el.getBoundingClientRect().height)),

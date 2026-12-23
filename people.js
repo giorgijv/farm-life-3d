@@ -599,7 +599,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     const n = way[p.leg];
     const last = p.leg === way.length - 1;
     const d = Math.hypot(n.x - p.x, n.z - p.z);
-    if (last && d < 0.35) { arrive(p); return; }
+    // Near enough, if somebody is standing on the very place.
+    if (last && (d < 0.35 || (d < 1 && p.stuck > 1 && !p.spot && !p.goal?.enter))) { arrive(p); return; }
 
     /* At the kerb: wait for whatever is coming. */
     const road = streets.onRoad(n.x, n.z, -0.2) || (p.leg > 0 && way[p.leg - 1].links.some((l) => l.to === n && l.road));
@@ -660,7 +661,9 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     const d = Math.hypot(dx, dz) || 1;
     dx /= d; dz /= d;
     let slow = 1;
-    /* Round whoever is in front: her, and each other. */
+    /* Round whoever is in front: her, and each other. On the side they are
+       already nearer to; unless there is a wall there, which is found out by
+       getting nowhere, and then on the other. */
     const round = (x, z, r, first) => {
       const [ex, ez] = [x - p.x, z - p.z];
       const e = Math.hypot(ex, ez);
@@ -668,7 +671,9 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       const ahead = (ex * dx + ez * dz) / e;
       if (ahead < 0.25) return;
       const right = ex * -dz + ez * dx; // which side of the line they are
-      const s = (right > 0 ? -1 : 1) * (1 - e / r) * 1.5 * (first ? 1 : 0.8);
+      const side = first && p.hand ? p.hand : right > 0 ? -1 : 1;
+      if (first) p.round = side;
+      const s = side * (1 - e / r) * 1.5 * (first ? 1 : 0.8);
       dx += -dz * s; dz += dx * s;
       if (e < 0.75) slow = Math.min(slow, 0.45);
     };
@@ -703,10 +708,23 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       const to1 = Math.atan2(p.x - ox, p.z - oz);
       if (speed > 0.25) p.yaw += wrap(to1 - p.yaw) * (1 - Math.exp(-8 * dt));
     }
-    // Making no headway: first stop keeping right, then try another way.
-    if (p.do === 'walk' && !p.waiting) p.stuck = speed < p.who.pace * 0.3 ? p.stuck + dt : Math.max(0, p.stuck - dt * 2);
+    /* Making no headway: first stop keeping right, then try another way. Headway
+       is how far they are from where they were half a second ago or so, and not
+       how fast they are moving: between her and a wall they were pushed to and
+       fro, a step each frame, and stood there for good without being stuck. */
+    if (p.do !== 'walk' || p.waiting || p.held > clock || !p.was) p.was = { x: p.x, z: p.z, t: 0 };
+    else {
+      const lag = 1 - Math.exp(-dt / 0.5);
+      p.was.x += (p.x - p.was.x) * lag;
+      p.was.z += (p.z - p.was.z) * lag;
+      p.was.t += dt;
+      const slow = p.was.t > 0.8 && Math.hypot(p.x - p.was.x, p.z - p.was.z) < p.who.pace * 0.5 * 0.3;
+      p.stuck = slow ? p.stuck + dt : Math.max(0, p.stuck - dt * 2);
+    }
     if (p.stuck < 0.1) p.tried = false;
     else if (p.stuck > 2 && !p.tried) { p.tried = true; p.about = -(p.about ?? -1); }
+    if (p.stuck > 1 && !p.hand && p.round) p.hand = -p.round;
+    if (p.hand && Math.hypot(her.x - p.x, her.z - p.z) > 2) p.hand = p.round = 0;
     if (p.stuck > 5) {
       p.stuck = 0;
       if (!seen(p.x, p.z)) gone(p);
@@ -1204,7 +1222,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       id: p.id, sort: p.who.sort, do: p.do, x: p.x, z: p.z, yaw: p.yaw, speed: p.speed, height: p.who.height, style: p.who.style,
       spot: p.spot?.id ?? null, seated: p.sat > 0.9, waiting: !!p.waiting, hello: p.hello > 0, fright: p.fright, look: p.look, lit: p.lit,
       passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null,
-      onRoad: streets.onRoad(p.x, p.z, -0.4),
+      onRoad: streets.onRoad(p.x, p.z, -0.4), crossing: streets.onRoad(p.x, p.z, -0.1),
     })),
     report: () => ({ drawn, patches: folk.patches(), people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),
   };

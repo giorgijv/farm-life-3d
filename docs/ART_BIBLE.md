@@ -7147,6 +7147,21 @@ places is 113,000 now and was 102,000 before the kitchen garden, both of them ov
 farm's own ceiling of 100,000. The test fills the street first now, and holds it under
 120,000 until step eight has brought it down.
 
+### What another machine's letters did, and somebody who would not move on
+
+Two things came to light once this was pushed. In the letters the test machine has,
+"Aubergine" is a seventh wider than in the ones here, and on a screen 320 across it
+came out of its button. What letters a phone has is up to the phone, so on the
+narrowest the names are a size smaller, and the test tries them in wide ones too.
+
+The other was in Khoni from the start. Somebody she had spoken to, with a wall on one
+side and her on the other, trembled where they stood for as long as she stayed: pushed
+round her into the wall and back off it a step each frame. They were moving, by the
+speed they went at, so nothing ever counted them as stuck. Eleven of 180 had not got
+three paces away in sixteen seconds. Headway is how far they are now from where they
+were half a second ago, and whoever makes none tries the other side of her: of 180,
+all of them were gone in forty seconds.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
