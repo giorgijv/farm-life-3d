@@ -980,7 +980,7 @@ test.describe('Khoni: the people', () => {
     await among(page, [-58, -33]);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      const out = { looked: 0, asked: 0, hello: 0, least: 9, pushed: 0 };
+      const out = { looked: 0, angles: 0, asked: 0, hello: 0, least: 9, pushed: 0 };
       for (let k = 0; k < 25; k += 1) {
         // Up to somebody who is standing talking, from in front of them.
         const p = s.khoniPeople().who.filter((q) => q.do === 'talk' && !q.fright)[k % 8];
@@ -991,7 +991,12 @@ test.describe('Khoni: the people', () => {
         const q = s.khoniPeople().who.find((o) => o.id === p.id);
         if (!q || q.do !== 'talk') continue;
         out.asked += 1;
-        if (Math.abs(q.look - 0.8) < 0.35) out.looked += 1;
+        // From where they are now: they may only just have got there, and be turning.
+        const her = s.farmerAt();
+        const to = Math.atan2(her.x - q.x, her.z - q.z) - q.yaw;
+        const off = Math.max(-1.15, Math.min(1.15, Math.atan2(Math.sin(to), Math.cos(to))));
+        if (Math.abs(off) > 0.6) out.angles += 1;
+        if (Math.abs(q.look - off) < 0.35) out.looked += 1;
         if (s.khoniPeople().who.some((o) => o.hello)) out.hello += 1;
         // And then right to where they are standing.
         if (!s.putHerAt(p.x + dx * 0.1, p.z + dz * 0.1)) continue;
@@ -1005,6 +1010,7 @@ test.describe('Khoni: the people', () => {
     });
     expect(r.asked).toBeGreaterThan(5);
     expect(r.looked).toBe(r.asked);
+    expect(r.angles, 'most of them had to turn their heads to').toBeGreaterThan(r.asked / 2);
     expect(r.hello).toBeGreaterThan(1);
     expect(r.pushed).toBeGreaterThan(5);
     expect(r.least).toBeGreaterThan(0.45);

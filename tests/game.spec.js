@@ -5544,6 +5544,8 @@ test.describe('what the scene costs to draw', () => {
        middle of the field; and one she stood right over, with the middle
        behind her, was not drawn. In winter, or the grass would count too. */
     await load(page, makeSave({ unlockedPlots: PLOT_COUNT, day: 24 }));
+    // At three in the morning, when nobody is about to be counted as well.
+    await page.evaluate(() => Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => 3, set() {}, enumerable: true, configurable: true }));
     await drawn(page);
     for (const i of [0, 3, 12, 15]) {
       const more = await page.evaluate(async (k) => {
@@ -5558,7 +5560,10 @@ test.describe('what the scene costs to draw', () => {
           const at = (k2, y) => { const [x, z] = s.yardPoint(p.x + u * k2, p.z + v * k2); return [x, y, z]; };
           return s.drawCostFrom(at(-0.3, 1.9), at(0.25, 0)).triangles; // down at it, and at nobody in the street
         };
-        return -(await cost(null)) + (await cost('pumpkin'));
+        // And the middle one of five, for whoever is.
+        const all = [];
+        for (let n = 0; n < 5; n += 1) all.push(-(await cost(null)) + (await cost('pumpkin')));
+        return all.sort((a, b) => a - b)[2];
       }, i);
       expect(more, `plot ${i}`).toBeGreaterThan(30);
     }

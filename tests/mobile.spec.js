@@ -146,8 +146,7 @@ test.describe('phone portrait', () => {
     expect(m.top).toBeLessThan(m.vh * 0.55);
   });
 
-  /* Row 2 of the field, straight up from where she starts, so driving her
-     there is a push on the stick rather than a manoeuvre. */
+  /* In the third row of the beds, so that she has to be walked to it. */
   const RIPE_PLOT = 8;
 
   test('the whole loop is playable by tapping', async ({ page }) => {
@@ -260,33 +259,34 @@ test.describe('phone portrait', () => {
        runs in four on the commit before this feature existed — it is an
        old flake that a slower suite simply exposes more often.
 
-       Screen down is +z and screen right is +x, measured rather than
-       assumed: at the default shot the camera's yaw is 0.000 and the stick
-       maps straight onto the world. (An earlier attempt at this rotated
-       the push into camera space on the theory that the yaw drifts as the
-       camera follows her. It does not.) */
+       The yard has its own ground plan and the camera looks at it from the
+       bottom of the garden, so where the tile is comes as a point of the
+       town, and which way that is on the stick from where the camera is. */
     async function driveOnto(plot) {
       let previous = Infinity;
       let sidestepped = false;
       for (let attempt = 0; attempt < 20; attempt += 1) {
-        const state = await page.evaluate((p) => ({
-          onIt: window.Farm3DScene.reachable()?.plot === p,
-          her: window.Farm3DScene.farmerAt(),
-          tile: window.Farm3DScene.plotAt(p),
-        }), plot);
+        const state = await page.evaluate((p) => {
+          const s = window.Farm3DScene;
+          const [her, cam, tile] = [s.farmerAt(), s.cameraAt(), s.plotAt(p)];
+          const [x, z] = s.yardPoint(tile.x, tile.z);
+          const [ax, az] = [her.x - cam.x, her.z - cam.z]; // away from the camera: up on the stick
+          const l = Math.hypot(ax, az);
+          const [dx, dz] = [x - her.x, z - her.z];
+          return { onIt: s.reachable()?.plot === p, right: (dz * ax - dx * az) / l, down: -(dx * ax + dz * az) / l };
+        }, plot);
         if (state.onIt) return;
 
-        const wx = state.tile.x - state.her.x;
-        const wz = state.tile.z - state.her.z;
+        const wx = state.right;
+        const wz = state.down;
         const gap = Math.hypot(wx, wz);
         if (gap < 0.001) return;
 
         let dirX = wx / gap;
         let dirZ = wz / gap;
 
-        /* If a long push got nowhere there is something in the way — the
-           pond is the only candidate on this walk — so turn a quarter turn
-           and go round it, then aim straight again next time.
+        /* If a long push got nowhere there is something in the way, so turn a
+           quarter turn and go round it, then aim straight again next time.
 
            Only when far, and never twice running. Close to the tile the
            pushes are deliberately tiny and often fail to improve the gap
