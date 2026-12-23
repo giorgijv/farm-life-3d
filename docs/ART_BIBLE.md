@@ -6352,6 +6352,96 @@ A fifth of a millisecond a frame to think for sixty, on this machine. The
 worst view in town went from 52 draws and 85,829 triangles to 54 and 91,665,
 against the farm's own ceiling of 100,000.
 
+## 62. Khoni, step five: the traffic
+
+About a dozen vehicles moving near her in the middle of the day, two at three
+in the morning, some fifty parked, a minibus that keeps to a route, and the
+cows and dogs that are loose among them.
+
+### Shapes, and no makes
+
+A square saloon, a hatchback, a four-by-four, a minibus and a small truck with
+crates on: what such a road has on it, and nobody's badge. Each is one mesh of
+264 to 354 triangles drawn once for all of its kind, parked or moving; past 24
+units the same body on plain wheels, 108 to 198. The shader is told how far
+the wheels have rolled, how they are steered, and which lights are on, so the
+hubs turn, the front wheels point into a bend, the brake lights come on when
+it slows and the indicators flash before it turns.
+
+### One rule does most of it
+
+A lane is a line down the right-hand half of a street, and a junction is a
+curve from each lane in to each lane out. A driver goes no faster than the
+street is worth, than the next bend allows, or than would let them stop before
+the first thing in the strip of road they are about to use. Queues, stopping
+for someone crossing, waiting for a cow and not running into her are all that
+one rule. On top of it:
+
+- One lot at a time over paths that cross. A side street waits for the main
+  road, but not for ever.
+- Behind something that is not going to move, they wait a few seconds, look
+  for anything coming, and go round, if there is room to get back in short of
+  the next junction and whoever is queuing at it. That much of the other side
+  of the road is theirs until they have, and whoever comes along it waits at
+  the far end.
+- People walk round a car that has stopped, behind it for choice, so that it
+  can go.
+- They are drawn from their two axles, so they swing through a bend the way a
+  car does and do not turn on the spot.
+
+### The minibus
+
+It comes in on one main road, goes round to the bazaar, stands at the shelter
+for seven to eleven seconds with its indicator going, and leaves by another.
+
+### Cows and dogs
+
+Khoni's cows walk themselves home. They graze on the verge, lie down, and now
+and then stop in the road to think, and the traffic waits. A dog, with the
+yellow tag in its ear that says it has been vaccinated, gets out of the way of
+cars, sleeps where it is warm, and may come along with her for a while.
+
+### What was measured
+
+Soaks of 75 to 150 seconds from several places and hours, looked at every
+twentieth of a second, for the outlines of every vehicle against every other,
+every parked car, person and animal. The first run found cows walking through
+cars that had stopped for them. Later ones found the minibus missing the
+centre altogether, cars staying out round someone as far as into the junction,
+and one that clipped a parked car while it was out there.
+
+A minute or two of town was not long enough. Soaks of forty minutes and more
+found it seizing up for good about once in ten: two cars met beside her own,
+left standing on the highway, each out on the other's side; one going round a
+queue stood across the way of whoever was turning in; somebody walked up to the
+side of a car that had stopped for them, and there the two of them stayed.
+Those are what the rest of the rules above are for. Since then, in just under
+three hours of town time from four places, nothing seized up. No car waited
+longer than 26 seconds. Two pairs of cars brushed, 10 and 17 centimetres deep,
+for less than half a second each, both coming the other way in a tight place.
+
+The full test run found one more, and it had been there since the farm first
+had a car: on a frame that stalled for two seconds she went twenty-four metres
+in one go, and only what was at the far end could stop her. She went through a
+minibus. The car is now driven through a long frame in steps of a twentieth of
+a second, here and on the farm.
+
+Two of those rules were first judged on a soak that turned out to be looking at
+another copy of the game, one without them in it. The numbers here are from
+runs that were checked to have the right one.
+
+Two things on the plan turned out otherwise. Parked cars only stand on the
+wide pavement of the main road and on grass: on the narrow pavements there
+would be no room left to walk. And a hedge of step three's turned out to be
+standing in the road, which the test for that caught.
+
+### What it costs
+
+Everything that moves in Khoni takes about a tenth of a second for each second
+of the busiest corner on this machine, which is under 2 ms a frame. With the
+plainer shapes the worst views are 101 draws and about 99,000 triangles,
+against a ceiling of 100,000. That is close, and is step seven's business.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -5868,7 +5868,7 @@ ${lit}`;
 
   function moveWithCollision(fromX, fromZ, toX, toZ, out, avoidPond) {
     if (town) {
-      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, [carSolid()]);
+      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, townMovers(toX, toZ));
       return;
     }
     const dx = toX - fromX;
@@ -6337,12 +6337,29 @@ ${lit}`;
     return CAR_SOLID;
   }
 
+  /* In Khoni, everything near a point that can move and be walked into. */
+  const townMovers = (x, z) => [carSolid(), ...town.traffic.near(x, z), ...town.strays.near(x, z)];
+  /* Would hers be touching somebody else's, there? Only if it is getting
+     nearer to it: whatever has come about, she can always drive away. */
+  function carMeets(x, z) {
+    const touches = (o) => {
+      const dx = x - o.x;
+      const dz = z - o.z;
+      const lx = Math.abs(dx * o.c - dz * o.s);
+      const lz = Math.abs(dx * o.s + dz * o.c);
+      const [ox, oz] = [Math.max(0, lx - o.hx), Math.max(0, lz - o.hz)];
+      return Math.hypot(ox, oz) < CAR_RADIUS - 0.12
+        && dx * dx + dz * dz < (carAt.x - o.x) ** 2 + (carAt.z - o.z) ** 2;
+    };
+    return town.traffic.near(x, z, 6).some(touches);
+  }
+
   /* Does the car fit here? Deliberately not keepOutOfSolids, which resolves a
      blocked step by sliding along the obstruction — right for a person's
      shoulder against a wall, wrong for a ton of car, which should stop. So
      this is a plain yes or no and the caller kills the speed on a no. */
   function carBlocked(x, z) {
-    if (town) return town.blocked(x, z, CAR_RADIUS);
+    if (town) return town.blocked(x, z, CAR_RADIUS) || carMeets(x, z);
     // The edge of the modelled world, before anything in it.
     if (Math.abs(x) > WORLD_EDGE || Math.abs(z) > WORLD_EDGE) return true;
     for (const b of SOLIDS.boxes) {
@@ -6412,6 +6429,13 @@ ${lit}`;
     }
   }
 
+  /* However long a frame took, the car is driven through it in steps short
+     enough that nothing on the way is jumped over. A frame is never cut short
+     here (see lastStepAt), and one that had stalled for two seconds used to
+     move her twenty-four metres at once and only then ask what was there:
+     through a wall, or a minibus. Walking has been taken in pieces all along. */
+  const CAR_STEP = 0.05;
+
   function advanceCar(dt) {
     syncShop();
     /* A parked car still lights its headlamps after dusk and still settles
@@ -6420,50 +6444,7 @@ ${lit}`;
        animation runs on every path, including this one. */
     if (!inCar || !carObject) { animateCar(dt); return; }
 
-    /* The stick, read as pedals and a wheel. Screen-up is -z, which is
-       forward, so the throttle is the negated one. */
-    const throttle = -drive.z;
-    const steer = -drive.x;
-
-    if (throttle > 0.05) carSpeed += throttle * CAR_ACCEL * dt;
-    else if (throttle < -0.05) {
-      // Pulling back is the brake while rolling forward and reverse once
-      // stopped, which is one control doing the job players expect of it.
-      carSpeed += throttle * (carSpeed > 0.2 ? CAR_BRAKE : CAR_ACCEL) * dt;
-    } else {
-      const drop = CAR_COAST * dt;
-      carSpeed -= Math.sign(carSpeed) * Math.min(Math.abs(carSpeed), drop);
-    }
-
-    const top = carOnRoad() ? CAR_TOP : CAR_OFFROAD_TOP;
-    carSpeed = Math.max(-CAR_REVERSE_TOP, Math.min(top, carSpeed));
-
-    const bite = Math.min(1, Math.abs(carSpeed) / CAR_GRIP_SPEED);
-    carHeading += steer * CAR_TURN * bite * dt * (carSpeed < 0 ? -1 : 1);
-
-    /* In town the car will not be driven at anybody: however hard the pedal
-       is down, it goes no faster than it could stop from before the nearest
-       person in its way. They are getting out of the way as well, so it is
-       seldom felt as more than a lift of the foot. */
-    if (town && Math.abs(carSpeed) > 0.05) {
-      const back = carSpeed < 0;
-      const from = [carAt.x, carAt.z, carHeading + (back ? Math.PI : 0), CAR_SOLID.hz, CAR_SOLID.hx];
-      const room = town.people.ahead(...from);
-      // And, however long a frame has taken, not past them within it.
-      const safe = Math.min(Math.sqrt(2 * CAR_BRAKE * 0.8 * Math.max(0, room - 0.4)), Math.max(0, room - 0.15) / Math.max(dt, 0.016));
-      carSpeed = back ? Math.max(carSpeed, -safe) : Math.min(carSpeed, safe);
-    }
-
-    const nx = carAt.x + Math.sin(carHeading) * carSpeed * dt;
-    const nz = carAt.z + Math.cos(carHeading) * carSpeed * dt;
-    if (carBlocked(nx, nz)) {
-      if (town && Math.abs(carSpeed) > 1) sayRoadEnds(nx, nz);
-      carSpeed = 0; // a wall is a wall
-    } else {
-      carAt.x = nx;
-      carAt.z = nz;
-    }
-
+    for (let left = dt; left > 1e-6; left -= CAR_STEP) rollCar(Math.min(CAR_STEP, left));
     placeCar();
     if (takeTheRoad() || town) {
       animateCar(dt);
@@ -6512,6 +6493,52 @@ ${lit}`;
        zero — which is a third of a second of a car sliding on locked
        wheels, and it is what made the test for this flake. */
     animateCar(dt);
+  }
+
+  function rollCar(dt) {
+    /* The stick, read as pedals and a wheel. Screen-up is -z, which is
+       forward, so the throttle is the negated one. */
+    const throttle = -drive.z;
+    const steer = -drive.x;
+
+    if (throttle > 0.05) carSpeed += throttle * CAR_ACCEL * dt;
+    else if (throttle < -0.05) {
+      // Pulling back is the brake while rolling forward and reverse once
+      // stopped, which is one control doing the job players expect of it.
+      carSpeed += throttle * (carSpeed > 0.2 ? CAR_BRAKE : CAR_ACCEL) * dt;
+    } else {
+      const drop = CAR_COAST * dt;
+      carSpeed -= Math.sign(carSpeed) * Math.min(Math.abs(carSpeed), drop);
+    }
+
+    const top = carOnRoad() ? CAR_TOP : CAR_OFFROAD_TOP;
+    carSpeed = Math.max(-CAR_REVERSE_TOP, Math.min(top, carSpeed));
+
+    const bite = Math.min(1, Math.abs(carSpeed) / CAR_GRIP_SPEED);
+    carHeading += steer * CAR_TURN * bite * dt * (carSpeed < 0 ? -1 : 1);
+
+    /* In town the car will not be driven at anybody: however hard the pedal
+       is down, it goes no faster than it could stop from before the nearest
+       person in its way. They are getting out of the way as well, so it is
+       seldom felt as more than a lift of the foot. */
+    if (town && Math.abs(carSpeed) > 0.05) {
+      const back = carSpeed < 0;
+      const from = [carAt.x, carAt.z, carHeading + (back ? Math.PI : 0), CAR_SOLID.hz, CAR_SOLID.hx];
+      const room = Math.min(town.people.ahead(...from), town.strays.ahead(...from));
+      // And, however long a frame has taken, not past them within it.
+      const safe = Math.min(Math.sqrt(2 * CAR_BRAKE * 0.8 * Math.max(0, room - 0.4)), Math.max(0, room - 0.15) / Math.max(dt, 0.016));
+      carSpeed = back ? Math.max(carSpeed, -safe) : Math.min(carSpeed, safe);
+    }
+
+    const nx = carAt.x + Math.sin(carHeading) * carSpeed * dt;
+    const nz = carAt.z + Math.cos(carHeading) * carSpeed * dt;
+    if (carBlocked(nx, nz)) {
+      if (town && Math.abs(carSpeed) > 1) sayRoadEnds(nx, nz);
+      carSpeed = 0; // a wall is a wall
+    } else {
+      carAt.x = nx;
+      carAt.z = nz;
+    }
   }
 
   /* Sits the car on the ground and leans it into the slope it is crossing.
@@ -6738,7 +6765,7 @@ ${lit}`;
     at.x = carAt.x + Math.cos(carHeading) * 1.7;
     at.z = carAt.z - Math.sin(carHeading) * 1.7;
     // In a street there may be a wall there. Whichever side of it is open.
-    if (town) town.solids.push(at.x, at.z, BODY_RADIUS, at, [carSolid()]);
+    if (town) town.solids.push(at.x, at.z, BODY_RADIUS, at, townMovers(at.x, at.z));
     facing = carHeading;
     return true;
   }
@@ -7661,6 +7688,8 @@ ${lit}`;
     }
     travelTo(place, place.gate);
     place.people.arrive();
+    place.traffic.arrive();
+    place.strays.arrive();
     lastTownAt = 0;
     bridge.announce('🏘️ Khoni — ხონი');
     return true;
@@ -7734,6 +7763,8 @@ ${lit}`;
   /* Only what a camera can see is sent to be drawn, so each camera asks. */
   function townLook(cam) {
     town.people.look(cam);
+    town.traffic.look(cam);
+    town.strays.look(cam);
   }
   let lastTownAt = 0;
   const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true };
@@ -7742,9 +7773,9 @@ ${lit}`;
     carSolid();
     const back = carSpeed < 0;
     Object.assign(herCar, { x: carAt.x, z: carAt.z, heading: carHeading + (back ? Math.PI : 0), speed: inCar ? Math.abs(carSpeed) : 0 });
-    return [herCar];
+    return [herCar, ...town.traffic.list()];
   }
-  /* One step of everybody in Khoni. */
+  /* One step of everybody and everything in Khoni that has a will of its own. */
   function townLife(dt) {
     const now = {
       hour: (12 + bridge.daySkyState().phase * 24) % 24,
@@ -7756,6 +7787,9 @@ ${lit}`;
       camera,
     };
     town.people.update(dt, now);
+    town.traffic.update(dt, now);
+    now.cars = townCars();
+    town.strays.update(dt, now);
   }
   function syncTown(now) {
     const who = inCar ? carAt : at;
@@ -8244,6 +8278,10 @@ ${lit}`;
       return khoniBuilt().people.state();
     },
     khoniFolkOut: (out) => { for (const m of khoniBuilt().people.meshes) m.layers.set(out ? 9 : 0); },
+    khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })) }),
+    khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
+    khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
+    khoniStrays: () => khoniBuilt().strays.state(),
     khoniDeaf: (so) => khoniBuilt().people.ignoreCars(so),
     khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null })),
     /* The web of ways to walk: its points, and which of them join. */

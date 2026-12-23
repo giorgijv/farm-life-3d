@@ -609,6 +609,31 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     steer(p, tx, tz, pace, dt);
   }
 
+  /* Round a car that has stopped: along its side and behind it for choice,
+     which lets it drive on. They used to walk up to the side of one and stand
+     there, with it waiting for them to move and them for it. */
+  const turned = [0, 0];
+  function roundCar(p, c, dx, dz) {
+    const [ex, ez] = [p.x - c.x, p.z - c.z];
+    if (Math.abs(c.speed) > 0.5 || Math.abs(ex) > 4 || Math.abs(ez) > 4) return false;
+    const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const [along, across] = [ex * s + ez * k, ex * k - ez * s];
+    let [da, dc] = [dx * s + dz * k, dx * k - dz * s];
+    const [long, wide] = [c.long + BODY + 0.15, c.wide + BODY + 0.15];
+    if (Math.abs(along + da * 0.5) > long || Math.abs(across + dc * 0.5) > wide) return false;
+    if (Math.abs(across) > c.wide * 0.98) {
+      if (dc * across >= 0) return false;
+      [da, dc] = [p.about ?? -1, Math.sign(across) * (Math.abs(across) < wide ? 0.4 : 0)];
+    } else {
+      if (da * along >= 0) return false;
+      [da, dc] = [Math.sign(along) * (Math.abs(along) < long ? 0.4 : 0), Math.sign(dc) || 1];
+    }
+    const l = Math.hypot(da, dc);
+    turned[0] = (da * s + dc * k) / l;
+    turned[1] = (da * k - dc * s) / l;
+    return true;
+  }
+
   function steer(p, tx, tz, pace, dt) {
     let dx = tx - p.x;
     let dz = tz - p.z;
@@ -628,6 +653,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       if (e < 0.75) slow = Math.min(slow, 0.45);
     };
     if (!p.exit) {
+      for (const c of cars) if (roundCar(p, c, dx, dz)) { [dx, dz] = turned; break; }
       if (her.foot) round(her.x, her.z, 1.7, true);
       for (const q of people) if (q !== p && !q.gone && Math.abs(q.x - p.x) < 1.2 && Math.abs(q.z - p.z) < 1.2) round(q.x, q.z, 1.15, false);
     }
@@ -659,6 +685,8 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     }
     // Making no headway: first stop keeping right, then try another way.
     if (p.do === 'walk' && !p.waiting) p.stuck = speed < p.who.pace * 0.3 ? p.stuck + dt : Math.max(0, p.stuck - dt * 2);
+    if (p.stuck < 0.1) p.tried = false;
+    else if (p.stuck > 2 && !p.tried) { p.tried = true; p.about = -(p.about ?? -1); }
     if (p.stuck > 5) {
       p.stuck = 0;
       if (!seen(p.x, p.z)) gone(p);
@@ -949,11 +977,15 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
 
     /* Out of her way, if she walks into them; and hello. */
     if (near < 0.62 && !s?.high && !p.enter && !p.exit) {
-      const f = near || 1;
-      spare.x = her.x + ((p.x - her.x) / f) * 0.62;
-      spare.z = her.z + ((p.z - her.z) / f) * 0.62;
-      solids.push(spare.x, spare.z, BODY - 0.03, spare);
-      p.x = spare.x; p.z = spare.z;
+      // Straight back, or to one side for anyone with their back to a wall.
+      const from = near > 0.01 ? Math.atan2(p.x - her.x, p.z - her.z) : p.yaw + Math.PI;
+      let best = -1;
+      for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+        solids.push(her.x + Math.sin(from + turn) * 0.62, her.z + Math.cos(from + turn) * 0.62, BODY - 0.03, spare);
+        const room = Math.hypot(spare.x - her.x, spare.z - her.z);
+        if (room > best + 0.02) { best = room; p.x = spare.x; p.z = spare.z; }
+        if (best > 0.58) break;
+      }
       if (s?.by === p) p.back = s;
     }
     if (near < 3.6 && p.who.warm > 0.55 && clock - p.greeted > 45 && !p.fright && p.do !== 'game'

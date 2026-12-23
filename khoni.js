@@ -26,6 +26,8 @@ import { layShops, buildCentre } from './khonicentre.js';
 import { BAZAAR } from './khonisites.js';
 import { layWalks } from './walks.js';
 import { buildPeople } from './people.js';
+import { parkCars, buildTraffic } from './traffic.js';
+import { buildStrays } from './strays.js';
 import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
@@ -156,7 +158,7 @@ export class Solids {
   /** Moves a circle out of whatever it is in, the shortest way, into `out`.
       Three times round, since getting out of a wall can be getting into a
       post. `extra` is whatever else there is that is not filed here,
-      because it moves: the car. */
+      because it moves: cars, and cows. */
   push(x, z, r, out, extra = null) {
     out.x = x;
     out.z = z;
@@ -683,6 +685,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
   const centre = buildCentre({
     blocks, solids, views, streets, shops: lots, homes, scene, uniforms: townLook.uniforms, anisotropy,
   });
+  const parked = parkCars({ streets, solids, views, homes, centre });
   // Laid last, since what is in the way is everything above.
   const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR } });
   scene.add(blocks.build(townLook.materials, (mesh, layer) => {
@@ -800,6 +803,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     }),
   };
   town.people = buildPeople({ town, uniforms: townLook.uniforms });
-  scene.add(...town.people.meshes);
+  town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
+  town.strays = buildStrays({ town, uniforms: townLook.uniforms });
+  scene.add(...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes);
   return town;
 }

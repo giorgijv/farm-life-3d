@@ -176,6 +176,8 @@ test.describe('Khoni: the map', () => {
     const stopped = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const out = [];
+      const { parkedAt } = s.khoniTraffic();
+      s.khoniTrafficOut(true); // the streets, and not what is driving down them
       for (const e of s.khoniStreets().edges.filter((k) => !k.beyond)) {
         e.pts.forEach(([x, z], i) => {
           const [px, pz] = e.pts[Math.max(0, i - 1)];
@@ -188,10 +190,13 @@ test.describe('Khoni: the map', () => {
             const cz = z + ((qx - px) / l) * off;
             const { bounds: b } = s.khoniStreets.box ??= s.khoniStreets();
             if (cx < b.minX || cx > b.maxX || cz < b.minZ || cz > b.maxZ) continue;
+            // A car parked at the edge is nearer than that; none is in either lane.
+            if (Math.abs(off) > lane && parkedAt.some((p) => Math.hypot(p.x - cx, p.z - cz) < 3.4)) continue;
             if (s.carBlockedAt(cx, cz)) out.push(`${e.id} at ${cx.toFixed(1)}, ${cz.toFixed(1)}`);
           }
         });
       }
+      s.khoniTrafficOut(false);
       return out;
     });
     expect(stopped).toEqual([]);
@@ -1060,5 +1065,401 @@ test.describe('Khoni: the people', () => {
     expect(costs.all.triangles - costs.none.triangles).toBeGreaterThan(5000);
     // Those near by, those further off, and the soft shade under their feet.
     expect(costs.all.calls - costs.none.calls).toBeLessThanOrEqual(3);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+
+/** Runs the town for a while, a step at a time, and looks at it after each:
+    what is touching what, who has leapt, and whatever `watch` wants to know. */
+const observe = (page, seconds, dt = 0.05) => page.evaluate(([limit, step]) => {
+  const s = window.Farm3DScene;
+  const corner = (c, u, v) => Math.abs((Math.cos(c.yaw) * u - Math.sin(c.yaw) * v) * c.wide) + Math.abs((Math.sin(c.yaw) * u + Math.cos(c.yaw) * v) * c.long);
+  const apart = (a, b) => {
+    let gap = -Infinity;
+    for (const yaw of [a.yaw, a.yaw + Math.PI / 2, b.yaw, b.yaw + Math.PI / 2]) {
+      const [u, v] = [Math.sin(yaw), Math.cos(yaw)];
+      gap = Math.max(gap, Math.abs((a.x - b.x) * u + (a.z - b.z) * v) - corner(a, u, v) - corner(b, u, v));
+    }
+    return gap;
+  };
+  const from = (c, q) => {
+    const [dx, dz] = [q.x - c.x, q.z - c.z];
+    return Math.max(Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)) - c.wide, Math.abs(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) - c.long);
+  };
+  const out = { steps: 0, cars: 0, moving: 0, speeds: {}, touching: [], leaps: [], wrongSide: 0, onLane: 0, turning: 0, crossing: 0, waited: 0 };
+  let before = new Map();
+  for (let t = 0; t < limit; t += step) {
+    s.khoniPeopleRun(step * 0.99, step);
+    const { cars, crossing } = s.khoniTraffic();
+    const { who } = s.khoniPeople();
+    out.crossing += crossing;
+    const strays = s.khoniStrays();
+    out.steps += 1;
+    out.cars += cars.length;
+    cars.forEach((c, i) => {
+      if (c.v > 0.5) out.moving += 1;
+      if (c.cls === 'turn') out.turning += 1;
+      out.speeds[c.cls] = Math.max(out.speeds[c.cls] ?? 0, c.v);
+      out.waited = Math.max(out.waited, c.waited);
+      if (c.lane !== null && Math.abs(c.off) < 0.05) { out.onLane += 1; if (c.lane < 0.1) out.wrongSide += 1; }
+      const was = before.get(c.id);
+      if (was && Math.hypot(c.x - was.x, c.z - was.z) > Math.max(c.v, was.v) * step * 1.6 + 0.08) out.leaps.push([was.x, was.z, c.x, c.z]);
+      for (const o of cars.slice(i + 1)) if (Math.hypot(o.x - c.x, o.z - c.z) < 5 && apart(c, o) < -0.08) out.touching.push(`${c.kind} ${o.kind}`);
+      for (const q of who) if (from(c, q) < 0.1) out.touching.push(`${c.kind} ${q.sort}`);
+      for (const b of strays) if (from(c, b) < (b.kind === 'cow' ? 0.2 : 0)) out.touching.push(`${c.kind} ${b.kind}`);
+    });
+    before = new Map(cars.map((c) => [c.id, c]));
+  }
+  return out;
+}, [seconds, dt]);
+
+test.describe('Khoni: the traffic', () => {
+  test('it keeps right, at a town\'s pace, and nothing touches anything', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11 });
+    const r = await observe(page, 40);
+    expect(r.cars / r.steps).toBeGreaterThan(6);
+    // Most of them, most of the time, getting somewhere.
+    expect(r.moving / r.cars).toBeGreaterThan(0.6);
+    expect(r.touching).toEqual([]);
+    expect(r.leaps).toEqual([]);
+    expect(r.onLane).toBeGreaterThan(500);
+    expect(r.wrongSide / r.onLane).toBeLessThan(0.01);
+    expect(r.speeds.main).toBeLessThan(8);
+    expect(r.speeds.street).toBeLessThan(5.5);
+    expect(r.speeds.lane ?? 0).toBeLessThan(3.5);
+    // And one lot at a time through a junction, with nobody kept for ever.
+    expect(r.turning).toBeGreaterThan(100);
+    expect(r.crossing).toBe(0);
+    expect(r.waited).toBeLessThan(25);
+  });
+
+  test('no car comes from nowhere, or goes nowhere, in front of her', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11, run: 5 });
+    let moves = 0;
+    for (const [x, z] of [[-33, -5], [-50, -26], [-66, -75], [-22, 30]]) {
+      await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(a, b), [x, z]);
+      await frames(page, 4);
+      const [before, after] = await page.evaluate(() => {
+        const s = window.Farm3DScene;
+        s.khoniPeopleRun(2);
+        const a = s.khoniTraffic();
+        s.khoniPeopleRun(75, 0.08);
+        return [a, s.khoniTraffic()];
+      });
+      moves += after.came - before.came + after.went - before.went;
+      expect(after.inSight - before.inSight, `${x}, ${z}`).toBe(0);
+    }
+    expect(moves).toBeGreaterThan(30);
+  });
+
+  test('one stops for her, waits, and goes on when she is out of the way', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      /* Out in front of the first that is coming along the main road with
+         room to stop in, and not so near that nobody could. */
+      for (let k = 0; k < 600; k += 1) {
+        s.khoniPeopleRun(0.09, 0.05);
+        const c = s.khoniTraffic().cars.find((q) => q.cls === 'main' && q.v > 4 && q.why === '' && !q.bus && Math.abs(q.off) < 0.05);
+        if (!c) continue;
+        const d = c.long + 9;
+        if (!s.putHerAt(c.x + Math.sin(c.yaw) * d, c.z + Math.cos(c.yaw) * d)) continue;
+        const her = s.farmerAt();
+        const now = () => s.khoniTraffic().cars.find((q) => q.id === c.id);
+        let least = Infinity;
+        const seen = [];
+        for (let t = 0; t < 5; t += 0.05) {
+          s.khoniPeopleRun(0.04, 0.05);
+          const q = now();
+          if (!q) break;
+          const [dx, dz] = [her.x - q.x, her.z - q.z];
+          least = Math.min(least, Math.max(Math.abs(dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw)) - q.wide, Math.abs(dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw)) - q.long));
+          if (seen.length < 1 && q.v < 0.05) seen.push({ why: q.why, brake: q.brake });
+        }
+        if (!seen.length) continue; // it turned off before it got to her
+        const at = now();
+        s.putHerAt(her.x + 40, her.z + 40);
+        s.khoniPeopleRun(6);
+        const on = now();
+        return { least, seen: seen[0], went: on ? Math.hypot(on.x - at.x, on.z - at.z) : 99 };
+      }
+      return null;
+    });
+    expect(r).not.toBeNull();
+    expect(r.seen.why).toBe('her');
+    expect(r.seen.brake).toBeGreaterThan(0.5);
+    // It never touched her, and pulled away once she had gone.
+    expect(r.least).toBeGreaterThan(0.35);
+    expect(r.went).toBeGreaterThan(3);
+  });
+
+  test('her own car is stopped behind, gone round, and never driven through', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11, run: 2 });
+    const r = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      /* Left standing in the right-hand lane of the main road, in a long
+         straight piece of it. */
+      const e = s.khoniStreets().edges.filter((k) => k.cls === 'main' && !k.beyond).sort((a, b) => b.pts.length - a.pts.length)[0];
+      const i = Math.floor(e.pts.length / 2);
+      const [[ax, az], [bx, bz]] = [e.pts[i], e.pts[i + 1]];
+      const l = Math.hypot(bx - ax, bz - az);
+      const [dx, dz] = [(bx - ax) / l, (bz - az) / l];
+      s.board();
+      // Right of the way it is drawn is the side for going that way.
+      const put = s.putCarAt(ax - dz * e.half * 0.5, az + dx * e.half * 0.5, Math.atan2(dx, dz));
+      await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q)));
+      const c = s.car();
+      let least = Infinity;
+      let stopped = 0;
+      let round = 0;
+      // Until somebody has come up behind it and been round, and a while longer.
+      for (let t = 0, more = 20; t < 150 && more > 0; t += 0.05) {
+        if (stopped && round) more -= 0.05;
+        s.khoniPeopleRun(0.04, 0.05);
+        for (const q of s.khoniTraffic().cars) {
+          const [ux, uz] = [q.x - c.x, q.z - c.z];
+          if (Math.hypot(ux, uz) > 7) continue;
+          let gap = -Infinity;
+          for (const yaw of [q.yaw, q.yaw + Math.PI / 2, c.heading, c.heading + Math.PI / 2]) {
+            const [u, v] = [Math.sin(yaw), Math.cos(yaw)];
+            const ext = (a, long, wide) => Math.abs((Math.sin(a) * u + Math.cos(a) * v) * long) + Math.abs((Math.cos(a) * u - Math.sin(a) * v) * wide);
+            gap = Math.max(gap, Math.abs(ux * u + uz * v) - ext(q.yaw, q.long, q.wide) - ext(c.heading, 1.28, 0.75));
+          }
+          least = Math.min(least, gap);
+          if (q.why === 'hers' && q.v < 0.1) stopped += 1;
+          if (q.off > 1 && gap < 1.5) round += 1;
+        }
+      }
+      return { put, least, stopped, round };
+    });
+    expect(r.put).toBe(true);
+    expect(r.stopped).toBeGreaterThan(0);
+    expect(r.round).toBeGreaterThan(0);
+    expect(r.least).toBeGreaterThan(0);
+  });
+
+  test('a car left in somebody\'s way is walked round, not stood against', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11, run: 4 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const out = { met: 0, stood: 0 };
+      s.board();
+      for (let k = 0; k < 60 && out.met < 10; k += 1) {
+        const walking = s.khoniPeople().who.filter((q) => q.do === 'walk' && q.speed > 0.9 && !q.fright);
+        const p = walking[(k * 7) % walking.length];
+        // Broadside on, across the way they are going.
+        if (!s.putCarAt(p.x + Math.sin(p.yaw) * 2.2, p.z + Math.cos(p.yaw) * 2.2, p.yaw + Math.PI / 2)) { s.khoniPeopleRun(1); continue; }
+        const c = s.car();
+        let still = 0;
+        let met = false;
+        for (let t = 0; t < 7; t += 0.1) {
+          s.khoniPeopleRun(0.09, 0.05);
+          const o = s.khoniPeople().who.find((q) => q.id === p.id);
+          if (!o || o.do !== 'walk') break;
+          const [dx, dz] = [o.x - c.x, o.z - c.z];
+          const beside = Math.max(Math.abs(dx * Math.cos(c.heading) - dz * Math.sin(c.heading)) - 0.75, Math.abs(dx * Math.sin(c.heading) + dz * Math.cos(c.heading)) - 1.28);
+          if (beside < 0.6) met = true;
+          still = beside < 0.6 && o.speed < 0.25 && !o.waiting ? still + 0.1 : 0;
+          out.stood = Math.max(out.stood, still);
+        }
+        if (met) out.met += 1;
+      }
+      return out;
+    });
+    expect(r.met).toBeGreaterThan(7);
+    // A moment to see which way there is room; not five seconds of walking at it.
+    expect(r.stood).toBeLessThan(3.5);
+  });
+
+  test('nor can she drive through one, but she can always back away', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11, run: 2 });
+    const r = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const frame = () => new Promise((q) => requestAnimationFrame(q));
+      const from = s.khoniTraffic().parkedAt;
+      const out = [];
+      for (const p of from) {
+        // Up behind one that is parked, with room behind for the run at it.
+        const back = 6.5;
+        const [x, z] = [p.x - Math.sin(p.yaw) * back, p.z - Math.cos(p.yaw) * back];
+        s.board();
+        if (!s.putCarAt(x, z, p.yaw)) continue;
+        let clear = true;
+        for (let d = 1; d < 3; d += 0.5) if (s.carBlockedAt(x + Math.sin(p.yaw) * d, z + Math.cos(p.yaw) * d)) clear = false;
+        if (!clear) continue;
+        const t0 = performance.now();
+        while (performance.now() - t0 < 2500) { s.drive(0, -1); await frame(); }
+        const c = s.car();
+        const near = Math.hypot(c.x - p.x, c.z - p.z);
+        const t1 = performance.now();
+        while (performance.now() - t1 < 1800) { s.drive(0, 1); await frame(); }
+        s.drive(0, 0);
+        const b = s.car();
+        out.push({ near, back: Math.hypot(b.x - p.x, b.z - p.z) });
+        if (out.length === 2) break;
+      }
+      /* And one that has only stopped for a moment: the minibus, at its stop,
+         from behind it or whichever side there is room to come at it from. */
+      const id = s.khoniBus();
+      const bus = () => s.khoniTraffic().cars.find((c) => c.id === id);
+      for (let t = 0; t < 120 && !(bus()?.stopped > 0.2); t += 0.2) s.khoniPeopleRun(0.19, 0.05);
+      const p = bus();
+      for (const turn of [0, Math.PI, 0.5, -0.5, Math.PI - 0.5, Math.PI + 0.5]) {
+        const yaw = p.yaw + turn;
+        if (!s.putCarAt(p.x - Math.sin(yaw) * 6.5, p.z - Math.cos(yaw) * 6.5, yaw)) continue;
+        const t0 = performance.now();
+        let near = 99;
+        while (performance.now() - t0 < 2500) {
+          s.drive(0, -1);
+          await frame();
+          const [c, b] = [s.car(), bus()];
+          if (b?.stopped > 0) near = Math.min(near, Math.hypot(c.x - b.x, c.z - b.z));
+        }
+        s.drive(0, 0);
+        out.push({ near, back: 99, bus: true });
+        break;
+      }
+      return out;
+    });
+    expect(r.length).toBe(3);
+    // She got up to the minibus, too, or it says nothing.
+    expect(r[2].near).toBeLessThan(4.5);
+    for (const k of r) {
+      expect(k.near).toBeGreaterThan(1.9);
+      expect(k.back).toBeGreaterThan(k.near + 0.5);
+    }
+  });
+
+  test('nor through one in a single bound, when the page has stalled for a moment', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11, run: 2 });
+    const r = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const frame = () => new Promise((q) => requestAnimationFrame(q));
+      s.board();
+      const out = [];
+      for (const p of s.khoniTraffic().parkedAt) {
+        const [dx, dz] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+        if (!s.putCarAt(p.x - dx * 6.5, p.z - dz * 6.5, p.yaw)) continue;
+        if ([1, 2, 3].some((d) => s.carBlockedAt(p.x - dx * (6.5 - d), p.z - dz * (6.5 - d)))) continue;
+        await frame();
+        s.drive(0, -1);
+        const t0 = performance.now();
+        while (performance.now() - t0 < 2500) { /* nothing is drawn, and time goes by */ }
+        await frame();
+        await frame();
+        s.drive(0, 0);
+        const c = s.car();
+        // How far on she is of where it stands: short of it, or past it.
+        out.push((c.x - p.x) * dx + (c.z - p.z) * dz);
+        if (out.length === 3) break;
+      }
+      return out;
+    });
+    expect(r.length).toBe(3);
+    for (const along of r) {
+      expect(along).toBeGreaterThan(-6.4); // she did set off
+      expect(along).toBeLessThan(-1.9);
+    }
+  });
+
+  test('the minibus comes in, waits at its stop by the bazaar, and leaves town', async ({ page }) => {
+    await among(page, [-46, -30], { hour: 11, run: 1 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const id = s.khoniBus();
+      const { stops } = s.khoniTraffic();
+      const seen = { id, start: null, stood: 0, where: null, gone: false };
+      for (let t = 0; t < 150; t += 0.5) {
+        s.khoniPeopleRun(0.49, 0.07);
+        const b = s.khoniTraffic().cars.find((c) => c.id === id);
+        if (!b) { seen.gone = true; break; }
+        seen.start ??= [b.x, b.z];
+        if (b.v < 0.05 && b.stopped > 0.5) { seen.stood += 0.5; seen.where = Math.min(...stops.map((q) => Math.hypot(q.x - b.x, q.z - b.z))); }
+      }
+      return seen;
+    });
+    expect(r.id).not.toBeNull();
+    // In from outside the town, which is 190 or so from end to end.
+    expect(Math.hypot(r.start[0] + 46, r.start[1] + 30)).toBeGreaterThan(100);
+    expect(r.stood).toBeGreaterThan(5);
+    expect(r.stood).toBeLessThan(20);
+    expect(r.where).toBeLessThan(3);
+    expect(r.gone).toBe(true);
+  });
+
+  test('few are out at three in the morning, and those have their lights on', async ({ page }) => {
+    const about = {};
+    for (const [name, hour] of [['midday', 12], ['night', 3]]) {
+      const p = await page.context().newPage();
+      await among(p, [-33, -5], { hour, run: 25 });
+      about[name] = await p.evaluate(() => {
+        const k = window.Farm3DScene.khoniTraffic();
+        return { n: k.cars.filter((c) => !c.bus).length, lit: k.cars.filter((c) => c.lights > 0.5).length, all: k.cars.length };
+      });
+      await p.close();
+    }
+    expect(about.midday.n).toBeGreaterThan(7);
+    expect(about.midday.lit).toBe(0);
+    expect(about.night.n).toBeLessThan(5);
+    expect(about.night.lit).toBe(about.night.all);
+  });
+
+  test('cows and dogs are loose in it, and it waits for a cow', async ({ page }) => {
+    await among(page, [-33, -5], { hour: 11 });
+    const { herd, r } = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const herd = s.khoniStrays().map((b) => b.kind);
+      // Until something has had to stop for a cow, which does not take long.
+      const seen = { waits: 0, shortest: Infinity, walked: 0, lay: 0 };
+      const was = new Map();
+      for (let t = 0; t < 300 && (seen.waits < 20 || seen.walked < 10 || !seen.lay); t += 0.1) {
+        s.khoniPeopleRun(0.09, 0.05);
+        const { cars } = s.khoniTraffic();
+        for (const c of cars) if (c.why === 'cow' && c.v < 0.7) seen.waits += 1;
+        for (const b of s.khoniStrays()) {
+          const p = was.get(b.id);
+          if (p) seen.walked += Math.hypot(b.x - p.x, b.z - p.z);
+          if (b.lie > 0.5) seen.lay += 1;
+          was.set(b.id, b);
+        }
+      }
+      return { herd, r: seen };
+    });
+    expect(herd.filter((k) => k === 'cow').length).toBeGreaterThan(0);
+    expect(herd.filter((k) => k === 'dog').length).toBeGreaterThan(2);
+    expect(r.waits).toBeGreaterThan(0);
+    expect(r.walked).toBeGreaterThan(10);
+    expect(r.lay).toBeGreaterThan(0);
+  });
+
+  test('with all of it about, the busiest corners still cost what a phone can pay', async ({ page }) => {
+    await among(page, [-66, -86], { hour: 12 });
+    const drawn = { near: 0, far: 0 };
+    for (const [x, z] of [[-66, -86], [-22, 30], [-70, -50], [-33, -5]]) {
+      await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(a, b), [x, z]);
+      await frames(page, 2);
+      const worst = await page.evaluate(([a, b]) => {
+        const s = window.Farm3DScene;
+        s.khoniPeopleRun(12);
+        const most = { calls: 0, triangles: 0 };
+        for (let k = 0; k < 12; k += 1) {
+          const [u, v] = [Math.sin((k * Math.PI) / 6), Math.cos((k * Math.PI) / 6)];
+          const c = s.drawCostFrom([a - u * 8.5, 3.6, b - v * 8.5], [a + u * 3, 1.1, b + v * 3]);
+          most.calls = Math.max(most.calls, c.calls);
+          most.triangles = Math.max(most.triangles, c.triangles);
+        }
+        return most;
+      }, [x, z]);
+      expect(worst.calls, `${x}, ${z}`).toBeLessThan(130);
+      expect(worst.triangles, `${x}, ${z}`).toBeLessThan(104_000);
+      await frames(page, 2);
+      const { shown } = await page.evaluate(() => window.Farm3DScene.khoniTraffic());
+      drawn.near += shown.near;
+      drawn.far += shown.far;
+    }
+    // Most of what is in sight is a way off, and is drawn as if it were.
+    expect(drawn.near).toBeGreaterThan(0);
+    expect(drawn.far).toBeGreaterThan(drawn.near);
   });
 });

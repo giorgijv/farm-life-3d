@@ -278,8 +278,10 @@ its fountain, St. George's church, the theatre, the museum, the town hall, a
 bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
 People walk to the shops, sell from the stalls, play backgammon in the park,
 sit by their gates, stop to talk, look up as the farmer goes by, and get out
-of the way of her car.
-It is being built in seven steps, and this is four of them;
+of the way of her car. There is traffic, which keeps right, queues, stops for
+people and has its lights on at night, a yellow minibus that calls at the
+bazaar, and now and then a cow in the road that everybody waits for.
+It is being built in seven steps, and this is five of them;
 `docs/KHONI_PLAN.md` has the rest.
 
 Going is optional. You can farm the whole game without ever driving north —
@@ -574,6 +576,9 @@ offline once loaded.
 - `walks.js` — the web of ways to walk about it
 - `people.js` — its people: who they are and what they do
 - `folk.js` — how a crowd of them is drawn in one go
+- `traffic.js` — its cars and minibuses, moving and parked, and how they drive
+- `vehicles.js` — what those look like, drawn in one go as the people are
+- `strays.js` — the cows and dogs that are loose in its streets
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
   turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
@@ -748,34 +753,42 @@ calls and triangles, and a farm behind another tab must draw nothing
 whatever, which is the difference between a phone spending its battery on a
 scene nobody is looking at and not.
 
-`tests/khoni.spec.js` covers the second town: that it is the size of the
-map it was traced from and shows only the names the map prints, that every
-street can be reached from the road in and none crosses another without a
-junction, that nothing solid stands in any of them, that driving off the
-end of the farm's road east arrives there on the right-hand side of the
-highway with the load still in the back and driving back out comes home,
-that a place on the farm is never in reach from the same numbers in Khoni,
-that a road out of town stops the car at the edge and says why, that she
-walks round the parked car rather than through it and no further than the
-edge of town, that a job left on the farm waits, that the farm costs
-nothing while she is away, that the ground meets the sky without a stripe
-at noon, dusk or midnight, and that the corner map opens, closes and names
-the street. Of the houses: that there are over a hundred, each on its own
-street and none in a road or in another, that every gate can be walked
-through as far as the door while the fence and the wall stop her, that the
-windows are dark by day, lit in the evening and mostly out by three, and that
-autumn and winter show. And of the camera there: that nothing comes between
-it and her, that it goes back to where the player put it, and that it comes
-round after her as she walks. Of the centre: that every public building and
-shop has a door that can be reached from the street, that there is room to
-stand at every bench and stall, that the lamps are off at noon, light the
-ground at night and leave no street dark, and that the town draws within its
-budget from anywhere in it. Of the people: that there is a way on foot to every
-gate and door and none of it goes through anything, that the bazaar is busy by
-day and empty at night, that they sit on seats and stand behind stalls and keep
-off the main road, that none of them appears or vanishes where she could see,
-that they look at her and let her by, that a car driven at them flat out touches
-nobody, and that all of them together are three draws.
+`tests/khoni.spec.js` covers the second town: that it is the size of the map it
+was traced from and shows only the names the map prints, that every street can
+be reached from the road in and none crosses another without a junction, that
+nothing solid stands in any of them, that driving off the end of the farm's
+road east arrives there on the right-hand side of the highway with the load
+still in the back and driving back out comes home, that a place on the farm is
+never in reach from the same numbers in Khoni, that a road out of town stops
+the car at the edge and says why, that she walks round the parked car rather
+than through it and no further than the edge of town, that a job left on the
+farm waits, that the farm costs nothing while she is away, that the ground
+meets the sky without a stripe at noon, dusk or midnight, and that the corner
+map opens, closes and names the street. Of the houses: that there are over a
+hundred, each on its own street and none in a road or in another, that every
+gate can be walked through as far as the door while the fence and the wall stop
+her, that the windows are dark by day, lit in the evening and mostly out by
+three, and that autumn and winter show. And of the camera there: that nothing
+comes between it and her, that it goes back to where the player put it, and
+that it comes round after her as she walks. Of the centre: that every public
+building and shop has a door that can be reached from the street, that there is
+room to stand at every bench and stall, that the lamps are off at noon, light
+the ground at night and leave no street dark, and that the town draws within
+its budget from anywhere in it. Of the people: that there is a way on foot to
+every gate and door and none of it goes through anything, that the bazaar is
+busy by day and empty at night, that they sit on seats and stand behind stalls
+and keep off the main road, that none of them appears or vanishes where she
+could see, that they look at her and let her by, that a car driven at them flat
+out touches nobody, and that all of them together are three draws. Of the
+traffic: that it keeps right at a town's pace with nothing touching anything,
+that a car stops for her and goes on when she is out of the way, that it stops
+behind her own car and then goes round it, that she cannot drive through one,
+standing or parked, even when the page has stalled, and can always back away,
+that a car left in somebody's way is walked round, that no car appears or
+vanishes where she could see, that the minibus comes in, stops at the bazaar
+and leaves, that few are out at three in the morning and those have their
+lights on, that it waits for a cow, and that the busiest corners are still
+within the budget.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below
