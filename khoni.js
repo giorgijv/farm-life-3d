@@ -582,7 +582,7 @@ function buildBoards(places, solids, anisotropy) {
 
 /** Builds Khoni. `groundColour(target, x, z, season)` is the farm's own grass,
     so it is the same season in both places. */
-export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
+export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: townLook = buildLook() }) {
   const streets = buildStreets();
   const { bounds } = streets;
   const scene = new THREE.Scene();
@@ -696,12 +696,12 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
   const homes = layPlots(streets, boards, spoken).map((plot) => buildPlot(blocks, solids, views, plot));
   const planted = plantGaps(blocks, solids, views, streets, homes, boards, spoken);
 
-  const townLook = buildLook();
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
   scene.add(nino7.swing);
   const gates = [...homes, ...nino7.doorsteps.map((gate) => ({ gate }))];
   const centre = buildCentre({
     blocks, solids, views, streets, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
+    lamps: nino7.lamps,
   });
   const parked = parkCars({ streets, solids, views, homes: gates, centre });
   // Laid last, since what is in the way is everything above.
@@ -709,6 +709,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
   scene.add(blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
+    mesh.customDepthMaterial = townLook.shade;
   }));
 
   const horizon = buildHorizon();

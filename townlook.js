@@ -11,6 +11,42 @@
  */
 import * as THREE from 'three';
 
+/* What of number 7's trees and vines is there at all at this time of year: see
+   KIND in blocks.js. Shadows ask too, or a bare tree would have a full one. */
+const COMES_AND_GOES = `
+        uniform float uSpring;
+        uniform float uAutumn;
+        uniform float uWinter;
+        bool isOut( float k ) {
+          if ( k < 0.9035 || k > 0.942 ) return true;
+          if ( k < 0.926 ) return uWinter < 0.5;
+          if ( k < 0.930 ) return uWinter > 0.5;
+          if ( k < 0.934 ) return uSpring + uAutumn + uWinter < 0.5;
+          if ( k < 0.938 ) return uAutumn > 0.5;
+          return uAutumn + uWinter > 0.5;
+        }`;
+
+/** The same for what comes into the town from outside it, and was made for the
+    farm: her, her animals, her car. Their undersides were lit by a green
+    field, and half of her face was as dark as a beard. */
+const bounced = new WeakSet();
+export function bouncedLight(material, uInTown) {
+  if (!material || bounced.has(material)) return material;
+  bounced.add(material);
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before?.call(material, shader, renderer);
+    shader.uniforms.uInTown = uInTown;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uInTown;')
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        float bounceUp = clamp( dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), 0.0, 1.0 );
+        reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), mix( vec3( 2.0, 1.75, 1.7 ), vec3( 1.2 ), bounceUp ), uInTown );`);
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
 export function buildLook() {
   const u = {
     uLit: { value: 0 }, // the share of the town's windows with a light on
@@ -32,9 +68,11 @@ export function buildLook() {
       .replace('#include <common>', `#include <common>
         varying float vUp;
         uniform float uTime;
-        uniform float uWind;`)
+        uniform float uWind;
+        ${COMES_AND_GOES}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vUp = normal.y;
+        if ( ! isOut( color.a ) ) transformed = vec3( 0.0 ); // folded up into nothing
         // Leaves lean and come back, a tree at a time, the tops the furthest.
         if ( color.a > 0.45 && color.a < 0.95 ) {
           float gust = sin( uTime * 1.7 + position.x * 0.21 + position.z * 0.17 )
@@ -55,19 +93,20 @@ export function buildLook() {
         float kind = vColor.a;
         diffuseColor.a = 1.0;
         bool isGlass = kind < 0.45;
-        bool isLeaf = kind >= 0.45 && kind < 0.95;
+        bool isLeaf = kind >= 0.45 && kind < 0.926;
         if ( isLeaf ) {
-          float v = kind < 0.72 ? ( kind - 0.5 ) / 0.2 : ( kind - 0.75 ) / 0.15;
+          float v = kind < 0.72 ? ( kind - 0.5 ) / 0.2 : kind < 0.902 ? ( kind - 0.75 ) / 0.15 : kind < 0.9165 ? ( kind - 0.905 ) / 0.01 : ( kind - 0.918 ) / 0.006;
+          bool flowers = ( kind > 0.72 && kind < 0.902 ) || kind > 0.9165;
           float bright = dot( diffuseColor.rgb, vec3( 0.35, 0.55, 0.1 ) ) * 5.0;
           vec3 turned = mix( vec3( 0.62, 0.36, 0.05 ), vec3( 0.55, 0.13, 0.03 ), v ) * bright;
           diffuseColor.rgb = mix( diffuseColor.rgb, turned, uAutumn * ( 0.55 + 0.45 * fract( v * 7.0 ) ) );
           diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.22, 0.18, 0.13 ) * bright, uWinter * 0.8 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, kind > 0.72 ? vec3( 0.95, 0.60, 0.70 ) : diffuseColor.rgb * vec3( 1.25, 1.2, 0.95 ),
-            uSpring * ( kind > 0.72 ? 0.7 : 1.0 ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, kind > 0.9165 ? vec3( 1.0, 0.76, 0.82 ) : flowers ? vec3( 0.95, 0.60, 0.70 ) : diffuseColor.rgb * vec3( 1.25, 1.2, 0.95 ),
+            uSpring * ( kind > 0.9165 ? 0.93 : flowers ? 0.7 : 1.0 ) );
         }
         bool isLamp = kind >= 0.95 && kind < 0.99;
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ),
-          isGlass || isLamp ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 ) );`)
+          isGlass || isLamp || ( kind > 0.992 && kind < 0.998 ) ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 ) );`)
       /* The farm's sky lights the shaded side of a thing from below with the
          green of a field. Here there is pale road and pavement at the foot of
          every wall, and that is what it throws back. */
@@ -97,8 +136,21 @@ export function buildLook() {
         diffuseColor.a = 1.0;`);
   };
 
+  const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, name: 'khoni-shade' });
+  shade.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec4 color;
+        ${COMES_AND_GOES}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if ( ! isOut( color.a ) ) transformed = vec3( 0.0 );`);
+  };
+
   return {
     materials: { ground, solid, near: solid },
+    /** For what casts a shadow and is not there all the year round. */
+    shade,
     uniforms: u,
     /** The town at this hour (0 to 24), this far into night, this season. */
     update({ hour, night, season, now, wind = 1 }) {

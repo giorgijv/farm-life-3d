@@ -20,7 +20,8 @@
  */
 import * as THREE from 'three';
 import { Blocks, KIND } from './blocks.js';
-import { dice, tree, standing, glazing, LEAF } from './khonihomes.js';
+import { dice, standing, glazing, LEAF } from './khonihomes.js';
+import { BULBS } from './farmyard.js';
 
 /** Where it is, on the town's map, and which way it looks. */
 export const LOT = { x: 32.6, z: 113.1, w: 26, d: 28, yaw: 1.307 };
@@ -350,8 +351,8 @@ function house(pen, near, solids, views) {
 /* The leaves on the outside of a crown: scales of green lying over one another,
    each standing off the heap a little. From across the street they are what
    makes it a tree and not a stack of boulders; past that they are not drawn. */
-function leafage(near, x, y, z, rx, ry, rz, n, size, greens, r) {
-  near.of(KIND.leaf(0.45));
+function leafage(near, x, y, z, rx, ry, rz, n, size, greens, r, kind = KIND.falls(0.45)) {
+  near.of(kind);
   for (let i = 0; i < n; i += 1) {
     const v = 1 - (2 * (i + 0.5)) / n;
     const a = i * 2.39996 + r.range(-0.3, 0.3);
@@ -370,10 +371,94 @@ function leafage(near, x, y, z, rx, ry, rz, n, size, greens, r) {
   near.tone(1).of(1);
 }
 
+/* What holds the leaves up, and is all there is to see of a tree in winter: a
+   branch from one point to another, three-sided, and the twigs at the end of
+   it, which are only drawn when there are no leaves over them. */
+function branch(pen, a, b, r0, r1, hex) {
+  const d = b.map((v, i) => v - a[i]);
+  const l = Math.hypot(...d) || 1;
+  const o = d.map((v) => v / l);
+  const flat = Math.hypot(o[0], o[2]) || 1;
+  const s = Math.abs(o[1]) > 0.99 ? [1, 0, 0] : [-o[2] / flat, 0, o[0] / flat];
+  const u = [o[1] * s[2] - o[2] * s[1], o[2] * s[0] - o[0] * s[2], o[0] * s[1] - o[1] * s[0]];
+  const ring = (p, r) => [0, 1, 2].map((k) => {
+    const [c, q] = [Math.cos(k * 2.0944) * r, Math.sin(k * 2.0944) * r];
+    return p.map((v, i) => v + s[i] * c + u[i] * q);
+  });
+  const [p, q] = [ring(a, r0), ring(b, r1)];
+  for (let k = 0; k < 3; k += 1) { const m = (k + 1) % 3; pen.quad(p[k], p[m], q[m], q[k], hex); }
+}
+function twigs(pen, root, from, n, long, r, hex = '#7d6b57') {
+  const out = root.map((v, i) => v - from[i]);
+  const l = Math.hypot(...out) || 1;
+  pen.of(KIND.bare());
+  for (let i = 0; i < n; i += 1) {
+    const way = out.map((v, k) => v / l + r.range(-0.85, 0.85) + (k === 1 ? 0.35 : 0));
+    const m = Math.hypot(...way) || 1;
+    const k = long * r.range(0.6, 1.15);
+    const tip = root.map((v, j) => v + (way[j] / m) * k);
+    const w = 0.022;
+    pen.tri([root[0] - w, root[1], root[2]], [root[0] + w, root[1], root[2]], tip, hex);
+    pen.tri([root[0], root[1], root[2] + w], [root[0], root[1], root[2] - w], tip, hex);
+    pen.tri([root[0] + w, root[1], root[2]], [root[0] - w, root[1], root[2]], tip, hex);
+  }
+  pen.of(1);
+}
+/** A fruit, or anything else round and too small to need more than eight sides. */
+function gem(pen, x, y, z, r, hex) {
+  const p = [[r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r]].map(([a, b, c]) => [x + a, y + b, z + c]);
+  for (let i = 0; i < 4; i += 1) {
+    const j = (i + 1) % 4;
+    pen.tri(p[j], p[i], [x, y + r, z], hex).tri(p[i], p[j], [x, y - r * 1.1, z], hex);
+  }
+}
+
+/* The fruit trees of such a garden, each in leaf, in flower, in fruit and bare
+   when it should be. A persimmon keeps its fruit after its leaves have gone,
+   and hangs there in the snow like a tree full of lamps. */
+const FRUITS = {
+  cherry: { flowers: true, when: 'summer', n: 48, r: 0.06, hexes: ['#b3182c', '#c9283a', '#8f1424'] },
+  plum: { flowers: true, when: 'summer', n: 42, r: 0.075, hexes: ['#d9b13a', '#c4552e', '#e0c04e'] },
+  apple: { flowers: true, when: 'autumn', n: 36, r: 0.1, hexes: ['#c9382c', '#d8553a', '#d9a53e'] },
+  pear: { flowers: true, when: 'autumn', n: 32, r: 0.105, hexes: ['#c8b548', '#b7a63e', '#d2c25c'] },
+  quince: { flowers: true, when: 'autumn', n: 30, r: 0.115, hexes: ['#e6c02e', '#d9b226', '#efcf4a'] },
+  persimmon: { flowers: false, when: 'late', n: 44, r: 0.11, hexes: ['#f07a1e', '#e86a14', '#f58c34'] },
+};
+function fruitTree(pen, near, h, sort, seed) {
+  const r = dice(seed);
+  const f = FRUITS[sort];
+  const kind = (v) => (f.flowers ? KIND.flowers(v) : KIND.falls(v));
+  const bark = '#75624f';
+  const fork = [0, h * 0.3, 0];
+  pen.of(1).drum(0, 0, 0, h * 0.035, h * 0.028, h * 0.31, bark, 6, false);
+  const n = 5;
+  for (let i = 0; i <= n; i += 1) {
+    const top = i === n;
+    const a = (i / n) * Math.PI * 2 + r.range(-0.25, 0.25);
+    const off = top ? 0.02 : r.range(0.17, 0.21);
+    const at = [Math.cos(a) * h * off, h * (top ? 0.8 : r.range(0.56, 0.68)), Math.sin(a) * h * off];
+    const k = h * (top ? 0.17 : r.range(0.16, 0.2));
+    branch(pen.of(1), fork, at, h * 0.02, h * 0.008, bark);
+    twigs(pen, at, fork, 6, h * 0.17, r);
+    pen.of(kind(r.range(0, 1))).tone(r.range(0.92, 1.08)).ball(...at, k * 1.08, k * 0.92, k * 1.08, r.pick(LEAF), 0.2, seed + i);
+    leafage(near, ...at, k * 1.08, k * 0.92, k * 1.08, 20, 0.25, ['#7fb04d', '#6fa044', '#8ab957'], r, kind(0.45));
+    // Hanging out of the leaves, where it can be seen and picked.
+    near.of(KIND[f.when]());
+    for (let q = 0; q < Math.round(f.n / (n + 1)); q += 1) {
+      const [b, v] = [r() * Math.PI * 2, r.range(-0.8, 0.45)];
+      const c = Math.sqrt(1 - v * v) * 1.16;
+      near.tone(r.range(0.9, 1.12));
+      gem(near, at[0] + Math.cos(b) * c * k, at[1] + v * k, at[2] + Math.sin(b) * c * k, f.r * r.range(0.85, 1.15), r.pick(f.hexes));
+    }
+    near.of(1).tone(1);
+  }
+  pen.of(1).tone(1);
+}
+
 /* Broad at the bottom and coming to a rough point, leaves nearly to the
    ground: heaps of them, the lower the wider. */
 function greatTree(pen, near, h) {
-  pen.of(1).drum(0, 0, 0, 0.36, 0.24, h * 0.4, '#6f5c47', 7, false);
+  pen.of(1).drum(0, 0, 0, 0.36, 0.24, h * 0.4, '#6f5c47', 7, false).drum(0, h * 0.4, 0, 0.24, 0.06, h * 0.45, '#6f5c47', 6, false);
   const r = dice(701);
   const rings = [[0.21, 0.235, 6, 0.125], [0.37, 0.235, 6, 0.135], [0.53, 0.175, 5, 0.13], [0.68, 0.11, 4, 0.115], [0.81, 0.045, 3, 0.095]];
   const greens = ['#5c8f3e', '#679a43', '#548638', '#72a34a'];
@@ -383,13 +468,17 @@ function greatTree(pen, near, h) {
     for (let i = 0; i < n; i += 1) {
       const a = (i / n) * Math.PI * 2 + y * 9;
       const s = h * size * r.range(0.9, 1.12);
-      pen.of(KIND.leaf(r.range(0.2, 0.8))).tone(r.range(0.9, 1.1))
+      const [from, to] = [[0, h * Math.max(0.12, y - 0.1), 0], [Math.cos(a) * h * off, h * y, Math.sin(a) * h * off]];
+      branch(pen.of(1).tone(1), from, to, 0.1, 0.035, '#6f5c47');
+      twigs(pen, to, from, 7, h * size * 1.1, r, '#74624f');
+      pen.of(KIND.falls(r.range(0.2, 0.8))).tone(r.range(0.9, 1.1))
         .ball(Math.cos(a) * h * off, h * (y + r.range(-0.02, 0.02)), Math.sin(a) * h * off, s, s * 0.8, s, r.pick(greens), 0.22, 40 + k);
       leafage(near, Math.cos(a) * h * off, h * y, Math.sin(a) * h * off, s, s * 0.8, s, 34, 0.36, lit, r);
       k += 1;
     }
   }
-  pen.of(KIND.leaf(0.5)).tone(1).ball(0, h * 0.45, 0, h * 0.2, h * 0.3, h * 0.2, '#4f7f36', 0.12, 9);
+  twigs(pen, [0, h * 0.85, 0], [0, h * 0.5, 0], 8, h * 0.13, r, '#74624f');
+  pen.of(KIND.falls(0.5)).tone(1).ball(0, h * 0.45, 0, h * 0.2, h * 0.3, h * 0.2, '#4f7f36', 0.12, 9);
   pen.ball(0, h * 0.91, 0, h * 0.055, h * 0.1, h * 0.055, '#72a34a', 0.2, 5).of(1);
   leafage(near, 0, h * 0.91, 0, h * 0.055, h * 0.1, h * 0.055, 26, 0.3, lit, r);
 }
@@ -470,7 +559,8 @@ function hazel(pen, near, h, seed) {
   for (let i = 0; i < 5; i += 1) {
     const a = (i / 5) * Math.PI * 2 + r();
     const k = h * r.range(0.24, 0.31);
-    pen.of(KIND.leaf(r.range(0, 0.5))).tone(r.range(0.92, 1.08)).ball(Math.cos(a) * h * 0.2, h * r.range(0.48, 0.66), Math.sin(a) * h * 0.2, k, k * 0.9, k, r.pick(LEAF), 0.2, seed + i);
+    twigs(pen, [Math.cos(a) * h * 0.09, h * 0.42, Math.sin(a) * h * 0.09], [0, 0, 0], 5, h * 0.4, r, '#86725a');
+    pen.of(KIND.falls(r.range(0, 0.5))).tone(r.range(0.92, 1.08)).ball(Math.cos(a) * h * 0.2, h * r.range(0.48, 0.66), Math.sin(a) * h * 0.2, k, k * 0.9, k, r.pick(LEAF), 0.2, seed + i);
     if (i < 4) leafage(near, Math.cos(a) * h * 0.2, h * 0.57, Math.sin(a) * h * 0.2, k * 1.05, k, k * 1.05, 16, 0.3, ['#7fae4f', '#6c9c42', '#8fbb5c'], r);
   }
   pen.tone(1).of(1);
@@ -548,13 +638,13 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   plant((p, n, k) => greatTree(p, n, k), PLAN.oak.x, PLAN.oak.z, PLAN.oak.h, 0.42);
   plant((p, n, k) => greatPalm(p, n, k), PLAN.palm.x, PLAN.palm.z, PLAN.palm.h, 0.34, 'palm');
   // The front garden: what fruits, on the lawn, in no particular rows.
-  const FRUIT = [[3.7, 9.2, 3.9], [4.7, 5.9, 4.5], [8.6, 8.1, 4.1], [5.4, 1.4, 3.9], [10.4, 4.9, 4.3], [3.2, 11.9, 3.5]];
-  const fruiting = dice(712);
-  FRUIT.forEach(([x, z, k], i) => {
-    const turn = i * 1.7;
-    const r = tree(pen.from(x, z, turn), 'fruit', k, 710 + i);
-    leafage(near.from(x, z, turn), 0, k * 0.66, 0, k * 0.3, k * 0.25, k * 0.3, 84, 0.25, ['#7fb04d', '#6fa044', '#8ab957'], fruiting);
-    standing(solids, views, ...pen.world(x, z), r, 'fruit', k);
+  const FRUIT = [
+    ['apple', 3.7, 9.2, 3.9], ['cherry', 4.7, 5.9, 4.5], ['plum', 8.6, 8.1, 4.1],
+    ['pear', 5.4, 1.4, 3.9], ['persimmon', 10.4, 4.9, 4.3], ['quince', 3.2, 11.9, 3.5],
+  ];
+  FRUIT.forEach(([sort, x, z, k], i) => {
+    fruitTree(pen.from(x, z, i * 1.7), near.from(x, z, i * 1.7), k, sort, 710 + i);
+    standing(solids, views, ...pen.world(x, z), 0.16, 'fruit', k);
   });
   const HAZEL = [
     [11.7, 11.6, 3.5], [9.3, 12, 2.9], [11.9, 8.6, 3.7], [12, 1.8, 3.4], [9.2, 0.4, 3.1],
@@ -618,6 +708,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     house: { x: mx, z: mz, w: H.w, d: H.d, yaw: LOT.yaw, h: home.top },
     /* Outside the car's gate and outside the narrow one: nothing is to be
        parked or put up in front of either. */
+    lamps: BULBS.map(({ x, y, z, r }) => { const [a, b] = lotToTown(x + PLAN.yard.x, z + PLAN.yard.z); return { x: a, z: b, y, r }; }),
     doorsteps: [{ x: ox, z: oz }, (([x, z]) => ({ x, z }))(pen.world((wicket.x0 + wicket.x1) / 2, HD + 0.6))],
     /** The plot's own frame, to the town's. */
     world: (x, z) => pen.world(x, z),

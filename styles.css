@@ -3081,18 +3081,32 @@ body {
 
   .plot { font-size: 1.75rem; }
 
-  /* Share the row evenly so all four seeds fit on one line; wrapping to a
-     second row pushed the plots most of a screen further down. */
-  .seed-bar { gap: 7px; }
-
-  .seed-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 8px 4px 7px;
-    font-size: 0.72rem;
+  /* Four and four, in the height that one row of four used to take: each has
+     its name along the top, and its picture beside its price under that. */
+  .seed-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px 6px;
   }
 
-  .seed-btn .seed-emoji { font-size: 1.35rem; }
+  .seed-btn {
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: center;
+    align-items: center;
+    column-gap: 3px;
+    row-gap: 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 2px 3px 3px;
+    font-size: 0.66rem;
+    line-height: 1.15;
+    border-width: 2px;
+    border-radius: 11px;
+  }
+
+  .seed-btn .seed-emoji { grid-area: 2 / 1; font-size: 1.05rem; }
+  .seed-btn .seed-emoji + span { grid-area: 1 / 1 / 2 / 3; }
 
   /* One row of five, not three rows of two.
      Two-up was the old answer and it cost 158px of a 852px phone — more
@@ -3338,8 +3352,6 @@ body {
   .farmer-strip { padding: 5px 8px; gap: 8px; margin-bottom: 9px; }
   .farmer-avatar { font-size: 1.5rem; }
   .seed-bar { margin-bottom: 8px; }
-  .seed-btn { padding: 6px 4px 5px; }
-  .seed-btn .seed-emoji { font-size: 1.2rem; }
 }
 
 /* Short viewports — mostly phones held in landscape. Reclaim the vertical

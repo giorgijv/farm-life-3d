@@ -43,7 +43,17 @@ function linear(hex) {
    `leaf(v)`: leaves, and which way they turn in autumn, gold to red.
    `fruit(v)`: leaves again, of the trees that flower in spring.
    `lamp()`: a street lamp's glass, lit from dusk to dawn.
+   `dry()`: under a roof, where no snow lies on it.
    Anything else is 1, and plain.
+
+   And at number 7, where one stands under the trees and not across the street
+   from them, what comes and goes with the year. Out of its season none of this
+   is drawn at all:
+   `falls(v)`: leaves again, that are gone in winter.
+   `flowers(v)`: the same, of a tree that flowers in spring.
+   `bare()`: the twigs that were under them.
+   `summer()`, `autumn()`: what is ripe then, and gone after.
+   `late()`: what hangs on the bare tree into the winter, as persimmons do.
 
    On the ground it says something else: how much of the snow it sheds. */
 export const KIND = {
@@ -51,6 +61,13 @@ export const KIND = {
   leaf: (v) => 0.5 + 0.2 * v,
   fruit: (v) => 0.75 + 0.15 * v,
   lamp: () => 0.97,
+  dry: () => 0.995,
+  falls: (v) => 0.905 + 0.01 * v,
+  flowers: (v) => 0.918 + 0.006 * v,
+  bare: () => 0.928,
+  summer: () => 0.932,
+  autumn: () => 0.936,
+  late: () => 0.94,
 };
 
 class Part {

@@ -1668,7 +1668,13 @@ test.describe('Khoni: living there', () => {
           const { target } = s.khoniLife();
           if (button.hidden || target?.what !== 'talk' || button.textContent !== target.label) continue;
           button.click();
-          return { id: target.person, label: button.textContent, said: s.khoniLife().said };
+          const label = button.textContent;
+          const { said } = s.khoniLife();
+          /* And what they do in the next second and a bit, before the page has
+             gone on without the test for longer than it takes to say. */
+          const her = s.farmerAt();
+          s.khoniPeopleRun(1.2);
+          return { id: target.person, label, said, her, there: s.khoniPeople().who.find((p) => p.id === target.person) };
         }
         return null;
       });
@@ -1685,9 +1691,7 @@ test.describe('Khoni: living there', () => {
     await expect(page.locator('#townSaid')).toHaveText(`${name}: ${said.said.text}`);
     await expect(page.locator('.speech-said .ka')).toHaveAttribute('lang', 'ka');
 
-    const her = await page.evaluate(() => window.Farm3DScene.farmerAt());
-    await page.evaluate(() => window.Farm3DScene.khoniPeopleRun(1.2));
-    const there = await personNow(page, id);
+    const { her, there } = met;
     expect(there.speed).toBeLessThan(0.1);
     expect(Math.cos(Math.atan2(her.x - there.x, her.z - there.z) - there.yaw)).toBeGreaterThan(0.95);
     // Not kept there: on their way again when they have said it.
@@ -1870,36 +1874,30 @@ test.describe('Khoni: living there', () => {
   });
 
   test('the bazaar buys what the market does, and pays more for one thing a day', async ({ page }) => {
-    const { hour, goods } = { hour: 12, goods: { wheat: 10, corn: 10, carrot: 10, pumpkin: 10, milk: 10, egg: 10, wool: 10 } };
-    // One week of wishes: every good, once.
-    const wishes = [];
-    const pays = await (async () => {
-      // With every award won already, or some of what comes in is prizes.
-      const awards = [...fs.readFileSync('script.js', 'utf8').matchAll(/^    id: '(\w+)', emoji/gm)].map((m) => m[1]);
-      expect(awards.length).toBe(12);
-      await among(page, [-33, -5], { hour, inventory: goods, coins: 0, unlockedAchievements: awards });
-      return page.evaluate((all) => {
-        const b = window.Farm3DBridge;
-        const st = b.getState();
-        const out = [];
-        for (let day = 1; day <= 7; day += 1) {
-          st.day = day;
-          Object.assign(st.inventory, all);
-          const { key } = b.khoni.wish();
-          out.push({ key, paid: b.khoni.sell() });
-        }
-        st.day = 1;
+    const price = { wheat: 3, greens: 5, corn: 6, cucumber: 8, carrot: 10, tomato: 13, pumpkin: 16, aubergine: 20, milk: 9, egg: 5, wool: 14 };
+    const goods = Object.fromEntries(Object.keys(price).map((key) => [key, 10]));
+    // As many days as there are goods: every one of them wished for, once.
+    // With every award won already, or some of what comes in is prizes.
+    const awards = [...fs.readFileSync('script.js', 'utf8').matchAll(/^    id: '(\w+)', emoji/gm)].map((m) => m[1]);
+    expect(awards.length).toBe(12);
+    await among(page, [-33, -5], { hour: 12, inventory: goods, coins: 0, unlockedAchievements: awards });
+    const pays = await page.evaluate((all) => {
+      const b = window.Farm3DBridge;
+      const st = b.getState();
+      const out = [];
+      for (let day = 1; day <= Object.keys(all).length; day += 1) {
+        st.day = day;
         Object.assign(st.inventory, all);
-        return out;
-      }, goods);
-    })();
-    const price = { wheat: 3, corn: 6, carrot: 10, pumpkin: 16, milk: 9, egg: 5, wool: 14 };
+        const { key } = b.khoni.wish();
+        out.push({ key, paid: b.khoni.sell() });
+      }
+      st.day = 1;
+      Object.assign(st.inventory, all);
+      return out;
+    }, goods);
     const plain = 10 * Object.values(price).reduce((a, b) => a + b, 0);
-    for (const { key, paid } of pays) {
-      wishes.push(key);
-      expect(paid, key).toBe(plain + 10 * (Math.round(price[key] * 1.5) - price[key]));
-    }
-    expect(new Set(wishes).size).toBe(7);
+    for (const { key, paid } of pays) expect(paid, key).toBe(plain + 10 * (Math.round(price[key] * 1.5) - price[key]));
+    expect(new Set(pays.map((p) => p.key)).size).toBe(Object.keys(price).length);
 
     // At a stall, with somebody behind it; and nowhere else.
     const at = await page.evaluate(() => {

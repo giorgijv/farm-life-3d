@@ -42,7 +42,10 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GammaCorrectionShader } from 'three/addons/shaders/GammaCorrectionShader.js';
 import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } from './assets.js';
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
-import { buildBarn, BARN_WIDTH, BARN_DEPTH } from './barn.js';
+import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
+import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
+import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, stores, yardWorks } from './farmyard.js';
+import { bouncedLight, buildLook } from './townlook.js';
 import { buildSigns } from './signs.js';
 import { buildHighStreet, FRONT } from './highstreet.js';
 import { buildCivic } from './civic.js';
@@ -62,7 +65,7 @@ import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  buildStable, STABLE_WIDTH, STABLE_DEPTH,
+  buildStable, STABLE_WIDTH, STABLE_DEPTH, STABLE_HEIGHT,
   STABLE_INSIDE as STABLE_INSIDE_LOCAL,
   STABLE_STALLS as STABLE_STALLS_LOCAL,
 } from './stable.js';
@@ -93,23 +96,26 @@ function startScene(bridge) {
   const reducedMotion = () =>
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* Grid geometry in world units, laid out in the plot array's own order:
-     plots 0-3 are the back row, plot 0 the far left. The field then reads
-     top-left to bottom-right on screen exactly as the flat grid did, so
-     tabbing through the DOM buttons still walks it the way it looks. The
-     camera sits to the south (+z), so later rows are the nearer ones. */
+  /* The beds, in the plot array's own order: plots 0-3 are the back one, plot 0
+     the far left. The field then reads top-left to bottom-right on screen
+     exactly as the flat grid did, so tabbing through the DOM buttons still
+     walks it the way it looks. The camera sits to the south (+z), so later beds
+     are the nearer ones.
+
+     They are four long beds and not sixteen squares: a bed's four plots are
+     end to end with nothing between them, and between one bed and the next is a
+     path as wide as she needs. */
   const GRID = 4;
-  const TILE = 1;
-  const GAP = 0.16;
-  const STEP = TILE + GAP;
-  const SPAN = GRID * TILE + (GRID - 1) * GAP;
+  const STEP_X = PLOT_LONG;
+  const STEP_Z = 1.5;
+  const BEDS = { x: (GRID * STEP_X) / 2, z: ((GRID - 1) * STEP_Z + PLOT_WIDE) / 2 }; // half of what they cover
 
   function tileWorldPos(idx) {
     const col = idx % GRID;
     const row = Math.floor(idx / GRID);
     return {
-      x: (col - (GRID - 1) / 2) * STEP,
-      z: (row - (GRID - 1) / 2) * STEP,
+      x: (col - (GRID - 1) / 2) * STEP_X,
+      z: (row - (GRID - 1) / 2) * STEP_Z,
     };
   }
 
@@ -137,50 +143,11 @@ function startScene(bridge) {
   };
   const NOWHERE = { x: 1e6, z: 1e6 };
   const me = () => (town ? townToYard(at.x, at.z) : NOWHERE);
-  /* What is built for the yard is boxes, dozens of them, each of one colour:
-     fifty draws for eight hundred triangles, and all of them in the picture
-     from the street. So they are put together, one draw for each `part` that is
-     ever hidden by itself (a roof, a wall with its trim), with the colour on the
-     corners. A part is left where it was and only what is drawn changes. */
-  const yardPaint = new THREE.MeshStandardMaterial({
-    name: 'yard-paint', vertexColors: true, roughness: 0.87, metalness: 0, flatShading: true,
-  });
-  yardPaint.toneMapped = false;
-  function inOnePiece(part) {
-    part.updateMatrixWorld(true);
-    const home = part.matrixWorld.clone().invert();
-    const pieces = [];
-    const old = [];
-    part.traverse((o) => { if (o.isMesh) old.push(o); });
-    for (const o of old) {
-      const times = o.isInstancedMesh ? o.count : 1;
-      for (let k = 0; k < times; k += 1) {
-        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-        g.deleteAttribute('uv');
-        const at = new THREE.Matrix4();
-        if (o.isInstancedMesh) o.getMatrixAt(k, at);
-        g.applyMatrix4(at.premultiply(o.matrixWorld).premultiply(home));
-        const n = g.attributes.position.count;
-        const { r, g: gr, b } = o.material.color;
-        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [r, gr, b][i % 3]), 3));
-        pieces.push(g);
-      }
-    }
-    const geometry = mergeGeometries(pieces, false);
-    for (const g of pieces) g.dispose();
-    for (const o of old) if (o !== part) { o.removeFromParent(); }
-    part.clear();
-    if (part.isMesh) { part.geometry = geometry; part.material = yardPaint; } else part.add(new THREE.Mesh(geometry, yardPaint));
-    return part;
-  }
-  /** The same for a whole building: `parts` by themselves, the rest together. */
-  function inFewPieces(building, parts) {
-    const rest = new THREE.Group();
-    rest.name = `${building.object.name}-fabric`;
-    for (const o of [...building.object.children]) if (!parts.includes(o)) rest.add(o);
-    building.object.add(rest);
-    for (const o of [...parts, rest]) inOnePiece(o);
-  }
+  /* What the town is painted with, made here because the yard is painted with
+     it too: the same snow lies on its roofs, and the same evening on its walls.
+     Khoni is handed it when it is built, and keeps it up to date. */
+  const paints = buildLook();
+  const yardPaint = paints.materials.solid;
 
   /** Is she at home: inside the wall of number 7, and on foot or not? */
   const atHome = (who = at) => !!town && town.nino7.inside(who.x, who.z);
@@ -391,13 +358,15 @@ function startScene(bridge) {
     'grass',           // tufts, bushes, reeds, flower stems, pumpkin leaves
     'leafsGreen', 'leafsDark', 'leafsFall',
     'woodBark', 'woodBarkDark', // trunks, so a tree bends instead of shearing
-    'woodInner', '_defaultMat', // wheat and corn, which is the field itself
+    'crops',           // what is in the beds
   ]);
   const windUniforms = {
     farmWindTime: { value: 0 },
     farmWindStrength: { value: 1 },
   };
   const windified = new WeakSet();
+
+  const uInTown = { value: 0 }; // whether what lights things from below is a street or a field
 
   function windify(material) {
     if (!material || !WIND_MATERIALS.has(material.name) || windified.has(material)) return material;
@@ -700,73 +669,64 @@ function startScene(bridge) {
   }
 
   /* -------------------------------------------------------------- */
-  /* Fence — static dressing, built once. The ground itself is built    */
-  /* further down, from the farm's own bounds: it has to reach the       */
-  /* stable, the field, the orchard and the dooryard alike.              */
+  /* The beds                                                          */
   /* -------------------------------------------------------------- */
 
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8a6135, roughness: 0.9 });
-  const yardHalf = SPAN / 2 + 0.55;
-  const railGeo = new THREE.BoxGeometry(1, 0.5, 0.12);
-  const postGeo = new THREE.BoxGeometry(0.14, 0.7, 0.14);
-  const m4 = new THREE.Matrix4();
+  /* Each of these is drawn once for as many plots as there are to show it on:
+     soil and boards for what is hers, and rough ground for what is not dug yet.
+     What is hers is always the first so many, so a plot's number is its place
+     in the first two. */
+  const bedMesh = (mesh, most) => {
+    const m = new THREE.InstancedMesh(mesh.geometry, mesh.material, most);
+    m.name = mesh.name;
+    m.boundingSphere = overTheField();
+    m.count = 0;
+    yard.add(casts(m));
+    return m;
+  };
+  const ground = plotGround(yardPaint);
+  const soilMesh = bedMesh(ground.soil, PLOT_COUNT);
+  const turfMesh = bedMesh(ground.turf, PLOT_COUNT);
+  const boards = bedBoards(yardPaint);
+  const sideMesh = bedMesh(boards.sides, PLOT_COUNT);
+  const endMesh = bedMesh(boards.end, GRID * 2);
+  // And over them in winter, or nothing would come up at all.
+  const cover = bedCover(yardPaint);
+  const hoopMesh = bedMesh(cover.hoops, PLOT_COUNT);
+  const filmMesh = bedMesh(cover.film, PLOT_COUNT);
+  filmMesh.castShadow = false;
 
-  /* One rectangular fence: four rails scaled to the box's width or depth, a
-     post InstancedMesh at each corner. `cx`/`cz` is the box's centre rather
-     than the world origin, which is a generality nothing currently uses —
-     it was written for the animal pen, which stood off to the east and is
-     now a building on the other side of the farm. Kept rather than inlined
-     because a fence around something is a thing this farm is likely to want
-     again, and the parameters cost nothing. */
-  function buildFence(cx, cz, halfX, halfZ) {
-    const fence = new THREE.Group();
-    [
-      { pos: [cx, 0.25, cz + halfZ], scaleX: halfX * 2, rotY: 0 },
-      { pos: [cx, 0.25, cz - halfZ], scaleX: halfX * 2, rotY: 0 },
-      { pos: [cx + halfX, 0.25, cz], scaleX: halfZ * 2, rotY: Math.PI / 2 },
-      { pos: [cx - halfX, 0.25, cz], scaleX: halfZ * 2, rotY: Math.PI / 2 },
-    ].forEach(({ pos, scaleX, rotY }) => {
-      const rail = new THREE.Mesh(railGeo, fenceMat);
-      rail.position.set(...pos);
-      rail.scale.x = scaleX;
-      rail.rotation.y = rotY;
-      fence.add(rail);
-    });
-
-    const posts = new THREE.InstancedMesh(postGeo, fenceMat, 4);
-    [
-      [cx + halfX, cz + halfZ], [cx + halfX, cz - halfZ],
-      [cx - halfX, cz + halfZ], [cx - halfX, cz - halfZ],
-    ].forEach(([x, z], i) => {
-      m4.makeTranslation(x, 0.35, z);
-      posts.setMatrixAt(i, m4);
-    });
-    fence.add(posts);
-    yard.add(casts(inOnePiece(fence)));
+  let laidOut = -1;
+  function layBeds(unlocked) {
+    if (unlocked === laidOut) return;
+    laidOut = unlocked;
+    const put = (mesh, k, x, y, z) => mesh.setMatrixAt(k, tmpMatrix.makeTranslation(x, y, z));
+    let rough = 0;
+    let ends = 0;
+    for (let i = 0; i < PLOT_COUNT; i += 1) {
+      const { x, z } = tileWorldPos(i);
+      if (i >= unlocked) { put(turfMesh, rough, x, 0.02, z); rough += 1; continue; }
+      for (const mesh of [soilMesh, sideMesh, hoopMesh, filmMesh]) put(mesh, i, x, mesh === hoopMesh || mesh === filmMesh ? BED_HIGH : 0, z);
+      if (i % GRID === 0) { put(endMesh, ends, x - STEP_X / 2, 0, z); ends += 1; }
+      if (i % GRID === GRID - 1 || i === unlocked - 1) { put(endMesh, ends, x + STEP_X / 2, 0, z); ends += 1; }
+    }
+    turfMesh.count = rough;
+    endMesh.count = ends;
+    for (const mesh of [soilMesh, sideMesh, hoopMesh, filmMesh]) mesh.count = unlocked;
+    for (const mesh of [soilMesh, sideMesh, hoopMesh, filmMesh, turfMesh, endMesh]) mesh.instanceMatrix.needsUpdate = true;
+  }
+  /** Is there a bed there to step up on to? */
+  function onBed(x, z) {
+    if (Math.abs(x) > BEDS.x || Math.abs(z) > BEDS.z) return false;
+    const row = Math.min(GRID - 1, Math.max(0, Math.round(z / STEP_Z + (GRID - 1) / 2)));
+    const col = Math.min(GRID - 1, Math.floor((x + BEDS.x) / STEP_X));
+    return Math.abs(z - (row - (GRID - 1) / 2) * STEP_Z) < PLOT_WIDE / 2 + 0.05 && row * GRID + col < laidOut;
   }
 
-  buildFence(0, 0, yardHalf, yardHalf);
-
-  /* -------------------------------------------------------------- */
-  /* Soil tiles — one instance per plot                                */
-  /* -------------------------------------------------------------- */
-
-  const tileMesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(TILE, 0.16, TILE),
-    new THREE.MeshStandardMaterial({ roughness: 1 }),
-    PLOT_COUNT,
-  );
-  for (let i = 0; i < PLOT_COUNT; i++) {
-    const { x, z } = tileWorldPos(i);
-    m4.makeTranslation(x, 0, z);
-    tileMesh.setMatrixAt(i, m4);
-  }
-  yard.add(casts(tileMesh));
-
-  const LOCKED_TILE = new THREE.Color(0x3d3a34);
-  const UNLOCKABLE_TILE = new THREE.Color(0x8a6a3a);
+  const ROUGH_GROUND = new THREE.Color(0x6d8a43);
+  const NEXT_GROUND = new THREE.Color(0x9a7d4a);
   const SOIL_TILE = new THREE.Color(0x5a3d22);
-  const TARGETED_TILE = new THREE.Color(0xb59a5c); // a tile the farmer is on her way to
+  const TARGETED_TILE = new THREE.Color(0xb59a5c); // a plot the farmer is on her way to
 
   /* Where the keyboard is looking: a caret hanging over that tile.
 
@@ -785,7 +745,7 @@ function startScene(bridge) {
      one", and sits clear of whatever is growing rather than over it.
      MeshBasicMaterial, so it takes no light: a focus indicator that dims at
      dusk with everything else stops doing its job for half of every day. */
-  const SELECTION_TOP = 1.45; // clears a ripe corn stalk, the tallest crop
+  const SELECTION_TOP = 2.1; // clears ripe corn, the tallest crop
   const selectionInk = new THREE.MeshBasicMaterial({ color: 0xffe08a, toneMapped: false });
   const selection = new THREE.Group();
   {
@@ -803,40 +763,12 @@ function startScene(bridge) {
   yard.add(selection);
 
   /* -------------------------------------------------------------- */
-  /* Crops — the real thing, once there is enough of one to show       */
+  /* Crops                                                             */
   /* -------------------------------------------------------------- */
 
-  /* Only "rotten" still has no model of its own — the kit has nothing that
-     is a wilted, unharvested crop, and stretching one of its healthy
-     stages to mean the opposite would read worse than the abstract shape
-     below. A squashed cone and a squashed icosahedron, in the same rotten
-     colours the 2D grid's own rotten sprite uses, cover every crop alike:
-     what has gone off no longer needs to say which crop it was. */
-  const stalkGeo = new THREE.ConeGeometry(0.09, 1, 6);
-  stalkGeo.translate(0, 0.5, 0); // pivot at the base, so scale.y grows it up from the soil
-  const stalkMesh = new THREE.InstancedMesh(
-    stalkGeo,
-    new THREE.MeshStandardMaterial({ roughness: 0.85 }),
-    PLOT_COUNT,
-  );
-  yard.add(casts(stalkMesh));
-
-  const headMesh = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(0.3, 0), // faceted, deliberately low-poly
-    new THREE.MeshStandardMaterial({ roughness: 0.55 }),
-    PLOT_COUNT,
-  );
-  yard.add(casts(headMesh));
-
-  const ROTTEN_STALK = 0x8a8267;
-  const ROTTEN_HEAD = 0x6b6250;
-  /* A partial tint, not a full swap: the old headMesh had no real appearance
-     of its own to protect — it was a plain icosahedron in whatever colour it
-     was told — so wilting could just replace that colour outright. A real
-     wheat or pumpkin model has its own authored look, and overwriting it
-     entirely would hide the very crop the rest of this step exists to show;
-     lerping partway toward this instead lets the shape and its texture keep
-     reading while the colour still visibly sours. */
+  /* A partial tint, not a full swap: a wilting crop is still that crop, and
+     lerping partway toward this lets it keep reading as one while the colour
+     still visibly sours. */
   const WILT_TINT = new THREE.Color(0xb0742a);
 
   const tmpColor = new THREE.Color();
@@ -845,91 +777,31 @@ function startScene(bridge) {
   const tmpScale = new THREE.Vector3();
   const tmpMatrix = new THREE.Matrix4();
 
-  function setInstance(mesh, i, x, y, z, scaleXZ, scaleY, colorHex) {
-    tmpMatrix.compose(
-      tmpPos.set(x, y, z),
-      tmpQuat.identity(),
-      tmpScale.set(scaleXZ, scaleY, scaleXZ),
-    );
-    mesh.setMatrixAt(i, tmpMatrix);
-    if (colorHex !== undefined) mesh.setColorAt(i, tmpColor.set(colorHex));
+  /* Every crop starts as the same two sprouts regardless of what it will become
+     — the same beat the 2D grid's 🌱/🌿 swap keeps. From there on it is itself,
+     first green and then ripe, and what has gone off no longer needs to say
+     which crop it was. See crops.js, which draws them all: a plot's length of
+     each, sown in rows along the bed. */
+  const cropPaint = windify(new THREE.MeshLambertMaterial({ name: 'crops', vertexColors: true, side: THREE.DoubleSide }));
+  cropPaint.toneMapped = false;
+  const cropMeshes = {}; // stage -> InstancedMesh, room in it for every plot at once
+  for (const [id, geometry] of Object.entries(buildCrops())) {
+    const mesh = new THREE.InstancedMesh(geometry, cropPaint, PLOT_COUNT);
+    mesh.name = id;
+    mesh.boundingSphere = overTheField();
+    mesh.count = 0;
+    yard.add(casts(mesh));
+    cropMeshes[id] = mesh;
   }
+  const CROP_STAGES = Object.keys(cropMeshes);
 
-  function hideInstance(mesh, i, x, z) {
-    setInstance(mesh, i, x, 0, z, 0, 0);
-  }
-
-  /* Every crop starts as the same two generic sprouts regardless of what it
-     will become — the same beat the 2D grid's 🌱/🌿 swap keeps, modelled
-     instead of iconified. Only once a plot reaches the stage worth telling
-     crops apart at does it diverge into what it actually is. */
-  const SPROUT_MODEL = ['nature/crops_leafsStageA', 'nature/crops_leafsStageB'];
-
-  /* What a crop looks like from there on — and, for wheat and corn, a
-     second look for "grown but not yet ripe" that the kit happens to ship
-     and the 2D grid does not distinguish at all (both stay the same emoji
-     until the progress bar underneath says otherwise; see plotGrowthStage
-     in script.js). Carrot and pumpkin get one model for the whole of that
-     stage: the kit ships no half-grown carrot or pumpkin, and inventing one
-     would be dressing up a guess as an asset, the same call §18 made about
-     a resting pose for the guardians. */
-  const CROP_STAGE_MODEL = {
-    wheat: { growing: 'nature/crops_wheatStageA', ripe: 'nature/crops_wheatStageB' },
-    corn: { growing: 'nature/crops_cornStageB', ripe: 'nature/crops_cornStageD' },
-    carrot: { growing: 'nature/crop_carrot', ripe: 'nature/crop_carrot' },
-    pumpkin: { growing: 'nature/crop_pumpkin', ripe: 'nature/crop_pumpkin' },
-  };
-
-  const CROP_MODEL_IDS = [...new Set([
-    ...SPROUT_MODEL,
-    ...Object.values(CROP_STAGE_MODEL).flatMap((s) => [s.growing, s.ripe]),
-  ])];
-
-  /* A small fixed spin per plot, not a random one re-rolled on every
-     rebuild: sixteen identical stalks all facing the same way reads as a
-     diagram, and re-rolling it on every state change would make a crop
-     visibly spin in place the moment it ripened. Golden-angle spacing is
-     what keeps sixteen neighbours from ever landing on the same angle by
-     coincidence, the same trick a seeded scatter would reach for if this
-     needed to vary by more than a plot's own fixed index. */
-  function cropSpin(i) {
-    return (i * 2.399963) % (Math.PI * 2);
-  }
-
-  /* One InstancedMesh per primitive per model — a stage with two materials
-     (wheat's ripe head is grain-colour plus stem-colour) is two meshes
-     moving together, same as a foliage species with a trunk and a canopy in
-     §15. Capacity is PLOT_COUNT because the worst case is every plot
-     showing this exact stage of this exact crop at once. Loaded once, at
-     startup, same as the foliage species: fetched here rather than waited
-     for, and drawn nowhere until it arrives — a plot just shows nothing at
-     that stage for the one frame it might take. */
-  const cropMeshes = {}; // model id -> InstancedMesh[]
-  /* Where to look for them: anywhere on the field. Left to itself three.js
+  /* Where to look for them: anywhere on the beds. Left to itself three.js
      works this out once, from whatever is there at the first picture, which
      is usually nothing, in the middle: and a pumpkin she was standing over was
-     not drawn if the middle of the field was out of the picture. */
+     not drawn if the middle of the beds was out of the picture. */
   function overTheField() {
-    const ball = new THREE.Sphere();
-    for (let i = 0; i < PLOT_COUNT; i += 1) ball.radius = Math.max(ball.radius, Math.hypot(tileWorldPos(i).x, tileWorldPos(i).z) + 1.5);
-    return ball;
+    return new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), Math.hypot(BEDS.x, BEDS.z) + 1);
   }
-  function loadCropModel(id) {
-    return loadMeshes(id).then(({ meshes }) => {
-      cropMeshes[id] = meshes.map(({ geometry, material }) => {
-        material.toneMapped = false;
-        windify(material);
-        const mesh = new THREE.InstancedMesh(geometry, material, PLOT_COUNT);
-        for (let i = 0; i < PLOT_COUNT; i += 1) hideInstance(mesh, i, 0, 0);
-        mesh.boundingSphere = overTheField();
-        yard.add(casts(mesh));
-        return mesh;
-      });
-    }).catch((err) => console.warn(`farm: ${id} did not load`, err));
-  }
-  // Collected so a test can wait on every crop stage having arrived rather
-  // than guessing at a delay — same reason foliageReady exists in §15.
-  const cropModelsReady = Promise.all(CROP_MODEL_IDS.map(loadCropModel));
 
   /* How many plots are showing each crop-stage model this frame, which is
      what its InstancedMesh.count is set to at the end of syncPlots.
@@ -951,51 +823,40 @@ function startScene(bridge) {
      100,000. */
   const cropDrawTop = {};
 
-  /** Shows model id's instance i at (x, y, z) with the plot's own fixed
-      spin, tinted by colorHex (0xffffff for "exactly as authored") — always
-      passed, never left to the caller's judgement, because InstancedMesh
-      lazily allocates its per-instance colour buffer on the first
-      setColorAt call and leaves every other instance in it at black until
-      it too is told otherwise; skipping the "no tint" case for an instance
-      that has never wilted would only go wrong the day a neighbour that
-      shares this same mesh finally does. */
-  function showCropStage(id, i, x, y, z, colorHex) {
-    const meshes = cropMeshes[id];
-    if (!meshes) return; // still being fetched; nothing to draw yet
+  /** Shows that stage of that crop on plot i, tinted by colorHex (0xffffff for
+      "exactly as drawn") — always passed, never left to the caller's judgement,
+      because InstancedMesh lazily allocates its per-instance colour buffer on
+      the first setColorAt call and leaves every other instance in it at black
+      until it too is told otherwise. Half of them stand the other way about, so
+      that two plots of the same thing are not the same picture twice. */
+  function showCrop(id, i, x, z, high, colorHex) {
+    const mesh = cropMeshes[id];
     const slot = cropDrawTop[id];
     cropDrawTop[id] += 1;
-    const spin = cropSpin(i);
-    for (const mesh of meshes) {
-      tmpMatrix.compose(
-        tmpPos.set(x, y, z),
-        tmpQuat.setFromAxisAngle(Y_UP, spin),
-        tmpScale.set(1, 1, 1),
-      );
-      mesh.setMatrixAt(slot, tmpMatrix);
-      mesh.setColorAt(slot, tmpColor.set(colorHex));
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    tmpMatrix.compose(
+      tmpPos.set(x, BED_HIGH, z),
+      tmpQuat.setFromAxisAngle(Y_UP, (i * 7) % 5 < 2 ? Math.PI : 0),
+      tmpScale.set(1, high, 1),
+    );
+    mesh.setMatrixAt(slot, tmpMatrix);
+    mesh.setColorAt(slot, tmpColor.set(colorHex));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
   }
 
-  /** Which crop-stage model, if any, is currently drawn on plot i — the
-      honest question a test can ask instead of trusting that syncPlots
-      put it there. Reads the matrices straight back off the meshes, as far
-      as they are drawn, rather than re-deriving the answer from game state,
-      so it can catch this code lying about itself, not just echo it. */
+  /** Which stage of which crop, if any, is drawn on plot i — the honest question
+      a test can ask instead of trusting that syncPlots put it there. Reads the
+      matrices straight back off the meshes, as far as they are drawn, rather
+      than re-deriving the answer from game state, so it can catch this code
+      lying about itself, not just echo it. */
   function activeCropStage(i) {
-    const pos = new THREE.Vector3();
-    const quat = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
     const m = new THREE.Matrix4();
     const spot = tileWorldPos(i);
-    for (const id of CROP_MODEL_IDS) {
-      const mesh = (cropMeshes[id] ?? [])[0];
-      if (!mesh) continue;
+    for (const id of CROP_STAGES) {
+      const mesh = cropMeshes[id];
       for (let slot = 0; slot < mesh.count; slot += 1) {
         mesh.getMatrixAt(slot, m);
-        m.decompose(pos, quat, scale);
-        if (scale.x > 0.001 && Math.hypot(pos.x - spot.x, pos.z - spot.z) < 0.01) return id;
+        if (m.getMaxScaleOnAxis() > 0.001 && Math.hypot(m.elements[12] - spot.x, m.elements[14] - spot.z) < 0.01) return id;
       }
     }
     return null;
@@ -1033,65 +894,37 @@ function startScene(bridge) {
     // script.js for why the highlight lives out here rather than in the DOM.
     const selected = bridge.selectedPlot();
 
-    // Rebuilt from nothing each frame; showCropStage below raises each one
-    // as it places an instance. See cropDrawTop, and where it is applied at
-    // the end of this function.
-    for (const id of CROP_MODEL_IDS) cropDrawTop[id] = 0;
-    let rotten = 0;
+    // Rebuilt from nothing each frame; showCrop raises each one as it places an
+    // instance. See cropDrawTop, and where it is applied at the end of this.
+    for (const id of CROP_STAGES) cropDrawTop[id] = 0;
+    layBeds(unlocked);
 
     for (let i = 0; i < PLOT_COUNT; i++) {
       const { x, z } = tileWorldPos(i);
       const locked = i >= unlocked;
 
-      tmpColor.set(locked ? (i === unlocked ? UNLOCKABLE_TILE : LOCKED_TILE) : SOIL_TILE);
+      tmpColor.copy(locked ? (i === unlocked ? NEXT_GROUND : ROUGH_GROUND) : SOIL_TILE);
       /* A tap no longer does anything on the spot, so the tile it landed on
          has to say that it was heard — otherwise the half-second before the
          farmer arrives reads as a dropped tap. */
       if (isPlotSpokenFor(i)) tmpColor.lerp(TARGETED_TILE, 0.55);
-      tileMesh.setColorAt(i, tmpColor);
+      if (locked) turfMesh.setColorAt(i - unlocked, tmpColor); else soilMesh.setColorAt(i, tmpColor);
 
       const plot = plots[i];
-      if (plot.rotten && !locked) rotten += 1;
-      if (locked || !plot.crop) {
-        hideInstance(stalkMesh, i, x, z);
-        hideInstance(headMesh, i, x, z);
-        continue;
-      }
-
-      if (plot.rotten) {
-        setInstance(stalkMesh, i, x, 0, z, 1, 0.35, ROTTEN_STALK);
-        // Squashed wide and low: the slump the 2D grid's wilted-then-rotten
-        // sprite implies, rendered instead of read.
-        setInstance(headMesh, i, x, 0.1, z, 1.25, 0.35, ROTTEN_HEAD);
-        continue;
-      }
-      hideInstance(stalkMesh, i, x, z);
-      hideInstance(headMesh, i, x, z);
+      if (locked || !plot.crop) continue;
+      if (plot.rotten) { showCrop('rotten', i, x, z, 1, 0xffffff); continue; }
 
       const progress = bridge.plotProgress(plot);
       const ripe = progress >= 1;
       const stage = bridge.plotGrowthStage(progress);
+      if (!ripe && stage < 2) { showCrop(stage ? 'seedling' : 'sprout', i, x, z, 1, 0xffffff); continue; }
 
-      if (!ripe && stage < 2) {
-        // Same beat as the 2D sprite swap: a young plot is a generic
-        // sprout or seedling, not yet the crop it will become.
-        showCropStage(SPROUT_MODEL[stage], i, x, 0, z, 0xffffff);
-        continue;
-      }
-
-      // Stage 2 (still growing) and ripe both count as "grown" — the 2D
-      // grid tells the two apart with the progress bar underneath, not the
-      // sprite; the model here can afford to actually change for wheat and
-      // corn, since the kit gave those two a growing look distinct from
-      // their ripe one (see CROP_STAGE_MODEL above).
+      // Ripe, it stirs a little, which is how one sees from the gate that it is;
+      // left too long, it sinks.
       const wilting = ripe && bridge.isWilting(plot);
-      const bob = ripe ? Math.sin(now * 0.0022 + i) * 0.045 : 0;
       tmpColor.set(0xffffff);
       if (wilting) tmpColor.lerp(WILT_TINT, 0.6);
-      showCropStage(
-        CROP_STAGE_MODEL[plot.crop][ripe ? 'ripe' : 'growing'],
-        i, x, bob, z, tmpColor.getHex(),
-      );
+      showCrop(`${plot.crop}-${ripe ? 'ripe' : 'young'}`, i, x, z, wilting ? 0.86 : ripe ? 1 + Math.sin(now * 0.0022 + i) * 0.025 : 1, tmpColor.getHex());
     }
 
     /* Moved rather than rebuilt, and hidden the moment the grid gives up
@@ -1103,71 +936,37 @@ function startScene(bridge) {
       selection.position.set(spot.x, 0, spot.z); // the pin carries its own height
     }
 
-    /* Draw each stage model only as often as this frame actually used it —
-       zero, and three.js skips the draw call outright rather than issuing
-       one for instances that will all collapse to nothing. What is past the
-       count is whatever was last there, and is not drawn. */
-    for (const id of CROP_MODEL_IDS) {
-      for (const mesh of cropMeshes[id] ?? []) mesh.count = cropDrawTop[id];
-    }
-    // And the shapes that mean "rotten" only while something is.
-    stalkMesh.visible = rotten > 0;
-    headMesh.visible = rotten > 0;
-
-    tileMesh.instanceMatrix.needsUpdate = true;
-    if (tileMesh.instanceColor) tileMesh.instanceColor.needsUpdate = true;
-    stalkMesh.instanceMatrix.needsUpdate = true;
-    if (stalkMesh.instanceColor) stalkMesh.instanceColor.needsUpdate = true;
-    headMesh.instanceMatrix.needsUpdate = true;
-    if (headMesh.instanceColor) headMesh.instanceColor.needsUpdate = true;
+    /* Draw each only as often as this frame actually used it — zero, and
+       three.js skips the draw call outright rather than issuing one for
+       instances that will all collapse to nothing. What is past the count is
+       whatever was last there, and is not drawn. */
+    for (const id of CROP_STAGES) cropMeshes[id].count = cropDrawTop[id];
+    if (soilMesh.instanceColor) soilMesh.instanceColor.needsUpdate = true;
+    if (turfMesh.instanceColor) turfMesh.instanceColor.needsUpdate = true;
+    const winter = bridge.currentSeason() === 'winter';
+    hoopMesh.visible = winter;
+    filmMesh.visible = winter;
   }
 
   /* -------------------------------------------------------------- */
   /* The stalls — where the livestock stands                           */
   /* -------------------------------------------------------------- */
 
-  /* This used to be a fenced rectangle east of the field, and for most of
-     the game's life that was the right shape for it: a pen is what a farm
-     with four cows in it has. What it never was, though, was a *place*. The
-     barn had already shown what the difference buys — walking in and seeing
-     eighteen wheat stacked against the back wall is a different kind of
-     knowing from reading "18" on a tab — and the animals had no equivalent.
-     They stood in a rectangle of the same grass as everything around them.
+  /* The livestock is indoors, because the building is a place and a fenced
+     rectangle never was: walking in and seeing eighteen wheat stacked against
+     the back wall is a different kind of knowing from reading "18" on a tab, and
+     the animals had no equivalent.
 
-     So the pen moved indoors, into the stable that now stands where the
-     farmhouse did, and the fence came down. The layout below is the pen's,
-     almost unchanged, because the layout was never the problem: each of the
-     five kinds still gets one row, oldest animal in the leftmost column, so
-     buying and selling shuffles the row rather than making the animal you
-     were looking at jump somewhere new. What changed is that the rows are
-     stalls now, with a roof over them and three walls around them.
+     Each kind has a row, oldest animal in the leftmost column, so buying and
+     selling shuffles the row rather than making the animal you were looking at
+     jump somewhere new. The rows are stalls, with a roof over them and three
+     walls round them, except the hens': those are out in their run (farmyard.js).
+     Four rows share the byre's depth, so a cow has 1.6 of it to turn round in.
 
-     Width got better, and by less than the building's size suggests. The
-     old note here recorded the pen's central trade honestly — every unit of
-     PEN_HALF_X pushed the camera back and shrank the farmer — and measured
-     the cost: a cow is 0.86 across and six of them in a 3.0-unit band stood
-     0.54 apart, which is shoulder to shoulder. The stable's interior is
-     5.7, but the stalls do not get all of it: 0.3 is the west wall, 0.96 is
-     the walkway she comes down, and 0.35 is the margin that keeps an animal
-     off the back wall. What is left is 4.39, so six cows stand 0.82 apart.
-     Half again the room they had, and still not room enough to call it
-     spacious — worth writing down as the number rather than as "much
-     better", because the next person to look at this will want to know how
-     much of the building the animals actually occupy before they try to fix
-     it. Depth went the same way but less far: 5.1 across the five rows
-     against the pen's 4.9.
-
-     Getting to a genuine unit apart means a wider building, and that was
-     costed rather than dismissed: 6.8 across would do it, and it would put
-     the stable's east wall 0.55 from the path spine and swallow most of the
-     yard between the building and the field. Not worth it for 0.18 of a
-     unit between cows.
-
-     One constraint got tighter. The gable walls are solid, where a fence
-     was not. The job queue stops her STAND_OFF short of whatever she was
-     sent to, and the southernmost row plus that stand-off now has to land
-     on floor she can stand on rather than simply outside a rail. That is
-     what PEN_ROW_MARGIN below is sized against. */
+     The gable walls are solid, where a fence was not. The job queue stops her
+     STAND_OFF short of whatever she was sent to, and the southernmost row plus
+     that stand-off has to land on floor she can stand on. That is what
+     PEN_ROW_MARGIN below is sized against. */
   const STABLE_AT = { x: -8.6, z: 1.4 };
 
   /* The interior in world space, from the building's own exported rectangle
@@ -1218,7 +1017,8 @@ function startScene(bridge) {
      same reason. */
   const PEN_CAP = rendererIsSoftware() ? 3 : 6;
 
-  const PEN_ROWS = ['cow', 'chicken', 'sheep', 'dog', 'cat'];
+  const PEN_ROWS = ['cow', 'sheep', 'dog', 'cat', 'chicken'];
+  const STALL_ROWS = PEN_ROWS.filter((kind) => kind !== 'chicken');
   /* The floor kept clear at each gable end, and the one number in this
      block that is a measurement rather than a preference. The job queue
      walks her to STAND_OFF (0.66) south of whatever she was sent to, and
@@ -1229,9 +1029,9 @@ function startScene(bridge) {
      had to make, because a fence is not a wall and she simply stood outside
      it. */
   const PEN_ROW_MARGIN = 1.1;
-  const PEN_ROW_STEP = (PEN_HALF_Z * 2 - PEN_ROW_MARGIN * 2) / (PEN_ROWS.length - 1);
+  const PEN_ROW_STEP = (PEN_HALF_Z * 2 - PEN_ROW_MARGIN * 2) / (STALL_ROWS.length - 1);
   const PEN_ROW_Z = {};
-  PEN_ROWS.forEach((kind, i) => {
+  STALL_ROWS.forEach((kind, i) => {
     PEN_ROW_Z[kind] = PEN_CZ - PEN_HALF_Z + PEN_ROW_MARGIN + i * PEN_ROW_STEP;
   });
   const PEN_COL_STEP = (PEN_HALF_X * 2 - 0.3) / (PEN_CAP - 1);
@@ -3292,6 +3092,7 @@ ${shader.fragmentShader.replace(
         // the player gets to drive.
         if (prop.id === 'car/sedan') {
           carObject = object;
+          object.traverse((obj) => { for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown); });
           /* The sedan is the one kit model with named moving parts, and this
              is what makes the difference between driving a car and sliding a
              car-shaped object: four wheels and a body, each addressable.
@@ -3936,18 +3737,14 @@ ${shader.fragmentShader.replace(
      foliage scatter runs and takes its footprint into account like any
      other solid. */
   const BARN_AT = { x: 10.25, z: -1.2 };
-  const barn = buildBarn();
-  inFewPieces(barn, [...barn.shell.map((piece) => piece.mesh), barn.roof]);
+  const barn = buildBarn(yardPaint);
   barn.object.position.set(BARN_AT.x, 0, BARN_AT.z);
-  barn.object.traverse((obj) => {
-    for (const m of [obj.material ?? []].flat()) m.toneMapped = false;
-  });
   yard.add(casts(barn.object));
 
   /* Its walls, on the yard's ground plan. Khoni files them with its own when
      it is built (khoniBuilt below), so everything there that has to get round
      a wall sees a barn made of five of them. */
-  const YARD_WALLS = [];
+  const YARD_WALLS = [...WORKS];
   for (const w of barn.walls) {
     YARD_WALLS.push({
       id: 'barn',
@@ -4025,20 +3822,17 @@ ${shader.fragmentShader.replace(
      long way up, beside the stall layout, because the animals' grid is
      derived from this building's interior and is needed early. */
   const stable = buildStable({
-    rowZ: PEN_ROWS.map((kind) => PEN_ROW_Z[kind] - STABLE_AT.z),
+    material: yardPaint,
+    rowZ: STALL_ROWS.map((kind) => PEN_ROW_Z[kind] - STABLE_AT.z),
     /* The partitions go between the rows, in the building's own frame.
        Derived from the rows rather than spaced evenly on their own, so a
        change to PEN_ROW_MARGIN moves both together and no animal can end up
        standing astride a partition. */
-    dividerZ: PEN_ROWS.slice(1).map((kind, i) => (
-      (PEN_ROW_Z[kind] + PEN_ROW_Z[PEN_ROWS[i]]) / 2 - STABLE_AT.z
+    dividerZ: STALL_ROWS.slice(1).map((kind, i) => (
+      (PEN_ROW_Z[kind] + PEN_ROW_Z[STALL_ROWS[i]]) / 2 - STABLE_AT.z
     )),
   });
-  inFewPieces(stable, [...stable.shell.map((piece) => piece.mesh), stable.roof, stable.bedding]);
   stable.object.position.set(STABLE_AT.x, 0, STABLE_AT.z);
-  stable.object.traverse((obj) => {
-    for (const m of [obj.material ?? []].flat()) m.toneMapped = false;
-  });
   yard.add(casts(stable.object));
 
   for (const w of stable.walls) {
@@ -4055,13 +3849,9 @@ ${shader.fragmentShader.replace(
     z: stable.opening.z + STABLE_AT.z,
   };
 
-  /* What the purchase buys, in the world rather than on a panel: bedding
-     down and a trough in every stall. This is the fence's old job — see the
-     note in stable.js for why gates were the obvious answer and the wrong
-     one, and why the building itself is never hidden.
-
-     Same shape as the fence's sync it replaces: held rather than rebuilt,
-     and touched only when ownership actually changes. */
+  /* What the purchase buys, in the world rather than on a panel: bedding down
+     and a manger in every stall. The building itself is there before that, swept
+     and empty. Touched only when ownership actually changes. */
   let stableStocked = null;
   function syncStable() {
     const owned = Boolean(bridge.getState().pasture);
@@ -4084,20 +3874,8 @@ ${shader.fragmentShader.replace(
      back wall — and seeing the stacks shrink the week you sell up — is a
      different kind of knowing, and it is the one a farm game is for.
 
-     Crops go in crates and animal produce in barrels, which is both what
-     those containers are for and a way of telling the two halves of the
-     harvest apart at a glance from the doorway. */
-  const STOCK_BAY = [
-    { key: 'wheat', model: 'survival/box' },
-    { key: 'corn', model: 'survival/box' },
-    { key: 'carrot', model: 'survival/box' },
-    { key: 'pumpkin', model: 'survival/box' },
-    { key: 'milk', model: 'survival/barrel' },
-    { key: 'egg', model: 'survival/barrel' },
-    { key: 'wool', model: 'survival/barrel' },
-  ];
-  /* How many go in a container, and how many containers a commodity may
-     stack to. Both are presentation rather than simulation — the save's
+     How many go in a container, and how many containers a commodity may
+     stack to, are presentation rather than simulation — the save's
      number is the truth and nothing here rounds it — but the ratio is what
      decides whether the barn reads as full or as empty at the point in the
      game where most players are standing. Three to a crate and six crates
@@ -4105,98 +3883,59 @@ ${shader.fragmentShader.replace(
      first harvest does not. */
   const PER_CONTAINER = 3;
   const STOCK_STACK = 6;
-  const STOCK_SLOTS = STOCK_BAY.length * STOCK_STACK;
-  const CONTAINER_H = 0.42;
-
-  const stockMeshes = {}; // model id -> InstancedMesh[]
-  const stockScale = {};  // model id -> the factor that makes it CONTAINER_H tall
-  let stockSig = '';      // the stores the crates below were last drawn for
-  const stockModelsReady = Promise.all(
-    [...new Set(STOCK_BAY.map((s) => s.model))].map((id) =>
-      loadMeshes(id).then(({ meshes, height }) => {
-        stockMeshes[id] = meshes.map(({ geometry, material }) => {
-          material.toneMapped = false;
-          const mesh = new THREE.InstancedMesh(geometry, material, STOCK_SLOTS);
-          mesh.count = 0;
-          yard.add(casts(mesh));
-          return mesh;
-        });
-        /* The survival kit is authored small — its barrel comes out of the
-           file about a third of a unit tall — so the scale is worked out
-           from the model's own measured height, the same way assets.js does
-           it, rather than written down as a factor that would be wrong the
-           day the asset changed. */
-        stockScale[id] = height > 0 ? CONTAINER_H / height : 1;
-        /* The signature is computed from the stores, and the stores are
-           readable long before these meshes are — so the first sync ran
-           against an empty stockMeshes, recorded the signature it had drawn
-           nothing for, and then skipped every frame after the crates
-           arrived. Cleared here so the next frame redraws against the meshes
-           that now exist. The barn stood empty with eighteen wheat in the
-           save, which is exactly the bug a signature cache invites. */
-        stockSig = '';
-      }).catch((err) => console.warn(`farm: ${id} did not load`, err))),
-  );
-
-  /* The bay runs along the back wall, left to right in the order above, and
-     stacks upward. Laid out in the barn's local frame and offset once, so
-     the numbers below read against BARN_WIDTH rather than against the
-     barn's happening to be at x 9.9. */
-  function stockSpot(bayIndex, level) {
-    const across = (bayIndex - (STOCK_BAY.length - 1) / 2) * (BARN_WIDTH / (STOCK_BAY.length + 0.4));
-    return {
-      x: BARN_AT.x + across,
-      y: barn.floorY + CONTAINER_H * (level + 0.5),
-      z: BARN_AT.z - BARN_DEPTH / 2 + 1.15,
-    };
+  const storeroom = new THREE.Group();
+  storeroom.name = 'stores';
+  yard.add(storeroom);
+  const bays = stores(yardPaint, { width: BARN_WIDTH, depth: BARN_DEPTH }, STOCK_STACK).map(({ key, mesh, spots }) => {
+    const m = new THREE.InstancedMesh(mesh.geometry, mesh.material, STOCK_STACK);
+    m.name = mesh.name;
+    spots.forEach(({ x, y, z }, i) => m.setMatrixAt(i, tmpMatrix.makeTranslation(BARN_AT.x + x, barn.floorY + y, BARN_AT.z + z)));
+    m.computeBoundingSphere(); // with all of them there
+    m.count = 0;
+    storeroom.add(m); // no shadows: there is a roof over it all
+    return { key, mesh: m };
+  });
+  /* The maize is as high in its crib as there is maize: thirty of it to the top,
+     which is more than most people ever have by them. */
+  const cobs = maizeCobs(yardPaint);
+  yard.add(casts(cobs));
+  /* And the hay as high as the time of year leaves it: made in the summer, and
+     eaten all the winter. */
+  const hay = haystacks(yardPaint);
+  yard.add(casts(hay));
+  const HAY_LEFT = { summer: 1, autumn: 0.92, winter: 0.62, spring: 0.34 };
+  {
+    const works = yardWorks(yardPaint);
+    works.customDepthMaterial = paints.shade; // a vine in winter has no shadow of leaves
+    yard.add(casts(works));
   }
 
-  /* Rebuilt only when the stores actually change. The signature is the same
-     trick the barn cards in script.js use, and for the same reason: this
-     walks every slot of every instanced mesh, and the stores change a few
-     times a minute at most while this would otherwise run sixty times a
-     second. */
+  /* Full, they are two fifths of what the whole yard has in it to draw, in a
+     building with one door. So they are only there for somebody who is inside,
+     or who could see in. */
+  const SEES_IN = 13;
+  function storesFor(cam) {
+    const { x, z } = me();
+    const { x: u, z: v } = townToYard(cam.position.x, cam.position.z);
+    storeroom.visible = insideBarn(x, z)
+      || (v > BARN_DOOR.z - 0.5 && Math.hypot(u - BARN_DOOR.x, v - BARN_DOOR.z) < SEES_IN);
+  }
+
   function syncStock() {
     const inv = bridge.getState().inventory ?? {};
-    const sig = STOCK_BAY.map((s) => inv[s.key] ?? 0).join(',');
-    if (sig === stockSig) return;
-    stockSig = sig;
-
-    const used = {};
-    for (const id of Object.keys(stockMeshes)) used[id] = 0;
-
-    STOCK_BAY.forEach((bay, bayIndex) => {
-      const meshes = stockMeshes[bay.model];
-      if (!meshes) return;
-      const count = Math.max(0, Math.floor(inv[bay.key] ?? 0));
-      const containers = Math.min(STOCK_STACK, Math.ceil(count / PER_CONTAINER));
-      for (let level = 0; level < containers; level += 1) {
-        const at = stockSpot(bayIndex, level);
-        const slot = used[bay.model];
-        used[bay.model] += 1;
-        const scale = stockScale[bay.model] ?? 1;
-        for (const mesh of meshes) setInstance(mesh, slot, at.x, at.y, at.z, scale, scale);
-      }
-    });
-
-    /* Only as many as are in store. The rest used to be shrunk to nothing,
-       and drawn: 42 crates and barrels, 22,500 triangles of them, in every
-       picture of a farm whose barn was empty. */
-    for (const [id, meshes] of Object.entries(stockMeshes)) {
-      for (const mesh of meshes) mesh.count = used[id];
-    }
-    for (const meshes of Object.values(stockMeshes)) {
-      for (const mesh of meshes) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere(); // or it is looked for where it last was
-      }
-    }
+    const held = (key) => Math.max(0, Math.floor(inv[key] ?? 0));
+    for (const { key, mesh } of bays) mesh.count = Math.min(STOCK_STACK, Math.ceil(held(key) / PER_CONTAINER));
+    const maize = Math.min(1, held('corn') / 30);
+    cobs.visible = maize > 0;
+    cobs.scale.y = 0.12 + 0.88 * maize;
+    hay.scale.y = HAY_LEFT[bridge.currentSeason()];
   }
 
   function syncBarn() {
     const { x, z } = me();
     revealInterior(barn, BARN_AT, insideBarn(x, z));
     syncStock();
+    storesFor(camera);
   }
 
   /* -------------------------------------------------------------- */
@@ -5093,6 +4832,12 @@ ${lit}`;
      as everyone's first frame, so buying a fresh cow still has it appear
      where the pen's own layout would put it rather than at the origin. */
   function penGridSlot(kind, index) {
+    if (kind === 'chicken') {
+      return {
+        x: HENS.minX + ((HENS.maxX - HENS.minX) * (0.5 + (index % 3))) / 3,
+        z: HENS.minZ + (HENS.maxZ - HENS.minZ) * (index % 2 ? 0.75 : 0.25),
+      };
+    }
     return {
       x: PEN_CX - PEN_HALF_X + 0.15 + Math.min(index, PEN_CAP - 1) * PEN_COL_STEP,
       z: PEN_ROW_Z[kind],
@@ -5100,7 +4845,7 @@ ${lit}`;
   }
 
   /* Each kind keeps to a band of the pen's depth rather than the whole of
-     it, so five different herds sharing one enclosure never have to walk
+     it, so four different herds sharing one byre never have to walk
      through each other — the "simple" in simple steering is exactly this:
      no collision avoidance between kinds, just lanes that cannot overlap.
      Within its own lane an animal is free to use the pen's whole width. */
@@ -5108,6 +4853,10 @@ ${lit}`;
   const PEN_ROAM_MARGIN_X = 0.16;
   const roamXMin = PEN_CX - PEN_HALF_X + PEN_ROAM_MARGIN_X;
   const roamXMax = PEN_CX + PEN_HALF_X - PEN_ROAM_MARGIN_X;
+  /** Somewhere for one of them to go next. */
+  const somewhere = (kind) => (kind === 'chicken'
+    ? { x: randomBetween(HENS.minX, HENS.maxX), z: randomBetween(HENS.minZ, HENS.maxZ) }
+    : { x: randomBetween(roamXMin, roamXMax), z: PEN_ROW_Z[kind] + randomBetween(-PEN_LANE_HALF_Z, PEN_LANE_HALF_Z) });
 
   // Ground covered per second while wandering or on patrol. Cube Pets are
   // small, and these are well under the farmer's own WALK_SPEED — tuned to
@@ -5159,7 +4908,7 @@ ${lit}`;
         if (!obj.isMesh) return;
         let mat = cloned.get(obj.material);
         if (!mat) {
-          mat = obj.material.clone();
+          mat = bouncedLight(obj.material.clone(), uInTown);
           mat.toneMapped = false;
           cloned.set(obj.material, mat);
           materials.push(mat);
@@ -5242,8 +4991,7 @@ ${lit}`;
     } else if (slot.mode === 'eat') {
       playAnimalClip(slot, 'eat');
       if (now >= slot.until) {
-        slot.targetX = randomBetween(roamXMin, roamXMax);
-        slot.targetZ = PEN_ROW_Z[kind] + randomBetween(-PEN_LANE_HALF_Z, PEN_LANE_HALF_Z);
+        ({ x: slot.targetX, z: slot.targetZ } = somewhere(kind));
         slot.mode = 'walk';
       }
     } else {
@@ -5447,10 +5195,9 @@ ${lit}`;
      if a future model turns out to have been authored facing the other way,
      and a wrong guess here reads as a farmer who moonwalks to work. */
   const MODEL_FACING_OFFSET = 0;
-  /* Where she waits: inside the gate, off to one side of the field so she is
-     not standing in front of the front row, and far enough from the corner
-     to stay inside the frame. */
-  const HOME = { x: -1.45, z: SPAN / 2 + 0.2 };
+  /* Where she waits: between the beds and the vines, off to one side so she is
+     not standing in front of what is growing. */
+  const HOME = { x: -1.45, z: BEDS.z + 0.3 };
 
   /* Which clip stands in for each thing she can be doing. The names are
      farmer.js's, which kept the authored kit's names on purpose so that
@@ -5492,7 +5239,7 @@ ${lit}`;
        mapping themselves, or she alone would be graded by a curve nothing
        else in the scene is using — see that pass for why. */
     built.object.traverse((obj) => {
-      for (const mat of [obj.material ?? []].flat()) mat.toneMapped = false;
+      for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown).toneMapped = false;
     });
     /* Set on the body rather than on the `farmer` group that holds it,
        because three.js reads these per mesh and a group's flag is not
@@ -5616,6 +5363,45 @@ ${lit}`;
      unit between the west wall and the farm's edge, there is nothing out
      there to walk to, and the cost of being wrong in it is the same shuffle
      the detour exists to avoid — not worth a third leg. */
+  /* The other two places with a way in that is not a whole side: the storehouse,
+     which she may be standing in when she is asked, and the hen run, which has
+     hens in it. `out` and `into` are either side of the way in, on a line
+     straight through it. */
+  const ROOMS = [
+    {
+      holds: insideBarn,
+      out: { x: BARN_DOOR.x, z: BARN_DOOR.z + 0.7 },
+      into: { x: BARN_DOOR.x, z: BARN_DOOR.z - 0.9 },
+    },
+    {
+      holds: (x, z) => x > RUN.minX && x < RUN.maxX && z > RUN.minZ && z < RUN.maxZ,
+      out: { x: RUN.minX - 0.8, z: (RUN.door.z0 + RUN.door.z1) / 2 },
+      into: { x: RUN.minX + 0.62, z: (RUN.door.z0 + RUN.door.z1) / 2 },
+    },
+  ];
+  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.06;
+  // And what can be gone round on any side, which is filled in when it is built.
+  const STANDS_ALONE = ['crib', 'haystack', 'table', 'arbour'];
+  const yardThings = [];
+  /** Where to make for first, to come out of the one she is in, or into the one
+      that holds what she is going to; or null, if she can go straight there. */
+  function throughDoors(who, target) {
+    for (const { holds, out, into } of ROOMS) {
+      const along = Math.abs(out.x - into.x) > Math.abs(out.z - into.z) ? 'x' : 'z';
+      const across = along === 'x' ? 'z' : 'x';
+      // Between the two already, in the doorway: straight on through.
+      const passing = Math.abs(who[across] - out[across]) < 0.12
+        && Math.abs(who[along] - out[along]) + Math.abs(who[along] - into[along]) < Math.abs(out[along] - into[along]) + 0.02;
+      if (holds(target.x, target.z)) {
+        if (passing ? near(who, into) : holds(who.x, who.z)) continue;
+        return { ...(passing || near(who, out) ? into : out), via: true };
+      }
+      if (passing ? Math.abs(who[along] - out[along]) < 0.15 : !holds(who.x, who.z)) continue;
+      return { ...(passing || near(who, into) ? out : into), via: true };
+    }
+    return null;
+  }
+
   function jobTarget(job) {
     const who = me();
     /* She is asked from wherever in the garden she happens to be, and the yard
@@ -5634,6 +5420,16 @@ ${lit}`;
     }
     const spot = job.type === 'plot' ? tileWorldPos(job.plot) : animalWorldPos(job.kind, job.id);
     const target = { x: spot.x, z: spot.z + STAND_OFF };
+    if (job.type === 'animal' && job.kind === 'chicken') target.z = Math.min(target.z, RUN.maxZ - 0.45);
+    /* Out of the storehouse, and everything else is round the corner of it. A
+       straight line from the door cuts that corner and takes her in again. */
+    const corner = BARN_AT.x - BARN_WIDTH / 2;
+    const inDoorway = Math.abs(who.x - BARN_DOOR.x) < 0.12 && who.z < BARN_DOOR.z + 0.55;
+    if (who.x > corner - 0.45 && who.z > BARN_DOOR.z - 0.1 && !insideBarn(who.x, who.z) && !inDoorway) {
+      return { x: corner - 0.6, z: BARN_DOOR.z + 0.6, via: true };
+    }
+    const door = throughDoors(who, target);
+    if (door) return door;
     if (!insideStable(target.x, target.z)) return target;
 
     /* Already through the opening, or lined up square with it: the rest is
@@ -5657,6 +5453,18 @@ ${lit}`;
     };
   }
 
+  /* What she is standing on at home that is higher than the ground: the soil of
+     a bed, or the floor of one of the buildings. Taken in a stride and not in
+     one picture. */
+  let lift = 0;
+  function stepUp(dt) {
+    const { x, z } = me();
+    const want = onBed(x, z) ? BED_HIGH : insideBarn(x, z) || insideStable(x, z) ? Math.max(0, barn.floorY - GROUND) : 0;
+    lift += (want - lift) * (1 - Math.exp(-16 * dt));
+    if (Math.abs(want - lift) < 0.002) lift = want;
+    return lift;
+  }
+
   /* The straight line the job queue walks, with the solid props taken out of
      it — see keepOutOfSolids, which is declared below and hoists. Not the
      pond, deliberately, for the reason recorded there.
@@ -5676,7 +5484,7 @@ ${lit}`;
       const [dx, dz] = [tx - at.x, tz - at.z];
       const dist = Math.hypot(dx, dz);
       if (dist < 0.02) return true;
-      const round = roundHerCar(dx / dist, dz / dist, tx, tz);
+      const round = roundWhatIsInTheWay(dx / dist, dz / dist, tx, tz);
       const [ux, uz] = round ?? [dx / dist, dz / dist];
       // Round something, a little at a time, however long the frame was.
       const step = Math.min(left, dist, round ? 0.2 : Infinity);
@@ -5938,12 +5746,19 @@ ${lit}`;
     midCar.z = z;
     return pushOut(carSolid(), BODY_RADIUS - 0.01, midCar);
   }
-  /* And the way round it, for the walks she takes by herself: along whichever
-     side of it she has come up against, towards the end of it that is nearer
+  /* And the way round it, and round what stands about in the yard, for the walks
+     she takes by herself: along whichever side of it she has come up against, towards the end of it that is nearer
      to where she is going. */
-  function roundHerCar(dx, dz, tx, tz) {
-    if (!carStands()) return null;
-    const c = carSolid();
+  function roundWhatIsInTheWay(dx, dz, tx, tz) {
+    const round = carStands() ? roundOne(carSolid(), dx, dz, tx, tz) : null;
+    if (round || !atHome()) return round;
+    for (const thing of yardThings) {
+      const way = roundOne(thing, dx, dz, tx, tz);
+      if (way) return way;
+    }
+    return null;
+  }
+  function roundOne(c, dx, dz, tx, tz) {
     const local = (x, z) => [x * c.c - z * c.s, x * c.s + z * c.c]; // across, along
     const [across, along] = local(at.x - c.x, at.z - c.z);
     const [wide, long] = [c.hx + BODY_RADIUS + 0.06, c.hz + BODY_RADIUS + 0.06];
@@ -7072,11 +6887,17 @@ ${lit}`;
   }
 
   /** Whatever in the yard there is something to do to, offered to `consider`. */
+  const PLOT_REACH = PLOT_LONG / 2 - 0.35;
   function yardTarget(world, consider) {
     for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
       const intent = bridge.plotIntent(i);
       // plotIntent is null for a tile there is nothing useful to do to.
-      if (intent) consider({ type: 'plot', plot: i, intent }, tileWorldPos(i));
+      if (!intent) continue;
+      /* A plot is half as long again as it is wide, so it is reached for all
+         along the middle of it: from its centre alone there was a place on the
+         path between every two of them with nothing in reach at all. */
+      const { x, z } = tileWorldPos(i);
+      consider({ type: 'plot', plot: i, intent }, { x: x + Math.max(-PLOT_REACH, Math.min(PLOT_REACH, me().x - x)), z });
     }
 
     for (const kind of bridge.LIVESTOCK_ORDER) {
@@ -7824,6 +7645,7 @@ ${lit}`;
   function khoniBuilt() {
     if (khoni) return khoni;
     khoni = buildKhoni({
+      look: paints,
       hours: bridge.opening,
       season: bridge.currentSeason(),
       anisotropy: textureAnisotropy(),
@@ -7835,11 +7657,12 @@ ${lit}`;
     khoni.scene.add(yard);
     for (const w of YARD_WALLS) {
       const [x, z] = yardToTown((w.minX + w.maxX) / 2, (w.minZ + w.maxZ) / 2);
-      khoni.solids.box(x, z, w.maxX - w.minX, w.maxZ - w.minZ, LOT.yaw, w.maxY, w.id);
+      const solid = khoni.solids.box(x, z, w.maxX - w.minX, w.maxZ - w.minZ, LOT.yaw, w.maxY, w.id);
+      if (STANDS_ALONE.includes(w.id)) yardThings.push(solid);
     }
     // And the two of them whole, for a camera to keep out of.
-    for (const [p, w, d, id] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH, 'barn'], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH, 'stable']]) {
-      khoni.views.box(...yardToTown(p.x, p.z), w + 0.4, d + 0.4, LOT.yaw, 4.6, id);
+    for (const [p, w, d, h, id] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT, 'barn'], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH, STABLE_HEIGHT, 'stable']]) {
+      khoni.views.box(...yardToTown(p.x, p.z), w + 0.4, d + 0.4, LOT.yaw, h, id);
     }
     talk = buildTalk({ town: khoni });
     if (canvas.parentElement) {
@@ -7872,6 +7695,7 @@ ${lit}`;
     if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
     for (const o of [hemi, sun, sun.target, sky, heavens.group, rainMesh, farmer, carObject, cargoCrates]) if (o) to.add(o);
     town = place;
+    uInTown.value = town ? 1 : 0;
     carAt.x = x;
     carAt.z = z;
     carHeading = heading;
@@ -8287,6 +8111,7 @@ ${lit}`;
     town.people.look(cam);
     town.traffic.look(cam);
     town.strays.look(cam);
+    storesFor(cam);
   }
   let lastTownAt = 0;
   const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true };
@@ -8433,7 +8258,7 @@ ${lit}`;
     body.mixer.update(poseDt);
     /* Khoni's streets are laid a few centimetres up from the flat it stands
        on, and so are the feet of everybody in it. */
-    const feet = town ? GROUND : groundAt(at.x, at.z);
+    const feet = (town ? GROUND : groundAt(at.x, at.z)) + stepUp(poseDt);
     farmer.position.set(at.x, seat ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
     farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
   }
@@ -9197,15 +9022,16 @@ ${lit}`;
     /* How many containers are standing in the stock bay. Not what is in the
        save — the save is script.js's business — but how much of it has been
        put on the floor, which is the only claim this side makes. */
-    barnStock: () => {
-      let n = 0;
-      for (const meshes of Object.values(stockMeshes)) {
-        if (!meshes.length) continue;
-        n += meshes[0].count;
-      }
-      return n;
-    },
-    stockReady: () => stockModelsReady.then(() => true),
+    barnStock: () => bays.reduce((n, { mesh }) => n + mesh.count, 0),
+    stockReady: () => Promise.resolve(true),
+    /** How much light from a lamp falls there, in the town. */
+    lampAt: (x, z) => town.people.lampAt(x, z),
+    /** How much of the crib is maize, and of the stacks is left, of what they hold. */
+    keeping: () => ({ maize: cobs.visible ? cobs.scale.y : 0, hay: hay.scale.y, storesDrawn: storeroom.visible }),
+    /** The hens' run, with its way in; and the beds as they are laid. */
+    henRun: () => ({ ...RUN, hens: { ...HENS } }),
+    beds: () => ({ dug: soilMesh.count, rough: turfMesh.count, boards: sideMesh.count, ends: endMesh.count, covered: filmMesh.visible, stepX: STEP_X, stepZ: STEP_Z, high: BED_HIGH, on: onBed(me().x, me().z), feet: farmer.position.y }),
+    stacks: () => STACKS.map((k) => ({ ...k })),
     /* The stable, in the same shape as the barn above and for the same
        reason. `stalls` is what the stall count really is — the partitions
        drawn inside — rather than what PEN_ROWS claims it should be, so a
@@ -9217,6 +9043,7 @@ ${lit}`;
       inside: { ...STABLE_INSIDE },
       walls: YARD_WALLS.filter((b) => b.id === 'stable').length,
       stalls: stable.stallCount,
+      height: stable.height,
       indoors: insideStable(me().x, me().z),
       roofVisible: stable.roof.visible,
       wallsDrawn: stable.shell.filter((piece) => piece.mesh.visible).length,
@@ -9239,8 +9066,8 @@ ${lit}`;
     jobReach: () => ({
       minX: STALLS.minX,
       maxX: STALLS.maxX,
-      minZ: PEN_ROW_Z[PEN_ROWS[0]],
-      maxZ: PEN_ROW_Z[PEN_ROWS[PEN_ROWS.length - 1]] + STAND_OFF,
+      minZ: PEN_ROW_Z[STALL_ROWS[0]],
+      maxZ: PEN_ROW_Z[STALL_ROWS[STALL_ROWS.length - 1]] + STAND_OFF,
     }),
     /* Where each kind's livestock is standing, so a test can ask the one
        question the whole feature turns on: is the herd you bought inside the
@@ -9252,7 +9079,12 @@ ${lit}`;
       for (const kind of PEN_ROWS) {
         out[kind] = animalPool[kind]
           .filter((slot) => slot.object && slot.object.visible)
-          .map((slot) => ({ x: slot.x, z: slot.z, lie: slot.lie ?? 0, indoors: insideStable(slot.x, slot.z) }));
+          .map((slot) => ({
+            x: slot.x, z: slot.z, lie: slot.lie ?? 0,
+            indoors: kind === 'chicken'
+              ? slot.x > HENS.minX && slot.x < HENS.maxX && slot.z > HENS.minZ && slot.z < HENS.maxZ
+              : insideStable(slot.x, slot.z),
+          }));
       }
       return out;
     },
@@ -9328,7 +9160,7 @@ ${lit}`;
        reason foliageReady exists — and the honest question of which one,
        if any, a plot is actually showing right now, read back off the mesh
        itself rather than re-derived from state. */
-    cropModelsReady: () => cropModelsReady,
+    cropModelsReady: () => Promise.resolve(true),
     cropStageAt: (plotIndex) => activeCropStage(plotIndex),
     /* Step 13. The season the ground and the orchard are actually painted
        for right now — bridge.currentSeason() directly, the live source,

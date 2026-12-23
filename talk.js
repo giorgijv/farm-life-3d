@@ -86,10 +86,14 @@ const THINGS = [
 
 const WANTED = {
   wheat: 'bundles of wheat', corn: 'cobs of corn', carrot: 'carrots', pumpkin: 'pumpkins',
+  greens: 'bunches of greens', cucumber: 'cucumbers', tomato: 'tomatoes', aubergine: 'aubergines',
   milk: 'bottles of milk', egg: 'eggs', wool: 'balls of wool',
 };
 /* How many anyone wants at once: more of what is quick to grow. */
-const HOW_MANY = { wheat: [5, 9], corn: [4, 8], carrot: [3, 7], pumpkin: [2, 5], milk: [2, 4], egg: [3, 6], wool: [2, 3] };
+const HOW_MANY = {
+  wheat: [5, 9], greens: [4, 9], corn: [4, 8], cucumber: [4, 7], carrot: [3, 7], tomato: [3, 6], pumpkin: [2, 5], aubergine: [2, 4],
+  milk: [2, 4], egg: [3, 6], wool: [2, 3],
+};
 
 const TRADE = {
   bread: 'the bread oven', pharmacy: 'the pharmacy', shop: 'the shop', cafe: 'the café', khachapuri: 'the khachapuri house',

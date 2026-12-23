@@ -347,11 +347,25 @@ test.describe('phone portrait', () => {
     await expect.poll(async () => (await readSave(page)).coins).toBe(919);
   });
 
-  test('all four seeds fit on one row', async ({ page }) => {
+  test('all eight seeds fit in two rows, with their names inside them', async ({ page }) => {
     await load(page);
-    const tops = await page.locator('.seed-btn').evaluateAll((els) =>
-      els.map((el) => Math.round(el.getBoundingClientRect().top)));
-    expect(new Set(tops).size, 'seed bar should not wrap').toBe(1);
+    for (const [width, height] of [[393, 851], [360, 740], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const r = await page.locator('.seed-btn').evaluateAll((els) => ({
+        tops: els.map((el) => Math.round(el.getBoundingClientRect().top)),
+        high: Math.min(...els.map((el) => el.getBoundingClientRect().height)),
+        spill: els.flatMap((el) => [...el.children].filter((c) => {
+          const text = document.createRange();
+          text.selectNodeContents(c);
+          const [a, b] = [text.getBoundingClientRect(), el.getBoundingClientRect()];
+          return a.left < b.left + 1 || a.right > b.right - 1 || a.top < b.top || a.bottom > b.bottom;
+        }).map((c) => c.textContent)),
+      }));
+      expect(r.tops, `${width}`).toHaveLength(8);
+      expect(new Set(r.tops).size, `${width}`).toBe(2);
+      expect(r.high, `${width}`).toBeGreaterThanOrEqual(44);
+      expect(r.spill, `${width}`).toEqual([]);
+    }
   });
 
   test('hover lift is not applied on a touch screen', async ({ page }) => {

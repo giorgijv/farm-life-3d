@@ -7020,6 +7020,133 @@ which are behind her now, or asked for the pond. The other had made up an errand
 to a bakery that is not there, and Khoni, which used to be told of an errand when
 she drove in, struck it off. The game was right each time.
 
+## 70. St. Nino Street 7, step six: the kitchen garden
+
+What was behind the house was still the old farm's: sixteen square tiles, a red
+American barn, a stable to match, and crops out of a kit. It is a kitchen garden
+of Khoni's now, and all of it is drawn here, in the same two dozen shapes as the
+house.
+
+### The beds
+
+Four long raised beds, a plank high, four plots to each and a path between one and
+the next that she can walk down. A plot is 1.42 along the bed and 1 across it. A
+plot she has not bought is a stretch of the same bed with turf still on it, so it
+is plain what is to be had. She steps up onto the soil and down off it.
+
+In winter there are hoops over them and film over the hoops, which is how anything
+is grown there in January, and is the answer to where a tomato comes from in the
+snow.
+
+### Eight things to grow
+
+| | Seed | Hours | Sells at | A plot of it earns, an hour |
+| --- | --- | --- | --- | --- |
+| Wheat | 5 | 0.5 | 3 | 8 |
+| **Greens** | 10 | 0.75 | 5 | 6.7 |
+| Corn | 12 | 1 | 6 | 6 |
+| **Cucumber** | 16 | 1.25 | 8 | 6.4 |
+| Carrot | 20 | 1.5 | 10 | 6.7 |
+| **Tomato** | 27 | 1.75 | 13 | 6.9 |
+| Pumpkin | 35 | 2 | 16 | 6.5 |
+| **Aubergine** | 44 | 2.5 | 20 | 6.4 |
+
+The four new ones are put between the old four, whose numbers have not moved, so a
+farm that was making a living goes on making it. By the hour they are all much of
+a muchness, apart from wheat for whoever stands over it. By the picking they are
+not: a plot of wheat makes 4 each time she bends down to it and one of aubergines
+16, which is what to sow before going off to the bazaar.
+
+Every one of them is a plot's length of plants and not one big one: a row of
+stakes with tomatoes tied to them, a frame for the cucumbers, wheat by the
+handful. All eight share one material, and a stage of a crop is one draw however
+many plots of it there are. The kit's ten models are gone, and their 240 KB.
+
+### What stands about
+
+- **The byre** where the stable was: rough stone to the knee, boards above it, a
+  rusted roof carried out over the open side on posts. Four stalls. It had five,
+  and the hens were in the fifth.
+- **The hen run**, with a hen house at the back of it and a gate she goes in by.
+  They have never been outdoors before.
+- **The maize crib** on its four legs with a stone under each. It is as full as
+  there is maize: thirty of it is up to the roof.
+- **Two haystacks** round their poles. They are made in the summer, go down over
+  the winter, and by spring are a third of what they were.
+- **An arbour** of vines against the house with a table under it.
+- **The storehouse** where the barn was, in planks gone grey. Everything she has is
+  in there in what it would be kept in: sacks, crates, a basket of eggs, cans of
+  milk, bales of wool.
+- **Three light bulbs**, over the table and at the two doors, which come on with
+  the lamps in the street. They light the ground in the same draw as those.
+
+### What the year does
+
+`color.a` says what a thing is made of, in this town (§56), and it can now also say
+when it is there. Blossom, fruit, leaves that fall and the twigs that are left
+have values of their own, and the shader folds up into nothing what is out of
+season. So the orchard is pink in March, green with cherries on it in June,
+orange in October and bare in January, with no second model of anything and
+nothing changed but one number a season.
+
+There are six trees: apple, cherry, plum, pear, persimmon and quince. The
+persimmon keeps its fruit after its leaves, as it does.
+
+### Ways in and out
+
+A job used to be a straight line. There are now two rooms with one way into each,
+a corner of the storehouse to cut, and a crib, two stacks and a table to walk
+into. So a walk has points to go by, and what stands by itself is gone round. She
+was put down in sixteen places, in doorways and behind the crib and by the fence,
+and sent from each to three plots, two animals and two hens: 112 walks. The first
+time fifteen of them never got there. All of them do now, and the longest takes 7.5
+seconds.
+
+### In reach
+
+The offer on the button goes by how far she is from the middle of a plot. A plot is
+half as long again as it was, so on the path there was a place between every two of
+them where there was nothing to do. A plot is now reached for anywhere along its
+middle.
+
+### Her face
+
+The farm's sky lights what is under a thing with the green of a field. That was
+right in a field. In the yard, in the shade of the house, it put the lower half of
+her face in the dark, and she looked as if she had a beard. The town's own people
+were given what a pale road throws back when they were made. She, her animals and
+her car now get the same, in the town and nowhere else.
+
+### Four and four
+
+Eight seeds would not go in a row on a phone: *Aubergine* came out over both sides
+of its button. They are four and four, in the height the one row took, each with
+its name along the top and its picture beside its price. It holds at 320 across.
+
+### What it cost
+
+With a full farm, everything ripe and every crate in the storehouse taken, from the
+dearest of sixty looks round from five places:
+
+| | Draws | Triangles |
+| --- | --- | --- |
+| Before | 205 | 113,000 |
+| When it was all built | 209 | 129,000 |
+| As it is | 198 | 117,000 |
+
+What went was the inside of the storehouse. Its crates were two fifths of
+everything in the yard, drawn for people in the street with four walls between.
+They are there when she is inside, or when the camera is where it could see in at
+the door.
+
+From the street in front it is some 12,000 triangles more than it was, 7,800 of them
+in the yard and 4,800 in the trees. The test that keeps count there said 99,000 at the
+most, and that was not true: it counted in the first moments of being there, before
+anybody had had time to come by. With the street as full as it gets, the worst of four
+places is 113,000 now and was 102,000 before the kitchen garden, both of them over the
+farm's own ceiling of 100,000. The test fills the street first now, and holds it under
+120,000 until step eight has brought it down.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

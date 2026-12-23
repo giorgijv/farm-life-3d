@@ -88,12 +88,16 @@ const SAVE_KEY = 'farmLife3dSave_v1';
 
 const CROPS = {
   wheat: { name: 'Wheat', emoji: '🌾', seedCost: 5, growHours: 0.5, yield: 3, sellPrice: 3 },
+  greens: { name: 'Greens', emoji: '🥬', seedCost: 10, growHours: 0.75, yield: 3, sellPrice: 5 },
   corn: { name: 'Corn', emoji: '🌽', seedCost: 12, growHours: 1, yield: 3, sellPrice: 6 },
+  cucumber: { name: 'Cucumber', emoji: '🥒', seedCost: 16, growHours: 1.25, yield: 3, sellPrice: 8 },
   carrot: { name: 'Carrot', emoji: '🥕', seedCost: 20, growHours: 1.5, yield: 3, sellPrice: 10 },
+  tomato: { name: 'Tomato', emoji: '🍅', seedCost: 27, growHours: 1.75, yield: 3, sellPrice: 13 },
   pumpkin: { name: 'Pumpkin', emoji: '🎃', seedCost: 35, growHours: 2, yield: 3, sellPrice: 16 },
+  aubergine: { name: 'Aubergine', emoji: '🍆', seedCost: 44, growHours: 2.5, yield: 3, sellPrice: 20 },
 };
 
-const CROP_ORDER = ['wheat', 'corn', 'carrot', 'pumpkin'];
+const CROP_ORDER = Object.keys(CROPS); // quickest first
 
 // Livestock turn feed into goods; guardians turn feed into protection.
 //
@@ -347,10 +351,7 @@ const ANIMAL_STARVE_DAYS = 2;
 const ANIMAL_STARVING_FRACTION = 0.25; // the last half day is the warning
 
 const GOODS = {
-  wheat: { emoji: '🌾', name: 'Wheat', sellPrice: CROPS.wheat.sellPrice },
-  corn: { emoji: '🌽', name: 'Corn', sellPrice: CROPS.corn.sellPrice },
-  carrot: { emoji: '🥕', name: 'Carrot', sellPrice: CROPS.carrot.sellPrice },
-  pumpkin: { emoji: '🎃', name: 'Pumpkin', sellPrice: CROPS.pumpkin.sellPrice },
+  ...Object.fromEntries(Object.entries(CROPS).map(([key, { emoji, name, sellPrice }]) => [key, { emoji, name, sellPrice }])),
   milk: { emoji: '🥛', name: 'Milk', sellPrice: 9 },
   egg: { emoji: '🥚', name: 'Egg', sellPrice: 5 },
   wool: { emoji: '🧶', name: 'Wool', sellPrice: 14 },
@@ -521,7 +522,7 @@ function freshState() {
     nextAnimalId: 1,
     nextWolfRaidAt: Date.now() + WOLF_RAID_HOURS[0] * CLOCKS.quick.hourMs,
     nextPestRaidAt: Date.now() + PEST_RAID_HOURS[0] * CLOCKS.quick.hourMs,
-    inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+    inventory: Object.fromEntries(Object.keys(GOODS).map((key) => [key, 0])),
     stats: { totalHarvested: 0, totalCoinsEarned: 0, errandsRun: 0 },
     /* What somebody in Khoni has asked her for, until it is done or she
        gives it back. One at a time: see the errands below. */
@@ -1642,8 +1643,8 @@ function helpSections() {
         + `and ${farmerPronouns().they} works them in turn — the tile `
         + `${farmerPronouns().they} is on the way to stays lit while `
         + `${farmerPronouns().they} crosses the yard.`,
-        'The four crops trade speed for value, from wheat, quick and cheap, to '
-        + `pumpkin, slow and worth the most (${CROP_ORDER.map((k) => `${CROPS[k].emoji} `
+        'What grows quickly fetches little, from wheat, ready in no time, to '
+        + `aubergines, slow and worth the most (${CROP_ORDER.map((k) => `${CROPS[k].emoji} `
           + hoursText(CROPS[k].growHours)).join(', ')}). The bar on each plot shows how far along it is.`,
         `Eight of the ${PLOT_COUNT} plots start locked. Unlock the rest one at a time `
         + 'with coins, each a little dearer than the last.',
@@ -3860,7 +3861,7 @@ function sellAll(key) {
 
 /* The bazaar pays what the market pays, except for the one thing everybody
    happens to be after that day, which goes for half as much again. A new one
-   every day and all seven in a week, so it is worth asking and worth the
+   every day and everything in its turn, so it is worth asking and worth the
    drive now and then, and never a better counter than the one at home. */
 const BAZAAR_EXTRA = 1.5;
 const bazaarWish = () => {

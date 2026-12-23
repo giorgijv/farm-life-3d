@@ -1107,10 +1107,9 @@ function fountainWater(at, uniforms) {
 
 /** Everything above, built. `homes` and `shops` are already laid out, and
     `scene` takes what is not part of the blocks. */
-export function buildCentre({ blocks, solids, views, streets, shops, homes, scene, uniforms, anisotropy }) {
+export function buildCentre({ blocks, solids, views, streets, shops, homes, scene, uniforms, anisotropy, lamps = [] }) {
   const signs = new SignPainter();
   const seats = [];
-  const lamps = [];
   const stalls = [];
   const water = {};
   const places = [];

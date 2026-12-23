@@ -399,7 +399,7 @@ test.describe('hurricanes', () => {
   });
 
   test('the large barn keeps the stores as well as the herd', async ({ page }) => {
-    const inventory = { wheat: 12, corn: 5, carrot: 3, pumpkin: 7, milk: 4, egg: 9, wool: 2 };
+    const inventory = { wheat: 12, greens: 8, corn: 5, cucumber: 1, carrot: 3, tomato: 6, pumpkin: 7, aubergine: 2, milk: 4, egg: 9, wool: 2 };
     await load(page, fullFarm({ barn: 'large', inventory: { ...inventory } }));
 
     await storm(page);
@@ -3926,7 +3926,7 @@ test.describe('accessibility', () => {
     expect(await page.evaluate(() => document.activeElement.className)).toContain('plot');
 
     await page.keyboard.press('Enter');
-    await expect.poll(() => coins(page)).toBe(265); // pumpkin seed costs 35
+    await expect.poll(() => coins(page)).toBe(256); // an aubergine's costs 44
     await expect(page.locator('#plotsGrid > *').first().locator('.crop-sprite')).toHaveCount(1);
   });
 
@@ -4657,56 +4657,29 @@ test.describe('crops, modelled', () => {
   };
   const stageAt = (page, i) => page.evaluate((idx) => window.Farm3DScene.cropStageAt(idx), i);
 
-  // Growth times, in seconds — see CROPS in script.js. A fraction of one
-  // lands a plot at a chosen point in plotGrowthStage's own boundaries
-  // (script.js: <0.4 sprout, <0.75 seedling, <1 growing, >=1 ripe).
-  const GROW_TIME = { wheat: 30, corn: 60, carrot: 90, pumpkin: 120 };
-
-  test('every crop shows the model its growth stage actually calls for', async ({ page }) => {
-    /* One plot per crop per stage that has a model of its own — sixteen
-       plots, four crops, four stages apiece, wheat and corn using the extra
-       growing/ripe split the kit happens to give them (see CROP_STAGE_MODEL
-       in scene.js), carrot and pumpkin repeating their one stage-2 model for
-       both. Sprout and seedling are shared across every crop, so this also
-       covers SPROUT_MODEL without a fixture of its own.
-
-       Set live, in the page's own clock, immediately before each check —
-       not via secondsAgo at boot. Wheat takes 30s, so its seedling
-       window (40%-75% of that) is only 10.5 seconds wide; the page's own
-       startup plus loading the eight crop models both eat into a boot-timed
-       margin before the first check ever runs, and the first version of
-       this test did exactly that and lost a wheat plot to the next stage
-       over. Poking state.plots directly and checking a moment later has
-       nothing but one short wait to drift across. */
+  test('every crop shows the stage it has grown to', async ({ page }) => {
+    /* Two sprouts, then a seedling, which are the same whatever it will be;
+       then itself, green, and itself, ripe. Set live, in the page's own clock,
+       just before each look: wheat is a seedling for ten and a half seconds,
+       and starting the page can take longer than that. */
     await load(page, makeSave({ unlockedPlots: 16 }));
     await sceneReady(page);
-
-    const cases = [];
-    for (const crop of ['wheat', 'corn', 'carrot', 'pumpkin']) {
-      cases.push(
-        [crop, 0.1, 'nature/crops_leafsStageA'],
-        [crop, 0.5, 'nature/crops_leafsStageB'],
-        [crop, 0.85, crop === 'wheat' ? 'nature/crops_wheatStageA'
-          : crop === 'corn' ? 'nature/crops_cornStageB'
-            : `nature/crop_${crop}`],
-        [crop, 1.3, crop === 'wheat' ? 'nature/crops_wheatStageB'
-          : crop === 'corn' ? 'nature/crops_cornStageD'
-            : `nature/crop_${crop}`],
-      );
-    }
-
-    for (let i = 0; i < cases.length; i += 1) {
-      const [crop, frac, expectedId] = cases[i];
-      const elapsed = frac * GROW_TIME[crop];
+    const GROW = Object.fromEntries(await page.evaluate(() => Object.entries(CROPS).map(([k, c]) => [k, c.growHours * 60])));
+    expect(Object.keys(GROW)).toHaveLength(8);
+    const cases = Object.keys(GROW).flatMap((crop) => [
+      [crop, 0.1, 'sprout'], [crop, 0.5, 'seedling'], [crop, 0.85, `${crop}-young`], [crop, 1.3, `${crop}-ripe`],
+    ]);
+    for (const [n, [crop, frac, expected]] of cases.entries()) {
+      const i = n % PLOT_COUNT;
       await page.evaluate(([idx, c, ago]) => {
         state.plots[idx] = { crop: c, plantedAt: Date.now() / 1000 - ago, spoilsAt: null, rotten: false };
-      }, [i, crop, elapsed]);
+      }, [i, crop, frac * GROW[crop]]);
       await page.waitForTimeout(120); // one drawn frame's worth of margin, and then some
-      expect(await stageAt(page, i), `plot ${i}: ${crop} at ${frac} of its grow time`).toBe(expectedId);
+      expect(await stageAt(page, i), `plot ${i}: ${crop} at ${frac} of its grow time`).toBe(expected);
     }
   });
 
-  test('a rotten plot shows the abstract rotten shape, not a crop model', async ({ page }) => {
+  test('a rotten plot shows what has gone off, and not what it was', async ({ page }) => {
     await load(page, banked({
       plots: Array.from({ length: PLOT_COUNT }, (_, i) => (
         i === 0
@@ -4716,10 +4689,7 @@ test.describe('crops, modelled', () => {
     }));
     await sceneReady(page);
 
-    // None of the eight real models — the rotten stand-in isn't one of them,
-    // by construction, so this is really asking "is nothing here confused
-    // about whose turn it is" rather than naming what should show instead.
-    expect(await stageAt(page, 0)).toBeNull();
+    await expect.poll(() => stageAt(page, 0)).toBe('rotten');
   });
 
   test('harvesting and replanting never leaves the old crop\'s model standing', async ({ page }) => {
@@ -4751,7 +4721,7 @@ test.describe('crops, modelled', () => {
        before this whole overhaul's weather/performance/test-repair steps
        (2 failed) — comparable rates on both, which is what pins the race to
        this test rather than to anything shipped since. */
-    await expect.poll(() => stageAt(page, 0)).toBe('nature/crops_wheatStageB');
+    await expect.poll(() => stageAt(page, 0)).toBe('wheat-ripe');
 
     /* Straight to runPlotIntent, bypassing the walk-to-work queue entirely
        — this is a rendering-bookkeeping question, not a walking one, and
@@ -4762,7 +4732,7 @@ test.describe('crops, modelled', () => {
 
     await page.evaluate(() => window.Farm3DBridge.runPlotIntent(0, 'plant'));
     await expect.poll(async () => (await readSave(page)).plots[0].crop).toBe('corn');
-    await expect.poll(() => stageAt(page, 0)).toBe('nature/crops_leafsStageA');
+    await expect.poll(() => stageAt(page, 0)).toBe('sprout');
   });
 });
 
@@ -5530,12 +5500,17 @@ test.describe('what the scene costs to draw', () => {
       plots[i] = { crop: 'pumpkin', plantedAt: ago(110) };
       await load(page, makeSave({ unlockedPlots: PLOT_COUNT, day: 10, plots }));
       await drawn(page);
-      await expect.poll(() => page.evaluate((k) => window.Farm3DScene.cropStageAt(k), i)).toBe('nature/crop_pumpkin');
+      await expect.poll(() => page.evaluate((k) => window.Farm3DScene.cropStageAt(k), i)).toBe('pumpkin-ripe');
       // From the one place, whatever her own camera is up to.
-      return (await page.evaluate(() => window.Farm3DScene.drawCostFrom([0, 8, 10], [0, 0, 0]))).triangles;
+      return page.evaluate(() => {
+        const s = window.Farm3DScene;
+        const [[a, b], [c, d]] = [s.yardPoint(0, -10), s.yardPoint(0, 0)];
+        return s.cropCostFrom([a, 8, b], [c, 0, d]);
+      });
     };
     const [first, last] = [await cost(0), await cost(PLOT_COUNT - 1)];
-    expect(Math.abs(last - first)).toBeLessThan(200);
+    expect(first).toBeGreaterThan(100);
+    expect(last).toBe(first);
   });
 
   test('a crop is drawn, wherever the middle of the field is', async ({ page }) => {
@@ -5639,7 +5614,10 @@ test.describe('the size of the place', () => {
     expect(stable, 'the stable is placed').toBeTruthy();
     expect(barn, 'the barn is placed').toBeTruthy();
 
-    expect(height(stable) / her).toBeGreaterThan(1.8);
+    /* A byre is lower than that: she can touch the eaves of it, and could
+       not touch the ridge. */
+    expect(height(stable) / her).toBeGreaterThan(1.4);
+    expect(await page.evaluate(() => window.Farm3DScene.stable().height) / her).toBeGreaterThan(2.1);
     expect(height(barn)).toBeGreaterThan(height(stable));
 
     /* And the stall, which had the opposite problem: at its authored 1.24
@@ -6106,6 +6084,9 @@ test.describe('walls she cannot walk through', () => {
     expect(walls.length).toBe(5);
     const westFace = Math.min(...walls.map((b) => b.minX));
 
+    // From between the crib and it: straight on from where she starts is past
+    // the front of it.
+    await page.evaluate(() => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(6.5, 0.9)));
     const end = await shoveInYard(page, 1, 0);
     expect(end.inside).toBe(false);
     expect(end.at.x).toBeLessThan(westFace);
@@ -6268,8 +6249,9 @@ test.describe('walls she cannot walk through', () => {
       const inside = s.stable().inside;
       const reach = s.jobReach();
       const rooms = [
-        // The field and the ground east of it, as before.
-        { x0: -3.4, x1: 6.5, z0: -3.4, z1: 3.4 },
+        /* The beds and the ground round them. East of that there are things
+           she goes round and not through, which nino7.spec.js walks. */
+        { x0: -3.4, x1: 3.4, z0: -3.4, z1: 3.4 },
         /* Inside the stable, the rectangle the queue can actually target —
            not the whole floor. The first version of this swept the interior
            inset by 0.2 and failed on 82 points against the west wall, which
@@ -6278,9 +6260,10 @@ test.describe('walls she cannot walk through', () => {
            blocked by construction, and nothing ever sends her there. The
            stalls are inset 0.35 for exactly that reason. */
         { x0: reach.minX, x1: reach.maxX, z0: reach.minZ, z1: reach.maxZ },
-        // The aisle outside the opening, which the walk's first leg ends in.
-        { x0: inside.maxX, x1: inside.maxX + 2.0,
-          z0: inside.minZ + 0.6, z1: inside.maxZ - 0.6 },
+        /* The aisle outside the opening, which the walk's first leg ends in,
+           as far along as there are rows for her to be sent to, and as far
+           out as the first post of the arbour, which she goes round. */
+        { x0: inside.maxX, x1: inside.maxX + 0.8, z0: reach.minZ, z1: reach.maxZ },
       ];
       const bad = [];
       for (const r of rooms) {
@@ -8038,7 +8021,7 @@ test.describe('the barn is a place, not a prop', () => {
 
       const outside = await barn(page);
       expect(outside.roofVisible).toBe(true);
-      expect(outside.wallsDrawn).toBe(6);
+      expect(outside.wallsDrawn).toBe(4);
 
       const b = outside;
       await walkTo(page, b.door.x, b.door.z + 1.5);
@@ -8051,7 +8034,7 @@ test.describe('the barn is a place, not a prop', () => {
          floating over a floor, and the far walls are what make the inside
          read as a room. */
       expect(indoors.wallsDrawn).toBeGreaterThan(0);
-      expect(indoors.wallsDrawn).toBeLessThan(6);
+      expect(indoors.wallsDrawn).toBeLessThan(4);
     });
 
   test('the stores are standing in it, and follow what is actually in the save',
@@ -8107,8 +8090,9 @@ test.describe('the barn is a place, not a prop', () => {
    are about *where things are* rather than about how they look. A
    screenshot is the only thing that can say the building reads as a stable.
    These say it is a stable: three walls and an opening rather than four
-   walls and a door, five stalls that match the five rows, and every animal
-   the save holds standing on the floor between them. */
+   walls and a door, four stalls that match the four rows, and every animal
+   the save holds standing on the floor between them, but for the hens, who
+   have a run of their own on the other side of the beds. */
 test.describe('the livestock lives in the stable', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
@@ -8142,7 +8126,7 @@ test.describe('the livestock lives in the stable', () => {
        collision list is where that difference is actually made — anything
        else could be dressing. */
     expect(s.walls).toBe(3);
-    expect(s.stalls).toBe(5);
+    expect(s.stalls).toBe(4);
 
     /* On the farmhouse's footprint, to within the handspan the two
        buildings' dimensions differ by. The farm's flat ground, FARM_LEFT
@@ -8154,7 +8138,7 @@ test.describe('the livestock lives in the stable', () => {
     expect(s.opening.x).toBeLessThan(-5);
   });
 
-  test('every animal the save holds is standing inside it', async ({ page }) => {
+  test('every animal the save holds is standing inside it, and the hens in their run', async ({ page }) => {
     await load(page, herdSave());
     await ready(page);
 

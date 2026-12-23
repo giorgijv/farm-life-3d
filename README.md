@@ -33,13 +33,21 @@ something and the game offers what it is for ("Plant 🌾 Wheat", "Harvest",
 "Collect 🥛"); press that button, or the space bar, and she does it. Clearing
 a ripe field is a round she walks rather than four instant taps.
 
-On one side of the beds is the stable, bedded down once you have bought it, with the
+It is a kitchen garden, as they are there: four long raised beds, with film over
+them in the winter; a byre on one side and a storehouse on the other; a run for
+the hens, a crib for the maize, two haystacks, an arbour of vines with a table
+under it, and an orchard that is in blossom in spring, in fruit in summer, in
+colour in autumn and bare in winter. Each of the eight crops comes up as itself:
+tomatoes tied to stakes, cucumbers on a frame, pumpkins between their leaves. The
+crib is as full as you have maize, and the hay goes down as the winter does. After
+dark there is a bulb over the table to work by.
+
+The byre is bedded down once you have bought that, with the
 herd standing in its stalls — animated cows,
-chickens, sheep, a dog and a cat, each wandering its own lane, a guardian on
+sheep, a dog and a cat, each wandering its own lane, a guardian on
 duty trotting the length of the building while a hungry one waits it out. The
 whole of the side towards the beds is open, so you can see who is in there from
-across them. The crops are
-modelled too, and change shape as they grow rather than just colour. Out of town,
+across them. Out of town,
 by the road, where the farm was before it moved, there is
 a pond that shallows into a muddy bank rather than stopping on a line, with
 its own breeze crossing it in patches, an orchard that turns to autumn colour
@@ -71,27 +79,27 @@ collar, cuffs at the sleeve, soles under her boots and brows over her eyes.
 She runs with her arms swinging at the stride she is actually covering ground
 at, bends at the knees to pick a crop, and carries a load in front of her.
 
-**The barn has an inside.** The building on the other side of the beds is a real barn —
-red boards, white trim, a gambrel roof — and its doorway is a gap you walk
+**The storehouse has an inside.** The building on the other side of the beds, of
+planks gone grey under a tin roof, has a doorway that is a gap you walk
 through rather than a painting on a wall. Go in and the roof and whichever
 walls are between you and the camera step aside, so you can see the room; the
 walls still stop you, so you leave the way you came. What is in there is your
-stores, as things rather than numbers: crops stacked in crates, milk and eggs
-and wool in barrels, growing as you harvest and emptying the week you sell up.
+stores, as things rather than numbers: wheat in sacks, tomatoes in crates, eggs in
+a basket and milk in cans, growing as you harvest and emptying the week you sell up.
 
-**The stable is stocked; the field is not.** The beds come with the
-house. The stable is swept and empty until you pay to bed it down, and until
+**The byre is stocked; the beds are not.** The beds come with the
+house. The byre is swept and empty until you pay to bed it down, and until
 you do there is nowhere to keep an animal — so the first herd is a decision
 you save for rather than something the Animals tab hands you on the first
 morning. Stock it once and it is yours for good. (A farm from before this
 change keeps the herd it already had.)
 
-**And the stable has an inside too, without asking.** The barn makes you walk
-in; the stable does not, because the point of buying a cow is watching it be
+**And the byre has an inside too, without asking.** The storehouse makes you walk
+in; the byre does not, because the point of buying a cow is watching it be
 there. One side of it is a row of posts under the eave rather than a wall, so
-from the beds you are looking straight down five open stalls — straw on the
+from the beds you are looking straight down four open stalls — straw on the
 floor, a trough at the back of each one, and whoever you have bought standing
-in them. Walk in and the roof steps aside the same way the barn's does.
+in them. Walk in and the roof steps aside the same way the storehouse's does.
 
 **And there is somewhere to take that load.** The bazaar is up the street (below),
 and out of town by the highway a country road winds over the hills to a market
@@ -399,7 +407,8 @@ screen can never drift from the rules being enforced.
   the way out stays open right up to the last moment. The choice of farmer can
   be changed later under Market → Farmer. The game refers to your farmer by the
   gender you picked — he/him or she/her.
-- **Farm** — pick a seed (wheat, corn, carrot or pumpkin), walk her to an empty
+- **Farm** — pick a seed (wheat, greens, corn, cucumber, carrot, tomato, pumpkin or
+  aubergine, from the quickest to the dearest), walk her to an empty
   plot and take the prompt. Crops grow through seed → sprout → ripe; walk her
   back to a ripe one and the prompt offers to harvest it. Eight of the sixteen
   plots start locked and are bought one at a time with coins.
