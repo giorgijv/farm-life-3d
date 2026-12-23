@@ -546,7 +546,7 @@ async function stressOnce(browser, tier) {
       ]],
 
     ['buying and upgrading a barn', `
-      marketOpen = true; // she is at the counter
+      marketOpen = true; state.hour = 12; // she is at the counter, and it is open
       state.barn = null; state.coins = 99999;
       const start = state.coins;
       buyBarn('small'); const afterSmall = { barn: state.barn, spent: start - state.coins };

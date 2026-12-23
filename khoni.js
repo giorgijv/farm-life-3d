@@ -581,7 +581,7 @@ function buildBoards(places, solids, anisotropy) {
 
 /** Builds Khoni. `groundColour(target, x, z, season)` is the farm's own grass,
     so it is the same season in both places. */
-export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
+export function buildKhoni({ groundColour, season, anisotropy = 1, hours }) {
   const streets = buildStreets();
   const { bounds } = streets;
   const scene = new THREE.Scene();
@@ -814,7 +814,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
       boards,
     }),
   };
-  town.people = buildPeople({ town, uniforms: townLook.uniforms });
+  town.people = buildPeople({ town, uniforms: townLook.uniforms, hours });
   town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
   town.strays = buildStrays({ town, uniforms: townLook.uniforms });
   scene.add(...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes);

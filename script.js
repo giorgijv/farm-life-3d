@@ -56,6 +56,27 @@ const CLOCKS = {
 const CLOCK_ORDER = ['quick', 'khoni'];
 const DAY_HOURS = 24;
 const FIRST_HOUR = 8; // a new farm starts in the morning
+
+/* When each place keeps its door open, from one hour to another, by the clock
+   there is. The bazaar is a morning thing, as they are; the Restaurant does not
+   open for breakfast. */
+const OPENING = {
+  market: { from: 7, to: 20 },
+  bazaar: { from: 7, to: 18 },
+  grocer: { from: 7, to: 21 },
+  hardware: { from: 8, to: 20 },
+  bakery: { from: 7, to: 20 },
+  cafe: { from: 8, to: 23 },
+  restaurant: { from: 11, to: 24 },
+  pharmacy: { from: 8, to: 22 },
+};
+function isOpen(place, hour = state.hour) {
+  const h = OPENING[place];
+  return !h || (hour >= h.from && hour < h.to);
+}
+/** What is said at a door that is locked. */
+const opensAt = (place) => clockText(OPENING[place].from);
+
 const hourMs = (s = state) => (CLOCKS[s.clock] || CLOCKS.quick).hourMs;
 const dayMs = (s = state) => DAY_HOURS * hourMs(s);
 
@@ -524,6 +545,7 @@ function freshState() {
     gameOver: false,
     muted: false,
     musicOn: true,
+    natureOn: true,   // the cock, the crickets, the bells: see ambience.js
     volume: 0.7,
     onboarded: false,
     lastSeenAt: Date.now(),
@@ -694,21 +716,29 @@ function shiftPlayClocks(save, byMs) {
 function rescaleClocks(save, factor) {
   if (!Number.isFinite(factor) || factor === 1) return;
   const now = Date.now();
-  const scaled = (at) => (Number.isFinite(at) ? now + (at - now) * factor : at);
-  const scaledSec = (at) => (Number.isFinite(at) ? scaled(at * 1000) / 1000 : at);
+  moveClocks(save, (at) => now + (at - now) * factor);
+  for (const raid of ['nextWolfRaidAt', 'nextPestRaidAt']) {
+    if (Number.isFinite(save[raid])) save[raid] = now + (save[raid] - now) * factor;
+  }
+}
+
+/* Every time that is about something growing, eating or being eaten, put
+   through `to`, which is given milliseconds and gives them back. The raids are
+   left out because they are not about anything on the farm. */
+function moveClocks(save, to) {
+  const ms = (at) => (Number.isFinite(at) ? to(at) : at);
+  const seconds = (at) => (Number.isFinite(at) ? to(at * 1000) / 1000 : at);
   save.plots.forEach((plot) => {
-    plot.plantedAt = scaledSec(plot.plantedAt);
-    plot.spoilsAt = scaled(plot.spoilsAt);
+    plot.plantedAt = seconds(plot.plantedAt);
+    plot.spoilsAt = ms(plot.spoilsAt);
   });
   ANIMAL_ORDER.forEach((kind) => {
     save[ANIMALS[kind].stateKey].forEach((animal) => {
-      animal.feedAt = scaledSec(animal.feedAt);
-      animal.starvesAt = scaled(animal.starvesAt);
+      animal.feedAt = seconds(animal.feedAt);
+      animal.starvesAt = ms(animal.starvesAt);
     });
   });
-  save.farmerFedUntil = scaled(save.farmerFedUntil);
-  save.nextWolfRaidAt = scaled(save.nextWolfRaidAt);
-  save.nextPestRaidAt = scaled(save.nextPestRaidAt);
+  save.farmerFedUntil = ms(save.farmerFedUntil);
 }
 
 /* A farm from when a day was ninety seconds, brought to the same hour of the
@@ -1042,6 +1072,7 @@ function migrateSave(parsed) {
   if (!BARNS[merged.barn]) merged.barn = null;
   merged.hurricaneWarned = Boolean(merged.hurricaneWarned);
   merged.musicOn = merged.musicOn !== false;
+  merged.natureOn = merged.natureOn !== false;
   merged.volume = Number.isFinite(merged.volume) ? Math.min(Math.max(merged.volume, 0), 1) : 0.7;
   merged.muted = Boolean(merged.muted);
   merged.onboarded = Boolean(merged.onboarded);
@@ -1296,6 +1327,34 @@ const SFX = {
 };
 
 /* ------------------------------------------------------------------ */
+/* Out of doors                                                          */
+/* ------------------------------------------------------------------ */
+
+/* What there is to hear is ambience.js's business; what time it is, how loud
+   the player likes it and where she is standing is told to it here. */
+const LISTEN_MS = 250;
+let whereabouts = { home: true, place: 'farm', bell: 0.15 };
+
+function outOfDoors() {
+  const { sun } = heavenNow();
+  return {
+    sunAlt: sun.alt,
+    rising: sun.az < 180,
+    hour: state.hour,
+    season: currentSeason(),
+    rain: Math.min(1, stormProximity()),
+    place: whereabouts.place,
+    bell: whereabouts.bell,
+  };
+}
+function listen() {
+  if (document.hidden || state.gameOver) return;
+  const volume = state.natureOn ? masterVolume() : 0;
+  // A browser will not have a sound out of a page nobody has touched yet.
+  Ambience.tick(outOfDoors(), { ms: performance.now(), volume, ctx: touched && volume > 0 ? getAudioCtx() : null });
+}
+
+/* ------------------------------------------------------------------ */
 /* Background music                                                      */
 /* ------------------------------------------------------------------ */
 
@@ -1345,8 +1404,10 @@ function syncMusic() {
 
 // Browsers refuse to start audio before the player interacts with the page,
 // so the loop waits for the first real gesture.
+let touched = false;
 function armMusicOnFirstGesture() {
   const start = () => {
+    touched = true;
     syncMusic();
     window.removeEventListener('pointerdown', start);
     window.removeEventListener('keydown', start);
@@ -1679,7 +1740,8 @@ function helpSections() {
         'Sell produce for coins, and check what you are holding. Prices are fixed '
         + 'unless you buy Market Contacts.',
         'The market village also sells barns. Selling works from the farm — a buyer '
-        + 'comes to you — but buying means driving there.',
+        + `comes to you — but buying means driving there, between ${opensAt('market')} and `
+        + `${clockText(OPENING.market.to)}.`,
       ],
     },
     {
@@ -1694,7 +1756,8 @@ function helpSections() {
         + 'standing longer. Three levels each, and every one of them is bought in '
         + 'Farm City rather than at the market.',
         'Every shop on High Street can be walked into: go up to its door and walk on '
-        + 'in, or use the prompt. Walk back out through the door to leave.',
+        + 'in, or use the prompt. Walk back out through the door to leave. They keep '
+        + 'hours, and the door says when it will be open.',
       ],
     },
     {
@@ -1719,6 +1782,11 @@ function helpSections() {
         + 'moment, whatever they are where you sit. It does not stop. A neighbour '
         + 'looks in while you are gone, so nothing dies or rots without you, but '
         + 'you may find a farmer and a herd that badly want feeding.',
+        'Shops shut at night, and the bazaar in Khoni packs up at '
+        + `${clockText(OPENING.bazaar.to)}. On the quick clock the farmer can go to bed from `
+        + `${clockText(BED_FROM)}: 🛏️ Sleep, next to Eat on the Farm tab, when `
+        + `${farmerPronouns().they} is at home. The farm gets older by as many hours, and nothing `
+        + 'dies or rots before breakfast.',
         `Every day the farm keeps going, a government subsidy of ${subsidyAmount()}\uD83D\uDCB0 `
         + 'arrives, the first on day 2. Stay away on Khoni\u2019s own time and there is '
         + 'one waiting, however long it was. Steady but small either way: enough to stop a '
@@ -1864,6 +1932,11 @@ function renderFarmer() {
     `Feed the farmer ${FARMER_MEAL.amount} ${GOODS[FARMER_MEAL.good].name}`,
   );
   btn.onclick = feedFarmer;
+
+  const bed = document.getElementById('sleepBtn');
+  bed.hidden = !canSleep();
+  strip.classList.toggle('bedtime', !bed.hidden);
+  bed.onclick = sleepUntilMorning;
 }
 
 function feedFarmer() {
@@ -1937,7 +2010,7 @@ function renderBarns() {
        was first drawn as: arriving at the market changed nothing she could
        see, because the only thing that would have redrawn the card was a
        change of status or price, and driving there changes neither. */
-    const sig = `${status}:${price}:${marketOpen}`;
+    const sig = `${status}:${price}:${marketOpen}:${isOpen('market')}`;
 
     if (card.dataset.sig !== sig) {
       card.className = `barn-card ${status}`;
@@ -1968,10 +2041,10 @@ function renderBarns() {
         btn.disabled = true;
       } else {
         const upgrade = price !== barn.cost;
-        btn.textContent = marketOpen
+        btn.textContent = marketServes()
           ? `${upgrade ? 'Upgrade' : 'Build'} (${price.toLocaleString('en-GB')}💰)`
-          : `${SHUT_SHORT} · ${price.toLocaleString('en-GB')}💰`;
-        btn.disabled = !marketOpen || !affordable;
+          : `${marketShutShort()} · ${price.toLocaleString('en-GB')}💰`;
+        btn.disabled = !marketServes() || !affordable;
         btn.onclick = () => buyBarn(key);
       }
       card.appendChild(btn);
@@ -2608,7 +2681,9 @@ function promptLabel(target) {
   }
   if (target.type === 'park') return '🅿️ Park and get out';
   /* A shop's door, and the way back out of it. */
-  if (target.type === 'enter') return `🚪 Go into the ${target.name}`;
+  if (target.type === 'enter') {
+    return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
+  }
   if (target.type === 'leave') return '🚪 Back out to High Street';
   if (target.type === 'counter') return '🔧 See the tools for sale';
   // Khoni's say for themselves what they are: see townTarget in scene.js.
@@ -2801,6 +2876,16 @@ window.Farm3DBridge = {
     cityOpen = open;
     if (activeTab === 'city') render();
   },
+  /* Where she is, as far as going to bed and what there is to hear go: whether
+     she is at home, what sort of place it is, and how much of the church bell
+     gets there. */
+  setWhereabouts(where) { whereabouts = where; },
+  /* Whether a place has its door open at this hour, and what is said if not. */
+  isOpen,
+  opensAt,
+  opening: OPENING,
+  canSleep,
+  sleep: sleepUntilMorning,
   setMarketOpen(open) {
     if (open === marketOpen) return;
     marketOpen = open;
@@ -3588,9 +3673,15 @@ const CITY_SHORT = '🏙️ Farm City';
 const CITY_LONG = 'Walk into Hardware & Feed on Farm City\'s High Street and up to its '
   + 'counter to buy this — the tools are sold there, not at the farm.';
 
+/* Two reasons, and which it is matters: one is put right by driving there and
+   the other by going to bed. */
+const marketServes = () => marketOpen && isOpen('market');
+const marketShutShort = () => (marketOpen ? `🔒 Opens ${opensAt('market')}` : SHUT_SHORT);
+const marketShutLong = () => (marketOpen ? `The market is shut for the night. It opens at ${opensAt('market')}.` : SHUT_LONG);
+
 function shopRefusal() {
   SFX.error();
-  showToast(SHUT_LONG);
+  showToast(marketShutLong());
 }
 
 function cityRefusal() {
@@ -3883,8 +3974,13 @@ function formatAway(ms) {
 function buildAwayReport(lastSeenAt) {
   const awayMs = Date.now() - lastSeenAt;
   if (!Number.isFinite(awayMs) || awayMs < AWAY_REPORT_MIN_MS) return null;
+  const finished = finishedSince(lastSeenAt);
+  return finished && `Welcome back! You were away ${formatAway(awayMs)} — ${finished}.`;
+}
 
-  const seenAtSec = lastSeenAt / 1000;
+/** What has got ripe and what has been laid, given or grown since then. */
+function finishedSince(since) {
+  const seenAtSec = since / 1000;
   const now = nowSec();
 
   const crops = state.plots.filter((p) => {
@@ -3894,7 +3990,7 @@ function buildAwayReport(lastSeenAt) {
   }).length;
 
   let produce = 0;
-  ANIMAL_ORDER.forEach((kind) => {
+  LIVESTOCK_ORDER.forEach((kind) => {
     const def = ANIMALS[kind];
     state[def.stateKey].forEach((a) => {
       if (a.state !== 'producing' || a.feedAt === null) return;
@@ -3908,7 +4004,7 @@ function buildAwayReport(lastSeenAt) {
   const parts = [];
   if (crops > 0) parts.push(`${pluralise(crops, 'crop')} ripened`);
   if (produce > 0) parts.push(`${pluralise(produce, 'animal')} finished producing`);
-  return `Welcome back! You were away ${formatAway(awayMs)} — ${parts.join(' and ')}.`;
+  return parts.join(' and ');
 }
 
 function showWelcomeBack(message) {
@@ -4159,6 +4255,13 @@ function toggleMusic() {
   SFX.click();
 }
 
+function toggleNature() {
+  state.natureOn = !state.natureOn;
+  saveState();
+  render();
+  SFX.click();
+}
+
 function setVolume(value) {
   state.volume = clamp01(value);
   // Reaching for the slider implies wanting to hear something.
@@ -4176,6 +4279,9 @@ function renderSoundSettings() {
 
   musicBtn.textContent = state.musicOn ? '🎵 Music: On' : '🎵 Music: Off';
   musicBtn.setAttribute('aria-pressed', String(state.musicOn));
+  const natureBtn = document.getElementById('natureToggleBtn');
+  natureBtn.textContent = state.natureOn ? '🐓 Outdoors: On' : '🐓 Outdoors: Off';
+  natureBtn.setAttribute('aria-pressed', String(state.natureOn));
 
   const percent = Math.round(masterVolume() * 100);
   if (document.activeElement !== slider) slider.value = String(percent);
@@ -4249,6 +4355,79 @@ function updateDay() {
   }
   lastDayTickAt = now;
   updateDayNightVisuals();
+}
+
+/* ------------------------------------------------------------------ */
+/* Going to bed                                                          */
+/* ------------------------------------------------------------------ */
+
+/* The quick clock's night is eleven minutes long, with nearly everything shut
+   for nearly all of it, so she can do what everybody else does. It is offered
+   from eight in the evening, and she gets up with the sun: or at six in the
+   summer, when it is up before anybody has a use for it, or at seven in the
+   winter, when the bazaar opens whether it is light or not.
+
+   The farm does not sleep. Everything on it gets as many hours older as she was
+   in bed. But a night's sleep is not a thing to be punished for either, so the
+   neighbour who looks in when Khoni's own clock runs on looks in here: whatever
+   would have died or rotted by morning is found with a quarter of its time
+   left.
+
+   Khoni's own clock cannot be put on. There, the night is the night. */
+const BED_FROM = 20;
+const BED_TO = 5;
+const wakeHour = () => Math.min(7, Math.max(6, Almanac.sunTimes(skyDates(12).season)[0]));
+function canSleep() {
+  return state.clock === 'quick' && Boolean(state.farmer) && !state.gameOver
+    && (state.hour >= BED_FROM || state.hour < BED_TO);
+}
+
+/** Puts the farm on by the hours from now until she gets up. */
+function passTheNight() {
+  const up = wakeHour();
+  const hours = (up - state.hour + DAY_HOURS) % DAY_HOURS;
+  const ms = hours * hourMs();
+  const now = Date.now();
+  if (state.hour > up) state.day += 1;
+  state.hour = up;
+  moveClocks(state, (at) => at - ms);
+  const spared = (at, windowMs) => Math.max(at, now + windowMs * LOOKED_IN_FRACTION);
+  state.plots.forEach((plot) => {
+    if (Number.isFinite(plot.spoilsAt) && !plot.rotten) plot.spoilsAt = spared(plot.spoilsAt, cropSpoilMs());
+  });
+  ANIMAL_ORDER.forEach((kind) => {
+    state[ANIMALS[kind].stateKey].forEach((animal) => {
+      if (Number.isFinite(animal.starvesAt)) animal.starvesAt = spared(animal.starvesAt, animalStarveMs());
+    });
+  });
+  if (Number.isFinite(state.farmerFedUntil)) {
+    const grace = farmerCollapseMs();
+    state.farmerFedUntil = spared(state.farmerFedUntil + grace, grace) - grace;
+  }
+  resumeDayClock();
+  return finishedSince(now - ms);
+}
+
+const NIGHT_FADE_MS = 700;
+let asleep = false;
+function sleepUntilMorning() {
+  if (asleep || !canSleep()) return false;
+  if (!whereabouts.home) {
+    SFX.error();
+    showToast(`🏠 ${FARMERS[state.farmer].emoji} sleeps at home. Go back to the farm first.`);
+    return false;
+  }
+  asleep = true;
+  const veil = document.getElementById('sleepVeil');
+  veil.classList.add('down');
+  setTimeout(() => {
+    const finished = passTheNight();
+    asleep = false;
+    tick();
+    veil.classList.remove('down');
+    showToast(`🌅 Good morning! It is ${clockText()}, day ${state.day}${finished ? ` — ${finished}` : ''}.`);
+  }, reducedMotion() ? 0 : NIGHT_FADE_MS);
+  return true;
 }
 
 /* Whole days the farm has lasted. The first payment lands on day 2 — a day
@@ -4425,7 +4604,7 @@ function resolveHurricane() {
 function buyBarn(key) {
   const barn = BARNS[key];
   if (!barn || state.barn === key) return;
-  if (!marketOpen) { shopRefusal(); return; }
+  if (!marketServes()) { shopRefusal(); return; }
   // Never let a purchase move backwards to less shelter.
   if (BARNS[state.barn] && BARNS[state.barn].capacity >= barn.capacity) return;
 
@@ -4785,6 +4964,7 @@ function init() {
   bindPlotGridKeys();
 
   document.getElementById('musicToggleBtn').addEventListener('click', toggleMusic);
+  document.getElementById('natureToggleBtn').addEventListener('click', toggleNature);
   const volumeSlider = document.getElementById('volumeSlider');
   volumeSlider.addEventListener('input', () => setVolume(Number(volumeSlider.value) / 100));
 
@@ -4813,6 +4993,7 @@ function init() {
   render();
   showWelcomeBack(awayReport);
   setInterval(tick, 1000);
+  setInterval(listen, LISTEN_MS);
   armMusicOnFirstGesture();
   registerServiceWorker();
 }

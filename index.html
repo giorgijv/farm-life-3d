@@ -86,6 +86,7 @@
             <div class="farmer-energy-fill" id="farmerEnergyFill"></div>
           </div>
         </div>
+        <button class="farmer-feed-btn farmer-sleep-btn" id="sleepBtn" aria-label="Sleep until morning" hidden>🛏️ Sleep</button>
         <button class="farmer-feed-btn" id="farmerFeedBtn"></button>
       </div>
       <div class="seed-bar" id="seedBar"></div>
@@ -206,6 +207,7 @@
       <h2 class="group-title">Sound</h2>
       <div class="sound-controls">
         <button id="musicToggleBtn" aria-pressed="true">🎵 Music: On</button>
+        <button id="natureToggleBtn" aria-pressed="true">🐓 Outdoors: On</button>
         <label class="volume-control" for="volumeSlider">
           <span>Volume</span>
           <input type="range" id="volumeSlider" min="0" max="100" step="5" value="70">
@@ -327,11 +329,13 @@
   </div>
 
   <div id="stormLayer" class="storm-layer hidden" aria-hidden="true"></div>
+  <div id="sleepVeil" class="sleep-veil" aria-hidden="true"></div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
 
 <script src="almanac.js"></script>
+<script src="ambience.js"></script>
 <script src="script.js"></script>
 <!-- Vendored, not linked to a CDN: the game loads zero external requests
      and works with the network off, and a <script src> to a CDN would break

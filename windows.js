@@ -281,6 +281,7 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D uDisplayLamps;
   uniform float uHasDisplay;
   uniform float uLit;
+  uniform float uShut;    // 1 when they have locked up and turned the lamps off
   uniform float uDay;     // 1 at noon, 0 at midnight
   uniform vec3 uSky;      // the sky, at the horizon
   uniform vec3 uGround;   // the pavement, lit as it is
@@ -372,6 +373,8 @@ const fragmentShader = /* glsl */ `
         }
       }
     }
+    // Shut: what the street sends in through the glass, and no more.
+    col *= 1.0 - uShut * (0.94 - 0.5 * uDay);
     if (uMode == 1) {
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
@@ -567,6 +570,7 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
       uDisplayLamps: { value: null },
       uHasDisplay: { value: 0 },
       uLit: { value: 0 },
+      uShut: { value: 0 },
       uDay: { value: 1 },
       uSky: { value: new THREE.Color() },
       uGround: { value: new THREE.Color() },
@@ -758,8 +762,10 @@ export function buildShopWindow({ unit, panes, room, vantage = VANTAGE, size = P
       stale = false;
       mesh.visible = false;
     },
-    setLit(lit) {
-      u.uLit.value = lit;
+    /* How far on its lamps are, if it is open. */
+    setLit(lit, open = true) {
+      u.uLit.value = open ? lit : 0;
+      u.uShut.value = open ? 0 : 1;
     },
     /* The street as the glass reflects it: the sky's colour, the pavement's
        as it is lit, and how far into the day it is. */

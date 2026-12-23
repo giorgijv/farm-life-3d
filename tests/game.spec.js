@@ -9684,25 +9684,26 @@ test.describe('Farm City: inside the shops', () => {
        windows as after them, and over the minute with three workers
        beside it. */
     test.slow();
-    await load(page, makeSave());
+    // In midwinter, when it is dark well before any of them shuts.
+    await load(page, makeSave({ day: 24, hurricanesSeen: 9 }));
     await ready(page);
+    const opens = await page.evaluate(() => window.Farm3DBridge.opening);
     for (const id of SHOPS) {
-      const at = async (phase) => {
-        await page.evaluate(async ([p, k]) => {
-          state.hour = (12 + p * 24) % 24;
+      const at = async (hour) => {
+        await page.evaluate(async ([h, k]) => {
+          state.hour = h;
           window.Farm3DScene.leave();
           window.Farm3DScene.enter(k);
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        }, [phase, id]);
+        }, [hour, id]);
         return {
           lights: await page.evaluate(() => window.Farm3DScene.interiorLights()),
           said: await page.locator('#toast').textContent(),
         };
       };
-      // Noon is phase 0, midnight a half, nine in the morning seven-eighths.
-      const noon = await at(0);
-      const night = await at(0.5);
-      const morning = await at(0.875);
+      const noon = await at(12.2);
+      const night = await at(19.5);
+      const morning = await at(opens[id].from + 0.2);
       expect(night.lights.lamps[0], id).toBeGreaterThan(noon.lights.lamps[0] * 2);
       expect(night.lights.sun).toBeLessThan(noon.lights.sun);
       expect(night.lights.glow).toBeGreaterThan(noon.lights.glow);
@@ -9872,8 +9873,8 @@ test.describe('Farm City: inside the shops', () => {
   test("the Restaurant's candles are lit at dusk, and flicker", async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
-    const at = (phase) => page.evaluate(async (p) => {
-      state.hour = (12 + p * 24) % 24;
+    const at = (hour) => page.evaluate(async (h) => {
+      state.hour = h;
       window.Farm3DScene.leave();
       window.Farm3DScene.enter('restaurant');
       const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -9882,13 +9883,13 @@ test.describe('Farm City: inside the shops', () => {
       await new Promise((r) => setTimeout(r, 400));
       await frames();
       return { first, then: window.Farm3DScene.interiorLights() };
-    }, phase);
-    const noon = await at(0);
+    }, hour);
+    const noon = await at(12.2);
     // Out at noon: no flame, no candlelight.
     expect(noon.first.flame).toBe(0);
     expect(Math.max(...noon.first.candles)).toBe(0);
-    // Lit at midnight, all four...
-    const night = await at(0.5);
+    // Lit in the evening, all four...
+    const night = await at(23);
     expect(night.first.candles).toHaveLength(4);
     expect(Math.min(...night.first.candles)).toBeGreaterThan(0.3);
     expect(night.first.flame).toBeGreaterThan(0.5);

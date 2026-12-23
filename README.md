@@ -509,6 +509,15 @@ under Market → The clock without anything on the farm noticing:
   rotted is waiting at its last warning instead, with a quarter of its time
   left.
 
+**The night.** The bazaar in Khoni trades from seven until six, the market until
+eight, and the shops of Farm City keep hours of their own: a locked door says
+when it will be open. When it gets dark people go home and the animals lie down.
+On the quick clock the farmer can go to bed from eight in the evening, if she is
+at home, and gets up in the morning with the farm as many hours older. What
+there is to hear goes by the hour as well — the cock before sunrise, crickets on
+a summer night, the church bell at nine and at five — and has its own switch
+under Market → Sound.
+
 Progress saves automatically to `localStorage`. Because that is per-browser,
 the Market tab also offers **Download Save** / **Load Save** to back progress
 up or move it between devices.
@@ -567,6 +576,7 @@ offline once loaded.
 - `almanac.js` — where the sun, the moon and the stars are over Khoni, given
   the time
 - `heavens.js` — the stars and the moon, drawn
+- `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
 - `signs.js` — the fingerposts and welcome boards, lettered from one canvas
@@ -779,6 +789,15 @@ the worst state the game can reach must stay inside a stated ceiling of draw
 calls and triangles, in every season, and a farm behind another tab must draw nothing
 whatever, which is the difference between a phone spending its battery on a
 scene nobody is looking at and not.
+
+`tests/day.spec.js` covers a day of it: that every shop is locked until it opens
+and once it has shut, says when it will be open, and turns its lamps off; that a
+load taken to the market at night waits for the morning; that the bazaar packs up
+at six and fewer people are about once it is dark, whatever the time is; that the
+animals lie down, except for the hungry ones; that she can sleep only at home, in
+the evening and by the quick clock, and that the farm is as much older in the
+morning and nothing has died; and that the cock, the crickets and the bell keep
+to their hours.
 
 `tests/khoni.spec.js` covers the second town: that it is the size of the map it
 was traced from and shows only the names the map prints, that every street can

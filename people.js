@@ -188,7 +188,9 @@ const smooth = (v) => v * v * (3 - 2 * v);
 
 /* -------------------------------------------------------------------- */
 
-export function buildPeople({ town, uniforms, seed = 7 }) {
+export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
+  /* The sellers keep the bazaar's hours, which are the game's to say. */
+  const POSTS = { ...SPOTS, sell: { ...SPOTS.sell, ...hours.bazaar } };
   const { streets, solids, walks, homes, centre } = town;
   const roll = rolling(seed);
   const folk = buildFolk(DRAWN, uniforms);
@@ -312,6 +314,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
   let cold = false;
   let hour = 12;
   let rain = 0;
+  let dark = 0; // 0 while there is still light to walk home by, 1 when there is none
   let clock = 0;
   // `spot` is the seat she has taken, if she has: she counts as company.
   let drawn = 0; // of everybody, in the last picture
@@ -477,7 +480,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
 
   let tidyAt = 0;
   function tend(filling = false) {
-    const open = (kind) => hour >= SPOTS[kind].from && hour <= SPOTS[kind].to;
+    const open = (kind) => hour >= POSTS[kind].from && hour < POSTS[kind].to;
     const wet = 1 - 0.75 * rain;
     const near = [];
     for (const s of spots) {
@@ -504,7 +507,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
       if (done.has(s) || (sent > 3 && !filling)) continue;
       const party = (s.group ?? [s]).filter((k) => !k.by && !k.coming);
       party.forEach((k) => done.add(k));
-      const rule = SPOTS[s.kind];
+      const rule = POSTS[s.kind];
       const joined = (s.group ?? []).some((k) => k.by);
       if (!roll.chance(joined ? 0.95 : rule.full * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
       if (posted + party.length > POSTED && !makeRoom(s)) break;
@@ -513,7 +516,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
 
     /* The walkers. */
     const walking = people.filter((p) => p.do === 'walk' && !p.spot).length;
-    const want = byHour(OUT, hour) * (1 - 0.5 * rain);
+    const want = byHour(OUT, hour) * (1 - 0.5 * rain) * (1 - 0.45 * dark);
     for (let k = walking; k < want && k < walking + (filling ? 40 : 2) && people.length < MOST; k += 1) setOut(filling);
   }
   function setOut(filling) {
@@ -1039,8 +1042,8 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
         if (p.home && !seen(p.x, p.z)) { gone(p); return; }
         if (clock > p.until && !(p.home && clock < p.until + 30 && hour > 20) && !onward(p)) p.until = clock + 5;
       } else {
-        const rule = SPOTS[p.do];
-        const shut = rule && (hour > rule.to || hour < rule.from);
+        const rule = POSTS[p.do];
+        const shut = rule && (hour >= rule.to || hour < rule.from);
         if (p.held > clock) p.until = Math.max(p.until, p.held + 1);
         if (shut && !p.packing) { p.packing = true; p.until = Math.min(p.until, clock + roll.range(0.5, 7)); }
         if (clock > p.until && !p.back) {
@@ -1100,6 +1103,7 @@ export function buildPeople({ town, uniforms, seed = 7 }) {
     update(dt, now) {
       hour = now.hour;
       rain = now.rain ?? 0;
+      dark = Math.min(1, Math.max(0, -(now.sunAlt ?? 0) / 9));
       cold = now.season === 'winter' || now.season === 'autumn';
       Object.assign(her, now.her);
       cars = now.cars ?? [];

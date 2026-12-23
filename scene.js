@@ -55,6 +55,7 @@ import { GROUND } from './people.js';
 import { meadow } from './meadow.js';
 import { inSquares } from './squares.js';
 import { mapLabels, MAP } from './khonimap.js';
+import { SITES } from './khonisites.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -5240,7 +5241,13 @@ ${lit}`;
      wandering off looking for something that is not there — and freezing it
      is also the only place in this pass where a player can see which of the
      herd needs feeding without opening the Animals tab. */
-  function stepLivestock(slot, kind, animal, dt, now) {
+  function stepLivestock(slot, kind, animal, dt, now, night) {
+    slot.down = night && animal.state === 'producing';
+    if (slot.down || slot.lie > 0.02) { // up on their feet before they go anywhere
+      slot.mode = 'idle';
+      playAnimalClip(slot, 'idle');
+      return;
+    }
     if (animal.state !== 'producing') {
       slot.mode = 'idle';
       playAnimalClip(slot, 'idle');
@@ -5306,10 +5313,37 @@ ${lit}`;
     }
   }
 
+  /* When it is dark they lie down: the hens as soon as they cannot see, and
+     then the rest, one at a time. The hungry ones stay up, because that is how
+     she knows them; and so do the dog and the cat, who are at work.
+
+     No such clip came with them, so it is the idle one with the legs folded
+     under and the belly let down on to the grass. */
+  const BEDDED_AT = -3; // degrees, for the sun
+  const LEG = /^leg-(front|back)/;
+  function layDown(slot, dt) {
+    const want = slot.down ? 1 : 0;
+    const was = slot.lie ?? 0;
+    slot.lie = Math.abs(want - was) < 0.004 ? want : was + (want - was) * (1 - Math.exp(-2.6 * dt));
+    if (slot.lie === 0 && was === 0) return 0;
+    if (!slot.legs) {
+      slot.legs = [];
+      slot.object.traverse((o) => {
+        const which = LEG.exec(o.name);
+        if (which) slot.legs.push([o, which[1] === 'front' ? -1.35 : 1.35]);
+      });
+    }
+    // Set after the clip has had its say, which it says again when it changes.
+    for (const [leg, turn] of slot.legs) leg.rotation.set(turn * slot.lie, 0, 0);
+    return -BELLY * slot.object.scale.y * slot.lie;
+  }
+  const BELLY = 0.17; // off the ground, in the model's own units
+
   let lastAnimalStepAt = 0;
 
   function syncAnimals(now) {
     const state = bridge.getState();
+    const sunAlt = bridge.daySkyState().heaven.sun.alt;
     // Drawing time, not simulation time — the same reason poseFarmer keeps
     // its own clock below rather than trusting the walk-timing dt: this only
     // needs to move when someone is looking, and a gap spanning a spell on
@@ -5334,7 +5368,7 @@ ${lit}`;
 
         slot.object.visible = true;
         if (guardian) stepGuardian(slot, kind, animal, dt, now);
-        else stepLivestock(slot, kind, animal, dt, now);
+        else stepLivestock(slot, kind, animal, dt, now, sunAlt < BEDDED_AT - (i % 4) * 0.7 - (kind === 'chicken' ? 0 : 1.5));
 
         /* No equivalent of the farmer's CLIP_WALK_SPEED here — matching a
            clip's own foot-fall to the ground it is meant to cover needs
@@ -5348,7 +5382,7 @@ ${lit}`;
         if (walkAction) walkAction.timeScale = ANIMAL_SPEED[kind];
         slot.mixer.update(dt);
 
-        slot.object.position.set(slot.x, 0, slot.z);
+        slot.object.position.set(slot.x, layDown(slot, dt), slot.z);
         slot.object.rotation.y = slot.heading;
 
         const targeted = isAnimalSpokenFor(kind, animal.id);
@@ -6393,6 +6427,7 @@ ${lit}`;
   let cargo = [];
   let cargoCrates = null;
   let arrived = false;
+  let knocked = false; // there, and it was shut
   // One flag per viewing place, so arriving at the villa does not disarm the
   // cottage — they are different journeys and the save records them apart.
   const atDream = { house: false, villa: false };
@@ -6513,7 +6548,23 @@ ${lit}`;
     return carThere && sheIsThere;
   }
 
+  /* For going to bed, and for what there is to hear. The bell is Khoni's, so it
+     is loud under the church, there all over the town, and only just there
+     from the farm. */
+  const HOME_GROUND = 17;
+  function syncWhereabouts() {
+    const who = inCar ? carAt : at;
+    if (town) {
+      const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
+      bridge.setWhereabouts?.({ home: false, place: 'khoni', bell: Math.max(0.3, 1 - d / 160) });
+      return;
+    }
+    const home = !inside && Math.hypot(who.x - VIEW_CX, who.z) < HOME_GROUND;
+    bridge.setWhereabouts?.({ home, place: inside ? 'shop' : home ? 'farm' : 'road', bell: 0.12 });
+  }
+
   function syncShop() {
+    syncWhereabouts();
     const open = atPlace(MARKET, MARKET_RADIUS);
     if (open !== shopOpen) {
       shopOpen = open;
@@ -6553,6 +6604,13 @@ ${lit}`;
       return;
     }
     if (!arrived && Math.hypot(carAt.x - MARKET.x, carAt.z - MARKET.z) <= MARKET_RADIUS * 0.55) {
+      if (!bridge.isOpen('market')) {
+        // Said once, and the load stays on until there is somebody to buy it.
+        if (!knocked) bridge.announce(`🔒 The market is shut for the night. It opens at ${bridge.opensAt('market')}.`);
+        knocked = true;
+        animateCar(dt);
+        return;
+      }
       arrived = true;
       const sold = bridge.sellHaul();
       bridge.announce(sold
@@ -6566,7 +6624,7 @@ ${lit}`;
       stackCrates([]);
     }
     // Leaving again re-arms the arrival, so a second run sells a second load.
-    if (arrived && Math.hypot(carAt.x - MARKET.x, carAt.z - MARKET.z) > MARKET_RADIUS) arrived = false;
+    if ((arrived || knocked) && Math.hypot(carAt.x - MARKET.x, carAt.z - MARKET.z) > MARKET_RADIUS) arrived = knocked = false;
 
     /* And the two viewings. Same shape as the market arrival above — driven
        into, announced once, re-armed on leaving — but what it does is record
@@ -7414,7 +7472,7 @@ ${lit}`;
     windowView.setFromProjectionMatrix(windowViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const [id, entry] of shopWindows) {
       const { win, holder } = entry;
-      win.setLit(lit);
+      win.setLit(lit, bridge.isOpen(id));
       win.setStreet(windowStreet);
       if (inside || !holder.visible || win.ready() || entry.shaders === 'compiling') continue;
       const box = win.mesh.geometry.boundingBox;
@@ -7532,7 +7590,7 @@ ${lit}`;
     renderer.setRenderTarget(prev);
     rt.dispose();
     syncTownDetail();
-    entry.win.setLit(lampsLit(skyNight));
+    entry.win.setLit(lampsLit(skyNight), bridge.isOpen(id));
     renderer.info.render.calls = counts.calls;
     renderer.info.render.triangles = counts.triangles;
     return { mask, glass, truth, width, height };
@@ -7576,6 +7634,14 @@ ${lit}`;
 
   function enterShop(id) {
     if (inside || town || inCar || !ENTERABLE[id]) return false;
+    /* Shut. Whoever is already in there when the hour comes is served and let
+       out in their own time, as anywhere; it is only the door that is locked.
+       Walked into as well as pressed, so it is not said again at every step. */
+    if (!bridge.isOpen(id)) {
+      if (performance.now() - triedAt > 4000) bridge.announce(`🔒 Shut. The ${doorOf(id).name} opens at ${bridge.opensAt(id)}.`);
+      triedAt = performance.now();
+      return false;
+    }
     const room = interiorOf(id);
     if (!room) return false;
     outsideView = camera.position.clone().sub(controls.target);
@@ -7637,6 +7703,8 @@ ${lit}`;
   /* When she last came out of a door, so that walking on does not take her
      straight back in through it in the same breath. */
   let leftAt = -Infinity;
+  /* And when she last tried one that was locked. */
+  let triedAt = -Infinity;
 
   /* Walking through a doorway: pressed on into a shop's door from the
      pavement, or pressed on out of it from the mat. The prompt does the
@@ -7745,6 +7813,7 @@ ${lit}`;
   function khoniBuilt() {
     if (khoni) return khoni;
     khoni = buildKhoni({
+      hours: bridge.opening,
       season: bridge.currentSeason(),
       anisotropy: textureAnisotropy(),
       // The farm's own grass, on ground with no slope to it.
@@ -7955,6 +8024,7 @@ ${lit}`;
     if (bridge.haulable().length) {
       for (const s of centre.stalls) {
         const d = awayFrom(s.buyer);
+        if (d <= 1.7 && !bridge.isOpen('bazaar')) add(d * 0.4 + 0.6, inTown('shut', `🔒 The bazaar opens at ${bridge.opensAt('bazaar')}`));
         if (d > 1.7 || !people.spots.some((k) => k.stall === s && k.by)) continue;
         const wish = bridge.khoni.wish();
         const extra = bridge.haulable().some((h) => h.key === wish.key);
@@ -8040,6 +8110,7 @@ ${lit}`;
       return !!e;
     }
     if (target.what === 'sell') return bridge.khoni.sell() > 0;
+    if (target.what === 'shut') { bridge.announce(`🔒 Nobody is selling now. The bazaar opens at ${bridge.opensAt('bazaar')}.`); return true; }
     if (target.what === 'sit') {
       if (target.spot.by || target.spot.coming) return false;
       people.sit(target.spot);
@@ -8181,8 +8252,10 @@ ${lit}`;
     return place ? [{ x: place.x, z: place.z, ink: ERRAND_INK }] : [];
   }
   function townLife(dt) {
+    const { hour, heaven } = bridge.daySkyState();
     const now = {
-      hour: bridge.daySkyState().hour,
+      hour,
+      sunAlt: heaven.sun.alt,
       season: bridge.currentSeason(),
       rain: Math.min(1, bridge.stormProximity()),
       her: { x: inCar ? carAt.x : at.x, z: inCar ? carAt.z : at.z, foot: !inCar },
@@ -9074,7 +9147,7 @@ ${lit}`;
       for (const kind of PEN_ROWS) {
         out[kind] = animalPool[kind]
           .filter((slot) => slot.object && slot.object.visible)
-          .map((slot) => ({ x: slot.x, z: slot.z, indoors: insideStable(slot.x, slot.z) }));
+          .map((slot) => ({ x: slot.x, z: slot.z, lie: slot.lie ?? 0, indoors: insideStable(slot.x, slot.z) }));
       }
       return out;
     },

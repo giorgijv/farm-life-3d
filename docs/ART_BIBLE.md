@@ -6773,6 +6773,116 @@ is how big people remember them being.
 Fourteen deliberate breakages, from the wrong time zone to a moon lit from the
 wrong side, were each noticed by a test.
 
+## 67. St. Nino Street 7, step three: a day in town
+
+The clock and the sky were real by now and nobody took any notice of them. The
+Restaurant served at four in the morning, the bazaar sold through a midwinter
+evening in the dark, and a load of wheat driven to an empty square at midnight
+was bought on the spot.
+
+### Opening hours
+
+One table, `OPENING` in `script.js`, and everything that opens asks it:
+
+| | From | To |
+| --- | --- | --- |
+| The bazaar in Khoni | 7 | 18 |
+| The market | 7 | 20 |
+| Greengrocer | 7 | 21 |
+| Bakery | 7 | 20 |
+| Hardware & Feed | 8 | 20 |
+| Pharmacy | 8 | 22 |
+| Café | 8 | 23 |
+| Restaurant | 11 | 24 |
+
+A door that is locked says when it will not be, on the button and when it is
+walked into. Whoever is inside when the hour comes is served and leaves when
+they like: only the door locks. Its lamps go off, and then its window shows what
+the street lamps send in and no more. The room behind the glass is still the
+same two photographs (section 57); a third number in the shader takes the light
+out of them.
+
+The market's buttons give the hour in place of the price's reason, and a load
+that gets there at night stays in the car until seven, when it is sold. Selling
+from the farm's own Market tab goes by no clock, as it always has: a buyer comes
+to you.
+
+In Khoni the sellers keep the same table's hours. They come from seven and pack
+up at six, a few seconds apart, and a stall with nobody behind it says when there
+will be.
+
+### Out and home again
+
+How many people are walking about was already a matter of the hour. It is now
+also a matter of whether there is any light left, down to 0.55 of what the hour
+would have by the time the sun is nine degrees under. Half past six is a busy
+hour on a June evening and a thin one in December.
+
+On the farm the hens lie down once the sun is three degrees gone, and the sheep
+and cows after them, one at a time. The animals came with no such clip, so it is
+their idle one with the legs folded and the belly let down on to the straw. The
+ones waiting to be fed stay on their feet, because that is how she tells which
+they are; and the dog and the cat are at work.
+
+### What there is to hear
+
+`ambience.js`, a few notes at a time and no recordings, like every other sound in
+the game. What it knows is when:
+
+| | |
+| --- | --- |
+| The cock | from twelve degrees before sunrise until eight after, and now and then until one |
+| Birds | by day, most in the first two hours of it, few in winter |
+| Crickets | after dark in summer and autumn |
+| Frogs | after dark in spring |
+| An owl | once it is properly dark |
+| A dog | at any hour, oftener at night |
+| The church bell | at nine and at five |
+
+Rain stops the birds, the crickets and the frogs. The bell is loud under the
+church, there all over Khoni and only just there from the farm. Through a shop's
+walls next to none of it comes. Measured as rendered at the volume the game
+starts on, a cock-crow peaks at 0.054, a bird at 0.040, a cricket at 0.021 and
+the bell, under the tower, at 0.098. A harvest is 0.07. How it *sounds* has not
+been judged by anybody: there are no ears where it was made.
+
+It has a switch of its own, beside the music's.
+
+### Going to bed
+
+On the quick clock a night is eleven minutes long, with nearly everything shut.
+From eight in the evening until five there is a **Sleep** button beside Eat, if
+she is at home. She gets up with the sun, but not before six nor after seven,
+and the farm is older by as many hours as she slept.
+
+It is a skip and not a price. Whatever would have died, rotted or collapsed by
+the morning is found with a quarter of its time left, by the same neighbour who
+looks in when Khoni's own clock runs on without anybody there. Raids are not
+brought any nearer by it.
+
+Khoni's own clock cannot be put on, so there is no button there. The night is
+the night.
+
+### Found on the way
+
+- **The moon's test went wrong two times in five**, with the same figures every
+  time. It moves the calendar on by three weeks, so for up to a second there is a
+  storm overdue and the sky is overcast. The moon was right in both pictures. The
+  test now says the storms in between have been.
+- **Three hundred and twenty pixels.** With a clock of four figures in the bar
+  the mute button had been half off the edge of the smallest phones since step
+  one, and a Sleep button beside the Eat button left the farmer's words three
+  pixels wide. The one lost its tractor; the other has two rows.
+- "7 animals finished producing", said the good-morning message, and one of them
+  was the dog.
+- **Winter had as many people out as summer**, once in a dozen runs of the test
+  that says it has not. How many are sent out walking is the same every time; a
+  minute later the count also has in it whoever has just got up from a bench. They
+  are counted now as she comes into the town.
+
+Fifteen things were broken on purpose, one at a time, and the tests noticed all
+of them.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
