@@ -7340,7 +7340,10 @@ says which two are on top of each other. It found one more on its first morning,
 the machine that runs the tests, whose letters are wider than the ones here: the
 errand's note was five lines long on a telephone held sideways, and on the stick. It is
 as wide as it can be there now, and four lines at the most, and the test goes round
-twice, the second time in wide letters.
+twice, the second time in wide letters. Those showed that the page itself was four and
+eight points wider than two of the screens, and slid sideways under a thumb. It
+measures where things lie without drawing the farm meanwhile, which is nine seconds
+and not some minutes on a machine with no graphics card.
 
 ### The last walk round
 

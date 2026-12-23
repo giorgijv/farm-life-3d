@@ -509,7 +509,17 @@ test.describe('every size of screen', () => {
   test.use(PHONE);
 
   test('nothing that lies over the farm lies over anything else that does', async ({ page }) => {
-    test.setTimeout(180_000);
+    test.slow();
+    /* Where things lie is what is measured, 52 times, and not the farm, so
+       that is not drawn meanwhile: a machine with no graphics card took a
+       second over every picture. */
+    await page.addInitScript(() => {
+      const real = window.requestAnimationFrame.bind(window);
+      const waiting = [];
+      let held = false;
+      window.requestAnimationFrame = (f) => (held ? waiting.push(f) : real(f));
+      window.holdStill = (yes) => { held = yes; if (!yes) waiting.splice(0).forEach((f) => real(f)); };
+    });
     await load(page, makeSave({ inventory: { ...makeSave().inventory, pumpkin: 9 } }));
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
@@ -524,14 +534,15 @@ test.describe('every size of screen', () => {
       return stalls.some(({ buyer }) => s.putHerAt(buyer.x, buyer.z, buyer.yaw) && s.khoniLife().target?.what === 'sell');
     });
     expect(there).toBe(true);
-    const look = () => page.evaluate(async () => {
-      await new Promise((r) => { let i = 0; const t = () => ((i += 1) > 3 ? r() : requestAnimationFrame(t)); requestAnimationFrame(t); });
+    const look = (width) => page.evaluate(async (w) => {
+      const page = document.documentElement;
+      while (page.clientWidth !== w) await new Promise((r) => { setTimeout(r, 5); });
       const scene = document.getElementById('farmScene');
       const box = (e) => e.getBoundingClientRect();
       const s = box(scene);
       const on = ['.drive-stick', '.action-prompt', '.town-map', '.street-name', '.errand-note']
         .map((q) => [q, scene.querySelector(q)]).filter(([, e]) => e && !e.hidden && box(e).width);
-      const bad = [];
+      const bad = page.scrollWidth > w ? [`the page is ${page.scrollWidth} across`] : [];
       on.forEach(([q, e], i) => {
         const a = box(e);
         if (a.left < s.left || a.right > s.right || a.top < s.top || a.bottom > s.bottom) bad.push(`${q} is not all in the picture`);
@@ -541,7 +552,7 @@ test.describe('every size of screen', () => {
         }
       });
       return { on: on.map(([q]) => q), bad };
-    });
+    }, width);
     const sizes = [[320, 568], [360, 740], [375, 667], [393, 851], [600, 960], [768, 1024], [1024, 768], [1280, 800], [568, 320], [667, 375], [740, 360], [851, 393], [932, 430]];
     for (const errand of [false, true]) {
       if (errand) {
@@ -555,16 +566,20 @@ test.describe('every size of screen', () => {
         // The street's name is on the picture only while she is in one.
         await page.evaluate(() => { const e = document.querySelector('.street-name'); e.innerHTML = '<span>თავისუფლების მოედანი</span><span>Tavisupleba Square</span>'; e.hidden = false; Object.defineProperty(e, 'hidden', { get: () => false, set() {} }); });
       }
+      await expect(page.locator('#actionPrompt')).toHaveText(/Sell it all for/);
+      if (errand) await expect(page.locator('#errandNote')).toBeVisible();
+      await page.evaluate(() => window.holdStill(true));
       // In the letters this machine has, and in wide ones, which some phones have.
       for (const font of ['', "'DejaVu Sans', Verdana"]) {
         await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);
         for (const [width, height] of sizes) {
           await page.setViewportSize({ width, height });
-          const { on, bad } = await look();
+          const { on, bad } = await look(width);
           expect(bad, `${width} by ${height}${errand ? ', on an errand' : ''}${font && ', in wide letters'}`).toEqual([]);
           expect(on).toEqual(expect.arrayContaining(['.drive-stick', '.action-prompt', '.town-map', errand ? '.errand-note' : '.street-name']));
         }
       }
+      await page.evaluate(() => window.holdStill(false));
     }
   });
 });

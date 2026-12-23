@@ -519,6 +519,11 @@ body {
   transition: transform 0.09s ease, box-shadow 0.09s ease, background 0.18s ease;
 }
 
+/* Six of them in a row on a small tablet, in whatever letters it has. */
+@media (max-width: 760px) {
+  .tab-btn { min-width: 0; gap: 4px; padding: 11px 4px; font-size: 0.9rem; }
+}
+
 @media (hover: hover) {
   .tab-btn:hover {
     transform: translateY(-1px);
@@ -3849,7 +3854,9 @@ body {
   :root { --sky-band: 3px; }
   .tabbar { margin: 10px 0 8px; gap: 4px; }
   .tab-btn { font-size: 0.78rem; }
-  .tab-icon { display: none; }
+  .tab-icon,
+  .day-who { display: none; }
+  .stats { gap: 7px; }
   #farmTab:not(.hidden) { grid-template-columns: 88px minmax(0, 1fr) 140px; column-gap: 7px; }
   .drive-stick { width: 96px; height: 96px; left: 7px; bottom: 7px; }
   .action-prompt { right: 7px; bottom: 7px; max-width: calc(100% - 116px); min-height: 44px; font-size: 0.84rem; }
