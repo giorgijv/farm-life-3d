@@ -1018,7 +1018,7 @@ function worldBox(x, z, yaw, r, id, height) {
  * `police` = { x, z, yaw } (each yaw turning its front, +z, to face the
  * street), and the square `plaza` = { minX, maxX, minZ, maxZ, fountain,
  * flagpole, beds }. Returns { object, solids, report, update }, where
- * update(phase, t) sets the clock to a day phase (0 at noon, as
+ * update(hour, t) sets the clock to the hour (0 to 24, as
  * daySkyState gives it) and lets the flag move with the time t in seconds.
  */
 export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
@@ -1142,11 +1142,10 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
   group.add(flag);
 
   let shown = null;
-  function update(phase, t) {
-    /* phase is 0 at noon and 0.5 at midnight, so the hour is twelve plus a
-       day's worth of the phase. Hands turn clockwise seen from the front,
-       which about the dial's +z axis is a negative rotation. */
-    const hours = (12 + phase * 24) % 24;
+  function update(hour, t) {
+    /* Hands turn clockwise seen from the front, which about the dial's +z
+       axis is a negative rotation. */
+    const hours = ((hour % 24) + 24) % 24;
     const minuteTurn = (hours % 1);
     const hourTurn = (hours % 12) / 12;
     for (const h of hands) {

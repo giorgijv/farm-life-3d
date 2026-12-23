@@ -2655,12 +2655,256 @@ test.describe('day cycle', () => {
       }, fraction * 24);
       await page.waitForTimeout(150);
 
-      const box = await page.locator('#celestialBody').boundingBox();
       const viewport = page.viewportSize();
-      expect(box.x + box.width).toBeGreaterThan(0);
-      expect(box.x).toBeLessThan(viewport.width);
-      expect(box.y).toBeGreaterThan(-box.height);
+      const seen = [];
+      for (const id of ['celestialBody', 'moonBody']) {
+        const box = await page.locator(`#${id}`).boundingBox();
+        expect(box.x + box.width).toBeGreaterThan(0);
+        expect(box.x).toBeLessThan(viewport.width);
+        expect(box.y).toBeGreaterThan(-box.height);
+        seen.push(await page.locator(`#${id}`).evaluate((el) => Number(el.style.opacity)));
+      }
+      // The one is up when it is day, and either way it says so.
+      const { sun, moon } = await page.evaluate(() => window.Farm3DBridge.daySkyState().heaven);
+      expect(seen[0] > 0.5).toBe(sun.alt > -0.75);
+      expect(seen[1] > 0.5).toBe(moon.alt > -0.75);
     }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* The sky over Khoni                                                  */
+/* ------------------------------------------------------------------ */
+
+test.describe('the sky over Khoni', () => {
+  const ready = (page) => page.waitForFunction(() => !!window.Farm3DScene);
+  /** The bearing and height of a direction on the farm, where east is +x and north is -z. */
+  const bearing = ([x, y, z]) => ({ alt: (Math.asin(y) * 180) / Math.PI, az: ((Math.atan2(x, -z) * 180) / Math.PI + 360) % 360 });
+  /** How far apart two directions are, in degrees. */
+  const apart = (a, b) => {
+    const r = Math.PI / 180;
+    const c = Math.sin(a.alt * r) * Math.sin(b.alt * r) + Math.cos(a.alt * r) * Math.cos(b.alt * r) * Math.cos((a.az - b.az) * r);
+    return Math.acos(Math.min(1, c)) / r;
+  };
+  /** The sky, once the scene has drawn a frame at this day and hour. */
+  const skyAt = (page, day, hour) => page.evaluate(async ([d, h]) => {
+    state.day = d;
+    state.hour = h;
+    // Or the storms of the days left out are all due now, and it is overcast.
+    state.hurricanesSeen = hurricanesDue();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { ...window.Farm3DScene.sky(), night: window.Farm3DBridge.daySkyState().nightFactor, heaven: window.Farm3DBridge.daySkyState().heaven };
+  }, [day, hour]);
+
+  test('the sun and the moon are where the almanac has them', async ({ page }) => {
+    /* Worked out apart from the game, with PyEphem, for 42.323 north and
+       42.42 east. The third is the hour of the eclipse of August 2026, when
+       the one is all but in front of the other. */
+    const known = [
+      ['2027-01-15T18:00Z', { alt: -43.3, az: 281 }, { alt: 39.8, az: 249 }, 0.49],
+      ['2027-06-21T09:20Z', { alt: 71, az: 185.6 }, { alt: -60.9, az: 304.1 }, 0.95],
+      ['2026-08-12T13:30Z', { alt: 29.3, az: 263.5 }, { alt: 28.2, az: 266.4 }, 0.001],
+      ['2028-10-03T02:45Z', { alt: -5.4, az: 90.7 }, { alt: 0.6, az: 277.2 }, 0.995],
+      ['2027-03-22T20:00Z', { alt: -43.5, az: 332.9 }, { alt: 36.6, az: 151.5 }, 0.997],
+    ];
+    await load(page, makeSave());
+    const ours = await page.evaluate((all) => all.map(([at]) => Almanac.now(Date.parse(at))), known);
+    known.forEach(([at, sun, moon, lit], i) => {
+      expect(apart(ours[i].sun, sun), `the sun, ${at}`).toBeLessThan(0.3);
+      expect(apart(ours[i].moon, moon), `the moon, ${at}`).toBeLessThan(0.8);
+      expect(ours[i].moon.lit, `how much of it is lit, ${at}`).toBeCloseTo(lit, 2);
+    });
+  });
+
+  test('it comes up and goes down when it does in Khoni', async ({ page }) => {
+    await load(page, makeSave());
+    const times = await page.evaluate(() => ['2026-12-23', '2027-03-21', '2027-06-21', '2027-09-23']
+      .map((d) => Almanac.sunTimes(Almanac.daysAt(Date.parse(`${d}T09:00Z`)))));
+    // Half past eight at the New Year, and still light at a quarter to nine in June.
+    const known = [[8 + 35 / 60, 17 + 43 / 60], [7 + 11 / 60, 19 + 24 / 60], [5 + 31 / 60, 20 + 52 / 60], [6 + 56 / 60, 19 + 8 / 60]];
+    known.forEach((k, i) => k.forEach((t, j) => expect(Math.abs(times[i][j] - t) * 60).toBeLessThan(4)));
+  });
+
+  test('on the quick clock the year is four weeks and the moon keeps its month', async ({ page }) => {
+    await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    const days = await page.evaluate(() => Array.from({ length: 60 }, (_, i) => {
+      state.day = i + 1;
+      state.hour = 13;
+      const { sun, moon } = window.Farm3DBridge.daySkyState().heaven;
+      return { sun: sun.alt, lit: moon.lit, season: window.Farm3DBridge.currentSeason() };
+    }));
+    const highest = days.slice(0, 28).reduce((b, d, i, all) => (d.sun > all[b].sun ? i : b), 0) + 1;
+    const lowest = days.slice(0, 28).reduce((b, d, i, all) => (d.sun < all[b].sun ? i : b), 0) + 1;
+    // Midsummer in the second week and midwinter in the fourth, as the seasons go.
+    expect(highest).toBeGreaterThanOrEqual(8);
+    expect(highest).toBeLessThanOrEqual(10);
+    expect(lowest).toBeGreaterThanOrEqual(22);
+    expect(lowest).toBeLessThanOrEqual(24);
+    expect(days[highest - 1].season).toBe('summer');
+    expect(days[lowest - 1].season).toBe('winter');
+    expect(days[highest - 1].sun).toBeGreaterThan(70);
+    expect(days[lowest - 1].sun).toBeLessThan(25);
+    expect(days[28].sun).toBeCloseTo(days[0].sun, 0);
+    // A new farm has a full moon, and gets the next one a month of nights later.
+    expect(days[1].lit).toBeGreaterThan(0.98);
+    const dark = days.slice(0, 29).reduce((b, d, i, all) => (d.lit < all[b].lit ? i : b), 0) + 1;
+    expect(dark).toBeGreaterThanOrEqual(15);
+    expect(dark).toBeLessThanOrEqual(18);
+    const again = days.slice(20, 45).reduce((b, d, i, all) => (d.lit > all[b].lit ? i : b), 0) + 21;
+    expect(again).toBeGreaterThanOrEqual(30);
+    expect(again).toBeLessThanOrEqual(33);
+  });
+
+  test('the light comes from the sun by day and from the moon by night', async ({ page }) => {
+    await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    await ready(page);
+    const morning = await skyAt(page, 1, 10);
+    const noon = await skyAt(page, 1, 13.4);
+    const evening = await skyAt(page, 1, 17);
+    // Up in the east, across the south, and down in the west.
+    expect(bearing(morning.lamp).az).toBeGreaterThan(100);
+    expect(bearing(morning.lamp).az).toBeLessThan(150);
+    expect(Math.abs(bearing(noon.lamp).az - 180)).toBeLessThan(4);
+    expect(bearing(evening.lamp).az).toBeGreaterThan(225);
+    for (const s of [morning, noon, evening]) {
+      expect(apart(bearing(s.lamp), s.heaven.sun)).toBeLessThan(0.5);
+      expect(apart(bearing(s.sun), s.heaven.sun)).toBeLessThan(0.5);
+    }
+    expect(noon.strength).toBeGreaterThan(0.95);
+    expect(evening.strength).toBeLessThan(noon.strength);
+
+    // The two change places with no light on either.
+    const [first, gone] = [await skyAt(page, 1, 19.2), await skyAt(page, 1, 19.3)];
+    expect(first.heaven.sun.alt).toBeLessThan(0);
+    expect(first.strength).toBeLessThan(0.07);
+    expect(gone.strength).toBeLessThan(0.02);
+
+    const moonlit = await skyAt(page, 1, 23);
+    expect(apart(bearing(moonlit.lamp), moonlit.heaven.moon)).toBeLessThan(0.5);
+    expect(moonlit.strength).toBeGreaterThan(0.15);
+    expect(moonlit.strength).toBeLessThan(0.4);
+    // And a fortnight on there is none, nor any light from one.
+    const moonless = await skyAt(page, 16, 23);
+    expect(moonless.strength).toBe(0);
+    expect(moonless.moonlight).toBe(0);
+  });
+
+  test('evening comes on by the height of the sun, and the lamps after it', async ({ page }) => {
+    await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    await ready(page);
+    // Half past seven of a June evening is broad day, and of a December one is night.
+    expect((await skyAt(page, 9, 19.5)).night).toBeLessThan(0.05);
+    expect((await skyAt(page, 23, 19.5)).night).toBe(1);
+
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await page.waitForFunction(() => window.Farm3DScene.khoniLook()?.uLamp !== undefined);
+    const lamps = async (day, hour) => {
+      const { heaven } = await skyAt(page, day, hour);
+      return { sun: heaven.sun.alt, ...await page.evaluate(() => window.Farm3DScene.khoniLook()) };
+    };
+    const up = await lamps(1, 19);
+    expect(up.sun).toBeGreaterThan(1);
+    expect(up.uLamp).toBe(0);
+    const down = await lamps(1, 19.4);
+    expect(down.sun).toBeLessThan(-2);
+    expect(down.uLamp).toBe(1);
+    expect(down.uLit).toBeGreaterThan(0.4);
+    // The same time by the clock, the day too long for anybody to want one.
+    expect((await lamps(9, 19.4)).uLit).toBe(0);
+    // And in December they get up in the dark.
+    expect((await lamps(23, 7.5)).uLit).toBeGreaterThan(0.3);
+  });
+
+  test('the stars are the real ones, and come out brightest first', async ({ page }) => {
+    await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    await ready(page);
+    const stars = [];
+    for (const hour of [12, 19, 19.5, 20, 20.6, 22]) stars.push((await skyAt(page, 16, hour)).stars);
+    // Day 16 is in September: the sun is down a little after seven.
+    expect(stars.slice(0, 1)).toEqual([null]);
+    const out = stars.filter((s) => s !== null);
+    expect(out.length).toBeGreaterThanOrEqual(3);
+    expect([...out].sort((a, b) => a - b)).toEqual(out);
+    expect(out.at(-1)).toBeGreaterThan(5);
+    // A full moon drowns the faint ones.
+    expect((await skyAt(page, 1, 23)).stars).toBeLessThan(out.at(-1) - 1);
+
+    /* Where four of them were over Khoni on a January evening, by PyEphem:
+       Sirius, Capella, the pole star and Aldebaran. */
+    await page.evaluate(() => {
+      state.clock = 'khoni';
+      Date.now = () => Date.parse('2027-01-15T18:00Z');
+      state.hour = 22;
+    });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    for (const [name, ra, dec, alt, az] of [
+      ['Sirius', 101.3, -16.7, 23, 144.2], ['Capella', 79.2, 46, 80.4, 63],
+      ['Polaris', 38, 89.3, 42.9, 359.7], ['Aldebaran', 69, 16.5, 64.2, 175.6],
+    ]) {
+      const at = bearing(await page.evaluate((p) => window.Farm3DScene.starAt(...p), [ra, dec]));
+      expect(apart(at, { alt, az }), name).toBeLessThan(0.6);
+    }
+  });
+
+  test('the moon has the face it should, on the page and in the sky', async ({ page }) => {
+    await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    // Waxing it is lit on the right, as it is from anywhere north of the tropics.
+    const lit = await page.evaluate(() => {
+      const path = document.getElementById('moonLit');
+      const at = (x) => { const p = path.ownerSVGElement.createSVGPoint(); p.x = x; p.y = 0; return path.isPointInFill(p); };
+      return [45, 135, 225, 315].map((e) => { path.setAttribute('d', moonPath(e)); return [at(-46), at(0), at(46)]; });
+    });
+    expect(lit).toEqual([[false, false, true], [false, true, true], [true, true, false], [true, false, false]]);
+
+    /* In the sky nobody tells it which side: it is a ball, and the sun is
+       where it is. A picture of a half moon in the evening, with the day
+       taken off it so there is nothing but moon to measure. */
+    await ready(page);
+    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
+    await page.waitForFunction(() => window.Farm3DScene.khoniPicture([0, 60, 0], [1, 60, 0]));
+    const half = await skyAt(page, 24, 20.5);
+    expect(half.heaven.moon.elongation).toBeGreaterThan(70);
+    expect(half.heaven.moon.elongation).toBeLessThan(110);
+    const sides = await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const m = s.sky().moon;
+      const img = new Image();
+      img.src = s.khoniPicture([48, 60, 124], [48 + m[0], 60 + m[1], 124 + m[2]], 3);
+      await img.decode();
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [img.width, img.height];
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      // 0.95 of a degree across half of it, three degrees up the picture.
+      const r = (img.height / 3) * 0.95 * 0.6;
+      const at = (x) => { const d = ctx.getImageData(Math.round(img.width / 2 + x - 4), Math.round(img.height / 2 - 4), 8, 8).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2]; return t / 192; };
+      return { left: at(-r), right: at(r) };
+    });
+    // In the south-west of an evening, the sun is down to the right of it.
+    expect(sides.right).toBeGreaterThan(sides.left + 40);
+  });
+
+  test('the market says when the sun goes down and what moon it is', async ({ page }) => {
+    await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    await page.locator('.tab-btn[data-tab="market"]').click();
+    await expect(page.locator('#skyToday')).toHaveText(/Sun up at 07:3\d, down at 19:0\d · 🌙 full moon/);
+    // It is the day's, and does not change with the hour.
+    const said = async (hour) => { await page.evaluate((h) => { state.hour = h; renderClockChoice('clockChoice'); }, hour); return (await page.locator('#skyToday').textContent()).split(' · ')[0]; };
+    expect(await said(2)).toBe(await said(21));
+  });
+
+  test('two draws, and none by day', async ({ page }) => {
+    await load(page, makeSave({ unlockedAchievements: [...ACHIEVEMENT_IDS] }));
+    await ready(page);
+    const calls = async (day, hour) => {
+      await skyAt(page, day, hour);
+      return page.evaluate(() => window.Farm3DScene.drawCostFrom([0, 8, 10], [0, 9, -10]).calls);
+    };
+    // The moon is new on day 16: neither at noon, and the stars alone at night.
+    const noon = await skyAt(page, 16, 12);
+    expect([noon.stars, noon.moonShown]).toEqual([null, false]);
+    const [day, night] = [await calls(16, 12), await calls(16, 23)];
+    expect(night - day).toBeLessThanOrEqual(2);
   });
 });
 
@@ -8881,16 +9125,14 @@ test.describe('Farm City: the City Hall and the Police Station', () => {
   test("the City Hall's clock keeps the farm's own time", async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
-    /* The day's phase is nought at noon, so a quarter of the way round is six
-       in the evening and five-eighths is three in the morning. Set the farm's clock, let a frame draw, and read
-       the hands off the meshes. */
-    for (const [phase, want] of [[0.25, 18], [0.625, 3]]) {
-      const { shown, now } = await page.evaluate(async (p) => {
-        state.hour = (12 + p * 24) % 24;
+    /* Set the farm's clock, let a frame draw, and read the hands off the
+       meshes. */
+    for (const want of [18, 3]) {
+      const { shown, now } = await page.evaluate(async (h) => {
+        state.hour = h;
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const ph = window.Farm3DBridge.daySkyState().phase;
-        return { shown: window.Farm3DScene.civicClock(), now: (12 + ph * 24) % 24 };
-      }, phase);
+        return { shown: window.Farm3DScene.civicClock(), now: window.Farm3DBridge.daySkyState().hour };
+      }, want);
       expect(shown.dials).toBe(2);
       /* The farm's day keeps going while the frames draw, so the hands are
          held to the farm's clock as it reads now, and to the hour that was

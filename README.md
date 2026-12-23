@@ -44,9 +44,11 @@ midnight — and it drifts on the game's own clock, so the same day at the same
 hour gives you the same sky back. A car sits
 parked on a two-lane pull-in by the market stall, and it is the one you drive
 to market (below); the stall beside it is set dressing. The sun
-tracks the same clock the 2D sky strip reads, carrying the yard from daylight
-through a warm dusk into a moonlit night, and on a machine with a GPU it
-casts: the stable lays a long shadow across the field in the afternoon,
+and the moon are where they stand over Khoni on that date at that minute
+(`almanac.js`), so June evenings are long and in December it is light at half
+past eight; dusk goes from gold through red to blue, the bright stars are the
+real ones and come out first, and the moon has the face it should. On a machine with a GPU
+both cast shadows: the stable lays a long shadow across the field in the afternoon,
 the orchard dapples the ground it stands on, and the farmer has a shadow of
 her own. A steady wind leans the grass and bends the trees, and picks up in
 the days before a hurricane. The ground is grass in patches rather than one
@@ -562,6 +564,9 @@ offline once loaded.
 - `index.html` — markup and the scenery layers
 - `styles.css` — the whole visual system
 - `script.js` — game state, systems, rendering and audio
+- `almanac.js` — where the sun, the moon and the stars are over Khoni, given
+  the time
+- `heavens.js` — the stars and the moon, drawn
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
 - `signs.js` — the fingerposts and welcome boards, lettered from one canvas
@@ -642,6 +647,9 @@ the sky tone-maps itself rather than trusting a renderer that switches tone
 mapping off inside a render target, that the wind keeps moving and answers a
 hurricane, that the clouds are a function of the save rather than of how long
 the tab has been open and that no sunlight falls on them at midnight, that
+the sun and moon are where an astronomy library puts them, that the light
+comes from the one by day and the other by night, that lamps follow the sun
+and not the hour, that the stars and the moon's phase are the right ones, that
 the pond's water really does shallow out instead of ending on a cliff, that
 nothing in the farm is left at the fully matte roughness every kit ships, that
 the farmer is built to human proportions rather than a minifigure's and has
@@ -782,7 +790,7 @@ never in reach from the same numbers in Khoni, that a road out of town stops
 the car at the edge and says why, that she walks round the parked car rather
 than through it and no further than the edge of town, that a job left on the
 farm waits, that the farm costs nothing while she is away, that the ground
-meets the sky without a stripe at noon, dusk or midnight, and that the corner
+meets the sky without a stripe at noon, sunset, dusk or midnight, and that the corner
 map opens, closes and names the street. Of the houses: that there are over a
 hundred, each on its own street and none in a road or in another, that every
 gate can be walked through as far as the door while the fence and the wall stop

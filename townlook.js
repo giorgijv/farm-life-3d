@@ -102,8 +102,8 @@ export function buildLook() {
     uniforms: u,
     /** The town at this hour (0 to 24), this far into night, this season. */
     update({ hour, night, season, now, wind = 1 }) {
-      u.uLit.value = windowsLit(hour);
-      u.uLamp.value = THREE.MathUtils.smoothstep(night, 0.34, 0.5);
+      u.uLit.value = windowsLit(hour, night);
+      u.uLamp.value = streetLamps(night);
       u.uDay.value = 1 - night;
       u.uGlow.value = 0.35 + 0.85 * Math.min(1, night * 1.6);
       u.uSnow.value = season === 'winter' ? 1 : 0;
@@ -116,18 +116,27 @@ export function buildLook() {
   };
 }
 
-/* The share of the town's windows that are lit through a day. Nobody has a
-   lamp on in daylight; most of the town is home and up by eight; the last few
-   go off after midnight, and a few are on before it is light. */
-const EVENING = [
-  [0, 0.22], [1, 0.12], [2, 0.06], [5, 0.06], [6, 0.24], [7, 0.3], [7.8, 0], [17, 0],
-  [18, 0.3], [19, 0.62], [20, 0.78], [22, 0.66], [23, 0.42], [24, 0.22],
+/** How far on the street lamps are. Somebody at the electric works throws the
+    switch a little after the sun has set, and again a little before it is up. */
+export function streetLamps(night) {
+  return THREE.MathUtils.smoothstep(night, 0.44, 0.54);
+}
+
+/* The share of the town's windows with somebody up behind them, through a
+   day: the last few go to bed after midnight, the first are up at six, and
+   most of the town is home by eight. How many of those have a lamp on is up
+   to the sun, and nobody has one on in daylight. In December the town goes to
+   work by lamplight; in June it is still light when supper is over. */
+const UP = [
+  [0, 0.22], [1, 0.12], [2, 0.06], [5, 0.06], [6, 0.24], [7, 0.46], [8, 0.5], [9, 0.34], [16, 0.34],
+  [17, 0.46], [18, 0.56], [19, 0.68], [20, 0.78], [22, 0.66], [23, 0.42], [24, 0.22],
 ];
-export function windowsLit(hour) {
+export function windowsLit(hour, night = 1) {
   const h = ((hour % 24) + 24) % 24;
   let i = 0;
-  while (i < EVENING.length - 2 && h > EVENING[i + 1][0]) i += 1;
-  const [a, from] = EVENING[i];
-  const [b, to] = EVENING[i + 1];
-  return from + (to - from) * Math.min(1, Math.max(0, (h - a) / (b - a)));
+  while (i < UP.length - 2 && h > UP[i + 1][0]) i += 1;
+  const [a, from] = UP[i];
+  const [b, to] = UP[i + 1];
+  const share = from + (to - from) * Math.min(1, Math.max(0, (h - a) / (b - a)));
+  return share * THREE.MathUtils.smoothstep(night, 0.2, 0.46);
 }

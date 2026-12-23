@@ -6679,6 +6679,100 @@ noticed. The play-tester, which had not been run since the barn moved to the
 market and the houses had to be visited first, was still trying to buy both the
 old way; it was put right and finds nothing wrong on any difficulty.
 
+## 66. St. Nino Street 7, step two: the sky
+
+The sun went round in a circle that was the same every day of the year, night
+was as long as day, and the moon was a white dot on the page and nowhere else.
+Now both are where they stand over Khoni, 42.323° north and 42.42° east, at that
+minute of that date.
+
+### Where things are
+
+`almanac.js` is given a time and says what is overhead. It has no idea there is a
+game. The sums are the Astronomical Almanac's short ones, checked against
+PyEphem at four thousand moments between 2026 and 2030:
+
+| | middling error | worst |
+| --- | --- | --- |
+| The sun, when it is up | 0.005° | 0.8° (touching the horizon) |
+| The moon, when it is up | 0.09° | 0.51° |
+| How much of the moon is lit | 0.000 | 0.002 |
+| Sunrise and sunset, five dates | | 2 minutes |
+
+The clocks there are set to a meridian eighteen degrees further east, so noon by
+the sun is past one, and in December it is not light until half past eight.
+
+On Khoni's own clock the date is the date. On the quick one the year goes by in
+four weeks, so the sun is taken through its whole year in those twenty-eight
+days, starting on the first of March as the farm does: the longest day is the
+ninth or tenth and the shortest the twenty-third. The moon is not hurried along
+with it. It keeps its own month of twenty-nine and a half nights, and starts so
+that every new farm has a full one.
+
+### One light
+
+There is one light that casts shadows, and it is whichever of the two is up. The
+sun's is out by the time it has set and the moon's does not start until it is
+three degrees down, so they change places while neither is on. A full moon is
+0.3 of the noon sun, which is about a hundred thousand times too much and is
+what lets her see the beds; with no moon there is only the sky.
+
+The farm is square to the compass and Khoni's map is drawn with north to the
+right, so each has its own east. The old sun set in the farm's east. Nobody had
+noticed.
+
+### Evening
+
+Everything that used to go by a cosine of the hour goes by the height of the
+sun: how dark it is, the light's colour, the clouds, the haze, the hills, the
+strip of sky above the panels, the lamps. The model of the air the dome is
+painted with stops when the sun does, and has the sky black two degrees after
+sunset, so:
+
+- below the horizon it is told the sun goes down a quarter as fast, which draws
+  the afterglow out to the hour and a quarter a real one takes;
+- the fire along the horizon, the pink opposite it, the blue hour and the night's
+  own blue are put in after it, each by the sun's height;
+- clouds go on being lit until the sun is eight degrees down, and get redder,
+  because they are high enough to see it.
+
+Khoni's street lamps come on just after sunset. Its windows are lit by how many
+people are up behind them *and* by whether it is dark enough to want a lamp: at
+half past seven on a June evening none, and in December a third of the town is
+getting ready for work by lamplight.
+
+The haze the far end of a street fades into was measured again, off the drawn
+sky, at fourteen heights of the sun, all round the compass.
+
+### The stars and the moon (`heavens.js`)
+
+A hundred and twenty bright stars are the real ones, by their catalogue places,
+and eleven hundred faint ones are nobody's in particular but thicken toward the
+Milky Way. They turn with the sky. They come out brightest first as it gets dark,
+a full moon drowns the faint ones, and the ones low down flicker. The moon is a
+ball with its seas on it, and which part is lit is not looked up: the shader is
+told where the sun is, and the phase and the tilt of it follow. Both are behind
+the clouds, because they are asked how thick the painted cloud is in front of
+them. Two draw calls at most, and none by day with no moon.
+
+The moon and the sun are drawn three and a half times as wide as they are, which
+is how big people remember them being.
+
+### What the pictures caught
+
+- Fading the page's sky from the blue of day to the orange of dusk went through a
+  brown no sky has ever been. It had gone by too fast to see. It has six stops
+  now.
+- The moon's halo was drawn round it and not over it, so behind thin cloud the
+  moon was a dark hole in its own light.
+- The night came out grey, which is the colour the air model has for it.
+- A moonless night on the farm was too dark to work in once it lasted ten
+  minutes. The sky's own light was brought up by a fifth, and the veil the panels
+  put over the picture at night was cut from 0.42 to 0.24.
+
+Fourteen deliberate breakages, from the wrong time zone to a moon lit from the
+wrong side, were each noticed by a test.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

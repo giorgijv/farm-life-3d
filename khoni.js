@@ -58,21 +58,24 @@ const INK = {
 export const HAZE = { near: 46, far: 122 };
 
 /* What it fades to: the sky's own colour just over the hills, measured off
-   the drawn sky in eight directions at ten hours and averaged. The farm fogs
-   to a bluer colour of its own, which its hills hide; here the ground runs
-   level out to the horizon, and any other colour is a stripe along it. Each
-   is against how far into night it is, from 0 to 1. */
+   the drawn sky all round the compass and averaged. The farm fogs to a bluer
+   colour of its own, which its hills hide; here the ground runs level out to
+   the horizon, and any other colour is a stripe along it. Each is against how
+   high the sun is, in degrees; the last is a night with no moon, and a full
+   one makes it MOONLIT. */
 const HAZE_STOPS = [
-  [0, '#d6e2e8'], [0.1, '#d1dee5'], [0.26, '#c4d4dd'], [0.37, '#b6c6d1'],
-  [0.5, '#747a7e'], [0.63, '#332e2a'], [1, '#2b2723'],
+  [39, '#dde1e2'], [17, '#cfd2d2'], [10, '#c3c2bf'], [5.7, '#c6b8ac'], [3.1, '#c1ae9e'], [0.6, '#b19588'],
+  [-2, '#a28687'], [-4.3, '#917b87'], [-6.4, '#786e86'], [-9.1, '#566083'], [-11.9, '#3a4766'], [-15.5, '#192032'],
 ].map(([at, hex]) => [at, new THREE.Color(hex)]);
+const MOONLIT = new THREE.Color('#29334d');
 
-function hazeAt(night, out) {
+function hazeAt(sunAlt, moonlight, out) {
   let i = 0;
-  while (i < HAZE_STOPS.length - 2 && night > HAZE_STOPS[i + 1][0]) i += 1;
+  while (i < HAZE_STOPS.length - 2 && sunAlt < HAZE_STOPS[i + 1][0]) i += 1;
   const [a, from] = HAZE_STOPS[i];
   const [b, to] = HAZE_STOPS[i + 1];
-  return out.copy(from).lerp(to, Math.min(1, Math.max(0, (night - a) / (b - a))));
+  out.copy(from).lerp(to, Math.min(1, Math.max(0, (sunAlt - a) / (b - a))));
+  return out.lerp(MOONLIT, moonlight * THREE.MathUtils.smoothstep(-sunAlt, 10, 15));
 }
 
 /* A number from 0 to 1 that is always the same for the same place. */
@@ -785,11 +788,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1 }) {
     lampsOut(out) { scene.getObjectByName('lamplight').visible = !out; },
     /* The numbers the hour and the season come down to. */
     lookState: () => Object.fromEntries(Object.entries(townLook.uniforms).map(([k, v]) => [k, v.value])),
-    update({ season: now, hour, night, camera, now: ms, wind }) {
+    update({ season: now, hour, night, sunAlt, moonlight, camera, now: ms, wind }) {
       paintGround(now);
       townLook.update({ hour, night, season: now, now: ms, wind });
       centre.light(townLook.uniforms.uLamp.value);
-      hazeAt(night, scene.fog.color);
+      hazeAt(sunAlt, moonlight, scene.fog.color);
       horizon.material.uniforms.haze.value.copy(scene.fog.color);
       horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
       look(camera.position);

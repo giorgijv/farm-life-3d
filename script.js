@@ -2078,6 +2078,17 @@ function renderClockChoice(containerId) {
     wrap.children[i].classList.toggle('active', on);
     wrap.children[i].setAttribute('aria-pressed', String(on));
   });
+  const today = document.getElementById('skyToday');
+  const line = skyToday();
+  if (today && today.textContent !== line) today.textContent = line;
+}
+
+/* What the sky has in it today, in a line, under the choice of clock. */
+function skyToday() {
+  // By the day's own noon, so that the line does not change as the day goes on.
+  const times = Almanac.sunTimes(skyDates(12).season);
+  const { moon } = heavenNow();
+  return `🌅 Sun up at ${clockText(times[0])}, down at ${clockText(times[1])} · 🌙 ${moonName(moon.elongation)}`;
 }
 
 /* Asked once, of a farm that never was. */
@@ -3961,11 +3972,19 @@ function loadSaveFromFile(file) {
 /* Top bar / day-night cycle                                            */
 /* ------------------------------------------------------------------ */
 
-const SKY_COLORS = {
-  day: { top: [126, 200, 240], bottom: [191, 230, 168], ground: [143, 201, 106] },
-  dusk: { top: [247, 129, 74], bottom: [255, 178, 106], ground: [186, 158, 96] },
-  night: { top: [12, 22, 54], bottom: [28, 44, 78], ground: [34, 58, 32] },
-};
+/* The strip of sky behind the panels, by how high the sun is, in degrees: its
+   top, where it meets the hills, and the hills. Broad day until the sun is well
+   down; gold and then red along the bottom as it goes; a blue hour; and night.
+   Fading straight from the blue of day to the orange of dusk goes through a
+   brown that no sky has ever been, which is why there are this many. */
+const SKY_STOPS = [
+  { alt: 20, top: [126, 200, 240], bottom: [191, 230, 168], ground: [143, 201, 106] },
+  { alt: 7, top: [116, 168, 212], bottom: [244, 214, 160], ground: [150, 188, 104] },
+  { alt: 0.5, top: [92, 122, 176], bottom: [255, 172, 104], ground: [150, 148, 90] },
+  { alt: -4, top: [68, 90, 148], bottom: [226, 138, 116], ground: [104, 108, 84] },
+  { alt: -8, top: [44, 62, 118], bottom: [116, 100, 146], ground: [62, 80, 66] },
+  { alt: -14, top: [12, 22, 54], bottom: [28, 44, 78], ground: [34, 58, 32] },
+];
 
 let currentNightFactor = 0;
 
@@ -3979,48 +3998,52 @@ function lerp3(c1, c2, t) {
   return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
 }
 
-function lerpColor(c1, c2, t) {
-  const [r, g, b] = lerp3(c1, c2, t);
-  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-}
-
 // A flat, colourless grey — what a heavy overcast bleeds every band of the
 // sky toward, top and ground alike, which is why one tint covers all three.
 const STORM_TINT = [98, 104, 110];
 
-// Pass the sky through a warm dusk band instead of fading blue straight to
-// navy. The sinusoidal night factor lingers near its extremes, so the orange
-// window stays brief — which is what makes it read as a real sunset.
-//
-// storm, added in step 13, blends toward STORM_TINT on top of whatever the
-// time of day already produced, in the same way stormProximity ramps rather
-// than snaps: the forecast in updateHurricane already gives three days'
-// warning, so the sky the player sees is the same three days going grey.
-function skyColorAt(band, nightFactor, storm = 0) {
-  const t = clamp01(nightFactor);
-  const base = t < 0.5
-    ? lerp3(SKY_COLORS.day[band], SKY_COLORS.dusk[band], t * 2)
-    : lerp3(SKY_COLORS.dusk[band], SKY_COLORS.night[band], (t - 0.5) * 2);
+// storm blends toward STORM_TINT on top of whatever the time of day already
+// produced, in the same way stormProximity ramps rather than snaps: the
+// forecast in updateHurricane already gives three days' warning, so the sky
+// the player sees is the same three days going grey.
+function skyColorAt(band, sunAlt, storm = 0) {
+  let i = 1;
+  while (i < SKY_STOPS.length - 1 && sunAlt < SKY_STOPS[i].alt) i += 1;
+  const [from, to] = [SKY_STOPS[i - 1], SKY_STOPS[i]];
+  const base = lerp3(from[band], to[band], clamp01((from.alt - sunAlt) / (from.alt - to.alt)));
   const [r, g, b] = storm > 0 ? lerp3(base, STORM_TINT, storm * 0.6) : base;
   return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }
 
-/* Everything downstream of the clock — the sky's colour, where the sun or
-   moon sits, whether it's day or night at all — reduces to these four
-   numbers. Pulled out on its own so the 3D scene can read the same math
-   through the bridge rather than a duplicate copy of it drifting out of
-   sync with the 2D sky. */
+/* What is overhead, for the date it is on the farm. On Khoni's own clock that
+   is simply now. On the quick one the year goes by in four weeks, one to a
+   season, so the sun goes through its year in twenty-eight days, starting on
+   the first of March as the farm does; and the moon keeps its own month of
+   twenty-nine and a half, counted from the second of March 2026, so that every
+   new farm has a full moon over its first nights. */
+const YEAR_DAYS = SEASON_ORDER.length * SEASON_LENGTH_DAYS;
+const FIRST_OF_MARCH = Almanac.daysAt(Date.UTC(2026, 2, 1));
+function skyDates(hour = state.hour) {
+  if (state.clock === 'khoni') {
+    const day = Almanac.daysAt(Date.now()) + (hour - state.hour) / DAY_HOURS;
+    return { season: day, month: day };
+  }
+  const gone = state.day - 1 + hour / DAY_HOURS;
+  return {
+    season: FIRST_OF_MARCH + ((gone % YEAR_DAYS) / YEAR_DAYS) * 365.2422,
+    month: FIRST_OF_MARCH + 1 + gone,
+  };
+}
+function heavenNow() {
+  return { ...Almanac.sky({ ...skyDates(), hour: state.hour }), lat: Almanac.KHONI.lat };
+}
+
+/* Everything downstream of the clock — the sky's colour, where the sun and
+   the moon are, whether it's day or night at all — comes from here, so the 3D
+   scene can read the same sums through the bridge rather than a duplicate copy
+   of them drifting out of step with the 2D sky. */
 function daySkyState() {
-  // How far round it is from noon, 0 to 1.
-  const phase = ((state.hour - 12) / DAY_HOURS + 1) % 1;
-  // Smooth sinusoid: 0 at midday, peaks at 1 in the middle of the cycle (midnight).
-  const nightFactor = (1 - Math.cos(2 * Math.PI * phase)) / 2;
-  // The sun rides an arc across the light half of the cycle, the moon across
-  // the dark half. Shifting the phase by a quarter puts each at its zenith
-  // exactly when the sky is brightest / darkest.
-  const q = (phase + 0.25) % 1;
-  const isNight = q > 0.5;
-  const arc = isNight ? (q - 0.5) / 0.5 : q / 0.5;
+  const heaven = heavenNow();
   /* How far the clouds have drifted, in seconds. They used to drift on
      performance.now(), which meant the sky looked different on every reload
      at the same in-game hour and made one screenshot of it impossible to
@@ -4029,31 +4052,63 @@ function daySkyState() {
      clock, which is why this is in seconds; a week of them, so that the number
      stays one a phone's graphics card can still tell from the next. */
   const drift = ((state.day % 7) + state.hour / DAY_HOURS) * (dayMs() / 1000);
-  return { phase, nightFactor, arc, isNight, hour: state.hour, drift };
+  return {
+    nightFactor: Almanac.night(heaven.sun.alt),
+    isNight: heaven.sun.alt < -0.833,
+    hour: state.hour,
+    drift,
+    heaven,
+  };
 }
 
+/* The face the moon has on: the lit half's edge, and back up the line between
+   its day and its night, which is half of an ellipse. */
+function moonPath(elongation) {
+  const waxing = elongation < 180;
+  const across = (50 * Math.abs(Math.cos((elongation * Math.PI) / 180))).toFixed(1);
+  const thin = elongation < 90 || elongation > 270;
+  const out = waxing ? 1 : 0;
+  return `M0,-50A50,50 0 0 ${out} 0,50A${across},50 0 0 ${thin ? 1 - out : out} 0,-50`;
+}
+
+const MOON_NAMES = ['new moon', 'waxing crescent', 'first quarter', 'waxing gibbous',
+  'full moon', 'waning gibbous', 'last quarter', 'waning crescent'];
+function moonName(elongation) {
+  return MOON_NAMES[Math.round(elongation / 45) % 8];
+}
+
+let lastMoonDrawn = null;
 function updateDayNightVisuals() {
-  const { nightFactor, arc, isNight } = daySkyState();
+  const { nightFactor, heaven } = daySkyState();
   const root = document.documentElement.style;
   const storm = stormProximity();
-  root.setProperty('--sky-top', skyColorAt('top', nightFactor, storm));
-  root.setProperty('--sky-bottom', skyColorAt('bottom', nightFactor, storm));
-  root.setProperty('--sky-ground', skyColorAt('ground', nightFactor, storm));
-  // Not blended with storm: --night also drives the star field (see
-  // styles.css), and a storm gone grey at noon still has no business
+  root.setProperty('--sky-top', skyColorAt('top', heaven.sun.alt, storm));
+  root.setProperty('--sky-bottom', skyColorAt('bottom', heaven.sun.alt, storm));
+  root.setProperty('--sky-ground', skyColorAt('ground', heaven.sun.alt, storm));
+  // Not blended with storm: a sky gone grey at noon still has no business
   // showing stars. The gradient above carries the gloom on its own.
   root.setProperty('--night', (nightFactor * 0.8).toFixed(3));
+  root.setProperty('--starlight', clamp01((-heaven.sun.alt - 5) / 9).toFixed(3));
 
-  const body = document.getElementById('celestialBody');
-  if (body) {
-    // Arc through the clear sky strip above the UI, so it stays visible
-    // instead of passing behind the panels at its zenith.
-    const band = parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue('--sky-band'),
-    ) || 94;
-    body.style.left = `${(6 + arc * 88).toFixed(2)}%`;
-    body.style.top = `${(band * 0.56 - Math.sin(arc * Math.PI) * band * 0.42).toFixed(1)}px`;
-    body.classList.toggle('moon', isNight);
+  /* The strip above the panels looks south, from where the sun comes up at
+     midsummer on the left to where it goes down on the right. What is up is
+     in it as high as it stands; what is down has gone below the hills. */
+  const band = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--sky-band'),
+  ) || 94;
+  for (const [id, { az, alt }] of [['celestialBody', heaven.sun], ['moonBody', heaven.moon]]) {
+    const body = document.getElementById(id);
+    if (!body) continue;
+    const along = clamp01((az - 55) / 250);
+    const high = Math.sqrt(clamp01(alt / 72));
+    body.style.left = `${(6 + along * 88).toFixed(2)}%`;
+    body.style.top = `${(band * (0.56 - 0.44 * high)).toFixed(1)}px`;
+    body.style.opacity = clamp01((alt + 2) / 2.5).toFixed(2);
+  }
+  const drawn = Math.round(heaven.moon.elongation);
+  if (drawn !== lastMoonDrawn) {
+    lastMoonDrawn = drawn;
+    document.getElementById('moonLit')?.setAttribute('d', moonPath(drawn));
   }
 
   currentNightFactor = nightFactor;

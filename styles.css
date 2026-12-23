@@ -161,7 +161,7 @@ body {
   right: 0;
   top: 0;
   height: 62vh;
-  opacity: var(--night, 0);
+  opacity: var(--starlight, 0);
   transition: opacity 1.4s linear;
 }
 
@@ -210,26 +210,25 @@ body {
   box-shadow:
     0 0 0 12px rgba(255, 224, 120, 0.20),
     0 0 44px 18px rgba(255, 206, 84, 0.42);
-  transition: left 1s linear, top 1s linear, background 2.5s linear, box-shadow 2.5s linear;
+  transition: left 1s linear, top 1s linear, opacity 1s linear;
 }
 
+/* The moon is drawn, so that it can have the face it has tonight. The light is
+   on the lit part only, and by day it is a pale thing in a blue sky. */
 .celestial-body.moon {
-  background: radial-gradient(circle at 36% 32%, #ffffff, #dfe6f3 45%, #aab6cd 100%);
-  box-shadow:
-    0 0 0 12px rgba(200, 216, 245, 0.16),
-    0 0 40px 14px rgba(186, 205, 242, 0.34);
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  transform: scale(0.82);
 }
 
-/* Soft craters, only visible on the moon. */
-.celestial-body.moon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 62% 34%, rgba(140,156,186,.55) 0 7px, transparent 8px),
-    radial-gradient(circle at 38% 62%, rgba(140,156,186,.45) 0 5px, transparent 6px),
-    radial-gradient(circle at 68% 68%, rgba(140,156,186,.38) 0 4px, transparent 5px);
+.moon-dark {
+  fill: rgba(120, 134, 168, calc(var(--night, 0) * 0.24));
+}
+
+.moon-lit {
+  fill: #eef2fa;
+  filter: drop-shadow(0 0 calc(var(--night, 0) * 16px) rgba(196, 212, 246, 0.9));
 }
 
 /* Chunky rounded clouds built from three overlapping blobs. */
@@ -571,7 +570,7 @@ body {
   border-radius: 16px;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(24, 38, 92, 0.95), rgba(14, 30, 66, 0.95));
-  opacity: calc(var(--night, 0) * 0.42);
+  opacity: calc(var(--night, 0) * 0.24);
   transition: opacity 1.4s linear;
   mix-blend-mode: multiply;
 }
@@ -703,6 +702,13 @@ body {
 }
 
 /* Two abreast where there is room for two. */
+.sky-today {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5a3a1c;
+}
+
 #clockCardChoice, #clockChoice, #pickerClock {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }

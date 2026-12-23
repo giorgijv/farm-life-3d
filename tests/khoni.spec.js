@@ -411,7 +411,7 @@ test.describe('Khoni: the picture', () => {
     expect(farm.cost.calls).toBeGreaterThan(20);
   });
 
-  for (const [when, hour] of [['noon', 12], ['dusk', 17.3], ['midnight', 0]]) {
+  for (const [when, hour] of [['noon', 12], ['sunset', 19.1], ['dusk', 19.6], ['midnight', 0]]) {
     test(`the ground meets the sky without a stripe along it, at ${when}`, async ({ page }) => {
       await arrive(page);
       await stopClock(page, hour);

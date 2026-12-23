@@ -48,12 +48,13 @@ import { buildHighStreet, FRONT } from './highstreet.js';
 import { buildCivic } from './civic.js';
 import { buildStreetscape } from './streetscape.js';
 import { buildInterior, lampsLit, DISPLAY_LAYER } from './interiors.js';
+import { buildHeavens, CLOUD_SHAPE, DISC } from './heavens.js';
 import { buildShopWindow, buildDarkroom, photoSizeFor, VANTAGE, VANTAGE_NEAR } from './windows.js';
 import { buildKhoni, pushOut } from './khoni.js';
 import { GROUND } from './people.js';
 import { meadow } from './meadow.js';
 import { inSquares } from './squares.js';
-import { mapLabels } from './khonimap.js';
+import { mapLabels, MAP } from './khonimap.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -387,13 +388,18 @@ function startScene(bridge) {
   /* level, and where the sun sits over the yard                       */
   /* -------------------------------------------------------------- */
 
-  /* The same three stops SKY_COLORS in script.js fades the 2D strip
-     between, as THREE.Colors instead of rgb() strings — reusing the
-     palette rather than inventing a second one is what keeps the yard from
-     ever reading as a different time of day than the UI above it. */
-  const BG_STOPS = {
-    day: new THREE.Color(0x7ec8f0), dusk: new THREE.Color(0xf7814a), night: new THREE.Color(0x0c1636),
-  };
+  /* What the farm fades to in the distance, and what its pond has overhead,
+     by the height of the sun in degrees. The hills hide the horizon here, so
+     by day this is bluer than the sky is, which is what makes them far off. */
+  const BG_STOPS = [
+    [18, 0x7ec8f0], [7, 0xa3bfd0], [2.5, 0xd3ab98], [-0.5, 0xcf9486], [-4, 0x8f7690], [-8, 0x4d5984], [-14, 0x0c1636],
+  ].map(([alt, hex]) => [alt, new THREE.Color(hex)]);
+  function skyBehind(alt, out) {
+    let i = 1;
+    while (i < BG_STOPS.length - 1 && alt < BG_STOPS[i][0]) i += 1;
+    const [[a, from], [b, to]] = [BG_STOPS[i - 1], BG_STOPS[i]];
+    return out.copy(from).lerp(to, THREE.MathUtils.clamp((a - alt) / (a - b), 0, 1));
+  }
   /* The hemisphere light's own two colours get their own, much shallower
      stops than the background above — the falloff from day to night is
      already carried by hemi.intensity, below, so tinting its colour all the
@@ -407,9 +413,12 @@ function startScene(bridge) {
   const HEMI_GROUND_STOPS = {
     day: new THREE.Color(0x3d5a2c), dusk: new THREE.Color(0x5a4a34), night: new THREE.Color(0x2c3550),
   };
-  const SUN_STOPS = { day: new THREE.Color(0xfff3d6), dusk: new THREE.Color(0xff9d5c) };
-  const sunColorTmp = new THREE.Color();
+  const SUN_STOPS = { day: new THREE.Color(0xfff3d6), dusk: new THREE.Color(0xff9d5c), last: new THREE.Color(0xff5a2e) };
+  const MOONLIGHT = new THREE.Color(0xa9c0f5);
   const skySunDir = new THREE.Vector3();
+  const skyMoonDir = new THREE.Vector3();
+  const domeSun = new THREE.Vector3();
+  let moonlight = 0; // how much of a full moon's light there is on the ground
 
   // Both stop sets fade the same way: day to dusk across the first half of
   // nightFactor's climb, dusk to night across the second — the dusk band is
@@ -440,11 +449,11 @@ function startScene(bridge) {
   }
 
   function syncSky(now) {
-    const { phase, nightFactor, drift } = bridge.daySkyState();
+    const { nightFactor, drift, heaven } = bridge.daySkyState();
     skyNight = nightFactor;
     const cloud = cloudFactor(now, bridge.stormProximity());
 
-    lerpStops(scene.background, BG_STOPS, nightFactor);
+    skyBehind(heaven.sun.alt, scene.background);
     scene.fog.color.copy(scene.background);
     lerpStops(hemi.color, HEMI_SKY_STOPS, nightFactor);
     lerpStops(hemi.groundColor, HEMI_GROUND_STOPS, nightFactor);
@@ -456,76 +465,67 @@ function startScene(bridge) {
        is no sun to speak of, so the same cut would only have made the farm
        harder to see, which is a different thing from making it look like
        night. */
-    hemi.intensity = HEMI_PEAK * (0.38 + 0.62 * (1 - nightFactor)) * cloud;
+    hemi.intensity = HEMI_PEAK * (0.46 + 0.54 * (1 - nightFactor)) * cloud;
 
-    /* A single continuous circle driven straight off `phase`, rather than
-       the 2D moon/sun icon's day/night-split arc above — that formula
-       exists to place a flat sprite within a visible sky strip, which is a
-       different problem. `elevation` below is just cos(2*pi*phase),
-       reached through nightFactor's own definition (nightFactor =
-       (1-cos(2*pi*phase))/2) instead of a second cosine call that could
-       drift out of step with it: 1 at midday, 0 at each twilight, -1 at
-       midnight. Below the ground at midnight is harmless for a light with
-       no mesh of its own, and at that point intensity has already faded
-       low enough that its exact position doesn't read anyway. The sweep
-       moves the sun east-to-west (or back) through the day, which now
-       changes both which faces catch the warm, low-angle light at dawn and
-       dusk *and* the length and direction of everything's shadow.
+    /* Where the sun and the moon are is worked out in almanac.js from the
+       date and the minute, for the town the farm is outside of; all that is
+       done here is to point at them. North is up the field on the farm and
+       along the map in Khoni, so each has its own idea of east.
 
-       The offset is then pushed out to SUN_DISTANCE, keeping its direction
-       exactly and giving the shadow camera room to stand behind the whole
-       farm.
+       There is one light, and it is whichever of the two is up. They never
+       change places in sight: the sun's is out by the time it has set, and
+       the moon's does not begin until some way into dusk.
 
-       The arc used to be (sin * 9, elevation * 8 + 3, 3), putting the
-       midday sun about 75 degrees up. Roughly where the real one goes, and
-       a fine choice while nothing cast: elevation only changed how
-       square-on the light struck each face. It is the wrong choice now. A
-       sun overhead lays every shadow directly under the thing casting it,
-       so at the hour the player sees the farm most there was almost
-       nothing to see — the barn's shadow arriving inside the barn's own
-       footprint. Flattened to a peak near 55 degrees, which is the light
-       most renderings of anything choose, and for the same reason: a
-       shadow with some length to it is what says how tall a thing is.
-
-       Leaned south (+z) rather than north, so the sun sits behind the
-       default camera's shoulder. That keeps lit faces turned toward the
-       player and throws the shadows away up the field, where they describe
-       the ground they cross instead of hiding behind whatever made them.
-
-       The floor under y holds the light just above the horizon overnight
-       rather than letting it sink under the ground and shine back up
-       through it. By then its intensity is a twentieth of noon so the
-       position barely reads — but it is the kind of barely that produces
-       one baffling screenshot a year. */
-    const angle = phase * Math.PI * 2;
-    const elevation = 1 - 2 * nightFactor;
-    sun.position.set(Math.sin(angle) * 11, Math.max(elevation * 7 + 2.2, 0.8), 6.5).normalize();
-    if (town) {
-      southOf(sun.position);
-      aimSunInTown();
-    }
+       Its height is held to three degrees for the shadows' sake. The last of
+       a real sunset throws them clean across the farm and out of the box
+       they are drawn in, which looks like the shadows failing and not like
+       evening. */
+    aloft(heaven.sun, skySunDir);
+    aloft(heaven.moon, skyMoonDir);
+    const moonUp = THREE.MathUtils.smoothstep(heaven.moon.alt, -1, 14) * heaven.moon.lit ** 1.6;
+    const dusk = THREE.MathUtils.smoothstep(-heaven.sun.alt, 3, 10);
+    const day = sunlight(heaven.sun.alt);
+    moonlight = moonUp * dusk;
+    const byMoon = heaven.sun.alt < -1.5;
+    const lamp = byMoon ? heaven.moon : heaven.sun;
+    aloft({ az: lamp.az, alt: Math.max(3, lamp.alt) }, sun.position);
+    if (town) aimSunInTown();
     sun.position.multiplyScalar(SUN_DISTANCE).add(sun.target.position);
-    sun.intensity = Math.max(0.05, SUN_PEAK * (1 - nightFactor * 0.94)) * cloud;
-    sun.color.copy(sunColorTmp.copy(SUN_STOPS.day).lerp(SUN_STOPS.dusk, Math.min(nightFactor * 2.2, 1)));
+    sun.intensity = SUN_PEAK * (byMoon ? 0.3 * moonlight : day) * cloud;
+    if (byMoon) sun.color.copy(MOONLIGHT);
+    else sun.color.copy(SUN_STOPS.day).lerp(SUN_STOPS.dusk, 1 - THREE.MathUtils.smoothstep(heaven.sun.alt, 1, 20));
+    hemi.intensity += HEMI_PEAK * 0.2 * moonlight * cloud;
 
-    /* The sky dome (below) wants a unit direction, not a lit position, so
-       this is the same angle/elevation turned into a point on a sphere
-       rather than reaching for a second formula. At elevation 1 (midday)
-       that's straight up; at 0 (either twilight) it's level with the
-       horizon, sweeping with `angle` exactly as the light above does; at -1
-       (midnight) it's straight down. Everything else about the dome —
-       turbidity, rayleigh, the warm horizon band at dusk — falls out of
-       Preetham's own atmospheric model just from knowing where the sun is,
-       which is the whole reason to reach for a real sky shader instead of
-       hand-tuning a third gradient to match the two above. */
-    const elevRad = elevation * (Math.PI / 2);
-    skySunDir.set(
-      Math.cos(elevRad) * Math.sin(angle),
-      Math.sin(elevRad),
-      Math.cos(elevRad) * Math.cos(angle),
-    ).normalize();
-    if (town) southOf(skySunDir);
-    sky.material.uniforms.sunPosition.value.copy(skySunDir);
+    /* The dome's own model of the air stops when the sun does: by two degrees
+       below the horizon it has the whole sky black, where in life it is
+       another hour before the last of the light has gone out of the west. So
+       below the horizon it is told the sun is going down a quarter as fast,
+       which draws the afterglow out to the length a real one has, and
+       farmEvening puts in the rest. */
+    const setting = heaven.sun.alt > 0 ? heaven.sun.alt : heaven.sun.alt * 0.25;
+    aloft({ az: heaven.sun.az, alt: setting }, domeSun);
+    sky.material.uniforms.sunPosition.value.copy(domeSun);
+    skyUniforms.farmBlueHour.value = THREE.MathUtils.smoothstep(-heaven.sun.alt, -7, 4)
+      * (1 - THREE.MathUtils.smoothstep(-heaven.sun.alt, 7, 16));
+    skyUniforms.farmMoonlit.value = moonlight;
+    skyUniforms.farmNight.value = THREE.MathUtils.smoothstep(-heaven.sun.alt, 3, 13);
+    skyUniforms.farmSunset.value.set(
+      THREE.MathUtils.smoothstep(-heaven.sun.alt, -11, 0.5) * (1 - THREE.MathUtils.smoothstep(-heaven.sun.alt, 1, 11)),
+      THREE.MathUtils.smoothstep(heaven.sun.alt, -5, 5),
+    );
+
+    heavens.update({
+      sky: heaven,
+      lat: heaven.lat,
+      east: town ? KHONI_EAST : FARM_EAST,
+      north: town ? KHONI_NORTH : FARM_NORTHWARD,
+      sunDir: skySunDir,
+      moonDir: skyMoonDir,
+      moonlight,
+      dark: nightFactor,
+      now,
+      pixel: renderer.getPixelRatio(),
+    });
 
     /* The dome's own clouds, on the same signals everything else in this
        function already runs on — nothing new had to be invented to tell the
@@ -544,10 +544,9 @@ function startScene(bridge) {
        it at all reads as a missing texture rather than as a clear day. */
     skyUniforms.farmCloudTime.value = drift;
     skyUniforms.farmCloudCover.value = 0.45 + (1 - cloud) * 1.1;
-    /* Curved rather than linear, so the clouds keep some of the sun's warmth
-       through the whole of dusk and lose it late. A straight ramp took them
-       to a quarter brightness while the horizon was still orange, which had
-       the sky's two halves disagreeing about what time it was.
+    /* Clouds are high enough to go on catching the sun when nobody on the
+       ground can, and redder for it, so they are lit until it is eight
+       degrees down.
 
        No floor under it, deliberately: this is how much *sun* is on the
        clouds, and at midnight the honest answer is none. What keeps them
@@ -556,14 +555,40 @@ function startScene(bridge) {
        earlier version floored this as well and so had two moonlights, which
        is a thing that cannot be tuned — lowering either one leaves the other
        holding the brightness up. */
-    skyUniforms.farmCloudLight.value = (1 - nightFactor) ** 0.65;
-    skyUniforms.farmCloudSun.value.copy(sun.color);
+    skyUniforms.farmCloudLight.value = THREE.MathUtils.smoothstep(heaven.sun.alt, -8, 7);
+    skyUniforms.farmCloudSun.value.copy(SUN_STOPS.day)
+      .lerp(SUN_STOPS.dusk, 1 - THREE.MathUtils.smoothstep(heaven.sun.alt, 1, 20))
+      .lerp(SUN_STOPS.last, 1 - THREE.MathUtils.smoothstep(heaven.sun.alt, -5, 3));
   }
 
-  /* In Khoni the sun has to be in Khoni's south, and its map is drawn with
-     north to the right: so its south is -x where the farm's is +z, and its
-     west, where the sun goes down, is -z. */
-  const southOf = (v) => v.set(-v.z, v.y, -v.x);
+  /* Which way is east and which is north, in each. The farm is laid out
+     square to the compass; Khoni's map is drawn with north to the right. */
+  const FARM_EAST = new THREE.Vector3(1, 0, 0);
+  const FARM_NORTHWARD = new THREE.Vector3(0, 0, -1);
+  const KHONI_NORTH = new THREE.Vector3(MAP.north.x, 0, MAP.north.z).normalize();
+  const KHONI_EAST = new THREE.Vector3(-KHONI_NORTH.z, 0, KHONI_NORTH.x);
+  /** A compass bearing and a height, both in degrees, as a direction where she is. */
+  function aloft({ az, alt }, out) {
+    const [a, h] = [az * THREE.MathUtils.DEG2RAD, alt * THREE.MathUtils.DEG2RAD];
+    const [east, north] = town ? [KHONI_EAST, KHONI_NORTH] : [FARM_EAST, FARM_NORTHWARD];
+    out.copy(east).multiplyScalar(Math.sin(a) * Math.cos(h)).addScaledVector(north, Math.cos(a) * Math.cos(h));
+    out.y = Math.sin(h);
+    return out;
+  }
+
+  /* How much of the noon sun's light is left with the sun this high. It comes
+     through more and more air on its way down: half of it is gone by six
+     degrees, and there is none once it has set. */
+  const SUNLIGHT = [[-1, 0], [0, 0.07], [3, 0.3], [8, 0.62], [15, 0.88], [25, 1]];
+  function sunlight(alt) {
+    if (alt <= SUNLIGHT[0][0]) return 0;
+    for (let i = 1; i < SUNLIGHT.length; i += 1) {
+      const [a, l] = SUNLIGHT[i];
+      const [b, was] = SUNLIGHT[i - 1];
+      if (alt <= a) return was + ((alt - b) / (a - b)) * (l - was);
+    }
+    return 1;
+  }
 
   /* And there it cannot hang over the middle of the place, as it does on the
      farm: the town is eight times the length of the box that casts shadows.
@@ -2012,6 +2037,7 @@ ${shader.fragmentShader.replace(
     uDeep: { value: new THREE.Color(0x2a6273) },
     uShallow: { value: new THREE.Color(0x6fb0ad) },
     uNight: { value: 0 },
+    uGlint: { value: 1 },
   };
 
   const WATER_VERT = /* glsl */`
@@ -2032,6 +2058,7 @@ ${shader.fragmentShader.replace(
   const WATER_FRAG = /* glsl */`
     uniform float uTime;
     uniform float uNight;
+    uniform float uGlint;
     uniform vec3 uSunDir;
     uniform vec3 uSunColor;
     uniform vec3 uSkyColor;
@@ -2130,7 +2157,7 @@ ${shader.fragmentShader.replace(
          colour it was given, and the first night render had the pond glowing
          like a lit pool in an otherwise black farm. The reflected sky needs
          no such help — it is already the night sky's own colour. */
-      body *= mix(1.0, 0.16, uNight);
+      body *= mix(1.0, 0.27, uNight);
       /* The reflection is pulled a little back toward the water's own
          colour rather than being the raw sky. At midday the two are close
          enough that it makes no odds, but at dusk the sky is a saturated
@@ -2141,9 +2168,9 @@ ${shader.fragmentShader.replace(
       vec3 reflected = mix(uSkyColor, body, 0.3);
       vec3 col = mix(body, reflected, clamp(fres * 0.72, 0.0, 1.0));
 
-      // A tight Blinn-Phong glint, faded out as the sun goes down: a pond
-      // still sparkling at midnight is the giveaway that nothing is lighting
-      // it, only painting it.
+      // A tight Blinn-Phong glint, as bright as what is lighting it: a pond
+      // still sparkling on a moonless night is the giveaway that nothing is
+      // lighting it, only painting it.
       vec3 halfDir = normalize(uSunDir + viewDir);
       /* A broad lobe, not a tight one. The obvious exponent for water is in
          the hundreds, and at that sharpness this pond never glints at all:
@@ -2152,7 +2179,7 @@ ${shader.fragmentShader.replace(
          the sun. Widening the lobe until the slopes the surface actually has
          can reach it is what puts the sheen back, and it varies ripple to
          ripple rather than sitting flat, which is the point of it. */
-      float spec = pow(max(dot(n, halfDir), 0.0), 24.0) * (1.0 - uNight);
+      float spec = pow(max(dot(n, halfDir), 0.0), 24.0) * uGlint;
       col += uSunColor * spec * 0.9;
 
       /* The shoreline, and the single change that stopped this looking like
@@ -2192,6 +2219,7 @@ ${shader.fragmentShader.replace(
   function syncWater(now) {
     waterUniforms.uTime.value = now / 1000;
     waterUniforms.uNight.value = skyNight;
+    waterUniforms.uGlint.value = sun.intensity / SUN_PEAK; // the moon's as much as the sun's
     waterUniforms.uSunColor.value.copy(sun.color);
     waterUniforms.uSkyColor.value.copy(scene.background);
     waterUniforms.uSunDir.value.copy(waterSunDir.copy(sun.position).sub(pondCentre).normalize());
@@ -4845,26 +4873,39 @@ ${shader.fragmentShader.replace(
     farmCloudCover: { value: 0 },
     farmCloudLight: { value: 1 },
     farmCloudSun: { value: new THREE.Color(0xfff3d6) },
+    farmBlueHour: { value: 0 },
+    farmMoonlit: { value: 0 },
+    farmNight: { value: 0 },
+    farmSunset: { value: new THREE.Vector2() },
   };
   /* Five octaves of fbm where there is a GPU, three where there is not.
      The sky is a quarter of the frame, so this is the one shader in the
      scene whose cost scales with how much of it you can see. */
   const CLOUD_OCTAVES = shadowsAfforded ? 5 : 3;
+  const heavens = buildHeavens({ clouds: skyUniforms, octaves: CLOUD_OCTAVES });
+  scene.add(heavens.group);
   sky.material.toneMapped = false;
   sky.material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, skyUniforms);
     const lit = shader.fragmentShader.replace(
       '#include <tonemapping_fragment>',
       `gl_FragColor.rgb = farmSkyToneMap( gl_FragColor.rgb );
+        gl_FragColor.rgb = farmEvening( gl_FragColor.rgb, direction, vSunDirection );
         gl_FragColor.rgb = farmClouds( gl_FragColor.rgb, direction, vSunDirection );`,
+    ).replace(
+      'smoothstep( sunAngularDiameterCos, sunAngularDiameterCos + 0.00002, cosTheta )',
+      `smoothstep( ${Math.cos(DISC).toFixed(7)}, ${(Math.cos(DISC) + 0.00002).toFixed(7)}, cosTheta )`,
     );
     shader.fragmentShader = `
       #define FARM_CLOUD_OCTAVES ${CLOUD_OCTAVES}
       uniform float farmSkyExposure;
-      uniform float farmCloudTime;
-      uniform float farmCloudCover;
       uniform float farmCloudLight;
+      uniform float farmBlueHour;
+      uniform float farmMoonlit;
+      uniform float farmNight;
+      uniform vec2 farmSunset; // how much of one there is, and how early in it
       uniform vec3 farmCloudSun;
+      ${CLOUD_SHAPE}
       vec3 farmRRTAndODTFit( vec3 v ) {
         vec3 a = v * ( v + 0.0245786 ) - 0.000090537;
         vec3 b = v * ( 0.983729 * v + 0.4329510 ) + 0.238081;
@@ -4888,30 +4929,27 @@ ${shader.fragmentShader.replace(
         return clamp( color, 0.0, 1.0 );
       }
 
-      float farmCloudHash( vec2 p ) {
-        p = fract( p * vec2( 123.34, 456.21 ) );
-        p += dot( p, p + 45.32 );
-        return fract( p.x * p.y );
-      }
-      float farmCloudNoise( vec2 p ) {
-        vec2 i = floor( p );
-        vec2 f = fract( p );
-        f = f * f * ( 3.0 - 2.0 * f );
-        float a = farmCloudHash( i );
-        float b = farmCloudHash( i + vec2( 1.0, 0.0 ) );
-        float c = farmCloudHash( i + vec2( 0.0, 1.0 ) );
-        float d = farmCloudHash( i + vec2( 1.0, 1.0 ) );
-        return mix( mix( a, b, f.x ), mix( c, d, f.x ), f.y );
-      }
-      float farmCloudFbm( vec2 p ) {
-        float total = 0.0;
-        float amp = 0.5;
-        for ( int i = 0; i < FARM_CLOUD_OCTAVES; i ++ ) {
-          total += amp * farmCloudNoise( p );
-          p = p * 2.03 + vec2( 17.3, 9.1 );
-          amp *= 0.5;
-        }
-        return total;
+      /* What the dome's model of the air leaves out, once the sun is low.
+
+         Going down, it lights the dust along the horizon: gold, then orange,
+         then a dull red, most of it under the sun itself and a little pink
+         opposite. After that the light that is left comes from high up, so the
+         sky is blue again and deepest overhead, which is the blue hour. And
+         then it is night, which is not black and not the grey the model has
+         for it either; a full moon lifts it by about as much again. */
+      vec3 farmEvening( vec3 sky, vec3 dir, vec3 sunDir ) {
+        float up = clamp( dir.y, 0.0, 1.0 );
+        float toward = 0.5 + 0.5 * dot( normalize( dir.xz + 1e-5 ), normalize( sunDir.xz + 1e-5 ) );
+        vec3 night = mix( vec3( 0.0105, 0.0150, 0.0330 ), vec3( 0.0045, 0.0075, 0.0225 ), pow( up, 0.45 ) );
+        night += vec3( 0.0090, 0.0140, 0.0310 ) * farmMoonlit * ( 1.25 - 0.6 * up );
+        sky = mix( sky, night, farmNight );
+        vec3 blue = mix( vec3( 0.082, 0.125, 0.235 ), vec3( 0.020, 0.045, 0.150 ), pow( up, 0.55 ) );
+        sky += blue * ( 0.65 + 0.5 * toward ) * farmBlueHour;
+        float band = exp( -up * mix( 11.0, 5.0, farmSunset.y ) );
+        vec3 fire = mix( vec3( 0.62, 0.13, 0.030 ), vec3( 1.00, 0.46, 0.13 ), farmSunset.y );
+        sky += fire * band * pow( toward, 2.5 ) * farmSunset.x;
+        sky += vec3( 0.16, 0.070, 0.085 ) * exp( -pow( ( up - 0.13 ) * 9.0, 2.0 ) ) * pow( 1.0 - toward, 1.5 ) * farmSunset.x;
+        return sky;
       }
 
       /* sunDir is passed in rather than read from the varying: this block is
@@ -4939,22 +4977,10 @@ ${shader.fragmentShader.replace(
            resolvable structure in the few degrees above the treeline and
            compresses it toward the horizon the way distance does. */
         vec2 plane = dir.xz / ( dir.y + 0.22 );
-        vec2 drift = vec2( farmCloudTime * 0.010, farmCloudTime * 0.0045 );
+        vec2 drift = farmCloudDrift();
         float shape = farmCloudFbm( plane * 1.60 + drift );
 
-        /* Thicker cover lowers the bar a patch of noise has to clear to be
-           cloud, which is what makes a clear day and an overcast one the
-           same field of noise seen at two thresholds rather than two
-           different skies. */
-        float bar = mix( 0.58, 0.24, farmCloudCover );
-        float amount = smoothstep( bar, bar + 0.16, shape );
-        /* A short fade at the very bottom, only wide enough to hide the
-           join where the dome meets the fogged hills. The dome mapping
-           doesn't need the tall fade the flat slab did — there is no
-           resolution cliff to hide any more — and a tall one here would
-           cost exactly the band the game's camera looks at. */
-        amount *= smoothstep( 0.005, 0.055, dir.y );
-
+        float amount = farmCloudAmount( shape, dir );
         if ( amount <= 0.0 ) return skyColor;
 
         /* Self-shadowing on the cheap: sample again a little way toward the
@@ -4985,7 +5011,9 @@ ${shader.fragmentShader.replace(
            built to find. Tuned against the number the player sees, so the
            software path comes out a little darker still — which is the right
            way round for a path that has no shadows either. */
-        vec3 tinted = body * mix( vec3( 0.018, 0.022, 0.036 ), sunLit, farmCloudLight );
+        vec3 unlit = vec3( 0.018, 0.022, 0.036 ) * ( 0.8 + 1.5 * farmMoonlit )
+          + vec3( 0.050, 0.060, 0.105 ) * farmBlueHour;
+        vec3 tinted = body * mix( unlit, sunLit, farmCloudLight );
         return mix( skyColor, clamp( tinted, 0.0, 1.0 ), amount * 0.93 );
       }
 ${lit}`;
@@ -6760,7 +6788,7 @@ ${lit}`;
     const stickBack = inCar && drive.z > 0.05;
     carLamps.rearMat.emissiveIntensity = stickBack || (inCar && carSpeed < -0.1) ? 2.4 : 0.15;
     // Headlights follow the same night the lamps in the yard do.
-    carLamps.frontMat.emissiveIntensity = skyNight > 0.45 ? 2.2 : 0;
+    carLamps.frontMat.emissiveIntensity = skyNight > 0.4 ? 2.2 : 0;
   }
 
   const CAR_WHEELBASE = 1.3;
@@ -7741,7 +7769,7 @@ ${lit}`;
     offer = null;
     speech?.quiet();
     const to = place ? place.scene : scene;
-    for (const o of [hemi, sun, sun.target, sky, rainMesh, farmer, carObject, cargoCrates]) if (o) to.add(o);
+    for (const o of [hemi, sun, sun.target, sky, heavens.group, rainMesh, farmer, carObject, cargoCrates]) if (o) to.add(o);
     town = place;
     carAt.x = x;
     carAt.z = z;
@@ -8178,6 +8206,8 @@ ${lit}`;
       season: bridge.currentSeason(),
       hour: bridge.daySkyState().hour,
       night: skyNight,
+      sunAlt: bridge.daySkyState().heaven.sun.alt,
+      moonlight,
       camera,
       now,
       wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2,
@@ -9282,7 +9312,17 @@ ${lit}`;
       time: skyUniforms.farmCloudTime.value,
       cover: skyUniforms.farmCloudCover.value,
       light: skyUniforms.farmCloudLight.value,
+      // Straight at the sun and the moon, and at what is lighting the ground.
+      sun: skySunDir.toArray(),
+      moon: skyMoonDir.toArray(),
+      lamp: sun.position.clone().sub(sun.target.position).normalize().toArray(),
+      strength: sun.intensity / SUN_PEAK,
+      moonlight,
+      blueHour: skyUniforms.farmBlueHour.value,
+      stars: heavens.stars.visible ? heavens.stars.material.uniforms.uFaintest.value : null,
+      moonShown: heavens.moon.visible,
     }),
+    starAt: (ra, dec) => heavens.toStar(ra, dec).toArray(),
     /* The pond's vertical profile, which is what the shoreline is built on.
        A test can check that the water actually shallows out — that there is
        a spread of depths across the surface and not one flat slab with a
@@ -9539,7 +9579,7 @@ ${lit}`;
     advanceFarmer(dt);
     advanceCar(dt);
     // The town clock keeps the farm's time, and the flag moves.
-    civicBuilt?.update(bridge.daySkyState().phase, now / 1000);
+    civicBuilt?.update(bridge.daySkyState().hour, now / 1000);
     syncTownNight(now);
     syncTownDetail();
 
