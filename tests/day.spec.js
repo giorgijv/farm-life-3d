@@ -71,6 +71,8 @@ const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => {
 
 test.describe('A day in town: what is open', () => {
   test('a shop is locked until it opens and once it has shut, and says when that is', async ({ page }) => {
+    // Into all six, building each room: 25 seconds here, over a minute on CI.
+    test.slow();
     await load(page);
     const opening = await page.evaluate(() => window.Farm3DBridge.opening);
     const doors = await page.evaluate(() => window.Farm3DScene.shopDoors());
@@ -108,6 +110,8 @@ test.describe('A day in town: what is open', () => {
   });
 
   test('a shop turns its lamps off when it shuts, and one still open does not', async ({ page }) => {
+    // Two shops' windows to be photographed first: 53 seconds on CI.
+    test.slow();
     await load(page);
     const doors = await page.evaluate(() => window.Farm3DScene.shopDoors());
     const { outside, out } = doors.find((d) => d.id === 'bakery');
