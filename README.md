@@ -70,7 +70,11 @@ flat green — dried where the sun has been on it, deeper in the hollows — and
 the surfaces have finishes now: planed timber and painted metal take a soft
 sheen off the low sun that bark and dirt do not. The camera follows her and is yours
 to move — drag to orbit, pinch to zoom, two fingers to pan, clamped so it
-can't go underground or flip upside down.
+can't go underground or flip upside down. Where there is a graphics card it comes
+down behind her shoulder as soon as she walks anywhere, a little further off in her
+own yard than in the street, and is held by somebody: it breathes, goes with her
+step, ducks under the vines, and has her in focus and not the mountains. Pinch it
+back out to look over the whole farm and it stays there.
 
 The farmer is a person rather than a toy — six and a half heads tall, with a
 neck, shoulders, a waist and limbs that bend at the elbow and knee, built from
@@ -369,6 +373,12 @@ a single line, and the scene takes whatever is left rather than sitting in a
 fixed 4:3 box — on a 393x852 phone that took the farm from a quarter of the
 viewport, starting below the fold, to about half of it, starting above.
 
+And the button in the corner of the picture — or **F** — gives it the whole of the
+screen: only the farm, with the coins and the clock in one corner, the map in the
+other, the seeds down the side while she is at home, and her dinner and her bed when
+she wants them. The same button, or Escape, puts the page back. It remembers which
+you like.
+
 None of that is required to play. The whole game is still reachable from the
 keyboard alone, and from a screen reader — see [Accessibility](#accessibility).
 
@@ -629,6 +639,7 @@ offline once loaded.
 - `beasts.js` — cows, sheep, hens, dogs and cats, and the coats on them, out of `beasts/`
 - `paces.js` — how those stand, walk, trot, graze, sit and lie down, feet first
 - `pens.js` — what they do all day in the byre and the run
+- `shoulder.js` — how the camera follows her: how near, how high, how steady, how focused
 - `behind.js` — the rooms behind Khoni's windows, worked out as they are looked into
 - `wares.js` — what is on the bazaar's stalls and outside the grocers', by the season
 - `fittings.js` — gutters, downpipes, gas pipes, dishes, coolers, doors and washing
@@ -889,7 +900,11 @@ its bay and a hungry one waits, and that she goes up to one and not into it.
 `tests/closeup.spec.js` covers houses and shops from near: that every window has a room
 behind it with a lamp in it when somebody is up, that the stalls have what is ripe, in its
 crate, and less of it to draw from further off, that every dish looks south, and that the
-town with all of it is house for house the town without.
+town with all of it is house for house the town without. `tests/shoulder.spec.js` covers the
+camera: that it settles behind her on any machine, stays out of the ground and where the
+player puts it, that what is far off is out of focus and she is not, that it ducks and that
+leaves in front of her are put aside; and the whole-screen picture at six sizes of screen,
+that nothing lies over anything else and every button can be pressed.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a
@@ -927,7 +942,8 @@ busy by day and empty at night, that they sit on seats and stand behind stalls
 and keep off the main road, that none of them appears or vanishes where she
 could see, that they look at her and let her by, that a car driven at them flat
 out touches nobody, and that all of them together are three draws. Of the
-traffic: that it keeps right at a town's pace with nothing touching anything,
+traffic: that it keeps right at a town's pace with nothing touching
+anything, that nobody waits in one junction for the next and nobody waits all day,
 that nobody goes into a junction that is somebody else's,
 that a car stops for her and goes on when she is out of the way, that it stops
 behind her own car and then goes round it, that she cannot drive through one,

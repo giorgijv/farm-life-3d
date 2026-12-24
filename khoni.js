@@ -227,6 +227,19 @@ export function clearView(views, a, b) {
   return 1;
 }
 
+/** How low what is over somebody at `a` comes: an arbour, a crown, the roof of
+    the market. Infinity out in the open. */
+export function overhead(views, a) {
+  let low = Infinity;
+  for (const s of views.near(a.x, a.z)) {
+    if (!(s.y0 > a.y)) continue;
+    const [dx, dz] = [a.x - s.x, a.z - s.z];
+    const under = s.r !== undefined ? dx * dx + dz * dz < s.r ** 2 : Math.abs(dx * s.c - dz * s.s) < s.hx && Math.abs(dx * s.s + dz * s.c) < s.hz;
+    if (under) low = Math.min(low, s.y0);
+  }
+  return low;
+}
+
 /** Moves the circle at `out` clear of one solid. True if it had to. */
 export function pushOut(s, r, out) {
   const dx = out.x - s.x;
@@ -859,6 +872,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     /** Once a frame drawn: the season on the ground, the haze by the hour,
         and only the squares near the camera. */
     view: (a, b) => clearView(views, a, b),
+    over: (a) => overhead(views, a),
     lampsOut(out) { scene.getObjectByName('lamplight').visible = !out && !lights; },
     /** What there is to see by after dark, where that can be worked out (lamps.js). */
     lights,
@@ -877,12 +891,12 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     stands,
     /* The numbers the hour and the season come down to. */
     lookState: () => Object.fromEntries(Object.entries(townLook.uniforms).map(([k, v]) => [k, v.value])),
-    update({ season: now, hour, night, sunAlt, moonlight, camera, now: ms, wind }) {
+    update({ season: now, hour, night, sunAlt, moonlight, camera, now: ms, wind, rain }) {
       paintGround(now);
       townLook.update({ hour, night, season: now, now: ms, wind });
       centre.light(townLook.uniforms.uLamp.value);
       if (!air) hazeAt(sunAlt, moonlight, scene.fog.color);
-      if (mountains) mountains.update(air.renderer, now);
+      if (mountains) mountains.update(air.renderer, now, rain);
       else {
         horizon.material.uniforms.haze.value.copy(scene.fog.color);
         horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);

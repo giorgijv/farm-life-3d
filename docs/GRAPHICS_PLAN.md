@@ -140,8 +140,9 @@ What everything is made of.
 - The shops' insides lit and made of the same stuff.
 - The bazaar's stalls with real heaps on them.
 
-### 8. The camera, and the reckoning
+### 8. The camera, and the reckoning — done (§80)
 - A camera nearer her shoulder, that breathes, and holds focus.
+- The picture on the whole of the screen, for whoever wants it.
 - The whole of it measured again on a phone's screen; what costs more than it
   shows is taken out.
 - A last walk round, by day and night, in every season.

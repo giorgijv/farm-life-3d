@@ -42,12 +42,13 @@ import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
 import { buildCoaches } from './coachwork.js';
 import { buildRiders } from './riders.js';
+import { AT_HOME, SHOULDER, focused, held as handsOf, lookAt as aimFor, lowest, nearness, settle, wide as takenIn } from './shoulder.js';
 import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
 import { buildPens } from './pens.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
-import { buildGrove, sprigPaint } from './trees.js';
+import { HER, buildGrove, sprigPaint } from './trees.js';
 import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, roofRack, stores, yardWorks } from './farmyard.js';
 import { bouncedLight, buildLook, streetLamps } from './townlook.js';
 import { lampOf } from './lamps.js';
@@ -4847,7 +4848,7 @@ ${lit}`;
   const DRAG_EASE = 0.08;
   controls.enableDamping = !reducedMotion();
   controls.dampingFactor = DRAG_EASE;
-  controls.minDistance = 5;
+  controls.minDistance = rich ? 2.2 : 5; // near enough to look somebody in the face, where they have one
   /* Far enough out to see the whole farm at once, which is new: at 14 the
      old ceiling barely cleared the field's own fences, and on ground this
      size that would have left the player unable to look at the half of it
@@ -5347,10 +5348,11 @@ ${lit}`;
   /* Its materials seen to before it is let into the picture: beside the game,
      on a card that can do that, and all at once on one that cannot, which
      three.js would do as well, but not without a word in the console. */
+  const asDrawn = (ask) => (picture ? picture.asDrawn(ask) : ask()); // for the target it will be drawn on (picture.js)
   async function madeReady(group, into) {
     if (contextLost) return;
-    if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(group, camera, into).catch(() => {});
-    else renderer.compile(group, camera, into);
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) await asDrawn(() => renderer.compileAsync(group, camera, into)).catch(() => {});
+    else asDrawn(() => renderer.compile(group, camera, into));
   }
 
   const figures = new Map(); // gender -> her figure, and his
@@ -6561,7 +6563,7 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
     bridge.setWhereabouts?.({ home: false, place: inside ? 'shop' : 'road', bell: 0.12 });
@@ -7040,8 +7042,8 @@ ${lit}`;
      follows a car from one bolted to its roof. The easing is also what makes
      a turn read as a turn: the shot swings in after the car rather than with
      it, which is the whole look of driving in a game seen from outside. */
-  const CHASE_BACK = 8.5;
-  const CHASE_UP = 3.6;
+  const CHASE_BACK = rich ? 6.9 : 8.5;
+  const CHASE_UP = rich ? 2.7 : 3.6;
   const CHASE_EASE = 0.10;
   /* Every easing the cameras do is a share of what is left, thirty times a
      second. It used to be that share of it every picture drawn, which is the
@@ -7240,10 +7242,69 @@ ${lit}`;
 
   function followFarmer() {
     if (!bridge.getState().farmer) return;
-    followTmp.set(at.x, 1.1, at.z).sub(controls.target).multiplyScalar(shareNow(FOLLOW_EASE));
+    const aim = hands.want ? aimFor(hands.near, camera.aspect) : { y: 1.1, right: 0 };
+    const [ox, oz] = [camera.position.x - controls.target.x, camera.position.z - controls.target.z]; const o = Math.hypot(ox, oz) || 1;
+    followTmp.set(at.x + (oz / o) * aim.right, aim.y, at.z - (ox / o) * aim.right).sub(controls.target).multiplyScalar(shareNow(FOLLOW_EASE));
     controls.target.add(followTmp);
     camera.position.add(followTmp);
   }
+
+  /* Behind her shoulder, on a machine that can draw what is to be seen from
+     there (shoulder.js). It comes down when she first walks anywhere, so that
+     a visit still begins with the whole of the garden, and after that it is
+     wherever the player last put it. */
+  const hands = { want: rich ? { ...AT_HOME } : null, theirs: false, on: false, near: 0, rush: 0, walked: 0, pace: 0, was: [0, 0], took: null, fov: 0 };
+  const reach3 = () => {
+    chaseTmp.copy(camera.position).sub(controls.target);
+    const away = chaseTmp.length() || 1;
+    return { away, up: Math.asin(Math.min(1, Math.max(-1, chaseTmp.y / away))) };
+  };
+  if (hands.want) {
+    controls.addEventListener('start', () => { armFull(); hands.took = inCar || inside || !town ? null : reach3(); });
+    controls.addEventListener('end', () => {
+      const [was, now] = [hands.took, inCar || inside || !town ? null : reach3()];
+      hands.took = null;
+      if (!was || !now) return;
+      if (Math.abs(Math.log(now.away / was.away)) > 0.03) { hands.want.away = now.away; hands.want.up = now.up; hands.on = hands.theirs = true; }
+      else if (Math.abs(now.up - was.up) > 0.05) { hands.want.up = Math.max(-0.12, now.up); hands.theirs = true; }
+    });
+  }
+  /** Once a picture, on foot in the town, before the controls have their say. */
+  function comeDown(dt) {
+    if (!hands.want) return;
+    const went = Math.hypot(at.x - hands.was[0], at.z - hands.was[1]);
+    hands.was = [at.x, at.z];
+    if (went < 3) { hands.walked += went; hands.pace += (went / Math.max(dt, 0.01) - hands.pace) * (1 - Math.exp(-6 * dt)); }
+    if (!hands.on && went > 0.01 && went < 3 && hands.walked > 0.6) hands.on = true;
+    if (!hands.theirs) Object.assign(hands.want, atHome(at) ? AT_HOME : SHOULDER);
+    if (hands.on && !hands.took && !seat) {
+      const to = settle(reach3(), hands.want, Math.min(dt, 0.2));
+      const flat = Math.hypot(chaseTmp.x, chaseTmp.z) || 1;
+      chaseTmp.set((chaseTmp.x / flat) * Math.cos(to.up), Math.sin(to.up), (chaseTmp.z / flat) * Math.cos(to.up)).multiplyScalar(to.away);
+      camera.position.copy(controls.target).add(chaseTmp);
+    }
+    controls.maxPolarAngle = lowest(controls.target.y, reach3().away);
+  }
+  /** And after them: how much is taken in, and the hands it is in. */
+  function inHand(now, dt) {
+    if (!hands.want) return;
+    const out = !!town && !inside && !inCar;
+    if (!out) controls.maxPolarAngle = Math.PI / 2.05;
+    hands.near = out ? nearness(arm.out ? arm.offset.length() : reach3().away) : 0;
+    const fast = reducedMotion() ? 0 : inCar ? Math.min(1, Math.abs(carSpeed) / 9) : Math.max(0, hands.pace - 1.8) / 4;
+    hands.rush += (Math.min(1, fast) - hands.rush) * (1 - Math.exp(-2 * dt));
+    const fov = inside ? 48 : takenIn(camera.aspect, hands.near, hands.rush);
+    hands.fov = inside || !hands.fov ? fov : hands.fov + (fov - hands.fov) * (1 - Math.exp(-3 * dt));
+    if (Math.abs(camera.fov - hands.fov) > 0.01) { camera.fov = hands.fov; camera.updateProjectionMatrix(); }
+    if (hands.near > 0 && !reducedMotion()) {
+      const h = handsOf(now / 1000, hands.walked, hands.pace, hands.near);
+      camera.rotateX(h.pitch); camera.rotateY(h.yaw); camera.rotateZ(h.roll);
+    }
+    camera.updateMatrixWorld();
+    chaseTmp.set(at.x, 1.15, at.z).applyMatrix4(camera.matrixWorldInverse);
+    HER.value.set(chaseTmp.x, chaseTmp.y, chaseTmp.z, hands.near);
+  }
+  const inFocus = () => (hands.want && hands.near > 0 ? focused(camera.position.distanceTo(controls.target), hands.near, skyNight, speech?.talking() ? 1 : 0) : null);
 
   /* In Khoni there is always something behind her: a house, a walnut, a
      neighbour's grapes. So the camera there is on an arm. Where the player has
@@ -7254,7 +7315,7 @@ ${lit}`;
   const ARM_IN = 12;
   const ARM_OUT = 2.6;
   const ARM_LEAST = 1.7;
-  const arm = { offset: new THREE.Vector3(), out: false, share: 1 };
+  const arm = { offset: new THREE.Vector3(), out: false, share: 1, duck: 0 };
   const armEnd = new THREE.Vector3();
   let lastArmAt = 0;
 
@@ -7268,14 +7329,27 @@ ${lit}`;
   function armToView(dt) {
     arm.offset.copy(camera.position).sub(controls.target);
     armEnd.copy(camera.position);
+    /* Whoever is holding it ducks under what she has walked under. At its own
+       height it had its head in the leaves of the arbour. */
+    if (hands.want) {
+      let roof = Infinity;
+      for (const f of [0, 0.5, 1]) roof = Math.min(roof, town.over({ x: at.x + arm.offset.x * f, y: 1.5, z: at.z + arm.offset.z * f }));
+      const low = hands.near > 0 ? Math.max(0, camera.position.y - Math.max(1.2, roof - 0.35)) * hands.near : 0;
+      arm.duck += (low - arm.duck) * (1 - Math.exp(-4 * dt));
+      if (arm.duck < 0.01) arm.duck = 0;
+      armEnd.y -= arm.duck;
+    }
     const full = arm.offset.length();
     const free = Math.max(ARM_LEAST / full, town.view(controls.target, armEnd));
     const rate = free < arm.share ? ARM_IN : ARM_OUT;
     arm.share += (free - arm.share) * (1 - Math.exp(-dt * rate));
     if (Math.abs(arm.share - free) < 0.004) arm.share = free;
-    arm.out = arm.share < 1;
+    arm.out = arm.share < 1 || arm.duck > 0;
     if (arm.out) {
-      camera.position.copy(controls.target).addScaledVector(arm.offset, arm.share);
+      camera.position.copy(controls.target).addScaledVector(armEnd.sub(controls.target), arm.share);
+      /* Where the car is kept there is the house behind it, and as near as
+         that is on its roof, among the crates. So it goes up instead. */
+      if (inCar && rich) camera.position.y += Math.max(0, 7.4 - full * arm.share) * 0.95;
       camera.lookAt(controls.target);
     }
   }
@@ -8546,6 +8620,7 @@ ${lit}`;
       camera,
       now,
       wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2,
+      rain: sky2.rain,
     });
     syncLamps(camera);
     if (townMap && !townMap.built) {
@@ -9039,6 +9114,10 @@ ${lit}`;
     }),
     /* Puts the street lamps out, or lets them follow the hour again. */
     khoniLampsOut: (out) => { khoniBuilt().lampsOut(out); },
+    /* Where the camera is held from, and how (shoulder.js). */
+    /** How much of the way from `a` to `b` there is nothing in the way of. */
+    khoniClear: (a, b) => town?.view(a, b),
+    handheld: () => ({ ...reach3(), near: hands.near, on: hands.on, want: hands.want && { ...hands.want }, fov: camera.fov, focus: inFocus() }),
     khoniLook: () => khoniBuilt().lookState(),
     khoniCloseUp: () => { const { wares, panes } = khoniBuilt().closeUp(); return { wares, panes }; },
     khoniOnRoad: (x, z, margin) => khoniBuilt().onRoad(x, z, margin),
@@ -10044,10 +10123,11 @@ ${lit}`;
       lastInteriorDraw = now;
     } else {
       followFarmer();
-      if (town) { swingRound(armDt); swingToSeat(armDt); }
+      if (town) { swingRound(armDt); swingToSeat(armDt); comeDown(armDt); }
       controls.update();
     }
     if (town) armToView(armDt);
+    inHand(now, armDt);
     /* A frame that built a room or photographed one is not charged to the
        budget: it is a one-off, like the frames that compile the shaders,
        and the budget's average would carry it for the next dozen draws. */
@@ -10071,7 +10151,7 @@ ${lit}`;
     if (picture) {
       const putBack = aimDaylight();
       // A room by lamplight is let in for longer than a street.
-      picture.render(activeScene, camera, inside ? { squeeze: false, exposure: 1.7 } : {});
+      picture.render(activeScene, camera, inside ? { squeeze: false, exposure: 1.7 } : { focus: inFocus() });
       putBack();
     } else renderer.render(activeScene, camera);
     if (blackFor > 0) {
@@ -10101,7 +10181,7 @@ ${lit}`;
      Khoni's, that is, since that is where she is by then. The country's are
      compiled in the dark as she drives out into it. */
   wakeAtHome();
-  renderer.compile(activeScene, camera);
+  asDrawn(() => renderer.compile(activeScene, camera));
 
   requestAnimationFrame(frame);
 }

@@ -125,7 +125,7 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
     uniforms: {
       ...uniforms, ...clouds, airSun: { value: lit.sun }, airLevel: { value: lit.level },
       kept: { value: kept.texture }, rough: { value: tile.texture }, dots: { value: new THREE.Vector2(wide, high) },
-      snowline: { value: 3 }, leaves: { value: new THREE.Vector3(0.06, 0.1, 0.035) }, sunAt: { value: lit.toward },
+      snowline: { value: 3 }, veil: { value: 0 }, leaves: { value: new THREE.Vector3(0.06, 0.1, 0.035) }, sunAt: { value: lit.toward },
     },
     vertexShader: /* glsl */`
       varying vec3 vWay;
@@ -145,6 +145,7 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
       uniform sampler2D rough;
       uniform vec2 dots;
       uniform float snowline;
+      uniform float veil; // rain: 0 to 1
       uniform vec3 leaves;
       varying vec3 vWay;
       varying vec2 vAt;
@@ -153,7 +154,7 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
         vec3 sky = airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 );
         vec2 p = vec2( atan( vWay.z, vWay.x ) / 6.2831853 + 0.5, vAt.y ) * dots - 0.5;
         vec2 i = floor( p ); vec2 f = p - i;
-        vec4 sum = vec4( 0.0 );
+        vec4 sum = vec4( 0.0 ); float through = 0.0;
         vec2 bits = textureLod( rough, vec2( p.x / dots.y * 1.1, p.y / dots.y * 1.9 ), 0.0 ).xy;
         for ( int k = 0; k < 4; k ++ ) {
           vec2 o = vec2( k & 1, k >> 1 );
@@ -175,12 +176,12 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
           vec3 light = c * ( airSun * sun * 0.3183 + airLevel * ( 0.24 + 0.1 * n.y ) );
           // Fifty kilometres of air: the far ones are hardly there but for their snow.
           vec3 air = 1.0 - exp( - g.w * vec3( 0.0125, 0.0155, 0.021 ) * airHaze.x * 800.0 );
-          sum += vec4( mix( light, sky, air ), 1.0 ) * w;
+          sum += vec4( mix( light, sky, air ), 1.0 ) * w; through += air.g * w;
         }
         // The trees out on the plain are nearer than any of it.
         vec3 seen = airWoods( sum.rgb / max( sum.a, 0.004 ), way, sky );
         if ( sum.a < 0.004 ) discard;
-        gl_FragColor = vec4( airSqueeze( seen ), sum.a * smoothstep( - 0.004, 0.002, way.y ) );
+        gl_FragColor = vec4( airSqueeze( seen ), ( sum.a - through * veil ) * smoothstep( - 0.004, 0.002, way.y ) );
       }`,
   });
   const mesh = new THREE.Mesh(geo, material);
@@ -205,8 +206,10 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
   return {
     mesh,
     /** Before each picture. */
-    update(renderer, season) {
+    update(renderer, season, rain = 0) {
       if (!looked) { looked = true; draw(renderer, rough, tile); draw(renderer, look, kept); }
+      // What it goes away into is the cloud that is behind it, not a clear sky.
+      material.uniforms.veil.value = rain;
       material.uniforms.snowline.value = SNOW[season];
       material.uniforms.leaves.value.set(...LEAVES[season]);
     },

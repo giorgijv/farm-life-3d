@@ -85,7 +85,7 @@ void main() {
   vec3 d = p - spot( uv - vec2( 0.0, dot1.y ) ); vec3 u = spot( uv + vec2( 0.0, dot1.y ) ) - p;
   vec3 n = normalize( cross( abs( l.z ) < abs( r.z ) ? l : r, abs( d.z ) < abs( u.z ) ? d : u ) );
   vec3 v = normalize( - p );
-  const float WIDE = 0.9; // metres
+  const float WIDE = 0.55; // metres: any wider, and somebody by a wall has a cloud on it all round them
   float reach = clamp( WIDE / ( z * lens.y * 2.0 ), 3.0 * dot1.y, 0.22 );
   vec2 cell = floor( mod( gl_FragCoord.xy, 4.0 ) );
   float turn = ( mod( cell.x + cell.y, 4.0 ) * 4.0 + cell.x + 0.5 ) / 16.0;
@@ -173,7 +173,7 @@ void main() {
    have something in it. It is taken in the wider colours of AgX (Troy
    Sobotka's, as three.js has them), where bright things go pale instead of
    going a wrong colour, and a sunset does not turn yellow. */
-const DEVELOP = ({ corners, glow, mirror, pars }) => /* glsl */`
+const DEVELOP = ({ corners, glow, mirror, focus, pars }) => /* glsl */`
 uniform sampler2D light;
 uniform sampler2D depths;
 uniform sampler2D corners;
@@ -184,6 +184,7 @@ uniform float cornered;  // whether there are any, or they have been given up
 uniform vec4 lens;
 uniform vec4 look;       // exposure, sharpness, how dark the toe is, colour
 uniform float grain;
+uniform vec3 focus;      // how far off it is focused, how much blur there is, and what passes for sharp
 uniform float squeezed;
 uniform vec3 airInk; // what colour the light in the air is
 varying vec2 vUv;
@@ -254,7 +255,7 @@ vec3 gleam( vec3 c, float much ) {
 #endif
 void main() {
   vec3 here = lit( vUv );
-  vec3 c = here;
+  vec3 c = here; float soft = 0.0;
   #if ${mirror ? 1 : 0}
   if ( wetHow.x > 0.0 && wetHow.w < 0.5 ) { float much = 1.0 - texture2D( light, vUv ).a; if ( much > 0.03 ) c = gleam( c, much ); }
   #endif
@@ -280,9 +281,28 @@ void main() {
   #if ${glow ? 1 : 0}
   c = mix( c, texture2D( glow, vUv ).rgb, 0.045 );
   #endif
-  if ( look.y > 0.0 ) {
+  #if ${focus}
+  if ( focus.y > 0.0 ) {
+    // How far out of focus it is: nought at what is looked at, and for a way on either side.
+    float z = deep( vUv ) * lens.w; float blur = min( max( abs( z - focus.x ) / z - focus.z, 0.0 ), 1.3 ) * focus.y;
+    if ( blur > dot1.y * 0.5 ) {
+      float turn = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy + grain, vec2( 0.06711056, 0.00583715 ) ) ) );
+      vec3 sum = here; float k = 1.0; float back = step( focus.x, z );
+      for ( int i = 0; i < ${focus}; i ++ ) {
+        float f = float( i ) + 0.5; float r = sqrt( f / ${focus}.0 ) * blur; float a = turn + f * 2.3999632;
+        vec2 at = vUv + r * vec2( cos( a ) * lens.y / lens.x, sin( a ) );
+        // Nothing that is sharp, and nearer, is spread over what is not.
+        float q = deep( at ) * lens.w; float w = max( 0.02, mix( 1.0, clamp( ( max( abs( q - focus.x ) / q - focus.z, 0.0 ) * focus.y ) / max( r, 1e-5 ), 0.0, 1.0 ), step( q, z ) * back ) );
+        sum += min( lit( at ), vec3( 12.0 ) ) * w; k += w;
+      }
+      const vec3 seenAs = vec3( 0.2126, 0.7152, 0.0722 ); // and the dark in its corners, and what a puddle has in it, stay as they were
+      c = sum / k * min( ( dot( c, seenAs ) + 0.004 ) / ( dot( here, seenAs ) + 0.004 ), 6.0 ); soft = min( 1.0, blur / dot1.y - 0.5 );
+    }
+  }
+  #endif
+  if ( look.y > 0.0 && soft < 1.0 ) {
     vec3 near4 = lit( vUv + vec2( dot1.x, 0.0 ) ) + lit( vUv - vec2( dot1.x, 0.0 ) ) + lit( vUv + vec2( 0.0, dot1.y ) ) + lit( vUv - vec2( 0.0, dot1.y ) );
-    vec3 more = ( here - near4 * 0.25 ) * look.y;
+    vec3 more = ( here - near4 * 0.25 ) * look.y * ( 1.0 - soft );
     c = max( c + clamp( more, - c * 0.35, c * 0.35 ), 0.0 );
   }
   c = film( c * look.x );
@@ -339,10 +359,11 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
   const blurMat = cornersOn && made('corners-blur', CORNERS_BLUR, { from: { value: c1.texture }, dot1: v2() });
   const downMat = made('glow-down', GLOW_DOWN, { from: { value: null }, dot1: v2(), first: { value: 0 }, squeezed });
   const upMat = made('glow-up', GLOW_UP, { from: { value: null }, dot1: v2(), share: { value: 0.75 } }, { transparent: true, blending: THREE.AdditiveBlending });
-  const developMat = made('develop', DEVELOP({ corners: cornersOn, glow: spec.glow, mirror: spec.mirror, pars: daylight.pars }), {
+  const developMat = made('develop', DEVELOP({ corners: cornersOn, glow: spec.glow, mirror: spec.mirror, focus: spec.focus ?? 0, pars: daylight.pars }), {
     ...daylight.uniforms, ...wet, back,
     light: { value: light.texture }, depths: { value: depth }, corners: { value: c2?.texture ?? null }, cornered: { value: 1 }, glow: { value: glows[0]?.texture ?? null },
     dot1: v2(), dotC: v2(), lens, airInk: daylight.airy.ink, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, grain: { value: 0 }, squeezed,
+    focus: { value: new THREE.Vector3(5, 0, 1) },
   });
 
   function pass(material, target) {
@@ -380,7 +401,8 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
   /** The scene, through the camera, on to `target` (the canvas, if none).
       `squeeze` is whether its light is written down squeezed (daylight.js):
       not in a room, whose walls stop short of the picture's edge. */
-  function render(scene, camera, { target = null, squeeze = true, exposure = 1 } = {}) {
+  function render(scene, camera, { target = null, squeeze = true, exposure = 1, focus = null } = {}) {
+    if (focus) developMat.uniforms.focus.value.set(...focus); else developMat.uniforms.focus.value.y = 0;
     developMat.uniforms.look.value.x = EXPOSURE * exposure;
     const autoClear = renderer.autoClear;
     const t = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
@@ -448,8 +470,19 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     gap = behind = ahead = 0; // and see how that goes
   }
 
+  /** Does `ask` as if it were being drawn. A shader is made for where its
+      colours are going, and one asked for in advance while they were going to
+      the canvas was another shader: for seven steps everything on the farm was
+      made ready twice, and the second time while she waited. */
+  function asDrawn(ask) {
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(light);
+    try { return ask(); } finally { renderer.setRenderTarget(was); }
+  }
+
   return {
     render,
+    asDrawn,
     took,
     setSize(w, h) { shown = [w, h]; fit(); },
     look: developMat.uniforms.look.value,

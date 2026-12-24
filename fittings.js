@@ -72,7 +72,7 @@ export function putUp(near, wall, seed, at, { dishes = 0.4, coolers = 0.35 } = {
   for (const [side, u, y] of at) {
     const turn = { f: 0, r: Math.PI / 2, k: Math.PI, l: -Math.PI / 2 }[side]; const q = near.from(wall.x || 0, wall.z || 0, turn).from(0, (side === 'f' || side === 'k' ? wall.d : wall.w) / 2); const what = r();
     const off = Math.atan2(Math.sin(south.turn + south.off - turn), Math.cos(south.turn + south.off - turn));
-    if (what < dishes && Math.abs(off) < 1.5) dish(q, u, y + 0.35, off, r.range(0.3, 0.45), r.pick(['#dfe6e6', '#c9cfd0', '#f4efe2'])); else if (what > 1 - coolers) cooler(q, u, y);
+    if (what < dishes && Math.abs(off) < 1.5) dish(q, u, y + 0.35, off, r.range(0.28, 0.4), r.pick(['#dfe6e6', '#c9cfd0', '#f4efe2'])); else if (what > 1 - coolers) cooler(q, u, y);
   }
 }
 
@@ -92,12 +92,14 @@ export function dish(pen, x, y, off, r = 0.36, hex = '#dfe6e6') {
   const side = [Math.cos(off), 0, -Math.sin(off)]; const top = [side[2] * aim[1] * -1, side[2] * aim[0] - side[0] * aim[2], side[0] * aim[1]].map((v) => -v);
   const c = [x, y, reach]; const at = (t, k, d) => c.map((v, i) => v + (side[i] * Math.cos(t) + top[i] * Math.sin(t) * 1.08) * r * k + aim[i] * d);
   tube(pen, [x, y - 0.22, 0.02], [x, y - 0.22, reach - 0.05], 0.018, DARK, 5); tube(pen, [x, y - 0.24, reach - 0.05], [x, y + 0.02, reach - 0.03], 0.02, DARK, 5);
-  const n = 14; const rings = [[0, 0], [0.55, 0.022], [1, 0.075]];
+  pen.made('painted');
+  const n = 22; const rings = [[0, 0], [0.55, 0.022], [1, 0.075]];
   for (let j = 0; j < 2; j += 1) for (let i = 0; i < n; i += 1) {
     const [s, t] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2]; const [p, q] = [rings[j], rings[j + 1]];
     const [a, b, u, v] = [at(s, p[0], p[1]), at(t, p[0], p[1]), at(t, q[0], q[1]), at(s, q[0], q[1])];
     if (j) pen.quad(v, u, b, a, hex).quad(a, b, u, v, hex); else pen.tri(v, u, a, hex).tri(a, u, v, hex);
   }
+  pen.made();
   const eye = c.map((v, i) => v + aim[i] * r * 1.15 - top[i] * r * 0.3); const foot = at(-Math.PI / 2, 1, 0.075); tube(pen, foot, eye, 0.009, DARK, 4);
   tube(pen, eye, eye.map((v, i) => v - aim[i] * 0.075), 0.026, hex, 6);
 }

@@ -8044,6 +8044,104 @@ a café's board is not writing. Goods do not go down as the day goes on. The two
 in Farm City are still the kit's own. And all of this is for somebody who stops and looks,
 while the camera hangs up at the height of a first floor, which is the last step.
 
+## 80. The picture, step eight: the camera, and the reckoning
+
+For seven steps faces, wares, rooms and rust were made, and looked at from the height of a
+first floor, a dozen metres off. That is the place for looking over a farm. Nobody has a
+face from there.
+
+### Behind her shoulder
+
+`shoulder.js` is the sums of it. Where there is a graphics card, a visit still opens on the
+whole of the garden, and as soon as she walks anywhere the camera comes down after her:
+4.2 m behind and a little to one side in the street, 5.6 m and higher in her own yard, where
+it is not only where she is going that has to be seen but what wants doing.
+
+- **Somebody is holding it.** It is never quite still, by a tenth of a degree, and it goes
+  with her step, more when she runs. Anyone who has asked their machine for less movement
+  gets none of that.
+- **It looks at one thing.** She is sharp, and what is by her. The mountains are soft, by a
+  hundredth of the picture's height, and nothing sharp is smeared over them. Less so by
+  night, or there would be no stars. From far off nothing is out of focus.
+- **It ducks.** Under the arbour it had its head in the leaves. Now it goes as low as what
+  she has walked under, and leaves on the glass, or between it and her, are put aside.
+- **It is the player's.** Pinched out, it is the old view, and stays it.
+
+### The whole of the screen
+
+On a phone the farm was a third of the page and the rest was wood. The button in the corner
+of the picture, or F, gives it everything: coins and clock in one corner, the map in the
+other, seeds down the side while she is at home and on foot, her dinner and her bed when
+they are wanted. It remembers. Six sizes of screen are tested, from 320 across, that nothing
+lies over anything else.
+
+### What was wrong on the way
+
+- **The traffic stopped, for good.** Out in the live game, since the town had cars. Two
+  short streets between three junctions: somebody waited in the middle of one junction for
+  the next, whoever held that was waiting for the first, and behind them the whole town.
+  Nobody now goes into a junction without somewhere to stand beyond it, a run of close
+  ones is taken all together or not at all, and a car that has sat at a side street for
+  twenty-five seconds is let out. The old rule was broken up to 549 times in seven minutes
+  of the game and the new one never. In fourteen hours of traffic the longest anybody
+  waited was 143 seconds.
+- **Everything was made ready twice.** A shader is made for the kind of picture it is to be
+  drawn on. Since step one the ones asked for in advance were for the wrong kind, and all
+  were made again, one after another, over an empty field. 96 have become 82, and what can
+  be seen is there when it is wanted.
+- **On the roof of the car.** Where the car is kept there is a house at its back bumper, and
+  getting in meant looking at the planks of the roof rack. It goes up now, and looks over.
+- **Mountains paler than the rain.** They went away into a clear sky, with a cloud behind.
+- **Soot.** The dark that gathers in corners reached 0.9 m and hung round people near
+  walls like smoke. It reaches 0.55 now.
+
+### The reckoning
+
+A phone held upright, the picture on the whole of its screen, at her shoulder, at medium, in
+software. Each thing taken out on its own, and what a picture cost without it:
+
+| Taken out | The middle of town | The garden |
+| --- | --- | --- |
+| Nothing | 660 ms | 1,012 ms |
+| Focus | 651 | 1,001 |
+| The dark in corners | 589 | 966 |
+| Smooth edges | 621 | 929 |
+| All of the glow but the smallest | 646 | 1,053 |
+| Shadows, read once and not five times | 640 | 999 |
+| Sunbeams, looked for once and not eight times | 630 | 1,012 |
+
+Nothing in that table is a bargain waiting to be had. The dearest is a tenth, and is what
+puts the feet of things on the ground. What costs is what there is: in the garden, leaves. So
+nothing was taken out. When a phone can't keep up the picture gives way by itself, as it has
+since step one: fewer dots first and only then the rest.
+
+Against step seven, in the page as it was, at the three usual places, medium:
+
+| | Step seven | Step eight |
+| --- | --- | --- |
+| Down the street: a picture, calls, triangles | 674 ms, 91, 303 k | 685 ms, 95, 312 k |
+| The middle of town | 723 ms, 171, 411 k | 686 ms, 154, 305 k |
+| In the byre | 902 ms, 171, 429 k | 878 ms, 169, 430 k |
+| To the first picture | 25.3 s, 26.1 s, 27.7 s | 23.5 s, 23.9 s, 24.2 s |
+
+(The middle of town had fewer people in it at that moment. Counted by name once everybody
+has come it is the same in both, 413 k and 411 k.) **The start has got back the tenth that
+step seven cost it.** Two thirds of what is left is
+making shaders, which this machine does one at a time in software and a phone does several
+at once, on its card.
+
+### What is not good
+
+None of this has been timed on a real phone by whoever made it. There is a card in every one
+of them and none here, and the pictures are right and the milliseconds are not. The ground
+between the tufts looks torn from straight above. The arbour's stems go up in zigzags. Nobody
+has an umbrella, and nobody leaves footprints in the snow. In puddles, what is reflected
+from the edge of the picture is grainy.
+
+And it is not what was asked for as a comparison, which is made by thousands of people for
+machines the size of a suitcase. It is a small town in Imereti, in a web page, on a
+telephone, that one can walk about in and look in at the windows of.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

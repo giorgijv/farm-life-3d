@@ -35,6 +35,7 @@
 <link rel="preload" as="script" href="ambience.js">
 <link rel="preload" as="script" href="script.js">
 <link rel="modulepreload" href="riders.js">
+<link rel="modulepreload" href="shoulder.js">
 <link rel="modulepreload" href="scene.js">
 <link rel="modulepreload" href="vendor/three.module.js">
 <link rel="modulepreload" href="vendor/jsm/controls/OrbitControls.js">
@@ -189,6 +190,10 @@
              is tabbable and announced, rather than a label painted into the
              canvas. Hidden until something is in reach. -->
         <button class="action-prompt" id="actionPrompt" type="button" hidden></button>
+        <!-- The picture and nothing else, and back again (wholeScreen in script.js). -->
+        <button class="whole-btn" id="wholeBtn" type="button" aria-pressed="false" aria-label="Fill the screen with the farm">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="whole-out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="whole-in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+        </button>
         <!-- The same thing said rather than drawn. The button above changes
              its own text silently as far as a screen reader is concerned,
              since it is never the focused element while she is being driven

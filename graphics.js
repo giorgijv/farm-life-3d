@@ -24,6 +24,7 @@ const KEPT = 'farmLife3dGraphics';
    `corners`: how finely the dark in corners is worked out, 0 for not at all.
    `shafts`: in how many places along the way to a thing the air is looked at.
    `mirror`: how many steps up from a puddle to what is seen in it.
+   `focus`: how many places a dot that is out of focus is made up from.
    `glow`: how many sizes of glow there are round what is bright.
    `sight`: how far one can see, in metres.
    `sheets`: what everything is made of (surfaces.js): dots across a sheet, and
@@ -38,9 +39,9 @@ const KEPT = 'farmLife3dGraphics';
    `people`: how big the sheets are that their skin and clothes are on, and how
    far off square those can be seen (bodies.js). */
 const SPECS = {
-  medium: { ratio: 2, dots: 0.9, samples: 4, near: 1536, far: 1024, taps: 5, contact: false, corners: 1, shafts: 8, mirror: 14, glow: 4, sight: 150, sheets: { size: 256, lean: 4 }, lamps: { each: 3, folk: 4, beams: 2 }, clouds: { wide: 1024, high: 256, steps: 26, light: 4, strips: 64 }, hills: { wide: 2048, high: 160, steps: 64 }, rain: { drops: 2600, splashes: 260, roofs: 1024 }, people: { size: 1024, lean: 4 }, plants: { near: 14, sprigs: 256, lean: 4, turf: { map: 1024, far: 26, near: 6, thick: 34 } } },
-  high: { ratio: 2, dots: 2.3, samples: 4, near: 2048, far: 2048, taps: 8, contact: true, corners: 2, shafts: 12, mirror: 20, glow: 5, sight: 210, sheets: { size: 512, lean: 8 }, lamps: { each: 4, folk: 8, beams: 3 }, clouds: { wide: 2048, high: 384, steps: 36, light: 5, strips: 64 }, hills: { wide: 4096, high: 224, steps: 96 }, rain: { drops: 5200, splashes: 500, roofs: 1536 }, people: { size: 2048, lean: 8 }, plants: { near: 26, sprigs: 384, lean: 8, turf: { map: 1536, far: 40, near: 9, thick: 44 } } },
-  ultra: { ratio: 3, dots: 8, samples: 8, near: 4096, far: 2048, taps: 14, contact: true, corners: 3, shafts: 20, mirror: 28, glow: 6, sight: 300, sheets: { size: 1024, lean: 16 }, lamps: { each: 4, folk: 12, beams: 4 }, clouds: { wide: 3072, high: 640, steps: 48, light: 6, strips: 64 }, hills: { wide: 6144, high: 320, steps: 140 }, rain: { drops: 9000, splashes: 900, roofs: 2048 }, people: { size: 2048, lean: 16 }, plants: { near: 48, sprigs: 512, lean: 16, turf: { map: 2048, far: 60, near: 14, thick: 60 } } },
+  medium: { ratio: 2, dots: 0.9, samples: 4, near: 1536, far: 1024, taps: 5, contact: false, corners: 1, shafts: 8, mirror: 14, focus: 5, glow: 4, sight: 150, sheets: { size: 256, lean: 4 }, lamps: { each: 3, folk: 4, beams: 2 }, clouds: { wide: 1024, high: 256, steps: 26, light: 4, strips: 64 }, hills: { wide: 2048, high: 160, steps: 64 }, rain: { drops: 2600, splashes: 260, roofs: 1024 }, people: { size: 1024, lean: 4 }, plants: { near: 14, sprigs: 256, lean: 4, turf: { map: 1024, far: 26, near: 6, thick: 34 } } },
+  high: { ratio: 2, dots: 2.3, samples: 4, near: 2048, far: 2048, taps: 8, contact: true, corners: 2, shafts: 12, mirror: 20, focus: 11, glow: 5, sight: 210, sheets: { size: 512, lean: 8 }, lamps: { each: 4, folk: 8, beams: 3 }, clouds: { wide: 2048, high: 384, steps: 36, light: 5, strips: 64 }, hills: { wide: 4096, high: 224, steps: 96 }, rain: { drops: 5200, splashes: 500, roofs: 1536 }, people: { size: 2048, lean: 8 }, plants: { near: 26, sprigs: 384, lean: 8, turf: { map: 1536, far: 40, near: 9, thick: 44 } } },
+  ultra: { ratio: 3, dots: 8, samples: 8, near: 4096, far: 2048, taps: 14, contact: true, corners: 3, shafts: 20, mirror: 28, focus: 22, glow: 6, sight: 300, sheets: { size: 1024, lean: 16 }, lamps: { each: 4, folk: 12, beams: 4 }, clouds: { wide: 3072, high: 640, steps: 48, light: 6, strips: 64 }, hills: { wide: 6144, high: 320, steps: 140 }, rain: { drops: 9000, splashes: 900, roofs: 2048 }, people: { size: 2048, lean: 16 }, plants: { near: 48, sprigs: 512, lean: 16, turf: { map: 2048, far: 60, near: 14, thick: 60 } } },
 };
 
 /** What is wanted: a level, or 'auto'. An address with ?graphics= in it wins. */

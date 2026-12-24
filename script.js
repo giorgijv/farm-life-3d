@@ -1341,6 +1341,8 @@ const SFX = {
    the player likes it and where she is standing is told to it here. */
 const LISTEN_MS = 250;
 let whereabouts = { home: true, place: 'farm', bell: 0.15 };
+/* On foot in her own yard: where there is something to plant, and somebody to plant it. */
+function showWhereabouts() { document.body.classList.toggle('at-home', !!whereabouts.home && !whereabouts.wheel); }
 
 function outOfDoors() {
   const { sun } = heavenNow();
@@ -2192,6 +2194,43 @@ function renderClockChoice(containerId) {
   if (today && today.textContent !== line) today.textContent = line;
 }
 
+/* The picture alone, with what is needed to play it laid over it, or the page
+   with the picture in the middle. About the machine, like the choice below, and
+   kept in the same way. Another tab still opens over it, and Farm goes back. */
+const WHOLE_KEY = 'farmLife3dWhole';
+function wholeScreen(on, asked = false) {
+  document.body.classList.toggle('whole', on);
+  const btn = document.getElementById('wholeBtn');
+  btn.setAttribute('aria-pressed', String(on));
+  btn.setAttribute('aria-label', on ? 'Back to the page' : 'Fill the screen with the farm');
+  btn.title = on ? 'Back to the page (F)' : 'Fill the screen (F)';
+  if (!asked) return;
+  try { window.localStorage.setItem(WHOLE_KEY, on ? 'yes' : 'no'); } catch { /* then only for now */ }
+  // The browser's own bars too, where it will put them away: not every phone does.
+  const root = document.documentElement;
+  if (on && !document.fullscreenElement) root.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+}
+function bindWholeScreen() {
+  const isWhole = () => document.body.classList.contains('whole');
+  document.getElementById('wholeBtn').addEventListener('click', () => { SFX.click(); wholeScreen(!isWhole(), true); });
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || activeTab !== 'farm' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === 'f' || e.key === 'F') wholeScreen(!isWhole(), true);
+    else if (e.key === 'Escape' && isWhole()) wholeScreen(false, true);
+  });
+  // Left by the browser's own way out of it, which on a telephone is "back".
+  let had = false;
+  document.addEventListener('fullscreenchange', () => {
+    if (had && !document.fullscreenElement && isWhole()) wholeScreen(false, true);
+    had = !!document.fullscreenElement;
+  });
+  let kept = null;
+  try { kept = window.localStorage.getItem(WHOLE_KEY); } catch { /* nowhere to keep it */ }
+  showWhereabouts();
+  wholeScreen(kept === 'yes');
+}
+
 /* How much picture this machine is asked to draw. scene.js reads the choice
    as it starts (graphics.js says what each level is made of), so changing it
    starts the page again. It is about the machine and not about the farm: it is
@@ -2997,7 +3036,10 @@ window.Farm3DBridge = {
   /* Where she is, as far as going to bed and what there is to hear go: whether
      she is at home, what sort of place it is, and how much of the church bell
      gets there. */
-  setWhereabouts(where) { whereabouts = where; },
+  setWhereabouts(where) {
+    whereabouts = where;
+    showWhereabouts();
+  },
   /* Whether a place has its door open at this hour, and what is said if not. */
   isOpen,
   opensAt,
@@ -5152,6 +5194,7 @@ function init() {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   });
   document.getElementById('muteBtn').addEventListener('click', toggleMute);
+  bindWholeScreen();
   document.getElementById('helpBtn').addEventListener('click', openHelp);
   document.getElementById('endingCloseBtn').addEventListener('click', closeEnding);
   document.getElementById('restartBtn').addEventListener('click', restartGame);

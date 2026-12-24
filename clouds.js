@@ -213,6 +213,16 @@ export function buildClouds(renderer, { wide, high, steps, light, strips }) {
     renderer.shadowMap.needsUpdate = due;
   }
 
+  /* Asked for now, while there is a town to be built that takes a second or
+     two: the bigger of them is the slowest there is to make ready. */
+  for (const [material, target] of [[noise, box], [march, skies[0]]]) {
+    const was = renderer.getRenderTarget();
+    sheet.material = material;
+    renderer.setRenderTarget(target);
+    renderer.compile(sheet, flat);
+    renderer.setRenderTarget(was);
+  }
+
   let mixed = false; // whether there is anything in the box
   let strip = 0; // the next one to do, of the sky after next
   let cycles = 0;

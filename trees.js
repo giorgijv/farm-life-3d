@@ -442,15 +442,33 @@ void stick( out vec3 at, out vec3 facing, out vec2 bark ) {
   facing = yaw * facing;
 }`;
 
+/* A camera held at shoulder height walks into what she walks under. A leaf with
+   its nose against the lens is not in the picture, and nor are those that are
+   between it and her: whoever was holding it would have put them aside. */
+export const HER = { value: new THREE.Vector4(0, 0, -4, 0) }; // from the camera, and how much it matters
+const ASIDE = /* glsl */`
+  uniform vec4 uHer;
+  float inThePicture( vec3 toLens ) {
+    float much = smoothstep( 0.5, 1.7, length( toLens ) );
+    if ( uHer.w > 0.0 ) {
+      float along = - dot( toLens, uHer.xyz ) / dot( uHer.xyz, uHer.xyz );
+      vec3 off = - toLens - uHer.xyz * along;
+      much *= 1.0 - uHer.w * ( 1.0 - smoothstep( 0.24, 0.62, length( off * vec3( 1.0, 0.62, 1.0 ) ) ) ) * ( 1.0 - smoothstep( 0.8, 0.95, along ) );
+    }
+    return much;
+  }`;
+
 /** The same paint for a mesh with sprigs on it and nothing cleverer: the crops
     in the beds (crops.js). */
 export function sprigPaint(more) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.72, metalness: 0, alphaTest: 0.45, alphaToCoverage: true, ...more });
   m.defines = { ...m.defines, THROUGH: 1 };
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.uHer = HER;
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${ASIDE}`)
       .replace('#include <map_fragment>', `${LEAF_ALPHA.replaceAll('sprigs', 'map').replaceAll('vSprig', 'vMapUv')}
-        diffuseColor *= leafy;
+        diffuseColor *= leafy; diffuseColor.a *= inThePicture( vViewPosition );
         { // No leaf is as green as paint.
           float green = clamp( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) ) / max( diffuseColor.g, 0.01 ) * 5.0, 0.0, 1.0 );
           diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.36, 0.56, 0.08 ) ) * vec3( 1.02, 1.0, 0.56 ), 0.34 * green );
@@ -513,7 +531,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
   const leafPaint = new THREE.MeshStandardMaterial({ name: 'leaves', side: THREE.DoubleSide, roughness: 0.62, metalness: 0, alphaTest: 0.45, alphaToCoverage: true });
   leafPaint.defines = { ...leafPaint.defines, THROUGH: 1 };
   leafPaint.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, look.uniforms, uniforms);
+    Object.assign(shader.uniforms, look.uniforms, uniforms, { uHer: HER });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${CARD}`)
       .replace('#include <beginnormal_vertex>', 'vec3 twigAt; vec3 objectNormal; twig( twigAt, objectNormal );')
@@ -522,9 +540,10 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
       .replace('#include <common>', `#include <common>
         uniform sampler2D sprigs;
         varying vec2 vSprig; varying vec3 vTone; varying vec4 vTurn;
-        uniform float uSnow; uniform float uAutumn; uniform float uWinter; uniform float uSpring;`)
+        uniform float uSnow; uniform float uAutumn; uniform float uWinter; uniform float uSpring;
+        ${ASIDE}`)
       .replace('#include <map_fragment>', `${LEAF_ALPHA}
-        diffuseColor = vec4( leafy.rgb * vTone, leafy.a );
+        diffuseColor = vec4( leafy.rgb * vTone, leafy.a * inThePicture( vViewPosition ) );
         {
           float green = clamp( ( leafy.g - max( leafy.r, leafy.b ) ) / max( leafy.g, 0.01 ) * 5.0, 0.0, 1.0 );
           float bright = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
@@ -560,7 +579,8 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
       .replace('#include <begin_vertex>', 'vec3 transformed = woodAt;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTone; varying float vUp; uniform float uSnow;')
-      .replace('#include <color_fragment>', `diffuseColor.rgb = vTone;
+      .replace('#include <color_fragment>', `if ( dot( vViewPosition, vViewPosition ) < 0.5 ) discard; // nor a bough against it
+        diffuseColor.rgb = vTone;
         ${barkOf ? '#surface' : ''}
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * smoothstep( 0.45, 0.85, vUp ) );`);
     if (barkOf) putSurfacesOn(shader, barkOf, { stuff: 'bark', at: 'woodBark' });
