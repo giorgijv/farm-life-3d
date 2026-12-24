@@ -133,6 +133,8 @@ test.describe('how much picture', () => {
   });
 
   test('the choice is on the Market tab, and is about the machine and not the farm', async ({ page }) => {
+    test.setTimeout(120_000); // it is opened twice, the second time with everything on
+    await page.setViewportSize({ width: 360, height: 420 });
     await load(page, '/?graphics=simple');
     await page.click('.tab-btn[data-tab="market"]');
     const chosen = page.locator('#pictureChoice [aria-pressed="true"]');
@@ -202,7 +204,7 @@ test.describe('the light', () => {
     const said = [];
     page.on('console', (m) => { if (/error|warning/.test(m.type()) && /THREE|GL_INVALID|shader|program/i.test(m.text())) said.push(m.text().slice(0, 300)); });
     page.on('pageerror', (e) => said.push(e.message));
-    await page.setViewportSize({ width: 420, height: 700 });
+    await page.setViewportSize({ width: 320, height: 420 });
     await load(page, '/?graphics=medium', makeSave({ day: 3 }));
     await page.evaluate(() => window.Farm3DScene.solidsReady());
     await stopClock(page, 12);
@@ -267,7 +269,7 @@ test.describe('the light', () => {
     const said = [];
     page.on('console', (m) => { if (/error|warning/.test(m.type()) && /THREE|GL_INVALID|shader|program/i.test(m.text())) said.push(m.text().slice(0, 300)); });
     page.on('pageerror', (e) => said.push(e.message));
-    await page.setViewportSize({ width: 360, height: 640 });
+    await page.setViewportSize({ width: 320, height: 420 });
     await load(page, '/?graphics=medium');
     const spread = () => page.evaluate(() => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
