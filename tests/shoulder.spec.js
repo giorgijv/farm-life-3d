@@ -22,6 +22,9 @@ async function load(page, address, more = {}) {
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
   await page.evaluate(() => window.Farm3DScene.giveWay(5));
 }
+/* What is asked is where things are on the screen and not how fine the picture is,
+   and drawn by a processor a whole screen of it is most of a second. */
+const coarse = (page) => page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.3 }));
 async function bare(page) {
   await page.route('**/bare.html', async (r) => {
     const index = await (await page.request.get('/index.html')).text();
@@ -160,7 +163,9 @@ test('it comes down when she walks, and stays where it is put', async ({ page })
 const SIZES = [['held up', 390, 780], ['small', 360, 640], ['smallest', 320, 568], ['on its side', 844, 390], ['small, on its side', 640, 340], ['a computer', 1280, 800]];
 for (const [name, width, height] of SIZES) {
   test(`the picture on the whole of the screen: ${name}`, async ({ page }) => {
+    test.slow(); // it is loaded twice
     await page.setViewportSize({ width, height });
+    await coarse(page);
     await load(page, '/');
     const btn = page.locator('#wholeBtn');
     const size = async (sel) => { const b = await page.locator(sel).boundingBox(); return b && { x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height, w: b.width, h: b.height }; };
@@ -184,7 +189,7 @@ for (const [name, width, height] of SIZES) {
     await page.evaluate(() => { const b = document.getElementById('actionPrompt'); b.hidden = false; b.textContent = 'Harvest'; });
     const all = await clear(['#coinsLabel', '#dayLabel', '#seedBar', '#driveStick', '#actionPrompt', '#wholeBtn', '.town-map']);
     expect(all).toContain('#seedBar');
-    for (const sel of ['#wholeBtn', '#seedBar .seed-btn:nth-child(1)', '#seedBar .seed-btn:nth-child(8)']) { const b = await size(sel); expect(Math.min(b.w, b.h), sel).toBeGreaterThanOrEqual(44); }
+    for (const sel of ['#wholeBtn', '#seedBar .seed-btn:nth-child(1)', '#seedBar .seed-btn:nth-child(8)']) { await expect.poll(async () => { const b = await size(sel); return b && Math.min(b.w, b.h); }, { message: sel }).toBeGreaterThanOrEqual(44); }
     // They can be pressed, and it is them that are.
     await page.locator('#seedBar .seed-btn').first().click();
     await expect(page.locator('#seedBar .seed-btn').first()).toHaveClass(/selected/);
@@ -210,6 +215,7 @@ for (const [name, width, height] of SIZES) {
 test('tired, or at bedtime, there is a button for it over the picture', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.addInitScript(() => localStorage.setItem('farmLife3dWhole', 'yes'));
+  await coarse(page);
   await load(page, '/', { hour: 22.5, day: 3 });
   await expect(page.locator('body')).toHaveClass(/whole/);
   await expect(page.locator('#sleepBtn')).toBeVisible();
@@ -245,7 +251,9 @@ test('what is made ready while it loads is what is then drawn with', async ({ pa
 /* Getting into the car where it is kept, with the house at its back bumper:
    the camera was on its roof, among the crates, looking at planks. */
 test('in the car, with the house close behind it, she is seen from over it and not from on it', async ({ page }) => {
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 390, height: 780 });
+  await coarse(page);
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.resolve(); });
   await load(page, '/?graphics=medium');
   await page.evaluate(() => window.wholeScreen(true));
