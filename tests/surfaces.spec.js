@@ -20,7 +20,7 @@ async function load(page, address) {
   /* As small a picture as there is, from the start: a machine with no card gets there
      anyway, and it is not to happen between one measurement and the next. And the old
      figures, which are here sooner; people.spec.js is about the others. */
-  await page.route('**/people/*', (r) => r.abort());
+  await page.route(/\/(people|beasts)\//, (r) => r.abort());
   await page.goto(address);
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
   await page.evaluate(() => window.Farm3DScene.giveWay(5));

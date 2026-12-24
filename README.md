@@ -623,6 +623,12 @@ offline once loaded.
 - `bodies.js` — people with faces, clothes and hands: sixteen figures, dressed out of
   `people/`
 - `gait.js` — how they stand, walk, run, sit, crouch and carry, feet first
+- `coachwork.js` — cars with curved panels, paint, glass, lamps and dirt: five of them,
+  and hers
+- `riders.js` — who is in them, and both the driver's hands on the wheel
+- `beasts.js` — cows, sheep, hens, dogs and cats, and the coats on them, out of `beasts/`
+- `paces.js` — how those stand, walk, trot, graze, sit and lie down, feet first
+- `pens.js` — what they do all day in the byre and the run
 - `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
@@ -669,6 +675,7 @@ offline once loaded.
   service worker precaches from
 - `people/` — the figures and what is painted on them, made by `tools/people/` from
   MakeHuman's bodies and clothes (CC0)
+- `beasts/` — the animals, sculpted by `tools/beasts/`
 - `vendor/` — three.js itself, kept local so the game stays offline and
   dependency-free
 - `tools/vendor.mjs` — fetches everything in `vendor/` and `assets/`; run it
@@ -871,6 +878,11 @@ back, and that sun and shade, noon, dusk and night come out in the right order.
 bright as the paint it goes on and has no seam in it, that bricks lie level whichever
 way a house stands, and that it is all still there when a graphics card has been taken
 away and given back.
+`tests/cars.spec.js` covers the cars: that each is the size of one, stands on its wheels,
+has lamps at both ends, somebody in it and both hands on the wheel, and that she can still
+get into hers. `tests/beasts.spec.js` covers the animals: that a foot that is down stays
+down, that they reach the grass and lie on the ground and not in it, that each keeps to
+its bay and a hungry one waits, and that she goes up to one and not into it.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

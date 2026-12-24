@@ -252,6 +252,13 @@ function teach(uniforms, spec) {
     {
       vec3 mirrored = inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
       vec3 seen = airAt( mirrored, material.roughness * 4.0 );
+      #ifdef COACH
+        // Along a street what a car has in its side is roofs and trees, against the sky.
+        float along = atan( mirrored.z, mirrored.x ) * 0.15915494 + 0.5 + ( vStands.x + vStands.z ) * 0.004; along -= floor( along );
+        float roofs = 0.07 + 0.17 * airBumps( along, 11.0 ) + 0.05 * airBumps( along, 37.0 );
+        float blurred = 0.02 + material.roughness * 0.35;
+        seen = mix( airGround * vec3( 0.62, 0.66, 0.60 ), seen, smoothstep( roofs - blurred, roofs + blurred, mirrored.y ) );
+      #endif
       radiance += mix( airGround, seen, smoothstep( -0.12 - material.roughness * 0.5, 0.06 + material.roughness * 0.5, mirrored.y ) ) * airHaze.z;
     }
     #endif`;

@@ -8,9 +8,12 @@
  * where it is warm, gets out of the way of a car, and if she goes by may get
  * up and come along with her for a while.
  *
- * They are drawn as the people are: one mesh of each sort, one draw.
+ * They are drawn as the people are: one mesh of each sort, one draw. Where the
+ * machine can, they are the real ones (beasts.js), and what is here says only
+ * where each is and what it is about.
  */
 import * as THREE from 'three';
+import { atGrass, coat, stir } from './beasts.js';
 
 const SORTS = {
   cow: { most: 3, wide: 0.55, pace: 0.55, coats: ['#7a4a2c', '#2b2522', '#b98d5c', '#8f3f22', '#d8cdbb'] },
@@ -309,7 +312,17 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     b.stride += (Math.min(1, b.v / (sort.pace * 0.7)) - b.stride) * (1 - Math.exp(-8 * dt));
     const down = b.do === 'graze' ? 0.95 + 0.06 * Math.sin(clock * 3 + b.beat) : b.do === 'sniff' ? 0.75 : b.lie > 0.5 ? 0.15 + 0.1 * Math.sin(clock * 0.8 + b.beat) : 0.08 * Math.sin(clock * 0.9 + b.beat);
     b.nod += (down - b.nod) * (1 - Math.exp(-3 * dt));
-    b.lie += ((b.do === 'lie' && !b.mate ? 1 : 0) - b.lie) * (1 - Math.exp(-3.5 * dt));
+    if (!herd) b.lie += ((b.do === 'lie' && !b.mate ? 1 : 0) - b.lie) * (1 - Math.exp(-3.5 * dt));
+    if (herd) {
+      const p = poseOf(b); const sits = !cow && b.do === 'stand' && Math.sin(b.id * 7 + Math.floor(b.until)) > 0.1 && b.until - clock < 60 && !b.fright;
+      const eyes = her.foot && near < 5 && (b.mate || b.do === 'stand') ? wrap(Math.atan2(her.x - b.x, her.z - b.z) - b.yaw) : null;
+      Object.assign(p, { x: b.x, z: b.z, yaw: b.yaw });
+      stir(herd.figure(b.kind), p, dt, {
+        does: b.do === 'lie' && !b.mate ? 'lie' : b.do === 'graze' ? 'graze' : b.do === 'sniff' ? 'eat' : sits && !b.mate ? 'sit' : 'stand', down: 0.92,
+        speed: went / dt, towards: tx === null ? null : Math.atan2(tx - b.x, tz - b.z), turn: eyes === null ? null : Math.max(-1.2, Math.min(1.2, eyes)), glad: b.mate > 0,
+      });
+      b.lie = p.lie; b.wet = Math.max(0, Math.min(1, (b.wet ?? 0) + (raining ? 0.06 : -0.01) * dt));
+    }
     b.tail = cow ? 0.35 * Math.sin(clock * 1.7 + b.beat) * Math.max(0, Math.sin(clock * 0.5 + b.beat)) : (b.mate ? 0.8 : 0.25) * Math.sin(clock * (b.mate ? 17 : 6) + b.beat);
     Object.assign(b.solid, { x: b.x, z: b.z });
   }
@@ -321,8 +334,21 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     else { b.do = road ? 'stand' : r < 0.4 ? 'lie' : r < 0.7 ? 'sniff' : 'stand'; b.until = clock + (b.do === 'lie' ? range(15, 50) : range(2, 7)); }
   }
 
+  let herd = null;
+  let raining = false;
+  /** How one is standing, for the herd. */
+  const poseOf = (b) => (b.pose ??= Object.assign(atGrass(b.kind, b.size, b.beat), { x: b.x, y: 0.05, z: b.z, yaw: b.yaw, lie: b.lie }));
+  const coatOf = (b) => (b.as ??= coat(b.kind, (b.id * 0.6180339 + 0.31) % 1, (b.beat * 3.7) % 1));
+
   const api = {
     meshes,
+    get herd() { return herd; },
+    /** The real ones have come. */
+    embody(it) {
+      herd = it;
+      for (const m of meshes) m.visible = false;
+      meshes.push(it.group);
+    },
     each(f) { list.forEach(f); },
     arrive() { list.length = 0; filled = false; },
     /** Stands a cow somewhere for a while: what a car does about it is a thing
@@ -347,6 +373,7 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     update(dt, now) {
       Object.assign(her, now.her);
       cars = now.cars;
+      raining = (now.rain ?? 0) > 0.05;
       const want = { cow: 3, dog: 6 };
       if (!filled) {
         filled = true;
@@ -372,6 +399,15 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       api.look(now.camera);
     },
     look(camera) {
+      if (herd) {
+        herd.begin();
+        for (const b of list) {
+          const far = Math.hypot(b.x - camera.position.x, b.z - camera.position.z);
+          if (far < 85 && people.inPicture(b.x, b.z, 0.1)) herd.add(coatOf(b), poseOf(b), far, { lit: b.lit, wet: b.wet ?? 0, muck: b.kind === 'cow' ? 0.5 : 0.35 });
+        }
+        herd.end();
+        return;
+      }
       for (const [kind, d] of Object.entries(drawn)) {
         let n = 0;
         for (const b of list) {

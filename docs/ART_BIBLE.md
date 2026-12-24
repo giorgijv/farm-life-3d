@@ -7854,6 +7854,107 @@ eyes, close to. Skirts and hair do not swing. A shop is still seen from the ceil
 which is the worst place to see a person from. And next to them the cars and the
 animals are plainly toys, which is the next step.
 
+## 78. The picture, step six: cars and animals
+
+Next to people with faces, the cars were soap and the cows were boxes with a leg at each
+corner. Both are what they are now.
+
+### The size of a car
+
+They were too small to get into: a saloon came up to her chest. That was true at every
+level, and is put right at every level, "simple" too, where they are the same shapes as
+before let out to 3.9 metres. Nothing that drives or parks had to be told; it goes by the
+length and width in the table, and now those are a car's.
+
+### Beaten, not stacked
+
+`coachwork.js` makes five: a saloon of the seventies, a hatchback, a jeep, the yellow
+minibus and a small truck with sacks and crates on it. They are nobody's make. Each is a
+few curves on a page — how the nose falls, how the side bulges, where the roof goes over —
+and the panels are laid along them: arches with lips, doors shut on a four-millimetre gap,
+gutters, handles, wipers, a grille you can count the bars of, seats and a wheel inside,
+and glass with something behind it.
+
+- **Paint** is the hard part. It is not a shine laid on a colour but two things: the
+  colour, and a clear coat over it that has the street in it, roofs and trees low down
+  and the sky above.
+- **Dirt** comes up off the road: thickest behind the wheels and along the sills, a film
+  over the rest, and each car is kept as its owner keeps it.
+- **Rain** takes the dust off and leaves them shining; **snow** lies on the ones that
+  stand and not on the ones that go.
+- **Lamps** are a bulb in a bowl behind ribbed glass, and all four kinds light when they
+  should. Number plates have letters nobody can read.
+- **Somebody is driving.** Until now there was nobody in them. `riders.js` puts one of the
+  town's people at each wheel with both hands on it, looking where the road goes, and
+  others beside and behind. It is the same people in the same car as long as it is about.
+
+Hers is a saloon too, with her in it and the load on its roof.
+
+### Five animals out of clay
+
+There is no model of a cow in the packages the rest came from, so they are sculpted:
+`tools/beasts/` has each written down as lumps along the bones, run together under one
+skin. A cow is hips, a barrel, a dewlap and a wet nose; a sheep is wool with legs; the
+dogs are town dogs, ears half up, with the yellow tag of one that has been seen to; there
+is a tabby and a hen. All five are 473 KB, sent for last, when everybody else is in. If
+the file does not come the old ones stay.
+
+**Their coats are not pictures.** `beasts.js` works out the hair as it draws: which way it
+lies, how long it is, how it parts, where the wool clumps, where one feather goes over the
+next. So the patches can be anywhere, and no two cows in Khoni match.
+
+**They walk.** `paces.js` begins with the feet, as `gait.js` does for people. Four legs
+have an order: near hind, near fore, off hind, off fore, always one down; faster, and the
+diagonal pairs go together and it is a trot. A foot that is down drifts one to six
+centimetres in a second, whatever the pace. A cow gets down front knees first and up hind end first. Their
+heads go down to the grass itself, wherever it is.
+
+### In the byre
+
+They used to stand in rows and turn on the spot. `pens.js` gives each kind its bay and
+lets them get on with it: the cows side by side at the manger, the sheep and the hens
+wherever they like in their own part, not through one another nor through her. The rules
+are as they were: a hungry one stops, waits, and looks at whoever comes in, which is how
+you see it; at dusk they lie down, each in its own time, and a hungry one does not.
+
+She goes up to the shoulder of the one she has been sent to and not to the middle of it.
+
+### What was wrong on the way
+
+- **Trotting on ice.** The first trot slid at over a metre a second: the stride was as long
+  as the speed asked for, and longer than the leg. The leg says how long it is now.
+- **Wool like crumpled paper.** Every bump in the clay had its own light. What is under
+  the wool is smoothed seven times over before the wool goes on.
+- **No tail lamps.** The truck had none, which nobody would have seen until dark. The test
+  that counts what a car is made of was written wrong twice before it said so.
+- **The street emptied.** A test puts her car across somebody's path, and the first place
+  it tried is too small for a car of a proper size. It went on trying with her sitting at
+  the edge of town, and nobody is about in a street she is not near. It gets her into the
+  middle first now.
+
+### What it costs
+
+Three places, at medium, in software, with fourteen animals at home:
+
+| | Step five | Step six |
+| --- | --- | --- |
+| Down the street: a picture, calls, triangles | 628 ms, 85, 207 k | 625 ms, 89, 283 k |
+| The middle of town | 640 ms, 142, 234 k | 743 ms, 157, 361 k |
+| In the byre | 873 ms, 299, 280 k | 862 ms, 165, 391 k |
+| To the first picture | 20.7 s, 21.1 s | 20.7 s, 22.0 s |
+
+A car is about 16,000 triangles within eleven metres, 6,500 to twenty-seven and 1,900
+beyond. A cow is 8,100, 2,500 and 700. The middle of town is dearer, by a sixth of a
+picture here; the byre is no dearer, for its animals used to be a dozen things each and
+are one draw to a kind.
+
+### What is not good
+
+Doors do not open: she is outside, and then she is in. Nobody gets out of a car either.
+In the shade the wool goes a flat grey. The haystacks beside the byre are now the
+crudest thing in the yard, and the two police cars in Farm City are the kit's own. Behind every window there is still a wall painted dark,
+and that is the next step.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

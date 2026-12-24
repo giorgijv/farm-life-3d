@@ -192,8 +192,8 @@ test.describe('Khoni: the map', () => {
             const cz = z + ((qx - px) / l) * off;
             const { bounds: b } = s.khoniStreets.box ??= s.khoniStreets();
             if (cx < b.minX || cx > b.maxX || cz < b.minZ || cz > b.maxZ) continue;
-            // A car parked at the edge is nearer than that; none is in either lane.
-            if (Math.abs(off) > lane && parkedAt.some((p) => Math.hypot(p.x - cx, p.z - cz) < 3.4)) continue;
+            // A car parked at the edge is nearer than that, a van being near five metres long; none is in either lane.
+            if (Math.abs(off) > lane && parkedAt.some((p) => Math.hypot(p.x - cx, p.z - cz) < 3.7)) continue;
             if (s.carBlockedAt(cx, cz)) out.push(`${e.id} at ${cx.toFixed(1)}, ${cz.toFixed(1)}`);
           }
         });
@@ -1132,9 +1132,9 @@ test.describe('Khoni: the people', () => {
       const here = [[-50, 3, -26], [-60, 1, -36]];
       const all = s.drawCostFrom(...here);
       const had = s.khoniPeople().who.length;
-      s.khoniFolkOut(true);
+      s.khoniFolkOut(true, false);
       const none = s.drawCostFrom(...here);
-      s.khoniFolkOut(false);
+      s.khoniFolkOut(false, false);
       return { all, none, had };
     });
     expect(costs.had).toBeGreaterThan(40);
@@ -1341,6 +1341,10 @@ test.describe('Khoni: the traffic', () => {
       const s = window.Farm3DScene;
       const out = { met: 0, stood: 0 };
       s.board();
+      // It is at the edge of town, and with her in it so is she: nobody is about in a street she is not near.
+      let here = false;
+      for (let k = 0; k < 400 && !here; k += 1) here = s.putCarAt(-33 + (3 + k * 0.06) * Math.cos(k), -5 + (3 + k * 0.06) * Math.sin(k), 0);
+      out.here = here;
       for (let k = 0; k < 60 && out.met < 10; k += 1) {
         const walking = s.khoniPeople().who.filter((q) => q.do === 'walk' && q.speed > 0.9 && !q.fright);
         const p = walking[(k * 7) % walking.length];
@@ -1363,6 +1367,7 @@ test.describe('Khoni: the traffic', () => {
       }
       return out;
     });
+    expect(r.here).toBe(true);
     expect(r.met).toBeGreaterThan(7);
     /* A moment to see which way there is room, and not all seven seconds of
        walking at it. The longest of ten is mostly under two, and now and then
@@ -2015,7 +2020,7 @@ test.describe('Khoni: living there', () => {
     const spot = await page.evaluate(() => {
       const s = window.Farm3DScene;
       for (const k of s.khoniSpots()) {
-        if (k.kind !== 'sit' || k.by !== null) continue;
+        if (k.kind !== 'sit' || k.by !== null || k.coming) continue; // nobody on the way to it, who would be there first
         if (!s.putHerAt(k.stand.x, k.stand.z, k.yaw + Math.PI)) continue;
         if (s.khoniLife().target?.spot === k.id) return k;
       }

@@ -13,12 +13,15 @@ import * as THREE from 'three';
 /** Half its length, half its width and its height; how quick it gets away;
     and how often one is seen, on the move and parked. */
 export const KINDS = {
-  saloon: { long: 1.26, wide: 0.68, high: 1.12, pull: 2.4, often: 4, parked: 5 },
-  hatch: { long: 1.08, wide: 0.66, high: 1.14, pull: 2.6, often: 3, parked: 4 },
-  jeep: { long: 1.3, wide: 0.76, high: 1.42, pull: 2.8, often: 3, parked: 2 },
-  van: { long: 1.95, wide: 0.82, high: 1.86, pull: 1.8, often: 1, parked: 1 },
-  truck: { long: 1.95, wide: 0.82, high: 1.62, pull: 1.6, often: 1, parked: 1 },
+  saloon: { long: 1.95, wide: 0.77, high: 1.44, pull: 2.4, often: 4, parked: 5 },
+  hatch: { long: 1.86, wide: 0.8, high: 1.5, pull: 2.6, often: 3, parked: 4 },
+  jeep: { long: 1.86, wide: 0.82, high: 1.71, pull: 2.8, often: 3, parked: 2 },
+  van: { long: 2.6, wide: 0.88, high: 2.4, pull: 1.8, often: 1, parked: 1 },
+  truck: { long: 2.6, wide: 0.86, high: 2.06, pull: 1.6, often: 1, parked: 1 },
 };
+/* The shapes below were drawn when a car here was the size of a bath. They are
+   let out to the size of one somebody could get into. */
+const DRAWN = { saloon: [1.26, 0.68, 1.12], hatch: [1.08, 0.66, 1.14], jeep: [1.3, 0.76, 1.42], van: [1.95, 0.82, 1.86], truck: [1.95, 0.82, 1.62] };
 export const PAINT = {
   saloon: ['#e9e6dc', '#7d1f24', '#2c4a6e', '#5f6a44', '#c9b48a', '#8f9498'],
   hatch: ['#d8dadb', '#b3322d', '#2f7f8d', '#2a2d33', '#d9a23a', '#6e7f95'],
@@ -31,7 +34,8 @@ const PART = { paint: 0, fixed: 1, glass: 2, head: 3, tail: 4, left: 5, right: 6
 /* `plain` is for seeing from far off: the same body on wheels that are only
    the outsides of wheels. */
 function shape(kind, plain = false) {
-  const { long: L, wide: W } = KINDS[kind];
+  const [L, W, H] = DRAWN[kind];
+  const out = [KINDS[kind].wide / W, KINDS[kind].high / H, KINDS[kind].long / L];
   const pos = [];
   const nor = [];
   const ink = [];
@@ -184,6 +188,19 @@ function shape(kind, plain = false) {
   bumpers(kind === 'jeep' || kind === 'truck' ? 0.36 : 0.28, W * 0.95);
   plates(kind === 'truck' ? 0.4 : 0.32, L + 0.035, -L - 0.035);
 
+  // Let out. A wheel stays round, and is moved to where it goes.
+  for (let i = 0; i < pos.length / 3; i += 1) {
+    const hub = rig.slice(i * 4, i * 4 + 3); const turns = rig[i * 4 + 3] > 0;
+    const k = turns ? [out[0], out[1], out[1]] : out;
+    let l = 0;
+    for (let j = 0; j < 3; j += 1) {
+      pos[i * 3 + j] = turns ? hub[j] * out[j] + (pos[i * 3 + j] - hub[j]) * k[j] : pos[i * 3 + j] * k[j];
+      if (turns) rig[i * 4 + j] = hub[j] * out[j];
+      nor[i * 3 + j] /= k[j]; l += nor[i * 3 + j] ** 2;
+    }
+    for (let j = 0; j < 3; j += 1) nor[i * 3 + j] /= Math.sqrt(l) || 1;
+  }
+
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -332,16 +349,17 @@ export function buildVehicles(uniforms, most = 26) {
     meshes,
     triangles: Object.fromEntries(Object.entries(sorts).map(([k, s]) => [k, s.map((q) => q.geo.attributes.position.count / 3)])),
     begin() { for (const s of every) s.n = 0; under.count = 0; beam.count = 0; },
-    add({ kind, x, z, yaw, paint, roll = 0, steer = 0, lights = 0, brake = 0, blink = 0, pitch = 0, far = false, beams = true }) {
+    /** `body` is false for one that is drawn elsewhere: its shade, then, and its beams. */
+    add({ kind, x, z, yaw, paint, roll = 0, steer = 0, lights = 0, brake = 0, blink = 0, pitch = 0, far = false, beams = true, body = true }) {
+      const k = KINDS[kind];
+      place(under, x, z, yaw, k.wide * 1.12, k.long * 1.06);
+      if (lights > 0.3 && beams) place(beam, x, z, yaw, 1, 1, k.long);
       const s = sorts[kind][far ? 1 : 0];
-      if (s.n >= most) return;
+      if (!body || s.n >= most) return;
       s.attrs.iAt.setXYZW(s.n, x, z, yaw, pitch);
       s.attrs.iGo.setXYZW(s.n, roll, steer, lights, brake);
       s.attrs.iPaint.setXYZW(s.n, ...rgb(paint), blink);
       s.n += 1;
-      const k = KINDS[kind];
-      place(under, x, z, yaw, k.wide * 1.12, k.long * 1.06);
-      if (lights > 0.3 && beams) place(beam, x, z, yaw, 1, 1, k.long);
     },
     shades: () => under.count,
     /** The shade alone, for a car that is drawn elsewhere. */

@@ -67,7 +67,7 @@ const SORTS = [
   ['woman', 27], ['man', 29], ['bebia', 14], ['papa', 13], ['girl', 8], ['boy', 9],
 ];
 
-function somebody(roll, sort, cold) {
+export function somebody(roll, sort, cold) {
   const c = cold ? COLD : WARM;
   const p = {
     sort, height: 1, girth: 1, style: 0, pace: roll.range(1.2, 1.5),

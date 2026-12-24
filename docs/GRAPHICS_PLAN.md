@@ -129,7 +129,7 @@ What everything is made of.
 - Walking, standing, sitting, carrying and talking as people do.
 - Fewer triangles the further off they are.
 
-### 6. Cars and animals
+### 6. Cars and animals — done (§78)
 - Cars with curved bodies, paint, glass, chrome, lamps and dirt; the marshrutka
   too.
 - Cows, hens, sheep, dogs and cats with the right shape and a coat.

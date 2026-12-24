@@ -34,7 +34,7 @@ const HAIR_A = 1; const HAIR_B = 2; const SCARF = 4; const CAP = 5; const MOUSTA
 
 /** What the file holds, unwound: each list in it is written as the steps
     between one and the next, low halves apart from high, because that packs. */
-function unwind(bytes, f, reach, middle) {
+export function unwind(bytes, f, reach, middle, know = measure) {
   let at = f.at; const { n } = f;
   const small = (c, of, Out, wide = c) => {
     const o = new Out(of * wide);
@@ -60,7 +60,7 @@ function unwind(bytes, f, reach, middle) {
   geo.setIndex(new THREE.BufferAttribute(large(1, f.lods.reduce((a, b) => a + b), Uint16Array), 1));
   let from = 0;
   const parts = f.lods.map((count) => { const p = [from, count]; from += count; return p; });
-  return { ...f, ...measure(f), geo, parts, reach, middle };
+  return { ...f, ...know(f), geo, parts, reach, middle };
 }
 
 /** One grey dot, to stand in for a sheet while there is none. */

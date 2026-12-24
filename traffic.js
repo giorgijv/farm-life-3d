@@ -783,8 +783,13 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
 
   let beaming = 0;
   let beams = [];
-  return {
+  let coaches = null; // coachwork.js's, once there are any
+  let crowd = null; // and somebody to sit in them
+  const api = {
     meshes: look.meshes,
+    /** From now on these are what is drawn, and there is somebody in them. */
+    refine(made) { coaches = made; api.meshes = [...look.meshes, ...made.group.children]; },
+    seat(made) { crowd = made; },
     /** How many cars' headlamps are to be real ones, and which those are. */
     beam(n) { beaming = n; },
     beams: () => beams,
@@ -792,7 +797,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     lanes, parked, cars, stops,
     arrive() { cars.length = 0; held.clear(); filled = false; busAt = clock + 6; hailed = 0; },
     /** None at all, for looking at the roads without them. */
-    clear(off) { empty = off; cars.length = 0; held.clear(); filled = off; look.begin(); look.end(); },
+    clear(off) { empty = off; cars.length = 0; held.clear(); filled = off; for (const l of [look, coaches, crowd]) { l?.begin(); l?.end(); } },
     /** For people.js and for her car: every one of them, as a thing on wheels. */
     list: () => cars.map((c) => ({ x: c.x, z: c.z, heading: c.yaw, speed: c.v, long: c.k.long, wide: c.k.wide, solid: c.solid, careful: true, stopped: c.waited > 0.4, bus: c.bus ? c : null })),
     /** The nearest few, as solids for her to walk round. */
@@ -806,20 +811,26 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       let left = Math.min(dt, 0.6);
       while (left > 1e-4) { const d = Math.min(left, 0.08); left -= d; step(d); }
       for (const c of cars) c.lights = lit;
-      this.look(now.camera);
+      api.look(now.camera);
     },
     look(camera) {
       eye = camera.position;
       const flash = (performance.now() / 380) % 2 < 1 ? 1 : 0;
       shown.near = shown.far = 0;
-      look.begin();
+      look.begin(); coaches?.begin(); crowd?.begin();
       const show = (c, more) => {
         const d = Math.hypot(c.x - eye.x, c.z - eye.z);
         if (d > 100 || !people.inPicture(c.x, c.z, 0.12, 3)) return;
         if (d < 3 && eye.y < KINDS[c.kind].high + 0.3 && gap(outline(c, c.x, c.z, c.yaw, KINDS[c.kind].wide, KINDS[c.kind].long), eye.x, eye.z) < 0.25) return; // nor from inside one
         const far = d > PLAIN;
         shown[far ? 'far' : 'near'] += 1;
-        look.add({ far, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, paint: c.paint, ...more });
+        const as = { far, off: d, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, paint: c.paint, ...more };
+        look.add({ ...as, body: !coaches });
+        if (!coaches) return;
+        // Its own number, for how it is looked after: from where it stands, or from who it is.
+        const own = c.own ??= Math.abs(Math.sin((c.id ?? c.x * 3.1 + c.z * 7.7) * 12.9898) * 43758.547) % 1;
+        coaches.add({ ...as, own, muck: 0.12 + 0.75 * own * own + (c.kind === 'truck' ? 0.2 : 0), snow: c.id ? 0 : 1 });
+        if (crowd && c.id && d < 34) crowd.board(c, d);
       };
       /* Where there is a card to do it, the nearest few light what is really in
          front of them (lamps.js), and only the rest have it painted on the road. */
@@ -830,7 +841,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       if (hers) look.shade(hers.x, hers.z, hers.heading, hers.wide, hers.long);
       for (const c of parked) show(c, {});
       for (const c of cars) show(c, { roll: c.roll, steer: c.steer, lights: c.lights, beams: !lamps.includes(c), brake: c.brake, blink: flash * c.blink, pitch: c.pitch });
-      look.end();
+      look.end(); coaches?.end(); crowd?.end();
     },
     sendBus,
     room,
@@ -847,6 +858,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     /* Two in the middle of a junction at once, on paths that cross: what
        giving way is for, asked of where they are and not of who was let go. */
     crossing: () => cars.filter((c) => c.way[0].turn && cars.some((o) => o.id > c.id && o.way[0].turn && c.way[0].against.has(o.way[0]))).length,
-    report: () => ({ shown: { ...shown }, shades: look.shades(), cars: cars.length, parked: parked.length, routes: routes.length, lanes: lanes.length, dead: lanes.filter((l) => l.dead).length, triangles: look.triangles, ...tally }),
+    report: () => ({ shown: { ...shown }, shades: look.shades(), cars: cars.length, parked: parked.length, routes: routes.length, lanes: lanes.length, dead: lanes.filter((l) => l.dead).length, triangles: look.triangles, coaches: coaches?.count() ?? null, ...tally }),
   };
+  return api;
 }

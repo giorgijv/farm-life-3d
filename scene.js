@@ -40,6 +40,10 @@ import { buildPicture } from './picture.js';
 import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } from './assets.js';
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
+import { buildCoaches } from './coachwork.js';
+import { buildRiders } from './riders.js';
+import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
+import { buildPens } from './pens.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
@@ -5112,6 +5116,36 @@ ${lit}`;
 
   let lastAnimalStepAt = 0;
 
+  /* The real ones, when they have come (pens.js); until then, and where they never
+     do, the ones above. */
+  let pens = null;
+  const DUSK = (kind, i) => BEDDED_AT - (i % 4) * 0.7 - (kind === 'chicken' ? 0 : 1.5);
+  async function beasts() {
+    const stock = await fetchBeasts();
+    if (!stock) return false;
+    const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    const place = khoniBuilt();
+    const [inTown, atNino] = [buildHerd(stock, { most: 9, name: 'khoni-beasts' }), buildHerd(stock, { most: PEN_ROWS.length * 6, name: 'pen-beasts' })];
+    await breath();
+    inTown.begin(); for (const kind of stock.figures.keys()) for (const far of [0, 20, 1e3]) inTown.add(coat(kind, 0), atGrass(kind), far); inTown.end();
+    await madeReady(inTown.group, place.scene);
+    place.scene.add(inTown.group);
+    place.strays.embody(inTown);
+    yard.add(atNino.group);
+    pens = buildPens(atNino, {
+      rows: PEN_ROW_Z, half: PEN_LANE_HALF_Z, x0: roamXMin + 0.35, x1: roamXMax, floor: 0.135,
+      manger: { x: STABLE_INSIDE.minX + 0.19, high: 0.54 }, hens: HENS,
+    });
+    for (const slot of Object.values(animalPool).flat()) if (slot.object) slot.object.visible = false;
+    return true;
+  }
+  function syncPens(state, sunAlt, dt) {
+    const herds = Object.fromEntries(PEN_ROWS.map((kind) => [kind, state[bridge.ANIMALS[kind].stateKey]]));
+    pens.step(dt, herds, (kind, i, animal) => ({ down: !bridge.ANIMALS[kind].guards && sunAlt < DUSK(kind, i), held: isAnimalSpokenFor(kind, animal.id) }), me());
+    const eye = townToYard(camera.position.x, camera.position.z);
+    pens.show(eye, (kind, i, { id }) => ({ wet: kind === 'chicken' ? 0.7 * (paints.surfaces?.wet?.value ?? 0) : 0, tint: TARGETED_TILE, by: isAnimalSpokenFor(kind, id) ? 0.35 : 0 }));
+  }
+
   function syncAnimals(now) {
     const state = bridge.getState();
     const sunAlt = bridge.daySkyState().heaven.sun.alt;
@@ -5121,6 +5155,7 @@ ${lit}`;
     // the Market tab must not be spent crossing the whole pen in one stride.
     const dt = lastAnimalStepAt ? Math.min((now - lastAnimalStepAt) / 1000, 0.2) : 0;
     lastAnimalStepAt = now;
+    if (pens) { syncPens(state, sunAlt, dt); return; }
 
     PEN_ROWS.forEach((kind) => {
       const def = bridge.ANIMALS[kind];
@@ -5139,7 +5174,7 @@ ${lit}`;
 
         slot.object.visible = true;
         if (guardian) stepGuardian(slot, kind, animal, dt, now);
-        else stepLivestock(slot, kind, animal, dt, now, sunAlt < BEDDED_AT - (i % 4) * 0.7 - (kind === 'chicken' ? 0 : 1.5));
+        else stepLivestock(slot, kind, animal, dt, now, sunAlt < DUSK(kind, i));
 
         /* No equivalent of the farmer's CLIP_WALK_SPEED here — matching a
            clip's own foot-fall to the ground it is meant to cover needs
@@ -5172,7 +5207,9 @@ ${lit}`;
      eighth cow when only six are ever drawn still resolves to somewhere real
      — wherever the sixth one currently is — rather than to a position
      nothing occupies. */
-  function animalSlot(kind, index) {
+  function animalSlot(kind, index, who = null) {
+    const real = pens?.slot(kind, index, who);
+    if (real) return real;
     const pool = animalPool[kind];
     const slot = pool[Math.min(index, pool.length - 1)];
     return { x: slot.x, z: slot.z };
@@ -5338,7 +5375,27 @@ ${lit}`;
     place.people.embody(crowd);
     place.scene.add(crowd.group);
     folkStock = stock;
+    const riders = buildRiders(stock, { cold: () => ['autumn', 'winter'].includes(bridge.currentSeason()) });
+    place.traffic.seat(riders);
+    place.scene.add(riders.group);
+    seatHer(stock);
     for (const room of interiors.values()) room?.embody?.(stock);
+    return true;
+  }
+
+  /* The cars with a shape to them (coachwork.js), one at a time as well: there
+     is a frame's work in beating each of them out. */
+  async function coaches() {
+    const place = khoniBuilt();
+    const made = buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow });
+    const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    for (const kind of made.kinds) for (const level of [2, 1, 0]) { await breath(); made.build(kind, level); }
+    await breath();
+    await madeReady(made.group, place.scene);
+    place.traffic.refine(made);
+    place.scene.add(made.group);
+    await dressed; // hers may still be on its way
+    await reshapeCar();
     return true;
   }
 
@@ -5530,7 +5587,7 @@ ${lit}`;
     const spot = job.type === 'plot' ? tileWorldPos(job.plot)
       : job.type === 'store' ? { x: BARN_DOOR.x, z: BARN_DOOR.z - 1.5 - STAND_OFF }
         : animalWorldPos(job.kind, job.id);
-    const target = { x: spot.x, z: spot.z + STAND_OFF };
+    const target = spot.stand ? { ...spot.stand } : { x: spot.x, z: spot.z + STAND_OFF };
     if (job.type === 'animal' && job.kind === 'chicken') target.z = Math.min(target.z, RUN.maxZ - 0.45);
     const leaving = outOfTheRun(who, target);
     if (leaving) return leaving;
@@ -6399,6 +6456,7 @@ ${lit}`;
   /* The parked car, as something to walk round, in the shape Khoni's solids
      are kept in: a box turned the way the car is. */
   const CAR_SOLID = { x: 0, z: 0, hx: 0.75, hz: 1.28, c: 1, s: 0, h: 1.3, id: 'car' };
+  let carReach = 0; // how far ahead of its middle, and behind, it has to be asked again whether there is room
   function carSolid() {
     CAR_SOLID.x = carAt.x;
     CAR_SOLID.z = carAt.z;
@@ -6408,10 +6466,16 @@ ${lit}`;
   }
 
   /* In Khoni, everything near a point that can move and be walked into. */
-  const townMovers = (x, z) => [carSolid(), ...town.traffic.near(x, z), ...town.strays.near(x, z)];
+  const townMovers = (x, z) => [carSolid(), ...town.traffic.near(x, z), ...town.strays.near(x, z), ...cowsInTheWay()];
+  /* Hers as well, if she is walking of her own accord. Sent to see to one, she is
+     let past the others: there is no other way in to them. */
+  function cowsInTheWay() {
+    if (!pens || activeJob || !atHome() || !insideStable(me().x, me().z)) return [];
+    return pens.solids().map((o) => { const [x, z] = yardToTown(o.x, o.z); return { ...o, x, z }; });
+  }
   /* Would hers be touching somebody else's, there? Only if it is getting
      nearer to it: whatever has come about, she can always drive away. */
-  function carMeets(x, z) {
+  function carMeets(x, z, wasX = carAt.x, wasZ = carAt.z) {
     const touches = (o) => {
       const dx = x - o.x;
       const dz = z - o.z;
@@ -6419,7 +6483,7 @@ ${lit}`;
       const lz = Math.abs(dx * o.s + dz * o.c);
       const [ox, oz] = [Math.max(0, lx - o.hx), Math.max(0, lz - o.hz)];
       return Math.hypot(ox, oz) < CAR_RADIUS - 0.12
-        && dx * dx + dz * dz < (carAt.x - o.x) ** 2 + (carAt.z - o.z) ** 2;
+        && dx * dx + dz * dz < (wasX - o.x) ** 2 + (wasZ - o.z) ** 2;
     };
     return town.traffic.near(x, z, 6).some(touches);
   }
@@ -6429,16 +6493,25 @@ ${lit}`;
      shoulder against a wall, wrong for a ton of car, which should stop. So
      this is a plain yes or no and the caller kills the speed on a no. */
   function carBlocked(x, z) {
-    if (town) return town.blocked(x, z, CAR_RADIUS) || carMeets(x, z);
+    if (carNoRoom(x, z)) return true;
+    if (!carReach) return false;
+    /* A longer one has a nose as well. Only the end it is going towards is asked
+       about, so that it can always be backed out of where it has got to. */
+    const way = carSpeed < 0 ? -carReach : carReach;
+    const [dx, dz] = [Math.sin(carHeading) * way, Math.cos(carHeading) * way];
+    return carNoRoom(x + dx, z + dz, CAR_RADIUS - 0.12, dx, dz);
+  }
+  function carNoRoom(x, z, CAR_RADIUS_ = CAR_RADIUS, dx = 0, dz = 0) {
+    if (town) return town.blocked(x, z, CAR_RADIUS_) || carMeets(x, z, carAt.x + dx, carAt.z + dz);
     // The edge of the modelled world, before anything in it.
     if (Math.abs(x) > WORLD_EDGE || Math.abs(z) > WORLD_EDGE) return true;
     for (const b of SOLIDS.boxes) {
       if (b.id === HER_CAR) continue; // it cannot crash into itself
-      if (x > b.minX - CAR_RADIUS && x < b.maxX + CAR_RADIUS
-        && z > b.minZ - CAR_RADIUS && z < b.maxZ + CAR_RADIUS) return true;
+      if (x > b.minX - CAR_RADIUS_ && x < b.maxX + CAR_RADIUS_
+        && z > b.minZ - CAR_RADIUS_ && z < b.maxZ + CAR_RADIUS_) return true;
     }
     for (const p of SOLIDS.posts) {
-      if (Math.hypot(x - p.x, z - p.z) < p.r + CAR_RADIUS) return true;
+      if (Math.hypot(x - p.x, z - p.z) < p.r + CAR_RADIUS_) return true;
     }
     return false;
   }
@@ -6706,6 +6779,50 @@ ${lit}`;
     };
   }
 
+  /* And where there are cars with a shape to them, hers is one (coachwork.js):
+     the old saloon, with her rack on it, and her at the wheel. What the kit's
+     was made of stays in there, unseen, for the sums that are done on it. */
+  let coach = null; // { cars, sprung, riders }
+  async function reshapeCar() {
+    if (!carObject || coach) return;
+    const cars = buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow }, { most: 1 });
+    for (const level of [1, 0]) { await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))); cars.build('hers', level); }
+    await madeReady(cars.group, carObject.parent ?? scene);
+    const own = new THREE.Group(); // at its own size, whatever that of the other
+    own.scale.setScalar(1 / carObject.scale.x);
+    const sprung = new THREE.Group();
+    const rack = roofLoad.parent;
+    carObject.traverse((o) => { if (o.isMesh) o.layers.set(2); });
+    rack.traverse((o) => { o.layers.set(0); });
+    rack.position.set(0, 1.5, -0.3);
+    sprung.add(rack);
+    own.add(cars.group, sprung);
+    carObject.add(own);
+    Object.assign(CAR_SOLID, { hx: 0.77, hz: 1.76, h: 1.45 });
+    herCar.long = CAR_SOLID.hz; herCar.wide = CAR_SOLID.hx;
+    carReach = 0.7;
+    coach = { cars, sprung, own, riders: null };
+  }
+  /** How much of the car it used to be is still to be seen. */
+  const carKit = () => { let n = 0; carObject?.traverse((o) => { if (o.isMesh && o.visible && o.layers.test(camera.layers) && o.material.name !== 'coachwork' && !coach?.own.getObjectById(o.id)) n += 1; }); return n; };
+  function seatHer(stock) {
+    if (!coach) return;
+    coach.riders = buildRiders(stock, { most: 1, driver: () => ({ ...clothe(FARMERS[bodyGender ?? 'female'] ?? FARMERS.female, {}) }) });
+    coach.own.add(coach.riders.group);
+  }
+  function drawCoach(brake) {
+    const { cars, sprung, riders } = coach;
+    const off = Math.hypot(camera.position.x - carAt.x, camera.position.z - carAt.z);
+    const at = { kind: 'hers', x: 0, z: 0, yaw: 0, paint: '#7f9fae', own: 0.37 };
+    cars.begin();
+    cars.add({ ...at, off: Math.min(off, 20), roll: -wheelSpin * (WHEEL_RADIUS / 0.29), steer: steerAngle, lights: skyNight > 0.4 ? 1 : 0, brake: brake ? 1 : 0, pitch: -bodyPitch, lean: bodyRoll, muck: 0.45, snow: inCar ? 0 : 1 });
+    cars.end();
+    sprung.rotation.set(bodyPitch, 0, bodyRoll, 'ZXY');
+    if (!riders) return;
+    riders.group.visible = inCar;
+    if (inCar) { riders.begin(); riders.board(Object.assign(coach.at ??= at, { steer: steerAngle, pitch: -bodyPitch }), off); riders.end(); }
+  }
+
   /* Everything above, stepped once a frame. Split out of placeCar because
      placeCar answers "where is the car" and this answers "what is it doing",
      and the second needs a dt the first has never had. */
@@ -6773,6 +6890,7 @@ ${lit}`;
        decelerating through it to be sampled there on a slow one, which is
        how a test caught it. The stick being back is now enough on its own. */
     const stickBack = inCar && drive.z > 0.05;
+    if (coach) drawCoach(stickBack || (inCar && carSpeed < -0.1));
     carLamps.rearMat.emissiveIntensity = stickBack || (inCar && carSpeed < -0.1) ? 2.4 : 0.15;
     // Headlights follow the same night the lamps in the yard do.
     carLamps.frontMat.emissiveIntensity = skyNight > 0.4 ? 2.2 : 0;
@@ -7084,7 +7202,7 @@ ${lit}`;
       const def = bridge.ANIMALS[kind];
       world[def.stateKey].forEach((animal, index) => {
         const intent = bridge.animalIntent(kind, animal.id);
-        if (intent) consider({ type: 'animal', kind, id: animal.id, intent }, animalSlot(kind, index));
+        if (intent) consider({ type: 'animal', kind, id: animal.id, intent }, animalSlot(kind, index, me()));
       });
     }
   }
@@ -7951,7 +8069,9 @@ ${lit}`;
   const heldBack = [];
   let everythingIsIn = null;
   const allShown = new Promise((done) => { everythingIsIn = done; });
-  const peopled = rich?.people ? allShown.then(people).catch((err) => { console.warn('farm: the people could not be put in', err); return false; }) : Promise.resolve(false);
+  const coached = rich ? allShown.then(coaches).catch((err) => { console.warn('farm: the cars stay as they were', err); return false; }) : Promise.resolve(false);
+  const herded = rich ? Promise.resolve().then(() => peopled).then(beasts).catch((err) => { console.warn('farm: the old animals stay', err); return false; }) : Promise.resolve(false);
+  const peopled = rich?.people ? coached.then(people).catch((err) => { console.warn('farm: the people could not be put in', err); return false; }) : Promise.resolve(false);
   function holdBack(from) {
     for (const kind of HELD_BACK) {
       const some = [];
@@ -8855,7 +8975,7 @@ ${lit}`;
       for (let t = 0; t < seconds; t += dt) townLife(dt);
       return khoniBuilt().people.state();
     },
-    khoniFolkOut: (out) => { for (const top of khoniBuilt().people.meshes) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
+    khoniFolkOut: (out, beasts = true) => { for (const top of [...khoniBuilt().people.meshes, ...(beasts ? khoniBuilt().strays.meshes : [])]) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
     khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })) }),
     khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
@@ -8876,7 +8996,7 @@ ${lit}`;
     },
     khoniPlaces: () => { khoniBuilt(); return talk.places.map((p) => ({ ...p })); },
     khoniDeaf: (so) => khoniBuilt().people.ignoreCars(so),
-    khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null })),
+    khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by, coming }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null, coming: !!coming })),
     /* The web of ways to walk: its points, and which of them join. */
     khoniWalks: () => {
       const { nodes, gates, doors, lost, report } = khoniBuilt().walks;
@@ -9272,6 +9392,11 @@ ${lit}`;
        first frame would not be worth much. */
     penAnimals: () => {
       const out = {};
+      if (pens) {
+        const inRun = (x, z) => x >= HENS.minX && x <= HENS.maxX && z >= HENS.minZ && z <= HENS.maxZ;
+        for (const kind of PEN_ROWS) out[kind] = pens.pens[kind].map(({ b, mode, as }) => ({ x: b.x, z: b.z, yaw: b.yaw, lie: b.lie, sit: b.sit, nod: b.nod, mode, marks: as.marks, indoors: kind === 'chicken' ? inRun(b.x, b.z) : insideStable(b.x, b.z) }));
+        return out;
+      }
       for (const kind of PEN_ROWS) {
         out[kind] = animalPool[kind]
           .filter((slot) => slot.object && slot.object.visible)
@@ -9284,7 +9409,7 @@ ${lit}`;
       }
       return out;
     },
-    car: () => ({ x: carAt.x, z: carAt.z, stands: carObject && [carObject.position.x, carObject.position.z], heading: carHeading, speed: carSpeed, cargo: bridge.load.car().length, roof: roofLoad.children.map((c) => c.name.slice(5)) }),
+    car: () => ({ x: carAt.x, z: carAt.z, stands: carObject && [carObject.position.x, carObject.position.z], heading: carHeading, speed: carSpeed, coach: !!coach, kit: carKit(), cargo: bridge.load.car().length, roof: roofLoad.children.map((c) => c.name.slice(5)) }),
     /* The pond, as numbers. A test cannot look at a canvas and say whether
        that is water, but it can ask whether she is standing in it, and it can
        watch the shader's clock to know the ripples are actually running
@@ -9401,6 +9526,10 @@ ${lit}`;
       posts: SOLIDS.posts.map((p) => ({ ...p })),
     }),
     peopled: () => peopled,
+    herded: () => herded,
+    /** How many of the real animals are being drawn, in town and at home, and what of. */
+    herds: () => ({ town: khoniBuilt().strays.herd?.count() ?? null, home: pens?.herd.count() ?? null, old: Object.values(animalPool).flat().filter((s) => s.object?.visible).length }),
+    coached: () => coached,
     /** How many of the old figures are being drawn in town. */
     khoniDolls: () => khoniBuilt().people.meshes.filter((m) => m.name.startsWith('folk') && m.visible).reduce((n, m) => n + m.geometry.instanceCount, 0),
     /** Where her hands are, from the ground she is on, and the crate in them. */
