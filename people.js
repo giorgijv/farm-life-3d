@@ -19,11 +19,14 @@
  * hurt: `ahead` tells a driver how far there is before the nearest person,
  * and scene.js has the car stop short of them.
  *
- * What they look like is folk.js, and where they may walk is walks.js.
+ * What they look like is folk.js, or bodies.js on a machine that can draw it;
+ * and where they may walk is walks.js.
  */
 import { buildFolk, STYLE } from './folk.js';
 import { BUILD } from './farmer.js';
 import { pushOut } from './khoni.js';
+import { dress } from './bodies.js';
+import { MORE, POSE, strideOf } from './gait.js';
 
 const { THIGH, SHIN, HIP_Y } = BUILD;
 const TAU = Math.PI * 2;
@@ -36,8 +39,9 @@ const FAR = 88; // where the forgotten are forgotten
 const BODY = 0.27;
 export const GROUND = 0.06;
 
-/* The sixteen numbers of a pose, by name: the order folk.js wants them in. */
-const P = { thighL: 0, thighR: 1, kneeL: 2, kneeR: 3, armL: 4, armR: 5, elbowL: 6, elbowR: 7, lean: 8, turn: 9, nod: 10, up: 11, outL: 12, outR: 13, twist: 14, roll: 15 };
+/* The numbers of a pose, by name: the first sixteen in the order folk.js wants
+   them in, and a few more that only a body with elbows can do (gait.js). */
+const P = { thighL: 0, thighR: 1, kneeL: 2, kneeR: 3, armL: 4, armR: 5, elbowL: 6, elbowR: 7, lean: 8, turn: 9, nod: 10, up: 11, outL: 12, outR: 13, twist: 14, roll: 15, ...MORE };
 
 /* -------------------------------------------------------------------- */
 /* Who they are                                                          */
@@ -318,6 +322,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
   let clock = 0;
   // `spot` is the seat she has taken, if she has: she counts as company.
   let drawn = 0; // of everybody, in the last picture
+  let crowd = null; // bodies.js's, once they have come: until then folk.js draws them
   const her = { id: 'her', x: 0, z: 0, foot: true, spot: null };
 
   function person(x, z, sort, door = false) {
@@ -326,7 +331,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     const p = {
       id: nextId, who, inks: folk.inks(who), x, z, yaw: roll() * TAU, vx: 0, vz: 0, speed: 0,
       do: 'walk', way: null, leg: 0, spot: null, then: null, t: 0, until: 0, phase: roll() * TAU, stride: 0,
-      pose: new Float32Array(16), want: new Float32Array(16), look: 0, tip: 0, lit: 0,
+      pose: new Float32Array(POSE), want: new Float32Array(POSE), look: 0, tip: 0, lit: 0,
       side: roll.range(0.18, 0.4), stuck: 0, hello: 0, greeted: -1e9, fright: 0, y: GROUND,
     };
     nextId += 1;
@@ -842,9 +847,10 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     // One of the three or four things hands do while their owner is talking.
     const a = Math.sin(t * 2.1 + p.who.beat);
     const b = Math.sin(t * 3.3 + p.who.beat * 2);
-    w[P.armR] = -0.45 + a * 0.25; w[P.elbowR] = -1.35 + b * 0.35; w[P.outR] = 0.15;
-    if (Math.sin(t * 0.5 + p.who.beat) > 0) { w[P.armL] = -0.4 - b * 0.2; w[P.elbowL] = -1.3 + a * 0.3; w[P.outL] = 0.15; }
+    w[P.armR] = -0.45 + a * 0.25; w[P.elbowR] = -1.35 + b * 0.35; w[P.outR] = 0.15; w[P.rollR] = 0.35 - 0.3 * b;
+    if (Math.sin(t * 0.5 + p.who.beat) > 0) { w[P.armL] = -0.4 - b * 0.2; w[P.elbowL] = -1.3 + a * 0.3; w[P.outL] = 0.15; w[P.rollL] = 0.35 + 0.3 * a; }
     w[P.nod] = 0.06 * Math.sin(t * 2.7);
+    w[P.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(t * 17 + p.who.beat) + 0.35 * Math.sin(t * 11.3));
   }
 
   function poseFor(p, t) {
@@ -863,7 +869,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
         if (!spotted?.high) break;
         sat = 1;
         w[P.lean] = p.do === 'game' ? 0.34 : 0.05 + (who.stoop ?? 0) * 0.4;
-        w[P.armL] = -0.55; w[P.armR] = -0.55; w[P.elbowL] = -0.85; w[P.elbowR] = -0.85;
+        if (crowd) { w[P.armL] = -0.14; w[P.armR] = -0.18; w[P.elbowL] = -1.02; w[P.elbowR] = -0.98; w[P.rollL] = 0.25; w[P.rollR] = 0.3; } // a hand on each knee
+        else { w[P.armL] = -0.55; w[P.armR] = -0.55; w[P.elbowL] = -0.85; w[P.elbowR] = -0.85; }
         if (p.do === 'game') {
           // One hand on a knee; the other moves a piece when it is their turn.
           const mine = Math.floor(t / 3.5 + (spotted.id % 2)) % 2 === 0;
@@ -874,9 +881,9 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       }
       case 'talk':
         if (company(p) && talking(p, t)) gesture(p, w, t);
-        else if (who.behind) { w[P.armL] = 0.42; w[P.armR] = 0.42; w[P.elbowL] = -0.55; w[P.elbowR] = -0.55; }
+        else if (who.behind) { w[P.armL] = 0.42; w[P.armR] = 0.42; w[P.elbowL] = -0.55; w[P.elbowR] = -0.55; w[P.rollL] = 1.25; w[P.rollR] = 1.25; }
         else if (Math.sin(who.beat * 5) > 0) { // arms folded
-          w[P.armL] = -0.5; w[P.armR] = -0.5; w[P.elbowL] = -1.75; w[P.elbowR] = -1.75; w[P.outL] = -0.18; w[P.outR] = -0.18;
+          w[P.armL] = -0.5; w[P.armR] = -0.5; w[P.elbowL] = -1.75; w[P.elbowR] = -1.75; w[P.outL] = -0.18; w[P.outR] = -0.18; w[P.rollL] = 0.95; w[P.rollR] = 0.8;
         }
         w[P.nod] += 0.05 * Math.max(0, Math.sin(t * 3.1 + who.beat)); // yes, yes
         w[P.roll] = sway * 0.015;
@@ -888,7 +895,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
           w[P.armL] = -0.95 + Math.sin(t * 3 + who.beat) * 0.12; w[P.armR] = -0.95 - Math.sin(t * 3 + who.beat) * 0.12;
           w[P.elbowL] = -0.45; w[P.elbowR] = -0.45;
         } else if (c < -0.6) gesture(p, w, t);
-        else { w[P.armL] = -0.25; w[P.armR] = -0.25; w[P.elbowL] = -1.0; w[P.elbowR] = -1.0; }
+        else { w[P.armL] = -0.25; w[P.armR] = -0.25; w[P.elbowL] = -1.0; w[P.elbowR] = -1.0; w[P.rollL] = 0.7; w[P.rollR] = 0.7; }
         break;
       }
       case 'buy':
@@ -896,12 +903,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
         w[P.armR] = -0.95 + Math.sin(t * 2.3) * 0.2; w[P.elbowR] = -0.5;
         break;
       case 'keep':
-        w[P.armL] = -0.5; w[P.armR] = -0.5; w[P.elbowL] = -1.75; w[P.elbowR] = -1.75; w[P.outL] = -0.18; w[P.outR] = -0.18;
+        w[P.armL] = -0.5; w[P.armR] = -0.5; w[P.elbowL] = -1.75; w[P.elbowR] = -1.75; w[P.outL] = -0.18; w[P.outR] = -0.18; w[P.rollL] = 0.95; w[P.rollR] = 0.8;
         w[P.roll] = sway * 0.02;
         break;
       default:
-        if (who.behind) { w[P.armL] = 0.42; w[P.armR] = 0.42; w[P.elbowL] = -0.55; w[P.elbowR] = -0.55; w[P.outL] = -0.02; w[P.outR] = -0.02; }
-        else if (p.phone) { w[P.armR] = -0.55; w[P.elbowR] = -1.55; w[P.outR] = 0; w[P.nod] = 0.3; }
+        if (who.behind) { w[P.armL] = 0.42; w[P.armR] = 0.42; w[P.elbowL] = -0.55; w[P.elbowR] = -0.55; w[P.outL] = -0.02; w[P.outR] = -0.02; w[P.rollL] = 1.25; w[P.rollR] = 1.25; }
+        else if (p.phone) { w[P.armR] = -0.55; w[P.elbowR] = -1.55; w[P.outR] = 0; w[P.rollR] = 0.4; w[P.nod] = 0.3; }
         else if (p.speed < 0.2) w[P.roll] = sway * 0.02;
     }
     if (p.do === 'sitting') { const f = clamp((p.t - 0.25) / 0.6, 0, 1); sat = smooth(f); w[P.lean] += Math.sin(f * Math.PI) * 0.45; }
@@ -957,21 +964,21 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     w[P.twist] = p.look * 0.25;
     w[P.nod] += tip;
 
-    for (let i = 0; i < 16; i += 1) q[i] += (w[i] - q[i]) * k;
+    for (let i = 0; i < POSE; i += 1) q[i] += (w[i] - q[i]) * (i === P.mouth ? Math.min(1, dt * 22) : k);
 
     /* The legs, from how fast the ground is going by. */
     const h = p.who.height;
     const speed = p.speed;
     const go = clamp(speed / 1.1, 0, 1);
     p.stride += (go - p.stride) * (1 - Math.exp(-10 * dt));
-    const long = (0.95 + 0.42 * speed) * h; // two steps
+    const long = crowd ? strideOf(speed, p.as?.tall ?? 1.7 * h) : (0.95 + 0.42 * speed) * h; // two steps
     p.phase = (p.phase + (speed / long) * TAU * dt) % TAU;
     const run = clamp((speed - 1.9) / 1.6, 0, 1);
     const A = (0.42 + 0.3 * run) * p.stride * (p.who.style & STYLE.skirt ? 0.75 : 1);
     const s = Math.sin(p.phase);
     const c1 = Math.cos(p.phase);
     const legs = [-A * s, A * s, (0.1 + (0.72 + 0.5 * run) * Math.max(0, c1)) * p.stride, (0.1 + (0.72 + 0.5 * run) * Math.max(0, -c1)) * p.stride];
-    const out = p.out ?? (p.out = new Float32Array(16));
+    const out = p.out ?? (p.out = new Float32Array(POSE));
     out.set(q);
     if (p.sat < 0.5) for (let i = 0; i < 4; i += 1) out[i] = q[i] + legs[i];
     const swing = (p.who.behind || p.phone ? 0.05 : p.who.style & STYLE.bag ? 0.6 : 1) * (p.hello > 0 ? 0.3 : 1) * p.stride * (0.42 + 0.35 * run);
@@ -986,6 +993,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     const high = p.rising?.high ?? p.spot?.high;
     const seat = high ? (high + 0.13) / h - HIP_Y : 0;
     out[P.up] = p.sat ? stand * (1 - p.sat) + seat * p.sat : stand;
+    p.high = high;
   }
   /* Straight to how they should be, for somebody nobody saw arrive. */
   function snap(p) {
@@ -1110,12 +1118,29 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     }
   }
 
+  /* As bodies.js wants them. Who somebody is does not change, but what they
+     have on may: an apron at a stall. */
+  function bodied(p) {
+    if (p.asOf !== p.who || p.asIn !== p.who.style) { p.as = dress(p.who, STYLE, cold); p.asOf = p.who; p.asIn = p.who.style; }
+    const b = p.b ?? (p.b = { p: null });
+    Object.assign(b, {
+      x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.as.tall, girth: p.as.girth, p: p.out, phase: p.phase / TAU - 0.25, stride: p.sat ? 0 : p.stride, speed: p.speed,
+      sat: p.sat ?? 0, seat: (p.high ?? 0.45) - (p.y - GROUND), beat: p.who.beat, t: clock, apart: p.as.apart,
+    });
+  }
+
   let filled = false;
   const MAX_STEP = 0.1;
 
   return {
     meshes: folk.meshes,
     triangles: folk.triangles,
+    /** Drawn as `it` draws them from here on: bodies.js's crowd. */
+    embody(it) {
+      crowd = it;
+      for (const m of folk.meshes) if (m.name.startsWith('folk')) m.visible = false;
+      folk.meshes.push(it.group);
+    },
     /** She has just come: the town is already going about its day. */
     arrive() { filled = false; her.spot = null; people.length = 0; for (const s of spots) { s.by = s.coming = null; s.next = 0; } },
     /** One frame. `cars` is everything on wheels: { x, z, heading, speed,
@@ -1169,6 +1194,13 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       }
       list.sort((a, b) => a[0] - b[0]);
       if (her.foot) folk.shade(her.x, GROUND, her.z);
+      if (crowd) {
+        crowd.begin();
+        for (const [far, p] of list) if (p.out) { bodied(p); crowd.add(p.as, p.b, far); folk.shade(p.x, p.y, p.z, p.who.height); }
+        drawn = crowd.end();
+        folk.end();
+        return drawn;
+      }
       for (const [far, p] of list) if (p.out) folk.add(p.x, p.y, p.z, p.yaw, p.who.height, p.who.girth, p.who.style, p.lit, p.inks, p.out, far > PLAIN);
       drawn = folk.end();
       return drawn;
@@ -1232,6 +1264,6 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null,
       onRoad: streets.onRoad(p.x, p.z, -0.4), crossing: streets.onRoad(p.x, p.z, -0.1),
     })),
-    report: () => ({ drawn, patches: folk.patches(), people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),
+    report: () => ({ drawn, bodies: crowd?.count() ?? null, patches: folk.patches(), people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),
   };
 }

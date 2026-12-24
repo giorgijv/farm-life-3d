@@ -330,6 +330,22 @@ test.describe('Number 7, St. Nino Street', () => {
 });
 
 test.describe('Number 7: the farm is here', () => {
+  test('the car is in the yard, however long it was in coming', async ({ page }) => {
+    let come; const wait = new Promise((r) => { come = r; });
+    let asked = 0;
+    await page.route(/sedan/, async (route) => { asked += 1; await wait; await route.continue(); });
+    await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [SAVE_KEY, JSON.stringify(makeSave())]);
+    await page.goto('/');
+    await page.waitForFunction(() => window.Farm3DScene?.place() === 'khoni');
+    expect(asked).toBeGreaterThan(0);
+    expect((await page.evaluate(() => window.Farm3DScene.car())).stands).toBe(null);
+    come();
+    await page.waitForFunction(() => window.Farm3DScene.car().stands);
+    const car = await page.evaluate(() => window.Farm3DScene.car());
+    expect(car.stands[0]).toBeCloseTo(car.x, 3);
+    expect(car.stands[1]).toBeCloseTo(car.z, 3);
+  });
+
   test('a game begins in the yard, with everything there that the farm had', async ({ page }) => {
     const now = Date.now();
     const had = makeSave({

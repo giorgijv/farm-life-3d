@@ -620,6 +620,9 @@ offline once loaded.
 - `weather.js` — what the sky is up to on any day at any hour
 - `rain.js` — rain and snow coming down, and which places are under a roof
 - `lamps.js` — street lamps, shop windows and headlamps that light what is round them
+- `bodies.js` — people with faces, clothes and hands: sixteen figures, dressed out of
+  `people/`
+- `gait.js` — how they stand, walk, run, sit, crouch and carry, feet first
 - `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
@@ -664,6 +667,8 @@ offline once loaded.
 - `assets.js` — loads the 3D models, and normalises them to a world scale
 - `assets/` — the models themselves (CC0, from Kenney), and a manifest the
   service worker precaches from
+- `people/` — the figures and what is painted on them, made by `tools/people/` from
+  MakeHuman's bodies and clothes (CC0)
 - `vendor/` — three.js itself, kept local so the game stays offline and
   dependency-free
 - `tools/vendor.mjs` — fetches everything in `vendor/` and `assets/`; run it

@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
    sprigs, the trees hung with them, and the turf that is only where there is
    ground for it. */
 
+test.use({ serviceWorkers: 'block' }); // it would fetch what a test means to go without
 const SAVE_KEY = 'farmLife3dSave_v1';
 const save = {
   coins: 100, day: 9, hour: 12, clock: 'quick', clockAsked: true, selectedSeed: null, unlockedPlots: 8,
@@ -18,8 +19,13 @@ async function load(page, address, more = {}) {
   // Small, because there may be no card to draw it with, and nothing here is about its size.
   await page.setViewportSize({ width: 360, height: 420 });
   await page.addInitScript(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [SAVE_KEY, { ...save, ...more, lastSeenAt: Date.now() }]);
+  /* As small a picture as there is, from the start: a machine with no card gets there
+     anyway, and it is not to happen between one measurement and the next. And the old
+     figures, which are here sooner; people.spec.js is about the others. */
+  await page.route('**/people/*', (r) => r.abort());
   await page.goto(address);
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
+  await page.evaluate(() => window.Farm3DScene.giveWay(5));
 }
 async function bare(page) {
   await page.route('**/bare.html', async (r) => {

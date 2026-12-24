@@ -7759,6 +7759,101 @@ more on a machine with no card, for the clouds and the mountains to be made and 
 shaders prepared. On a phone with a card that is a small part of it, and how small
 cannot be known from here.
 
+## 77. The picture, step five: people
+
+With the light, the ground, the trees and the weather of a real place, what gave the
+game away was who was in it: dolls with pins for hands and a cap of hair. They are
+people now.
+
+### Where they come from
+
+There are sixteen: the farmer, the other farmer, four women, three men, a grandmother,
+a grandfather, the priest, a girl, a boy, a child in a coat of either sort, and
+whoever keeps a shop. Their bodies, faces, clothes and hair are MakeHuman's, which it
+gives away (CC0); `tools/people/` puts them together. What makes them of one town was
+done here: noses with a bridge to them, dark brows, moustaches, headscarves tied under
+the chin, flat caps, a black skirt to the ankle, dull and sensible colours. The colours
+are still the ones each of them always had, only no shirt is as red as red paint.
+
+Nobody in the file is undressed. Skin that is under cloth is not merely hidden but
+taken away before the file is written, so there is a face, a neck, a pair of hands and
+what a sleeve or a hem shows, and nothing else. The tests count it.
+
+They come to 1.7 MB, sent for when the town is already up. Until they arrive, or if they
+never do, or if the machine is not up to them, everybody is who they were before.
+
+### How they move
+
+`gait.js` begins with the feet. Where a foot comes down is worked out first and it stays
+there; then the hips go where two legs of that length allow; then the knees bend to
+suit. The rest is the counter-swing of shoulders against hips. So nobody skates: a foot
+that is down drifts two to six centimetres in a second in which its owner goes 135. The
+same sum sits them on a bench of any height with their feet on the ground.
+
+What they do with their arms is still said by `people.js`, as before, in a few more
+numbers: hands turn over, a jaw moves in talk, shoulders shrug.
+
+A crate or a parcel is no longer hung in front of her at a height that looked right. It
+is between her hands, wherever those are, so it dips as she walks and is in her lap when
+she sits.
+
+### Fifty at once
+
+Everybody is in one small picture on the graphics card, a row each: where their twenty
+bones are, their five colours, and what they have on. All who share a figure are drawn
+in one go, whatever each is wearing: what is not being worn folds up to a point. There
+are three of each figure, about 7,000 triangles within eight metres, 2,500 to
+twenty-two, and 800 beyond that.
+
+Skin has a little shine and goes warm where the light turns away from it, because light
+goes a short way in and comes out red. A brow is drawn thinner at its edges than at its
+middle; everything else with holes in it is cut out.
+
+### What was wrong on the way
+
+- **Armpits.** The clothes were cut for somebody with their arms held out. Bringing the
+  arms down tied a knot in every jacket, torn at the back. It is smoothed out before
+  anything else is done.
+- **Holes in bare arms.** Skin was taken away if there was cloth in front of it, and the
+  inside of an arm has the side of a shirt in front of it, a hand's breadth off. Cloth
+  over skin faces the way the skin does; that one faces it.
+- **Skirts.** A stride put a knee through the front. A leg now goes no further up than
+  just inside the hem. And in snow they had bare legs, so there are tights when it is
+  cold.
+- **Everyone was cross**, then, a moment later, everyone was sorry. It was three
+  millimetres of eyebrow.
+- **A lost card.** When a phone takes the graphics card away and gives it back, three.js
+  sends everything over again, and the two sheets here had been let go of once sent. A
+  test about roads caught it. There is a grey dot in their place until they have been
+  opened again.
+
+### What it costs
+
+| At medium, in software | Step four | Step five |
+| --- | --- | --- |
+| Walking down the street, a picture | 736 ms | 718 ms |
+| Triangles, usually and at worst | 123 k, 270 k | 149 k, 277 k |
+| Calls, usually | 132 | 66 |
+| To the first picture | 21.3 s | 22.3 s |
+
+The two times are the same as near as this machine can tell. At "simple" nothing is sent
+for and nothing is different.
+
+**Found on the way.** Her car was missing from the yard. It is one of the kit's
+models and comes when it comes, and if that was after the town had opened it was
+put down where the farm used to be, and stayed there until she got into it. It is
+put where it belongs as it arrives now, and a test holds the model back to see.
+And the people's materials are got ready beside the game only on a card that can
+do that (`KHR_parallel_shader_compile`); on one that cannot, three.js would have
+done it anyway, with a warning in the console, which a test did not allow.
+
+### What is not good
+
+They have one face each: two women in green who meet are twins. There is nothing in the
+eyes, close to. Skirts and hair do not swing. A shop is still seen from the ceiling,
+which is the worst place to see a person from. And next to them the cars and the
+animals are plainly toys, which is the next step.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

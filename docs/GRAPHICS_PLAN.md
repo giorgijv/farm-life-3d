@@ -123,7 +123,7 @@ What everything is made of.
 - Rain that falls, wets, gathers and mirrors. Snow with depth.
 - Night with lamps that light what is round them.
 
-### 5. People
+### 5. People — done (§77)
 - Bodies, faces, hair and clothes in place of the dolls: the farmer, and the
   town's people of every age, dressed for the season and for Khoni.
 - Walking, standing, sitting, carrying and talking as people do.

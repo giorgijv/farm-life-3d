@@ -1,0 +1,385 @@
+/* bodies.js — the people, as people: bodies, faces, hair and clothes.
+ *
+ * Sixteen figures were made beforehand (tools/people/) and are fetched as one
+ * file, and two sheets of what they are covered with. Which of them somebody
+ * is, what they have on their head and what colour their clothes are is made
+ * of the same few facts that the old figures were drawn from (people.js,
+ * `somebody`), so the town has the same people in it either way.
+ *
+ * How somebody is standing is worked out here, not on the graphics card
+ * (gait.js), and handed over as rows of a picture: one person to a row, twenty
+ * bones of three dots each, and then their colours. A figure is drawn once for
+ * everybody who has it, so sixty people are a dozen or two things to draw.
+ *
+ * Only a machine with a graphics card gets any of this, and not in its first
+ * picture: until it has come, and if it never does, the old figures stand in
+ * (folk.js, farmer.js).
+ */
+import * as THREE from 'three';
+import { bear, measure, MORE, POSE, strideOf, jointAt } from './gait.js';
+
+const FROM = './people/';
+const BONES = 20;
+const INKS = 5;
+const BROW = 7;
+const ROW = BONES * 3 + INKS + 1;
+/* How far off a figure is made of fewer triangles, and then of very few. */
+const LEVELS = [8, 22];
+/* What can be put on, by the number it has in the file. */
+const HAIR_A = 1; const HAIR_B = 2; const SCARF = 4; const CAP = 5; const MOUSTACHE = 7; const BAG = 8; const APRON = 9; const TIGHTS = 10;
+
+/* -------------------------------------------------------------------- */
+/* Fetching them                                                         */
+/* -------------------------------------------------------------------- */
+
+/** What the file holds, unwound: each list in it is written as the steps
+    between one and the next, low halves apart from high, because that packs. */
+function unwind(bytes, f, reach, middle) {
+  let at = f.at; const { n } = f;
+  const small = (c, of, Out, wide = c) => {
+    const o = new Out(of * wide);
+    for (let k = 0; k < c; k += 1) { let v = 0; for (let i = 0; i < of; i += 1) { v = (v + bytes[at]) & 255; at += 1; o[i * wide + k] = v; } }
+    return o;
+  };
+  const large = (c, of, Out, wide = c) => {
+    const o = new Out(of * wide); const high = at + of * c;
+    for (let k = 0; k < c; k += 1) {
+      let v = 0;
+      for (let i = 0; i < of; i += 1) { const j = k * of + i; const z = bytes[at + j] | (bytes[high + j] << 8); v = (v + ((z >> 1) ^ -(z & 1))) & 0xffff; o[i * wide + k] = v; }
+    }
+    at += 2 * of * c;
+    return o;
+  };
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(large(3, n, Int16Array, 4), 4, true));
+  geo.setAttribute('normal', new THREE.BufferAttribute(small(3, n, Int8Array, 4), 4, true));
+  geo.setAttribute('uv', new THREE.BufferAttribute(large(2, n, Uint16Array), 2, true));
+  geo.setAttribute('bone', new THREE.BufferAttribute(small(4, n, Uint8Array), 4));
+  geo.setAttribute('pull', new THREE.BufferAttribute(small(4, n, Uint8Array), 4, true));
+  geo.setAttribute('kind', new THREE.BufferAttribute(small(4, n, Uint8Array), 4));
+  geo.setIndex(new THREE.BufferAttribute(large(1, f.lods.reduce((a, b) => a + b), Uint16Array), 1));
+  let from = 0;
+  const parts = f.lods.map((count) => { const p = [from, count]; from += count; return p; });
+  return { ...f, ...measure(f), geo, parts, reach, middle };
+}
+
+/** One grey dot, to stand in for a sheet while there is none. */
+function plain() {
+  const c = document.createElement('canvas'); c.width = c.height = 1;
+  const g = c.getContext('2d'); g.fillStyle = '#b0a090'; g.fillRect(0, 0, 1, 1);
+  return c;
+}
+
+/** Sheets at half size are a quarter of the memory. */
+async function sheet(name, size, more) {
+  const res = await fetch(FROM + name);
+  if (!res.ok) throw new Error(`${name}: ${res.status}`);
+  const blob = await res.blob();
+  const opened = () => createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(size < 2048 ? { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' } : {}) });
+  const t = new THREE.Texture(await opened());
+  Object.assign(t, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, ...more });
+  /* The card has it once it has been handed over, and nobody else needs it. If
+     the card loses it, it is opened again. */
+  const hand = () => { const picture = t.image; t.needsUpdate = true; t.onUpdate = () => { picture.close(); t.onUpdate = null; }; };
+  t.userData.gone = () => { t.onUpdate = null; t.dispose(); t.image = plain(); };
+  t.userData.again = async () => { const picture = await opened(); t.dispose(); t.image = picture; hand(); };
+  hand();
+  return t;
+}
+
+let stock = null;
+/** All of them, once. Comes to nothing if they cannot be had. */
+export function fetchBodies({ size = 1024, lean = 4 } = {}) {
+  stock ??= (async () => {
+    if (typeof DecompressionStream === 'undefined') return null;
+    const [file, skin, cloth] = await Promise.all([
+      fetch(`${FROM}people.bin`).then((r) => { if (!r.ok) throw new Error(`people.bin: ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }),
+      sheet('skin.webp', size, { colorSpace: THREE.SRGBColorSpace, anisotropy: lean }),
+      sheet('cloth.webp', size, { format: THREE.RedFormat, anisotropy: lean }),
+    ]);
+    const long = new DataView(file).getUint32(0, true);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long)));
+    const bytes = new Uint8Array(file, 4 + long);
+    const figures = new Map(head.folk.map((f) => [f.name, unwind(bytes, f, head.reach, head.middle)]));
+    return { figures, skin, cloth, reach: head.reach, middle: head.middle, size,
+      /** The card has been taken away, and the sheets with it; and it is back. */
+      gone: () => { for (const t of [skin, cloth]) t.userData.gone(); },
+      again: () => Promise.all([skin, cloth].map((t) => t.userData.again())) };
+  })().catch((err) => { console.warn('farm: the people did not come, so the old ones stay', err); stock = null; return null; });
+  return stock;
+}
+
+/* -------------------------------------------------------------------- */
+/* Which of them somebody is                                             */
+/* -------------------------------------------------------------------- */
+
+const c = new THREE.Color();
+const linear = (ink) => (Array.isArray(ink) ? ink : c.set(ink).toArray());
+/* A sheet of skin is a colour already. What somebody's own does is move it a
+   little way from there. */
+const PLAIN_SKIN = linear('#d9a57e');
+/* And nobody's shirt is as bright as a painted one. */
+const worn = (ink) => { const [r, g, b] = linear(ink); const l = 0.3 * r + 0.59 * g + 0.11 * b; return [r, g, b].map((v) => (l + (v - l) * 0.68) * 0.94); };
+const skinOf = (ink) => linear(ink).map((v, i) => 1 + (v / PLAIN_SKIN[i] - 1) * 0.55);
+
+/* What each sort is called in the file, and what it does with its hair. `on` is
+   people.js's list of what is worn, as numbers. */
+const SORTS = {
+  woman: (w, on, cold) => (on.skirt ? (cold || w < 0.5 ? 'lali' : 'nana') : cold || w < 0.3 ? 'eka' : 'ana'),
+  man: (w, on, cold) => (on.coat || (cold && w < 0.7) ? 'levan' : w < 0.42 ? 'gio' : w < 0.74 ? 'zaza' : 'levan'),
+  bebia: () => 'bebia',
+  papa: () => 'papa',
+  girl: (w, on, cold) => (cold || w < 0.35 ? 'zurab' : 'gogo'),
+  boy: (w, on, cold) => (cold || w < 0.35 ? 'zurab' : 'bichi'),
+};
+/* How stout each sort was said to be (people.js), against which one of them is
+   more or less so than the figure already is. */
+const STOUT = { woman: 1, man: 1.07, bebia: 1.16, papa: 1.11, girl: 0.99, boy: 0.99 };
+const TWO_WAYS = new Set(['ana', 'lali', 'nana', 'eka', 'gio', 'zaza', 'levan', 'gogo', 'bichi', 'zurab']);
+const METRES = 1.66;
+
+/** Somebody, from what people.js says of them: which figure, what is put on
+    it, their colours, and how big they are. */
+export function dress(who, bits, cold = false) {
+  const on = Object.fromEntries(Object.entries(bits).map(([name, b]) => [name, (who.style & b) !== 0]));
+  on.beard ||= !!who.whiskers;
+  const w = ((who.beat ?? 0) / (Math.PI * 2)) % 1; const other = (w * 7.31) % 1 < 0.45;
+  const figure = who.figure ?? (on.robe ? 'mamao' : SORTS[who.sort]?.(w, on, cold) ?? 'gio');
+  const wear = new Set();
+  const second = TWO_WAYS.has(figure); // of doing their hair
+  if (on.robe) wear.add(CAP).add(HAIR_A);
+  else if (on.cap) wear.add(CAP);
+  else if (on.scarf || (figure === 'eka' && cold && other)) wear.add(SCARF);
+  else if (!on.bald) wear.add(second && (who.sort === 'girl' && figure === 'zurab' ? true : who.sort === 'woman' ? on.bun : other) ? HAIR_B : HAIR_A);
+  if (on.moustache || (on.beard && !on.robe)) wear.add(MOUSTACHE);
+  if (on.bag) wear.add(BAG);
+  if (on.apron || who.apron) wear.add(APRON);
+  if (who.whiskers) wear.add(MOUSTACHE);
+  if (figure === 'bebia' || (cold && on.skirt)) wear.add(TIGHTS);
+  return {
+    figure,
+    wear: [...wear].reduce((a, i) => a + 2 ** i, 0),
+    scalp: on.bald ? 0 : 0.92, beard: on.beard ? 0.92 : 0, lip: on.beard || on.moustache ? 0.85 : 0,
+    inks: [skinOf(who.skin), linear(who.hair), worn(who.top), worn(who.bottom), worn(who.extra ?? who.top)],
+    tall: who.tall ?? METRES * who.height, girth: who.build ?? 1 + (who.girth - (STOUT[who.sort] ?? 1)) * 0.6,
+    apart: on.skirt || on.robe ? 0.9 : who.sort === 'woman' || who.sort === 'girl' ? 1.05 : 1.5,
+  };
+}
+
+/* -------------------------------------------------------------------- */
+/* Drawing them                                                          */
+/* -------------------------------------------------------------------- */
+
+const BENT = /* glsl */`
+attribute vec4 bone; attribute vec4 pull; attribute vec4 kind; attribute float row;
+uniform highp sampler2D stand; uniform vec2 bodyReach;
+mat4 bodyBone( int i ) {
+  int y = int( row + 0.5 );
+  return transpose( mat4( texelFetch( stand, ivec2( i * 3, y ), 0 ), texelFetch( stand, ivec2( i * 3 + 1, y ), 0 ), texelFetch( stand, ivec2( i * 3 + 2, y ), 0 ), vec4( 0.0, 0.0, 0.0, 1.0 ) ) );
+}
+vec4 bodyInk( int i ) { return texelFetch( stand, ivec2( ${BONES * 3} + i, int( row + 0.5 ) ), 0 ); }
+void body( out vec3 at, out vec3 facing ) {
+  mat4 m = bodyBone( int( bone.x ) ) * pull.x;
+  if ( pull.y > 0.0 ) m += bodyBone( int( bone.y ) ) * pull.y;
+  if ( pull.z > 0.0 ) m += bodyBone( int( bone.z ) ) * pull.z;
+  if ( pull.w > 0.0 ) m += bodyBone( int( bone.w ) ) * pull.w;
+  m /= m[ 3 ].w;
+  at = ( m * vec4( position.xyz * bodyReach.x + vec3( 0.0, bodyReach.y, 0.0 ), 1.0 ) ).xyz;
+  facing = normalize( mat3( m ) * normal.xyz );
+  // What is not being worn is nowhere, all of it in the one place.
+  if ( kind.y > 0.5 && mod( floor( bodyInk( ${INKS} ).x / exp2( kind.y ) ), 2.0 ) < 0.5 ) at = bodyBone( 0 )[ 3 ].xyz;
+}`;
+
+const SHEETS = /* glsl */`
+uniform sampler2D skins; uniform sampler2D cloths;
+varying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;`;
+/* Hair and lashes are pictures with holes in them; what is cloth has none. */
+const COVER = /* glsl */`
+  vec4 covering = texture2D( skins, vBody );
+  float woven = texture2D( cloths, vBody ).r;
+  float isCloth = step( 0.5, vSort.x );
+  covering = mix( covering, vec4( vec3( woven * woven * 1.12 ), 1.0 ), isCloth );`;
+
+/** Room for `most` of them at once, drawn wherever `add` says they are.
+    `flat` is for a room, whose colours are not squeezed (interiors.js). */
+export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, name = 'bodies', toneMapped = true } = {}) {
+  const rows = new Float32Array(ROW * most * 4);
+  const table = new THREE.DataTexture(rows, ROW, most, THREE.RGBAFormat, THREE.FloatType);
+  table.needsUpdate = true;
+  const uniforms = { stand: { value: table }, bodyReach: { value: new THREE.Vector2(reach, middle) }, skins: { value: skin }, cloths: { value: cloth } };
+
+  const paint = new THREE.MeshStandardMaterial({ name: 'bodies', roughness: 0.8, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, toneMapped });
+  paint.defines = { ...paint.defines, FLESH: 1 };
+  paint.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;`)
+      .replace('#include <beginnormal_vertex>', 'vec3 bodyAt; vec3 objectNormal; body( bodyAt, objectNormal );')
+      .replace('#include <begin_vertex>', `vec3 transformed = bodyAt;
+        vBody = uv;
+        {
+          int ink = int( mod( kind.x, 16.0 ) + 0.5 );
+          vec4 grown = bodyInk( ${INKS} ); // what is worn; and how much hair there is on the scalp, the chin and the lip
+          bool brow = ink == ${BROW};
+          vec3 tone = brow ? bodyInk( 1 ).rgb : ink < ${INKS} ? bodyInk( ink ).rgb : vec3( 1.0 );
+          float hairy = max( kind.z / 255.0 * grown.y, max( mod( kind.w, 16.0 ) / 15.0 * grown.z, floor( kind.w / 16.0 ) / 15.0 * grown.w ) );
+          bool tights = ink == 0 && bone.x > 13.5 && mod( floor( grown.x / ${2 ** TIGHTS}.0 ), 2.0 ) > 0.5;
+          if ( tights ) tone = vec3( 0.035, 0.032, 0.036 );
+          vPaint = vec4( mix( tone, bodyInk( 1 ).rgb * 0.8, hairy ), brow ? 1.0 : 0.0 );
+          float onHead = step( 3.5, bone.x ) * step( bone.x, 5.5 );
+          vSort = vec4( step( 15.5, kind.x ), ink == 0 && ! tights ? 1.0 - hairy : 0.0, ink == 5 ? onHead : 0.0, ink == 1 || brow ? 1.0 : hairy );
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SHEETS}`)
+      .replace('#include <map_fragment>', `${COVER}
+        diffuseColor = vec4( covering.rgb * vPaint.rgb, covering.a );`)
+      // A lock of hair is there or it is not; but a brow thins out into the skin it is on.
+      .replace('#include <alphatest_fragment>', `if ( vPaint.a > 0.5 ) { diffuseColor.a *= 0.9; if ( diffuseColor.a < 0.05 ) discard; }
+        else {\n#include <alphatest_fragment>\n}`)
+      /* Skin has a little oil on it and an eye is wet. */
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
+        roughnessFactor = mix( roughnessFactor, 0.52, vSort.y ); roughnessFactor = mix( roughnessFactor, 0.12, vSort.z ); roughnessFactor = mix( roughnessFactor, 0.55, vSort.w * ( 1.0 - isCloth ) );`);
+  };
+  const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.5, name: 'bodies-shade' });
+  shade.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed; vec3 unused; body( transformed, unused ); vBody = uv; vPaint = vec4( 1.0 ); vSort = vec4( step( 15.5, kind.x ), 0.0, 0.0, 0.0 );');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SHEETS}`)
+      .replace('#include <map_fragment>', `${COVER}\n\tdiffuseColor.a = covering.a;`);
+  };
+
+  const group = new THREE.Group();
+  group.name = name;
+  /* A figure at a level is a thing to draw only once somebody has it. */
+  const sets = new Map();
+  function setFor(figure, level) {
+    const key = `${figure.name}:${level}`;
+    let set = sets.get(key);
+    if (!set) {
+      const geo = new THREE.InstancedBufferGeometry();
+      for (const [n, a] of Object.entries(figure.geo.attributes)) geo.setAttribute(n, a);
+      geo.setIndex(figure.geo.index);
+      geo.setDrawRange(...figure.parts[level]);
+      const row = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
+      row.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('row', row);
+      geo.instanceCount = 0;
+      const mesh = new THREE.Mesh(geo, paint);
+      Object.assign(mesh, { name: `${name}:${key}`, frustumCulled: false, castShadow: true, receiveShadow: true, customDepthMaterial: shade, visible: false });
+      mesh.layers.mask = group.layers.mask;
+      set = { mesh, geo, row, n: 0, was: 0, triangles: figure.parts[level][1] / 3 };
+      sets.set(key, set);
+      group.add(mesh);
+    }
+    return set;
+  }
+
+  let n = 0;
+  let triangles = 0;
+  return {
+    group, most, uniforms, paint, table,
+    figure: (id) => figures.get(id),
+    begin() { n = 0; triangles = 0; for (const s of sets.values()) s.n = 0; },
+    /** One more: `as` is from `dress`, `b` is what gait.js wants to know, and
+        `far` is how many metres off they are. Gives back which row is theirs,
+        or -1 if there is no room. */
+    add(as, b, far = 0) {
+      const figure = figures.get(as.figure);
+      if (n >= most || !figure) return -1;
+      const row = n; const at = row * ROW * 4;
+      bear(figure, b, rows, at);
+      let o = at + BONES * 12;
+      for (const ink of as.inks) { rows[o] = ink[0]; rows[o + 1] = ink[1]; rows[o + 2] = ink[2]; o += 4; }
+      rows[o] = as.wear; rows[o + 1] = as.scalp; rows[o + 2] = as.beard; rows[o + 3] = as.lip;
+      const set = setFor(figure, far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : 2);
+      set.row.array[set.n] = row;
+      set.n += 1; n += 1; triangles += set.triangles;
+      return row;
+    },
+    end() {
+      for (const s of sets.values()) {
+        s.mesh.visible = s.n > 0; s.geo.instanceCount = s.n;
+        if (s.n) s.row.needsUpdate = true;
+      }
+      if (n) table.needsUpdate = true;
+      return n;
+    },
+    /** Where the bones of whoever has this row have got to, for what they are holding. */
+    rows, at: (row) => row * ROW * 4,
+    count: () => ({ people: n, triangles, meshes: [...sets.values()].filter((s) => s.n).length }),
+  };
+}
+
+/** Somebody standing about with nothing in their hands: to start from. */
+export const atEase = () => ({ x: 0, y: 0, z: 0, yaw: 0, tall: 1.7, girth: 1, p: new Float32Array(POSE), phase: 0, stride: 0, speed: 0, sat: 0, seat: 0.45, crouch: 0, beat: 0, t: 0, apart: 1.2 });
+
+/* -------------------------------------------------------------------- */
+/* One of them, by themselves                                            */
+/* -------------------------------------------------------------------- */
+
+/* What the farmer and the shopkeepers do with their arms and backs. The names
+   are what farmer.js calls the same things. Each is some of the numbers of a
+   pose; the rest are nothing. */
+const N = { armL: 4, armR: 5, elbowL: 6, elbowR: 7, lean: 8, turn: 9, nod: 10, outL: 12, outR: 13, twist: 14, ...MORE };
+const both = (arm, elbow, out, roll, more = {}) => ({ armL: arm, armR: arm, elbowL: elbow, elbowR: elbow, outL: out, outR: out, rollL: roll, rollR: roll, ...more });
+const DOES = {
+  idle: both(0.02, -0.20, 0.10, 0.1),
+  'pick-up': both(-0.95, -0.50, 0.10, 0.15, { lean: 0.55, nod: 0.25 }),
+  heft: both(-0.40, -0.52, 0.22, 0.05, { lean: -0.05, nod: 0.05 }), // a crate by its ends
+  hold: both(-0.20, -0.92, 0.06, 0.02, { lean: -0.02, nod: 0.08 }), // a box by its sides
+  sit: both(-0.14, -1.02, 0.09, 0.25, { lean: 0.04 }),
+  serve: both(-0.38, -1.00, 0.10, 0.55, { lean: 0.05 }), // hands on the counter, or near it
+  folded: { ...both(-0.5, -1.75, -0.14, 0.9), rollR: 0.75 },
+};
+/** The farmer, or whoever is behind a counter. Their own ground is nought, and
+    they face the way the group they are in does. */
+export function buildFigure(stock, as, more = {}) {
+  const crowd = buildCrowd(stock, { most: 1, name: 'body', ...more });
+  const b = { ...atEase(), tall: as.tall, girth: as.girth, apart: as.apart, beat: more.beat ?? 1 };
+  const q = new Float32Array(POSE);
+  let look = 0;
+  return {
+    object: crowd.group, crowd, b, as,
+    /** One picture's worth: `does` is a name above; `speed` how fast they are
+        going; `sat` and `crouch` how far down they are; `seat` how high what
+        they sit on is; `full` whether their arms are; `turn` which way they
+        look; `far` how far off they are seen from. */
+    play(dt, { does = 'idle', speed = 0, sat = 0, seat = 0.45, crouch = 0, full = false, turn = 0, far = 0, talking = false }) {
+      b.t += dt;
+      const want = DOES[does]; const k = 1 - Math.exp(-9 * dt) || 0;
+      const near = (v, to, how) => v + (to - v) * (1 - Math.exp(-how * dt));
+      b.speed = near(b.speed, speed, 12);
+      b.stride = sat > 0.3 || crouch > 0.3 ? near(b.stride, 0, 14) : near(b.stride, Math.min(1, speed / 1.1), 10);
+      b.phase = (b.phase + (b.speed / strideOf(b.speed, b.tall)) * dt) % 1;
+      b.sat = sat; b.seat = seat; b.crouch = crouch;
+      look = near(look, turn, 6);
+      for (const [name, i] of Object.entries(N)) q[i] += ((want[name] ?? 0) - q[i]) * k;
+      const run = Math.min(1, Math.max(0, (b.speed - 1.9) / 1.6));
+      const c = Math.cos(b.phase * Math.PI * 2);
+      const swing = (full ? 0 : 0.42 + 0.22 * run) * b.stride;
+      b.p.set(q);
+      b.p[N.armL] += swing * c + 0.12 * run * b.stride; b.p[N.armR] += -swing * c + 0.12 * run * b.stride;
+      if (!full) { b.p[N.elbowL] -= run * b.stride * (1.05 - 0.25 * c); b.p[N.elbowR] -= run * b.stride * (1.05 + 0.25 * c); b.p[N.rollL] += 0.35 * run; b.p[N.rollR] += 0.35 * run; }
+      b.p[N.lean] += (0.03 + 0.10 * run) * b.stride;
+      b.p[N.turn] = look * 0.8; b.p[N.twist] += look * 0.2;
+      if (talking) b.p[N.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(b.t * 17) + 0.35 * Math.sin(b.t * 11.3));
+      crowd.begin(); crowd.add(as, b, far); crowd.end();
+    },
+    /** Half way between their two wrists, from the ground they stand on, which is
+        where what they carry is; and how far apart those are. */
+    hands() {
+      const f = stock.figures.get(as.figure);
+      const [l, r] = [jointAt(f, crowd.rows, 0, 'handL'), jointAt(f, crowd.rows, 0, 'handR')];
+      return [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, (l[2] + r[2]) / 2, Math.hypot(l[0] - r[0], l[1] - r[1], l[2] - r[2])];
+    },
+  };
+}
+
+/** The two farmers, in the clothes they always had. */
+export const FARMERS = {
+  female: { sort: 'woman', figure: 'her', style: 0, tall: 1.63, build: 1, skin: '#d8a882', hair: '#5a3a22', top: '#8a56ab', bottom: '#4f6180' },
+  male: { sort: 'man', figure: 'him', style: 0, tall: 1.74, build: 1, skin: '#c99468', hair: '#35271a', top: '#3f8f5f', bottom: '#6b5a45' },
+};

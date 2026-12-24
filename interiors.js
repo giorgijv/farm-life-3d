@@ -32,6 +32,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, labelledBox, placed } from './signs.js';
+import { buildFigure, dress } from './bodies.js';
 import { buildFarmer } from './farmer.js';
 
 /* Every room's shell. The walls stand 2.7, which is a shop's ground floor
@@ -2572,6 +2573,18 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false } = {}) {
   keeper.object.name = `shopkeeper:${spec.id}`;
   group.add(keeper.object);
   keeper.actions.idle?.play();
+  /* Or somebody realer than that, once there is anybody (bodies.js). */
+  let served = null;
+  function embody(stock) {
+    if (served) return;
+    const look = { ...design.keeper.look }; const woman = design.keeper.figure === 'female';
+    served = buildFigure(stock, dress({ sort: woman ? 'woman' : 'man', figure: woman ? 'lali' : 'keeper', style: 0, tall: woman ? 1.64 : 1.76, build: 1.02, beat: spec.id.length * 0.9, skin: '#d9a57e', hair: look.hair ?? 0x35271a, top: look.shirt ?? 0xe9e1cf, bottom: look.trousers ?? 0x3a3a3e, extra: look.apron ?? 0xe9e1cf, apron: look.apron, whiskers: look.beard }, {}), { toneMapped: false, beat: spec.id.length * 1.7 });
+    served.object.position.copy(keeper.object.position);
+    served.object.rotation.copy(keeper.object.rotation);
+    served.object.name = keeper.object.name;
+    group.add(served.object);
+    keeper.object.visible = false;
+  }
 
   /* The light. A sky-and-floor fill for the whole room; daylight through
      the shop window, which is the street side and the side the camera
@@ -2746,7 +2759,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false } = {}) {
     hemi.intensity = 0.55 + 0.5 * (1 - lit);
     for (const l of lamps) l.intensity = (2.5 + 7 * lit) * (design.lampPower ?? 1);
     mats.glow.emissiveIntensity = 0.8 + 2.2 * lit;
-    keeper.mixer.update(Math.min(dt, 0.1));
+    if (served) served.play(Math.min(dt, 0.1), { does: 'serve' }); else keeper.mixer.update(Math.min(dt, 0.1));
     clock += Math.min(dt, 0.25);
     /* Candles are lit at dusk, not before: a candle burning at noon is a
        restaurant that has forgotten it is open for lunch. And lit as the
@@ -2785,6 +2798,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false } = {}) {
       steady = on;
     },
     stockShown: () => JSON.parse(JSON.stringify(shown)),
+    embody,
     greeting: design.greeting, // (hour 0-24) => what the shopkeeper says
     view: { box, centre: { x: centre.x, y: 0.9, z: centre.z }, out: door.out },
     state: () => ({

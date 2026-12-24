@@ -39,6 +39,7 @@ import { buildDaylight } from './daylight.js';
 import { buildPicture } from './picture.js';
 import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } from './assets.js';
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
+import { atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
@@ -3110,6 +3111,7 @@ ${shader.fragmentShader.replace(
             br: object.getObjectByName('wheel-back-right'),
           };
           dressCar();
+          placeCar(); // it may be a while since she got here without it
         }
 
         if (!ORCHARD_TREE_IDS.has(prop.id)) return;
@@ -5301,6 +5303,45 @@ ${lit}`;
     return ready;
   }
 
+  /* Where the machine can draw them there are real people to be had
+     (bodies.js), and she is one. They are sent for when everything else is in,
+     and until they come, or if they never do, it is the figure above. */
+  let folkStock = null;
+  /* Its materials seen to before it is let into the picture: beside the game,
+     on a card that can do that, and all at once on one that cannot, which
+     three.js would do as well, but not without a word in the console. */
+  async function madeReady(group, into) {
+    if (contextLost) return;
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(group, camera, into).catch(() => {});
+    else renderer.compile(group, camera, into);
+  }
+
+  const figures = new Map(); // gender -> her figure, and his
+  function figureOf(gender) {
+    if (!folkStock) return null;
+    if (!figures.has(gender)) figures.set(gender, buildFigure(folkStock, clothe(FARMERS[gender] ?? FARMERS.female, {}), { toneMapped: false }));
+    return figures.get(gender);
+  }
+  async function people() {
+    const stock = await fetchBodies(rich.people);
+    if (!stock) return false;
+    /* A card takes a while over a big sheet and over a kind of surface it has
+       not seen before, so it is given them one at a time, before anybody is
+       drawn with them. */
+    const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    for (const t of [stock.skin, stock.cloth]) { await breath(); if (!contextLost) renderer.initTexture(t); }
+    const crowd = buildCrowd(stock, { most: 50, name: 'khoni-bodies', toneMapped: false });
+    const place = khoniBuilt();
+    crowd.begin(); crowd.add(clothe(FARMERS.female, {}), atEase()); crowd.end();
+    await breath();
+    await madeReady(crowd.group, place.scene);
+    place.people.embody(crowd);
+    place.scene.add(crowd.group);
+    folkStock = stock;
+    for (const room of interiors.values()) room?.embody?.(stock);
+    return true;
+  }
+
   /** Crossfades to a clip, restarting it only when it is not already the one. */
   function playClip(name, { once = false, seconds = null } = {}) {
     if (!body || clipPlaying === name) return;
@@ -7331,6 +7372,7 @@ ${lit}`;
       console.warn(`farm: the inside of the ${spec.name} did not build`, err);
     }
     if (room) room.sells = ENTERABLE[id].sells ?? null;
+    if (folkStock) room?.embody?.(folkStock);
     interiors.set(id, room);
     return room;
   }
@@ -7909,6 +7951,7 @@ ${lit}`;
   const heldBack = [];
   let everythingIsIn = null;
   const allShown = new Promise((done) => { everythingIsIn = done; });
+  const peopled = rich?.people ? allShown.then(people).catch((err) => { console.warn('farm: the people could not be put in', err); return false; }) : Promise.resolve(false);
   function holdBack(from) {
     for (const kind of HELD_BACK) {
       const some = [];
@@ -8252,6 +8295,13 @@ ${lit}`;
     return parcel;
   }
 
+  /* A figure's own hands say where it is; or it is on top of what is in them. */
+  function carryParcel() {
+    const [x, y, z] = figure.hands();
+    if (armsFull() && !seat) parcel.position.set(0, armful.position.y + 0.98 + 0.21 * armful.children.length, armful.position.z + 0.36);
+    else parcel.position.set(x, y + 0.05, z + 0.11);
+  }
+
   /* The errand: its note, wherever she is, and what is in her arms. */
   function syncErrand() {
     const errand = bridge.khoni.errand();
@@ -8259,7 +8309,8 @@ ${lit}`;
     const carried = !!town && !inCar && errand?.kind === 'carry';
     if (carried || parcel) {
       parcelBuilt().visible = carried;
-      if (seat) parcel.position.set(0, 0.79, 0.24);
+      if (figure) carryParcel();
+      else if (seat) parcel.position.set(0, 0.79, 0.24);
       else parcel.position.set(0, armsFull() ? 0.98 + 0.21 * armful.children.length : 1.02, 0.34);
     }
   }
@@ -8398,6 +8449,24 @@ ${lit}`;
      spell on the Market tab would teleport her through half a stride. */
   let lastPoseAt = 0;
 
+  /* The same things to do as the clips are chosen for below, for a body. How
+     fast she is going is asked of the ground, so that her feet stay on it
+     whatever is making her go: her own legs, a kerb, or a wall in the way. */
+  let figure = null;
+  const wasAt = { x: 0, z: 0 };
+  function poseFigure(dt, moving) {
+    const gone = Math.hypot(at.x - wasAt.x, at.z - wasAt.z);
+    wasAt.x = at.x; wasAt.z = at.z;
+    const full = armsFull(); const parcel = !!town && parcelShown();
+    const got = stance === 'crouching' ? Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - crouchLeft / CROUCH_MS))) ** 0.6 : 0;
+    figure.play(dt, {
+      does: got > 0 ? 'pick-up' : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle',
+      speed: moving && dt > 0 && gone < 3 ? Math.min(7, gone / dt) : 0,
+      sat: seat?.share ?? 0, seat: seat ? seat.spot.high - farmer.position.y : 0.45, crouch: got, full: full || parcel,
+      far: Math.hypot(camera.position.x - at.x, camera.position.y - farmer.position.y - 1, camera.position.z - at.z),
+    });
+  }
+
   function poseFarmer(now) {
     const gender = bridge.getState().farmer;
     const poseDt = lastPoseAt ? Math.min((now - lastPoseAt) / 1000, 0.1) : 0;
@@ -8422,6 +8491,13 @@ ${lit}`;
 
     farmer.visible = !!body;
     if (!body) return;
+    const now3 = figureOf(gender);
+    if (now3 !== figure) {
+      figure?.object.removeFromParent();
+      figure = now3;
+      if (figure) farmer.add(figure.object);
+    }
+    body.object.visible = !figure;
 
     /* Not drawn at the wheel. The sedan is a solid low-poly body with a
        painted-on windscreen and no cabin to sit in — measured the direct
@@ -8468,13 +8544,14 @@ ${lit}`;
       walkAction.timeScale = (WALK_SPEED / CLIP_WALK_SPEED) * Math.sqrt(ratio);
     }
 
-    body.mixer.update(poseDt);
+    if (figure) poseFigure(poseDt, moving); else body.mixer.update(poseDt);
     /* Khoni's streets are laid a few centimetres up from the flat it stands
        on, and so are the feet of everybody in it. */
     const feet = (town ? GROUND : groundAt(at.x, at.z)) + stepUp(poseDt);
-    farmer.position.set(at.x, seat ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
+    farmer.position.set(at.x, seat && !figure ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
     // Sat down, her crates are on the ground by her knee.
     if (seat) armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
+    else if (figure && armsFull()) { const [x, y, z] = figure.hands(); armful.position.set(x, y - CRATE_LOW - 0.02, z - 0.28); }
     else armful.position.set(0, 0, 0);
     farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
   }
@@ -8663,6 +8740,9 @@ ${lit}`;
        keeping up with: its level, who chose it, and the size it is drawn at. */
     graphics: () => ({ level: level.level, asked: level.asked, card: level.card, sheets: surfaces?.drawn ?? 0, sheetsTook: surfaces?.took, sheetsBytes: surfaces?.bytes, ...picture?.state() }),
     surfacesReady: () => surfaces?.ready ?? Promise.resolve(),
+    /* For a test: the picture as small as it goes, at once and not by falling
+       behind a step at a time, so that nothing changes under a measurement. */
+    giveWay: (to) => picture?.giveWay(to),
     grove: () => khoniBuilt().grove?.planted.map((t) => ({ name: t.form.name, x: t.x, z: t.z, tall: t.tall, much: t.much })) ?? [],
     groveState: () => khoniBuilt().grove?.state() ?? null,
     khoniSolids: () => khoniBuilt().solids.all.map(({ id, x, z }) => ({ id, x, z })),
@@ -8675,7 +8755,7 @@ ${lit}`;
     farmerClip: () => clipPlaying,
     /* Where she is standing, and what is in reach of it. The tests drive her
        with these rather than by waiting out a walk on a stopwatch. */
-    farmerAt: () => ({ x: at.x, z: at.z }),
+    farmerAt: () => ({ x: at.x, z: at.z, facing }),
     farmerFeet: () => farmer?.position.y ?? null,
     reachable: () => nearestTarget(),
     /* How many instances of each foliage species got scattered, and a way to
@@ -8775,7 +8855,7 @@ ${lit}`;
       for (let t = 0; t < seconds; t += dt) townLife(dt);
       return khoniBuilt().people.state();
     },
-    khoniFolkOut: (out) => { for (const m of khoniBuilt().people.meshes) m.layers.set(out ? 9 : 0); },
+    khoniFolkOut: (out) => { for (const top of khoniBuilt().people.meshes) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
     khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })) }),
     khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
@@ -9204,7 +9284,7 @@ ${lit}`;
       }
       return out;
     },
-    car: () => ({ x: carAt.x, z: carAt.z, heading: carHeading, speed: carSpeed, cargo: bridge.load.car().length, roof: roofLoad.children.map((c) => c.name.slice(5)) }),
+    car: () => ({ x: carAt.x, z: carAt.z, stands: carObject && [carObject.position.x, carObject.position.z], heading: carHeading, speed: carSpeed, cargo: bridge.load.car().length, roof: roofLoad.children.map((c) => c.name.slice(5)) }),
     /* The pond, as numbers. A test cannot look at a canvas and say whether
        that is water, but it can ask whether she is standing in it, and it can
        watch the shader's clock to know the ripples are actually running
@@ -9320,6 +9400,16 @@ ${lit}`;
       boxes: SOLIDS.boxes.map((b) => ({ ...b })),
       posts: SOLIDS.posts.map((p) => ({ ...p })),
     }),
+    peopled: () => peopled,
+    /** How many of the old figures are being drawn in town. */
+    khoniDolls: () => khoniBuilt().people.meshes.filter((m) => m.name.startsWith('folk') && m.visible).reduce((n, m) => n + m.geometry.instanceCount, 0),
+    /** Where her hands are, from the ground she is on, and the crate in them. */
+    inHerHands: () => {
+      if (!figure) return null;
+      const [x, y, z, apart] = figure.hands();
+      const crate = armful.children[0]?.position.clone().add(armful.position);
+      return { hands: [x, y, z], apart, crate: crate?.toArray() ?? null, settled: Math.abs(figure.b.p[4] + 0.4) < 0.02 };
+    },
     solidsReady: () => Promise.all([signed, allShown]).then(() => SOLIDS.boxes.length + SOLIDS.posts.length),
     heldBack: () => heldBack.length,
     /* The signs, as what they claim: every arm's label, where it is meant
@@ -9672,6 +9762,7 @@ ${lit}`;
 
   canvas.addEventListener('webglcontextlost', () => {
     contextLost = true;
+    folkStock?.gone();
     // Whatever the photographs held went with the context.
     for (const entry of shopWindows.values()) {
       entry.win.forget();
@@ -9701,6 +9792,7 @@ ${lit}`;
     daylight?.again();
     khoni?.turf?.again();
     khoni?.mountains?.again();
+    folkStock?.again();
     if (town) rains?.look(renderer, town.stands, town.bounds);
   });
 

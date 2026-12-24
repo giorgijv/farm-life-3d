@@ -8,7 +8,7 @@
  * every older cache.
  */
 
-const CACHE_VERSION = 'farm-life-3d-v70';
+const CACHE_VERSION = 'farm-life-3d-v71';
 
 // Relative so the worker works both at a domain root and under a project
 // path such as /farm-game/ on GitHub Pages.
@@ -42,6 +42,8 @@ const SHELL = [
   './talk.js',
   './speech.js',
   './people.js',
+  './bodies.js',
+  './gait.js',
   './folk.js',
   './townlook.js',
   './graphics.js',

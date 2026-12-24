@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 /* The sky, the weather and the night (clouds.js, mountains.js, weather.js,
    rain.js, lamps.js; docs/GRAPHICS_PLAN.md step 4). */
 
+test.use({ serviceWorkers: 'block' }); // it would fetch what a test means to go without
 const SAVE_KEY = 'farmLife3dSave_v1';
 const save = {
   coins: 100, day: 3, hour: 12, clock: 'quick', clockAsked: true, selectedSeed: null, unlockedPlots: 8,
@@ -16,8 +17,13 @@ const save = {
 async function load(page, address) {
   await page.setViewportSize({ width: 360, height: 420 });
   await page.addInitScript(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [SAVE_KEY, { ...save, lastSeenAt: Date.now() }]);
+  /* As small a picture as there is, from the start: a machine with no card gets there
+     anyway, and it is not to happen between one measurement and the next. And the old
+     figures, which are here sooner; people.spec.js is about the others. */
+  await page.route('**/people/*', (r) => r.abort());
   await page.goto(address);
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
+  await page.evaluate(() => window.Farm3DScene.giveWay(5));
   await page.evaluate(() => {
     let hour = 12;
     Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => hour, set() {}, configurable: true });

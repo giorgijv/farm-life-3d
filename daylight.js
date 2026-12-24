@@ -237,6 +237,10 @@ function teach(uniforms, spec) {
       #else
       if ( receiveShadow ) directLight.color *= airShadow( dot( geometryNormal, directLight.direction ) > 0.0 );
       #endif
+      #ifdef FLESH
+        // Light goes a little way into skin, and what comes out again where it turns away is red.
+        directLight.color *= mix( vec3( 1.0 ), vec3( 1.4, 0.9, 0.78 ), vSort.y * ( 1.0 - smoothstep( 0.0, 0.5, dot( geometryNormal, directLight.direction ) ) ) );
+      #endif
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
     #endif

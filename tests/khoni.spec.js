@@ -1676,6 +1676,8 @@ test.describe('Khoni: on a phone', () => {
     // Up at the sky, from the middle of town, and then straight down at it.
     const [up, down, whole] = await page.evaluate(() => {
       const s = window.Farm3DScene;
+      s.khoniFolkOut(true); // who are not ground, and there are more of them some days
+      s.khoniTrafficOut(true);
       return [s.drawCostFrom([0, 60, 0], [0, 200, 1]).triangles, s.drawCostFrom([0, 60, 0], [0, 0, 1]).triangles, s.khoni().ground];
     });
     expect(whole).toBeGreaterThan(12_000);
