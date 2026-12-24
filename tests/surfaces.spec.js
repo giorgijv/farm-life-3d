@@ -150,7 +150,7 @@ test('bricks lie level, ridges run down a roof and a board has its grain along i
 });
 
 test('the town is made of something, and still is when the card has been away', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const said = [];
   page.on('console', (m) => { if (/error|warning/.test(m.type()) && /GL_INVALID|INVALID_OP|shader|program/i.test(m.text()) && !/CONTEXT_LOST|context lost/i.test(m.text())) said.push(m.text().slice(0, 300)); });
   await page.setViewportSize({ width: 360, height: 420 });

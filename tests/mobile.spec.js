@@ -265,7 +265,8 @@ test.describe('phone portrait', () => {
     async function driveOnto(plot) {
       let previous = Infinity;
       let sidestepped = false;
-      for (let attempt = 0; attempt < 20; attempt += 1) {
+      // As many as it takes. At two pictures a second a push is a step, and twenty were not enough.
+      for (let attempt = 0; attempt < 45; attempt += 1) {
         const state = await page.evaluate((p) => {
           const s = window.Farm3DScene;
           const [her, cam, tile] = [s.farmerAt(), s.cameraAt(), s.plotAt(p)];

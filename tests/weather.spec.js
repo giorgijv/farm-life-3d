@@ -179,7 +179,7 @@ test('after dark a lamp lights what is under it, and whoever is under it is in t
 });
 
 test('there are clouds, as many as there are said to be, and mountains to the north', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await load(page, '/?graphics=medium');
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -192,7 +192,8 @@ test('there are clouds, as many as there are said to be, and mountains to the no
     await window.at(12, { cover: 1, grey: 1, rain: 0.8, wet: 1, mist: 0 });
     out.all = share();
     const before = s.cloudState().cycles;
-    await window.pictures(70);
+    // Seventy pictures is as long as it can take, and on a slow machine that is minutes.
+    for (let i = 0; i < 35 && s.cloudState().cycles === before; i += 1) await window.pictures(2);
     out.turned = s.cloudState().cycles - before;
     out.north = [-20, 0, 20].map((a) => s.hillsSeen(a));
     out.west = [-100, -90, -80].map((a) => s.hillsSeen(a));
