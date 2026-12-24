@@ -22,6 +22,14 @@ const withSave = (page) => page.addInitScript(([k, v]) => localStorage.setItem(k
 const since = (page) => page.evaluate(() => window.Farm3DScene?.howFast().since);
 const OUT_THERE = [...fs.readFileSync('outthere.js', 'utf8').matchAll(/from '\.\/([^']+)'/g)].map(([, f]) => f);
 
+/* It is drawn here by a machine with no graphics card, and everything that comes after
+   the first picture comes a picture at a time: so a small one, and a coarse one. In a window
+   the size of a desk it was past two minutes on GitHub before the door could be opened. */
+test.use({ viewport: { width: 360, height: 420 } });
+test.beforeEach(({ page }) => page.addInitScript(() => {
+  const until = setInterval(() => { if (window.Farm3DScene) { clearInterval(until); window.Farm3DScene.giveWay(5); } }, 50);
+}));
+
 /** Everything asked for, by name, and which of it before there was a picture. */
 function listen(page) {
   const asked = [];
@@ -58,11 +66,11 @@ test.describe('how fast it is', () => {
   });
 
   test('what is out there is sent for when there is something to see, and what is never drawn is not', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     await withSave(page);
     const { names } = listen(page);
     await page.goto('/?graphics=medium');
-    await expect.poll(async () => (await since(page))?.picture ?? null, { timeout: 90_000 }).not.toBeNull();
+    await expect.poll(async () => (await since(page))?.picture ?? null, { timeout: 200_000 }).not.toBeNull();
     const before = names().filter((f) => !OUT_THERE.includes(f) && f !== 'outthere.js');
     // It may have been a moment before we looked, so what came when is asked of the browser.
     const late = await page.evaluate((files) => {
@@ -88,12 +96,12 @@ test.describe('how fast it is', () => {
   });
 
   test('the door waits for her, and for nobody else', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     let let_ = null;
     const held = new Promise((done) => { let_ = done; });
     await page.route('**/people/theirs.bin', async (r) => { await held; await r.continue(); });
     await page.goto('/?graphics=medium');
-    await expect.poll(async () => (await since(page))?.door ?? null, { timeout: 90_000 }).not.toBeNull();
+    await expect.poll(async () => (await since(page))?.door ?? null, { timeout: 200_000 }).not.toBeNull();
     const { picture, door } = await since(page);
     expect(door).toBeGreaterThanOrEqual(picture);
     // And she is who she is going to be, with the town still to come.
@@ -137,17 +145,17 @@ test.describe('how fast it is', () => {
   });
 
   test('a car is somewhere to be from the first, and the kit\'s if there is no better', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     await withSave(page);
     const { names } = listen(page);
     await page.route(/\/outthere\.js/, (r) => r.abort());
     await page.goto('/?graphics=medium');
-    await expect.poll(async () => (await since(page))?.picture ?? null, { timeout: 90_000 }).not.toBeNull();
+    await expect.poll(async () => (await since(page))?.picture ?? null, { timeout: 200_000 }).not.toBeNull();
     // Nothing to see of it yet; but it is there to walk into, and to get into.
     const solid = await page.evaluate(() => { const c = window.Farm3DScene.car(); return { stands: c.stands, x: c.x, z: c.z, kit: c.kit, coach: c.coach }; });
     expect(solid.stands).toEqual([solid.x, solid.z]);
     expect(solid.kit).toBe(0);
-    await expect.poll(() => page.evaluate(() => window.Farm3DScene.car().kit), { timeout: 60_000 }).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => window.Farm3DScene.car().kit), { timeout: 150_000 }).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.Farm3DScene.car().coach)).toBe(false);
     expect(names().filter((f) => f.startsWith('assets/models/car/') && f.endsWith('.glb'))).toEqual(['assets/models/car/sedan.glb']);
     // The animals she has are the old ones, then: their pens come with the rest of it.
@@ -195,7 +203,7 @@ test.describe('how fast it is', () => {
 });
 
 test('nothing is put by until she can be let in; and then all that this machine draws with is', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await withSave(page);
   await page.addInitScript(() => {
     // After half a minute it is not waited for any longer, and this may be as slow a machine as that.
@@ -205,7 +213,7 @@ test('nothing is put by until she can be let in; and then all that this machine 
     ServiceWorkerContainer.prototype.register = function register(...a) { window.putBy = performance.now(); return real.apply(this, a); };
   });
   await page.goto('/?graphics=medium');
-  await page.waitForFunction(() => window.putBy, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.putBy, null, { timeout: 200_000 });
   const { door } = await since(page);
   expect(door).not.toBeNull();
   expect(await page.evaluate(() => window.putBy)).toBeGreaterThan(door - 50);

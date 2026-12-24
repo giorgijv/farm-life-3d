@@ -329,7 +329,11 @@ test.describe('Number 7, St. Nino Street', () => {
   });
 });
 
-test.describe('Number 7: the farm is here', () => {
+test.describe('Number 7: the car comes', () => {
+  /* The service worker begins when she can be let in, which is about when the car is sent
+     for: three times in seven it was the worker that fetched it, and nothing was seen here. */
+  test.use({ serviceWorkers: 'block' });
+
   test('the car is in the yard, however long it was in coming', async ({ page }) => {
     let come; const wait = new Promise((r) => { come = r; });
     let asked = 0;
@@ -338,7 +342,7 @@ test.describe('Number 7: the farm is here', () => {
     await page.goto('/');
     await page.waitForFunction(() => window.Farm3DScene?.place() === 'khoni');
     // It is sent for when there is a picture up (pace.spec.js), and not before.
-    await expect.poll(() => asked).toBeGreaterThan(0);
+    await expect.poll(() => asked, { timeout: 40_000 }).toBeGreaterThan(0);
     expect((await page.evaluate(() => window.Farm3DScene.car())).stands).toBe(null);
     come();
     await page.waitForFunction(() => window.Farm3DScene.car().stands);
@@ -346,7 +350,9 @@ test.describe('Number 7: the farm is here', () => {
     expect(car.stands[0]).toBeCloseTo(car.x, 3);
     expect(car.stands[1]).toBeCloseTo(car.z, 3);
   });
+});
 
+test.describe('Number 7: the farm is here', () => {
   test('a game begins in the yard, with everything there that the farm had', async ({ page }) => {
     const now = Date.now();
     const had = makeSave({
