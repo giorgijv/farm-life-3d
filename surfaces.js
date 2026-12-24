@@ -20,6 +20,7 @@
  * graphics card has none of this, and draws the colours.
  */
 import * as THREE from 'three';
+import { WET_PARS, wetness } from './rain.js';
 
 /* -------------------------------------------------------------------- */
 /* What there is                                                         */
@@ -257,7 +258,7 @@ void main() {
     cover = wide( rough( u, ivec2( 4 ), 6, 0.6, 31 ).x, 2.4 );
   #elif SHEET == 7 // sheet iron, in ridges up the slope
     float x = abs( fract( u.x * 10.0 ) - 0.5 ) * 2.0;
-    float ridge = smoothstep( 0.62, 0.42, x );
+    float ridge = ( 1.0 - smoothstep( 0.42, 0.62, x ) );
     vec4 n = rough( u, ivec2( 5 ), 5, 0.55, 8 );
     vec4 run = rough( u, ivec2( 36, 2 ), 4, 0.6, 14 );
     float lap = fract( u.y + 0.25 + 0.004 * ( n.x - 0.5 ) );
@@ -319,7 +320,7 @@ void main() {
     Stone s = stones( u * 96.0, ivec2( 96 ), 0.95, 3 );
     Stone k = stones( u * 3.0 + ( rough( u, ivec2( 6 ), 5, 0.6, 12 ).xy - 0.5 ) * 1.3, ivec2( 3 ), 0.9, 11 );
     float crack = ( 1.0 - smoothstep( 0.004, 0.022, k.edge ) ) * smoothstep( 0.44, 0.56, big.w );
-    h = 0.006 * smoothstep( 0.6, 0.1, s.near ) * ( 0.4 + s.id.x ) + 0.006 * big.x - 0.012 * crack;
+    h = 0.006 * ( 1.0 - smoothstep( 0.1, 0.6, s.near ) ) * ( 0.4 + s.id.x ) + 0.006 * big.x - 0.012 * crack;
     tint *= ( 0.80 + 0.40 * big.y ) * ( 0.72 + 0.56 * s.id.y ) * ( 1.0 - 0.55 * crack );
     tint *= mix( vec3( 1.04, 1.0, 0.95 ), vec3( 0.97, 1.0, 1.04 ), s.id.z );
     r = 0.86 + 0.12 * s.id.w;
@@ -328,8 +329,8 @@ void main() {
     vec4 n = rough( u, ivec2( 8 ), 5, 0.6, 8 );
     Stone a = stones( u * 22.0 + ( n.xy - 0.5 ), ivec2( 22 ), 0.95, 3 );
     Stone b = stones( u * 56.0, ivec2( 56 ), 0.95, 6 );
-    float ka = smoothstep( 0.42, 0.25, a.near ) * step( 0.45, a.id.x );
-    float kb = smoothstep( 0.45, 0.25, b.near ) * step( 0.25, b.id.x ) * ( 1.0 - ka );
+    float ka = ( 1.0 - smoothstep( 0.25, 0.42, a.near ) ) * step( 0.45, a.id.x );
+    float kb = ( 1.0 - smoothstep( 0.25, 0.45, b.near ) ) * step( 0.25, b.id.x ) * ( 1.0 - ka );
     h = 0.012 * n.x + ka * 0.016 * ( 0.5 + a.id.w ) + kb * 0.007;
     tint = vec3( 0.80 + 0.36 * n.y );
     tint = mix( tint, ( 0.85 + 0.7 * a.id.y ) * mix( vec3( 1.02, 1.0, 0.96 ), vec3( 0.96, 1.02, 1.12 ), a.id.z ), ka );
@@ -356,7 +357,7 @@ void main() {
   #elif SHEET == 17 // trodden earth
     vec4 n = rough( u, ivec2( 7 ), 6, 0.55, 8 );
     Stone a = stones( u * 30.0 + ( n.xy - 0.5 ), ivec2( 30 ), 0.95, 3 );
-    float pebble = smoothstep( 0.36, 0.2, a.near ) * step( 0.86, a.id.x );
+    float pebble = ( 1.0 - smoothstep( 0.2, 0.36, a.near ) ) * step( 0.86, a.id.x );
     h = 0.018 * n.x + 0.008 * pebble + 0.0016 * grit.x;
     tint *= ( 0.68 + 0.64 * n.y ) * ( 0.86 + 0.28 * big.y ) * mix( vec3( 1.04, 1.0, 0.94 ), vec3( 0.98, 1.0, 1.02 ), n.z );
     tint = mix( tint, vec3( 0.9 + 0.6 * a.id.y ), pebble );
@@ -497,7 +498,7 @@ export function buildSurfaces(renderer, { size, lean, start = [0, 0] }) {
   const grime = new THREE.WebGLRenderTarget(256, 256, {
     wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false,
   });
-  const it = { tint, form, grime, count, took: 0, bytes: Math.round((size * size * 4 * count * 2 + 256 * 256 * 4) * 1.333), ready: null, drawn: 0, draw };
+  const it = { tint, form, grime, count, took: 0, bytes: Math.round((size * size * 4 * count * 2 + 256 * 256 * 4) * 1.333), ready: null, drawn: 0, draw, wet: wetness() };
 
   /* Smaller ones for further off. three.js makes them for a picture and not
      for a stack of them. */
@@ -600,13 +601,13 @@ export function buildSurfaces(renderer, { size, lean, start = [0, 0] }) {
 const ink = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 
 /** The uniforms, the same ones for everything made of any of it. */
-export function surfaceUniforms({ tint, form, grime }) {
+export function surfaceUniforms({ tint, form, grime, wet }) {
   const under = STUFF_NAMES.map((n) => new THREE.Vector4(...ink(STUFF[n].under ?? '#000000'), SHEET_NAMES.indexOf(STUFF[n].sheet)));
   const ways = STUFF_NAMES.map((n) => {
     const { under: shows, wear = 0, more = 0, damp = 0, moss = 0 } = STUFF[n];
     return new THREE.Vector4(shows ? wear : -1, more, damp, moss);
   });
-  return { surfTint: { value: tint.texture }, surfForm: { value: form.texture }, surfGrime: { value: grime.texture }, surfUnder: { value: under }, surfWay: { value: ways } };
+  return { surfTint: { value: tint.texture }, surfForm: { value: form.texture }, surfGrime: { value: grime.texture }, surfUnder: { value: under }, surfWay: { value: ways }, ...wet };
 }
 
 /** For the vertex shader. What is not made of blocks says what it is itself:
@@ -629,6 +630,7 @@ const VERTEX = (stuff, at) => /* glsl */`
   #endif`}`;
 
 const FRAGMENT_PARS = /* glsl */`
+  ${WET_PARS}
   varying vec3 vGrain;
   varying vec3 vWhere;
   flat varying int vStuff;
@@ -639,7 +641,29 @@ const FRAGMENT_PARS = /* glsl */`
   uniform vec4 surfWay[ ${STUFF_NAMES.length} ];   // worn, worn at worst, damp, moss
   vec2 surfLean = vec2( 0.0 );
   float surfRough = 0.9;
-  float surfHigh = 0.5;`;
+  float surfHigh = 0.5;
+  float surfOpen = 1.0; // to the sky
+  // Most in the middle, and not by pow(), which has no answer for less than nothing.
+  float surfBand( float v ) { return exp( - v * v ); }
+  float surfMirror = 0.0; // how good a mirror it is, for picture.js
+  float surfFresh = 0.0; // how much new snow lies where there is none all winter
+  /* Snow has a shape of its own, which is softer than that of what is under it,
+     and here and there a flake of it faces the right way to flash. */
+  vec3 snowOn( vec3 c, float much, vec3 p ) {
+    if ( much <= 0.0 ) return c;
+    vec4 wide = texture2D( surfGrime, p.xz * 0.11 + p.y * 0.3 );
+    vec4 close_ = texture2D( surfGrime, p.xz * 0.61 + p.y * 0.3 );
+    surfLean = mix( surfLean, ( wide.xy - 0.5 ) * 0.34 + ( close_.xy - 0.5 ) * 0.26, much );
+    surfRough = mix( surfRough, 0.8, much );
+    vec3 snow = vec3( 0.87, 0.875, 0.895 ) * ( 0.90 + 0.10 * wide.z + 0.08 * close_.z );
+    vec3 to = cameraPosition - p; float far = length( to );
+    if ( far < 14.0 ) {
+      float own = wetHash( floor( p.xz * 70.0 ) );
+      float turned = fract( own * 57.0 + dot( to / far, vec3( 5.0, 9.0, 7.0 ) ) );
+      snow *= 1.0 + 2.2 * step( 0.93, own ) * ( 1.0 - smoothstep( 0.0, 0.09, abs( turned - 0.5 ) ) ) * ( 1.0 - far / 14.0 );
+    }
+    return mix( c, snow, much );
+  }`;
 
 /* `ground` is for what lies flat: seen a street at a time, a sheet of it would
    be seen to repeat, so there is another over it four times the size. */
@@ -679,8 +703,8 @@ const FRAGMENT = (ground) => /* glsl */`
       /* A street is darkest where engines drip and smoothest where wheels go,
          and is the colour of the yards at its edges. */
       float out_ = abs( vGrain.y ) * ${SHEETS.asphalt.toFixed(1)};
-      float wheels = exp( - pow( ( out_ - 0.85 ) / 0.26, 2.0 ) ) + exp( - pow( ( out_ - 2.15 ) / 0.26, 2.0 ) );
-      float oil = exp( - pow( ( out_ - 1.5 ) / 0.3, 2.0 ) );
+      float wheels = surfBand( ( out_ - 0.85 ) / 0.26 ) + surfBand( ( out_ - 2.15 ) / 0.26 );
+      float oil = surfBand( ( out_ - 1.5 ) / 0.3 );
       c *= 1.0 - ( 0.13 * oil + 0.07 * wheels ) * ( 0.4 + 0.9 * near_.x );
       surfRough -= 0.12 * wheels;
       c = mix( c, vec3( 0.29, 0.25, 0.19 ) * t.g * 1.6, 0.5 * smoothstep( 0.55, 1.0, far_.w * 0.7 + near_.x * 0.4 ) );
@@ -696,8 +720,42 @@ const FRAGMENT = (ground) => /* glsl */`
     float moss = ways.w * smoothstep( 0.25, 0.8, up ) * smoothstep( 0.52, 0.75, 0.6 * far_.z + 0.4 * near_.w + 0.25 * ( 0.5 - t.a ) );
     c = mix( c, vec3( 0.085, 0.105, 0.028 ) * ( 0.6 + 0.8 * near_.x ), moss );
     surfRough = mix( surfRough, 0.97, moss );`}
-    diffuseColor.rgb = c;
     surfLean = f.xy * 2.0 - 1.0;
+    if ( wetHow.x + wetHow.w > 0.0 ) surfOpen = outOfDoors( vWhere );
+    if ( wetHow.x * surfOpen > 0.0 && wetHow.w < 0.5 ) {
+      /* Water fills what is rough about a thing, and light that goes in does not
+         all come out: it is darker, and it shines. */
+      ${ground ? /* glsl */`
+      float how = wetHow.x * surfOpen;
+      float hard = 1.0 - grassy;
+      c *= mix( vec3( 1.0 ), mix( vec3( 0.52, 0.52, 0.54 ), vec3( 0.80, 0.84, 0.74 ), grassy ), smoothstep( 0.0, 0.55, how ) );
+      surfRough = mix( surfRough, mix( 0.36, 0.7, grassy ), smoothstep( 0.1, 0.7, how ) );
+      // It stands where the ground is low, which is the last of it to dry.
+      float dip = 0.50 * far_.x + 0.40 * far_.z + 0.22 * near_.y - 0.14 * ( surfHigh - 0.5 );
+      float pool = smoothstep( 0.0, 0.11, dip - 0.80 + 0.27 * how ) * hard;
+      c *= 1.0 - 0.42 * pool;
+      surfRough = mix( surfRough, 0.035, pool );
+      surfMirror = max( pool, 0.4 * how * hard );
+      // Long before it is deep enough to be a mirror it has filled the grain.
+      surfLean *= ( 1.0 - 0.45 * how * hard ) * ( 1.0 - smoothstep( 0.0, 0.3, pool ) );
+      if ( wetHow.y > 0.0 && pool + how * hard > 0.0 ) {
+        float near2 = 1.0 - smoothstep( 7.0, 16.0, distance( cameraPosition, vWhere ) );
+        if ( near2 > 0.0 ) surfLean += wetRings( vWhere.xz, wetHow.z, wetHow.y ) * 0.055 * near2 * max( pool, 0.25 * how * hard );
+      }` : /* glsl */`
+      float how = wetHow.x * surfOpen * mix( 0.45, 1.0, smoothstep( 0.1, 0.5, up ) );
+      c *= mix( vec3( 1.0 ), vec3( 0.66, 0.66, 0.68 ), smoothstep( 0.0, 0.8, how ) );
+      surfRough = mix( surfRough, min( surfRough, 0.3 ), how * smoothstep( 0.1, 0.6, up ) );`}
+    }
+    ${ground ? /* glsl */`if ( wetHow.w > 0.5 && wetHow.x > 0.0 ) {
+      // New snow, and where feet and wheels have been through it since.
+      float trod = 0.16 + 0.5 * near_.y;
+      ${ground === 'mixed' ? /* glsl */`if ( vStuff == ${STUFF_NAMES.indexOf('asphalt')} ) {
+        float out2 = abs( vGrain.y ) * ${SHEETS.asphalt.toFixed(1)};
+        trod += 0.75 * ( 1.0 - smoothstep( 0.12, 0.28, min( abs( out2 - 0.85 ), abs( out2 - 2.15 ) ) ) );
+      }` : ''}
+      surfFresh = smoothstep( -0.10, 0.10, wetHow.x * 1.25 - trod - 0.25 * surfHigh ) * surfOpen;
+    }` : ''}
+    diffuseColor.rgb = c;
   }`;
 
 /* Which way the surface leans at this point. The sheet's own two directions
@@ -733,5 +791,7 @@ export function putSurfacesOn(shader, uniforms, { stuff = null, at = null, groun
     .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
     .replace(shader.fragmentShader.includes('#surface') ? '#surface' : '#include <color_fragment>', (m) => (m === '#surface' ? body : `${m}\n${body}`))
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = surfRough;')
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${LEAN}`);
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${LEAN}`)
+    // How much of the picture is to be found in it is written where how solid it is would be.
+    .replace('#include <fog_fragment>', (m) => (ground ? `${m}\n\tgl_FragColor.a = 1.0 - surfMirror;` : m));
 }

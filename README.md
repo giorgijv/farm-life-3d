@@ -357,7 +357,9 @@ How much of that you see depends on what you are playing on. Where there is a
 graphics card the light is worked out from the air it comes through: a sun that
 reddens as it goes down, shade lit by the sky that is there at that hour, shadows
 that are sharp at the foot of a thing and soft at the far end, and haze. Walls are
-plaster, brick or boards, with the damp and rust they would have. There are
+plaster, brick or boards, with the damp and rust they would have. It rains some days,
+and snows in winter: the street gets wet, puddles have the houses in them, and it is
+dry under a roof. That is only to look at, and does nothing to the crops. There are
 four levels of it. The game picks one for the machine and draws less finely if it
 falls behind; you can pick for yourself under Market → The picture. A machine
 without a card gets the same farm drawn plainly.
@@ -613,6 +615,11 @@ offline once loaded.
 - `sprigs.js` — twigs with their leaves on: two dozen kinds, drawn as the game starts
 - `trees.js` — trees, hedges, vines and flowers, grown from those
 - `turf.js` — grass in blades, where there is ground for it
+- `clouds.js` — clouds with bodies, a strip of the sky at a time
+- `mountains.js` — the hills round Khoni and the Caucasus behind them, where they are
+- `weather.js` — what the sky is up to on any day at any hour
+- `rain.js` — rain and snow coming down, and which places are under a roof
+- `lamps.js` — street lamps, shop windows and headlamps that light what is round them
 - `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`

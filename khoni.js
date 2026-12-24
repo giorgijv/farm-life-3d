@@ -34,6 +34,8 @@ import { parkCars, buildTraffic } from './traffic.js';
 import { buildStrays } from './strays.js';
 import { buildGrove } from './trees.js';
 import { buildTurf } from './turf.js';
+import { lampOf, windowLamp } from './lamps.js';
+import { buildMountains } from './mountains.js';
 import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
@@ -404,8 +406,9 @@ function layStreets(blocks, streets) {
 
 /* What stands behind the town: low wooded hills all round, and to the north,
    a long way behind them, the snow of the Caucasus. A band that goes wherever
-   the camera goes, so it is never any nearer. */
-function buildHorizon(air) {
+   the camera goes, so it is never any nearer. Where there is a card to draw
+   them there are real ones instead: see mountains.js. */
+function buildHorizon() {
   const STEPS = 240;
   const R = 100;
   const north = Math.atan2(MAP.north.x, MAP.north.z);
@@ -484,34 +487,19 @@ function buildHorizon(air) {
      is drawn a hair in front of the sky, which three.js draws at the far end
      of everything, and so behind all of the town however far off that is. */
   const material = new THREE.ShaderMaterial({
-    uniforms: { haze: { value: new THREE.Color() }, light: { value: 1 }, ...air?.uniforms, airSun: { value: air?.lit.sun }, airLevel: { value: air?.lit.level } },
+    uniforms: { haze: { value: new THREE.Color() }, light: { value: 1 } },
     vertexShader: `
       attribute vec3 color;
       attribute float depth;
       varying vec3 vInk;
       varying float vDepth;
-      varying vec3 vWay;
       void main() {
         vInk = color;
         vDepth = depth;
-        vWay = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
         gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
         gl_Position.z = gl_Position.w * ( length( position.xz ) > ${(R - 0.5).toFixed(1)} ? 0.99999 : 0.9999 );
       }`,
-    fragmentShader: air ? `
-      ${AIR_PARS}
-      uniform vec3 airSun;
-      uniform vec3 airLevel;
-      varying vec3 vInk;
-      varying float vDepth;
-      varying vec3 vWay;
-      void main() {
-        vec3 way = normalize( vWay );
-        // Lit like anything else, by a sun that is behind some of it.
-        float side = 0.5 - 0.5 * dot( way.xz, airToward.xz );
-        vec3 c = vInk * ( airSun * ( 0.06 + 0.17 * side ) + airLevel * 0.3 );
-        gl_FragColor = vec4( airSqueeze( mix( c, airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 ), mix( 0.35, 1.0, vDepth ) ) ), 1.0 );
-      }` : `
+    fragmentShader: `
       uniform vec3 haze;
       uniform float light;
       varying vec3 vInk;
@@ -755,14 +743,17 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     blocks, solids, views, streets, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
     lamps: nino7.lamps,
   });
+  const lights = air?.lamps ? air.lamps.plan([...centre.lamps.map(lampOf), ...centre.shops.map((s) => windowLamp(s.window))]) : null;
+  if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
   const parked = parkCars({ streets, solids, views, homes: gates, centre });
   // Laid last, since what is in the way is everything above.
   const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR } });
-  scene.add(blocks.build(townLook.materials, (mesh, layer) => {
+  const stands = blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
     mesh.customDepthMaterial = townLook.shade;
-  }));
+  });
+  scene.add(stands);
 
   if (grove) scene.add(grove.build());
   const turf = plants && buildTurf({
@@ -771,7 +762,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   });
   if (turf) scene.add(turf.mesh);
 
-  const horizon = buildHorizon(air);
+  const north = new THREE.Vector3(MAP.north.x, 0, MAP.north.z).normalize();
+  const mountains = air && buildMountains(air.hills, { east: { x: -north.z, z: north.x }, north, pars: AIR_PARS, uniforms: air.uniforms, lit: air.lit });
+  const horizon = mountains?.mesh ?? buildHorizon();
   scene.add(horizon);
   scene.traverse((o) => { if (o.material) o.material.toneMapped = false; });
 
@@ -858,7 +851,12 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     /** Once a frame drawn: the season on the ground, the haze by the hour,
         and only the squares near the camera. */
     view: (a, b) => clearView(views, a, b),
-    lampsOut(out) { scene.getObjectByName('lamplight').visible = !out; },
+    lampsOut(out) { scene.getObjectByName('lamplight').visible = !out && !lights; },
+    /** What there is to see by after dark, where that can be worked out (lamps.js). */
+    lights,
+    mountains,
+    /** Everything that stands still, for whoever wants to look at it from above (rain.js). */
+    stands,
     /* The numbers the hour and the season come down to. */
     lookState: () => Object.fromEntries(Object.entries(townLook.uniforms).map(([k, v]) => [k, v.value])),
     update({ season: now, hour, night, sunAlt, moonlight, camera, now: ms, wind }) {
@@ -866,8 +864,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       townLook.update({ hour, night, season: now, now: ms, wind });
       centre.light(townLook.uniforms.uLamp.value);
       if (!air) hazeAt(sunAlt, moonlight, scene.fog.color);
-      horizon.material.uniforms.haze.value.copy(scene.fog.color);
-      horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
+      if (mountains) mountains.update(air.renderer, now);
+      else {
+        horizon.material.uniforms.haze.value.copy(scene.fog.color);
+        horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
+      }
       look(camera.position, undefined, camera);
     },
     report: () => ({
@@ -888,6 +889,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     }),
   };
   town.people = buildPeople({ town, uniforms: townLook.uniforms, hours });
+  if (lights) town.people.realLamps();
   town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
   town.strays = buildStrays({ town, uniforms: townLook.uniforms });
   scene.add(...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes);

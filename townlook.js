@@ -118,9 +118,8 @@ export function buildLook({ rich = false, surfaces = null } = {}) {
         }
         bool isLamp = kind >= 0.95 && kind < 0.99;
         ${sheets ? '#surface' : ''}
-        float snowed = isGlass || isLamp || ( kind > 0.992 && kind < 0.998 ) ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), snowed );
-        ${sheets ? 'surfLean *= isGlass ? 0.0 : 1.0 - 0.7 * snowed; surfRough = mix( surfRough, 0.85, snowed );' : ''}`)
+        float snowed = isGlass || isLamp || ( kind > 0.992 && kind < 0.998 ) ? 0.0 : uSnow * smoothstep( 0.3, 0.75, vUp ) * ( isLeaf ? 0.55 : 0.9 )${sheets ? ' * surfOpen' : ''};
+        ${sheets ? 'if ( isGlass ) surfLean = vec2( 0.0 );\n diffuseColor.rgb = snowOn( diffuseColor.rgb, snowed, vWhere );' : 'diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), snowed );'}`)
       /* The farm's sky lights the shaded side of a thing from below with the
          green of a field. Here there is pale road and pavement at the foot of
          every wall, and that is what it throws back. */
@@ -150,9 +149,8 @@ export function buildLook({ rich = false, surfaces = null } = {}) {
         // Whatever is grass goes the colour the farm's own does in autumn.
         float grassy = clamp( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) ) / max( diffuseColor.g, 0.01 ) * 4.0, 0.0, 1.0 );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.75, 0.62, 0.14 ) * diffuseColor.g, uAutumn * grassy * 0.8 );
-        float snowed = uSnow * ( 1.0 - vColor.a );
-        ${sheets ? '// What stands up is the last to go under.\nsnowed = clamp( snowed * 1.5 - 0.5 * surfHigh * ( 1.0 - snowed ), 0.0, 1.0 ) * uSnow; surfLean *= 1.0 - 0.75 * snowed; surfRough = mix( surfRough, 0.85, snowed );' : ''}
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), snowed );
+        float snowed = uSnow * ( 1.0 - vColor.a )${sheets ? ' * surfOpen' : ''};
+        ${sheets ? '// What stands up is the last to go under.\nsnowed = clamp( snowed * 1.5 - 0.5 * surfHigh * ( 1.0 - snowed ), 0.0, 1.0 ) * uSnow;\n snowed = max( snowed, surfFresh * uSnow );\n diffuseColor.rgb = snowOn( diffuseColor.rgb, snowed, vWhere );' : 'diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), snowed );'}
         diffuseColor.a = 1.0;`);
     if (sheets) putSurfacesOn(shader, sheets, { ground: 'mixed' });
   };

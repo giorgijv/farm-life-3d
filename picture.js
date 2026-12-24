@@ -12,6 +12,8 @@
  * there is nothing left to give there.
  */
 import * as THREE from 'three';
+import { lampPars, LAMP_WASH } from './lamps.js';
+import { WET_PARS } from './rain.js';
 
 const VERT = /* glsl */`
 varying vec2 vUv;
@@ -22,12 +24,50 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.
    way on either side: Jimenez, "Practical Real-Time Strategies for Accurate
    Indirect Occlusion" (2016). At half the size, and turned from dot to dot in
    a pattern of sixteen that the blur after it exactly undoes. */
-const CORNERS = (ways) => /* glsl */`
+/* And, in the same pass, since it has found out how far off everything is: how much
+   light there is in the air between here and that. By day the sun's, where nothing
+   stands in its way, which is what shafts of light are; after dark the lamps', in
+   mist or rain. */
+const AIRY = (lamps, steps) => /* glsl */`
+precision highp sampler2DShadow;
+${lampPars(lamps)}
+${LAMP_WASH}
+uniform sampler2DShadow airNear;
+uniform sampler2DShadow airFar;
+uniform mat4 toNear;
+uniform mat4 toFar;
+uniform mat4 back;   // from the camera to the world
+uniform vec4 airy;   // how much the sun lights the air, how much the lamps do, how high that goes, how far to look
+uniform vec3 sunAt;
+float airLight( vec2 uv, float z ) {
+  if ( airy.x + airy.y <= 0.0 ) return 0.0;
+  vec3 way = mat3( back ) * vec3( ( uv * 2.0 - 1.0 ) * lens.xy, - 1.0 );
+  float per = length( way ); float end = min( z, airy.w / per );
+  vec2 cell = floor( mod( gl_FragCoord.xy, 4.0 ) ); float start = ( mod( cell.x * 4.0 + cell.y * 7.0 + mod( cell.x, 2.0 ) * 2.0, 16.0 ) + 0.5 ) / 16.0;
+  float sum = 0.0;
+  for ( float i = 0.0; i < ${steps.toFixed(1)}; i ++ ) {
+    float s = ( i + start ) / ${steps.toFixed(1)}; float t = end * s * s; float each = end * 2.0 * s / ${steps.toFixed(1)} * per;
+    vec3 p = back[ 3 ].xyz + way * t;
+    float here = exp( - max( p.y, 0.0 ) / airy.z ) * each;
+    if ( airy.x > 0.0 ) {
+      vec3 a = ( toNear * vec4( p, 1.0 ) ).xyz; vec2 q = abs( a.xy - 0.5 );
+      float open;
+      if ( max( q.x, q.y ) < 0.48 ) open = texture( airNear, a );
+      else { a = ( toFar * vec4( p, 1.0 ) ).xyz; q = abs( a.xy - 0.5 ); open = max( q.x, q.y ) < 0.49 ? texture( airFar, a ) : 1.0; }
+      sum += open * here * airy.x;
+    } else sum += dot( lampWash( p ), vec3( 0.4, 0.5, 0.1 ) ) * here * airy.y;
+  }
+  if ( airy.x > 0.0 ) { float c = dot( way / per, sunAt ); float k = 1.42 - 1.29 * c; sum *= 0.08 + 0.58 / ( k * sqrt( k ) ) * 0.21; }
+  return 1.0 - exp( - sum );
+}`;
+
+const CORNERS = (ways, air) => /* glsl */`
 uniform sampler2D depths;
 uniform vec2 dot1;   // one of the depth picture's dots
 uniform vec4 lens;   // half the view across and up, near, far
 varying vec2 vUv;
 #include <packing>
+${air}
 float deep( vec2 at ) {
   float d = textureLod( depths, at, 0.0 ).x;
   return lens.z * lens.w / ( lens.w - d * ( lens.w - lens.z ) );
@@ -38,7 +78,8 @@ void main() {
   vec2 uv = ( floor( gl_FragCoord.xy ) * 2.0 + 0.5 ) * dot1;
   vec3 p = spot( uv );
   float z = - p.z;
-  if ( z > 70.0 ) { gl_FragColor = vec4( 1.0, packDepthToRG( clamp( z / lens.w, 0.0, 0.9999 ) ), 1.0 ); return; }
+  float lightThere = airLight( uv, z );
+  if ( z > 70.0 ) { gl_FragColor = vec4( 1.0, packDepthToRG( clamp( z / lens.w, 0.0, 0.9999 ) ), lightThere ); return; }
   // Which way it faces, from whichever neighbours are on the same thing.
   vec3 l = p - spot( uv - vec2( dot1.x, 0.0 ) ); vec3 r = spot( uv + vec2( dot1.x, 0.0 ) ) - p;
   vec3 d = p - spot( uv - vec2( 0.0, dot1.y ) ); vec3 u = spot( uv + vec2( 0.0, dot1.y ) ) - p;
@@ -75,7 +116,7 @@ void main() {
   }
   seen = clamp( seen / ${ways.toFixed(1)}, 0.0, 1.0 );
   seen = mix( seen, 1.0, smoothstep( 40.0, 70.0, z ) );
-  gl_FragColor = vec4( seen, packDepthToRG( clamp( z / lens.w, 0.0, 0.9999 ) ), 1.0 );
+  gl_FragColor = vec4( seen, packDepthToRG( clamp( z / lens.w, 0.0, 0.9999 ) ), lightThere );
 }`;
 
 const CORNERS_BLUR = /* glsl */`
@@ -86,13 +127,13 @@ varying vec2 vUv;
 void main() {
   vec4 here = texture2D( from, vUv );
   float z = unpackRGToDepth( here.yz );
-  float sum = 0.0; float k = 0.0;
+  vec2 sum = vec2( 0.0 ); float k = 0.0;
   for ( float y = -1.5; y < 2.0; y ++ ) for ( float x = -1.5; x < 2.0; x ++ ) {
     vec4 s = texture2D( from, vUv + ( vec2( x, y ) + 0.5 ) * dot1 );
     float w = max( 0.0, 1.0 - abs( unpackRGToDepth( s.yz ) - z ) / ( z * 0.05 + 0.0002 ) ) + 0.0001;
-    sum += s.x * w; k += w;
+    sum += s.xw * w; k += w;
   }
-  gl_FragColor = vec4( sum / k, here.yz, 1.0 );
+  gl_FragColor = vec4( sum.x / k, here.yz, sum.y / k );
 }`;
 
 const GLOW_DOWN = /* glsl */`
@@ -132,7 +173,7 @@ void main() {
    have something in it. It is taken in the wider colours of AgX (Troy
    Sobotka's, as three.js has them), where bright things go pale instead of
    going a wrong colour, and a sunset does not turn yellow. */
-const DEVELOP = ({ corners, glow }) => /* glsl */`
+const DEVELOP = ({ corners, glow, mirror, pars }) => /* glsl */`
 uniform sampler2D light;
 uniform sampler2D depths;
 uniform sampler2D corners;
@@ -143,6 +184,7 @@ uniform vec4 lens;
 uniform vec4 look;       // exposure, sharpness, how dark the toe is, colour
 uniform float grain;
 uniform float squeezed;
+uniform vec3 airInk; // what colour the light in the air is
 varying vec2 vUv;
 vec3 open( vec3 c ) { return c / max( 1.0 - squeezed * max( c.r, max( c.g, c.b ) ), 0.016 ); }
 vec3 lit( vec2 at ) { return open( texture2D( light, at ).rgb ); }
@@ -164,25 +206,74 @@ vec3 film( vec3 c ) {
   return clamp( FROM2020 * c, 0.0, 1.0 );
 }
 float deep( vec2 at ) { float d = textureLod( depths, at, 0.0 ).x; return lens.z / ( lens.w - d * ( lens.w - lens.z ) ); }
+#if ${mirror ? 1 : 0}
+precision highp sampler2DArray;
+${pars}
+${WET_PARS}
+uniform mat4 back;
+/* What is seen in a wet street. The ground has said how much of a mirror it is
+   (surfaces.js), and it lies flat, so from there the way is followed up until it
+   goes behind something that is in the picture. What is not in the picture is
+   not found, and then it is the sky that is in it, which it has already. */
+vec3 gleam( vec3 c, float much ) {
+  float z = deep( vUv ) * lens.w;
+  vec3 p = vec3( ( vUv * 2.0 - 1.0 ) * lens.xy, - 1.0 ) * z;
+  vec3 v = normalize( p );
+  vec3 there = ( back * vec4( p, 1.0 ) ).xyz;
+  float sharp = smoothstep( 0.42, 0.9, much );
+  float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  vec2 lean = wetHow.y > 0.0 && z < 16.0 ? wetRings( there.xz, wetHow.z, wetHow.y ) * 0.055 * ( 1.0 - smoothstep( 7.0, 16.0, z ) ) * sharp : vec2( 0.0 );
+  lean += ( noise - 0.5 ) * 0.09 * ( 1.0 - sharp );
+  vec3 n = normalize( vec3( lean.x, 1.0, lean.y ) * mat3( back ) );
+  vec3 r = reflect( v, n );
+  float f = 0.02 + 0.98 * pow( 1.0 - clamp( - dot( v, n ), 0.0, 1.0 ), 5.0 );
+  float t = 0.0; float step1 = 0.1 + z * 0.012; float was = 0.0; vec2 at = vec2( -1.0 );
+  for ( int i = 0; i < ${mirror}; i ++ ) {
+    was = t; t += step1 * ( i == 0 ? 0.4 + noise : 1.0 ); step1 *= 1.27;
+    vec3 q = p + r * t;
+    if ( - q.z < lens.z ) break;
+    vec2 uv = q.xy / ( - q.z * lens.xy ) * 0.5 + 0.5;
+    if ( any( greaterThan( abs( uv - 0.5 ), vec2( 0.5 ) ) ) ) break;
+    float over = - q.z - deep( uv ) * lens.w;
+    if ( over > 0.0 && over < 0.3 + step1 * 1.4 ) {
+      float a = was; float b = t;
+      for ( int k = 0; k < 5; k ++ ) {
+        float m = ( a + b ) * 0.5; q = p + r * m; uv = q.xy / ( - q.z * lens.xy ) * 0.5 + 0.5;
+        if ( - q.z - deep( uv ) * lens.w > 0.0 ) b = m; else a = m;
+      }
+      at = uv; break;
+    }
+  }
+  if ( at.x < 0.0 ) return c;
+  vec3 seen = min( mix( texture2D( glow, at ).rgb / ${(glow ? Array.from({ length: glow }, (_, i) => 0.75 ** i).reduce((a, v) => a + v) : 1).toFixed(3)}, lit( at ), sharp ), vec3( 14.0 ) );
+  vec2 edge = 1.0 - smoothstep( vec2( 0.42 ), vec2( 0.5 ), abs( at - 0.5 ) );
+  vec3 sky = airAt( mat3( back ) * r, 0.0 );
+  return max( c + ( seen - sky ) * f * much * edge.x * edge.y, c * 0.25 );
+}
+#endif
 void main() {
   vec3 here = lit( vUv );
   vec3 c = here;
+  #if ${mirror ? 1 : 0}
+  if ( wetHow.x > 0.0 && wetHow.w < 0.5 ) { float much = 1.0 - texture2D( light, vUv ).a; if ( much > 0.03 ) c = gleam( c, much ); }
+  #endif
   #if ${corners ? 1 : 0}
   {
     // The four nearest, by how near to this in depth each is.
     float z = deep( vUv );
     vec2 at = vUv / dotC - 0.5; vec2 f = fract( at ); at = ( floor( at ) + 0.5 ) * dotC;
-    float sum = 0.0; float k = 0.0;
+    vec2 sum = vec2( 0.0 ); float k = 0.0;
     for ( float y = 0.0; y < 2.0; y ++ ) for ( float x = 0.0; x < 2.0; x ++ ) {
       vec4 s = texture2D( corners, at + vec2( x, y ) * dotC );
       float w = ( x > 0.5 ? f.x : 1.0 - f.x ) * ( y > 0.5 ? f.y : 1.0 - f.y ) + 0.01;
       w *= 1.0 / ( 0.002 + abs( unpackRGToDepth( s.yz ) - z ) / z );
-      sum += s.x * w; k += w;
+      sum += s.xw * w; k += w;
     }
-    float seen = sum / k;
+    float seen = sum.x / k;
     // It is the sky's light it keeps out, and not much of the sun's.
     float bright = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
     c *= mix( mix( seen * seen, seen, 0.5 ), 1.0, smoothstep( 0.25, 1.2, bright ) * 0.7 );
+    c = c * ( 1.0 - sum.y / k * 0.6 ) + airInk * sum.y / k;
   }
   #endif
   #if ${glow ? 1 : 0}
@@ -207,7 +298,8 @@ const EXPOSURE = 1.08;
 /* The sizes the picture may be drawn at, of the size it is shown at. */
 const SHARES = [1, 0.86, 0.74, 0.62, 0.52];
 
-export function buildPicture(renderer, spec, { pixelRatio, haze, tooMuch = () => {} }) {
+export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuch = () => {} }) {
+  const haze = daylight.uniforms.airHaze;
   const squeezed = { value: 1 };
   const flat = new THREE.Camera();
   const tri = new THREE.BufferGeometry();
@@ -217,6 +309,7 @@ export function buildPicture(renderer, spec, { pixelRatio, haze, tooMuch = () =>
   const made = (name, fragmentShader, uniforms, more = {}) => new THREE.ShaderMaterial({
     name, vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...more,
   });
+  const back = { value: new THREE.Matrix4() }; // from the camera to the world
   const v2 = () => ({ value: new THREE.Vector2() });
   const lens = { value: new THREE.Vector4() };
 
@@ -241,13 +334,14 @@ export function buildPicture(renderer, spec, { pixelRatio, haze, tooMuch = () =>
   for (const t of [c1, c2]) if (t) { t.texture.minFilter = THREE.NearestFilter; t.texture.magFilter = THREE.NearestFilter; }
   const glows = Array.from({ length: spec.glow }, (_, i) => small(THREE.HalfFloatType, `glow-${i}`));
 
-  const cornersMat = cornersOn && made('corners', CORNERS(spec.corners), { depths: { value: depth }, dot1: v2(), lens });
+  const cornersMat = cornersOn && made('corners', CORNERS(spec.corners, AIRY(spec.lamps, spec.shafts)), { ...daylight.uniforms, ...daylight.airy.uniforms, depths: { value: depth }, dot1: v2(), lens });
   const blurMat = cornersOn && made('corners-blur', CORNERS_BLUR, { from: { value: c1.texture }, dot1: v2() });
   const downMat = made('glow-down', GLOW_DOWN, { from: { value: null }, dot1: v2(), first: { value: 0 }, squeezed });
   const upMat = made('glow-up', GLOW_UP, { from: { value: null }, dot1: v2(), share: { value: 0.75 } }, { transparent: true, blending: THREE.AdditiveBlending });
-  const developMat = made('develop', DEVELOP({ corners: cornersOn, glow: spec.glow }), {
+  const developMat = made('develop', DEVELOP({ corners: cornersOn, glow: spec.glow, mirror: spec.mirror, pars: daylight.pars }), {
+    ...daylight.uniforms, ...wet, back,
     light: { value: light.texture }, depths: { value: depth }, corners: { value: c2?.texture ?? null }, glow: { value: glows[0]?.texture ?? null },
-    dot1: v2(), dotC: v2(), lens, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, grain: { value: 0 }, squeezed,
+    dot1: v2(), dotC: v2(), lens, airInk: daylight.airy.ink, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, grain: { value: 0 }, squeezed,
   });
 
   function pass(material, target) {
@@ -291,16 +385,17 @@ export function buildPicture(renderer, spec, { pixelRatio, haze, tooMuch = () =>
     const autoClear = renderer.autoClear;
     const t = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
     lens.value.set(t * camera.aspect, t, camera.near, camera.far);
+    back.value.copy(camera.matrixWorld);
     squeezed.value = haze.value.w = squeeze ? 1 : 0;
     renderer.setRenderTarget(light);
     renderer.render(scene, camera);
     haze.value.w = 0;
-    if (cornersOn && !bare) { pass(cornersMat, c1); pass(blurMat, c2); }
+    if (cornersOn && !bare) { daylight.airy.from(camera, squeeze); pass(cornersMat, c1); pass(blurMat, c2); }
     if (cornersOn && bare === 1) { // no more of those: a sheet with none on it, once
       renderer.setRenderTarget(c2);
       renderer.getClearColor(cleared);
       const alpha = renderer.getClearAlpha();
-      renderer.setClearColor(0xffffff, 1);
+      renderer.setClearColor(0xffffff, 0);
       renderer.clear(true, false, false);
       renderer.setClearColor(cleared, alpha);
       bare = 2;

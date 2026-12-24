@@ -211,7 +211,7 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
           vec3 blade = c * ( 0.45 + 0.55 * dot( leafy.rgb, vec3( 0.3, 0.6, 0.1 ) ) / 0.33 ) * shade_;
           vec3 sprig = mix( leafy.rgb, leafy.rgb * vec3( 1.3, 0.95, 0.6 ), uAutumn * 0.6 ) * shade_;
           diffuseColor = vec4( mix( blade, sprig, vUp.y ), leafy.a );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), uSnow * mix( 0.9, 0.45, vUp.x ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * mix( 0.9, 0.45, vUp.x ) );
         }`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
   };

@@ -145,14 +145,14 @@ export function faintestStar(sunAlt, moonlight = 0) {
   return m - 1.7 * moonlight;
 }
 
-const STARS_VERT = /* glsl */`
+const STARS_VERT = (CLOUDS) => /* glsl */`
   attribute vec3 star;
   uniform mat3 uTurn;
   uniform float uFaintest;
   uniform float uPixel;
   uniform float uTime;
   varying vec3 vInk;
-  ${CLOUD_SHAPE}
+  ${CLOUDS}
   void main() {
     vec3 dir = uTurn * position;
     float shown = clamp( ( uFaintest - star.x ) * 0.55 + 0.12, 0.0, 1.0 );
@@ -212,7 +212,7 @@ const MOON_VERT = /* glsl */`
     gl_Position.z = gl_Position.w * 0.999998;
   }
 `;
-const MOON_FRAG = /* glsl */`
+const MOON_FRAG = (CLOUDS) => /* glsl */`
   uniform vec3 uMoon;
   uniform vec3 uSun;
   uniform float uDark;
@@ -220,7 +220,7 @@ const MOON_FRAG = /* glsl */`
   varying vec2 vAt;
   varying vec3 vRight;
   varying vec3 vUp;
-  ${CLOUD_SHAPE}
+  ${CLOUDS}
   float sea( vec2 at, vec2 middle, float r ) {
     vec2 d = ( at - middle ) / r;
     return exp( -dot( d, d ) * 1.5 );
@@ -266,12 +266,13 @@ const MOON_FRAG = /* glsl */`
 
 /**
  * `clouds` is the dome's own uniforms, so that what is in front of the stars
- * is the cloud that is painted there; `octaves` how finely it is drawn.
+ * is the cloud that is painted there; `octaves` how finely it is drawn. `hides`
+ * is where to ask instead, if the clouds there are real ones (clouds.js).
  */
-export function buildHeavens({ clouds, octaves }) {
+export function buildHeavens({ clouds, octaves, hides = null }) {
   const group = new THREE.Group();
   group.name = 'heavens';
-  const shared = { farmCloudTime: clouds.farmCloudTime, farmCloudCover: clouds.farmCloudCover };
+  const shared = hides?.uniforms ?? { farmCloudTime: clouds.farmCloudTime, farmCloudCover: clouds.farmCloudCover };
   const defines = { FARM_CLOUD_OCTAVES: octaves };
   const behind = {
     defines, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
@@ -279,7 +280,7 @@ export function buildHeavens({ clouds, octaves }) {
   const stars = new THREE.Points(starField(), new THREE.ShaderMaterial({
     ...behind,
     uniforms: { ...shared, uTurn: { value: new THREE.Matrix3() }, uFaintest: { value: -9 }, uPixel: { value: 1 }, uTime: { value: 0 } },
-    vertexShader: STARS_VERT,
+    vertexShader: STARS_VERT(hides?.shape ?? CLOUD_SHAPE),
     fragmentShader: STARS_FRAG,
   }));
   const moon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
@@ -295,7 +296,7 @@ export function buildHeavens({ clouds, octaves }) {
       uLit: { value: 0 },
     },
     vertexShader: MOON_VERT,
-    fragmentShader: MOON_FRAG,
+    fragmentShader: MOON_FRAG(hides?.shape ?? CLOUD_SHAPE),
   }));
   for (const [o, name, order] of [[stars, 'stars', -8], [moon, 'moon', -7]]) {
     o.name = name;

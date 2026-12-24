@@ -162,7 +162,7 @@ function lampPost(pen, solids, lamps, x, z, h = 3.1) {
   pen.box(x, h + 0.42, z, 0.22, 0.05, 0.22, IRON, 'B');
   const [wx, wz] = pen.world(x, z);
   solids.post(wx, wz, 0.16, h, 'lamp');
-  lamps.push({ x: wx, z: wz, y: h, r: 3.6 });
+  lamps.push({ x: wx, z: wz, y: h, r: 3.6, globe: true });
 }
 
 /* Paving in front of a door, `w` wide and `deep` out from `z`. It lies under
@@ -646,7 +646,8 @@ function buildShop(blocks, solids, views, signs, shop) {
     solids.box(...pen.world((g0 + g1) / 2, d / 2 + 0.3), 2.2, 0.42, yaw, 0.5, 'crates');
   }
   const [dx, dz] = pen.world(door, d / 2 + 0.5);
-  return { id: `${trade}-${shop.id}`, trade, name: SIGNS[trade][1], ka: SIGNS[trade][0], x: shop.x, z: shop.z, w, d, yaw, h, door: { x: dx, z: dz, yaw } };
+  const [wx, wz] = pen.world((g0 + g1) / 2, d / 2);
+  return { window: { x: wx, z: wz, yaw, wide: g1 - g0, goes: glow }, id: `${trade}-${shop.id}`, trade, name: SIGNS[trade][1], ka: SIGNS[trade][0], x: shop.x, z: shop.z, w, d, yaw, h, door: { x: dx, z: dz, yaw } };
 }
 
 /* -------------------------------------------------------------------- */
@@ -989,7 +990,7 @@ function streetLamps(blocks, solids, lamps, streets, keepClear) {
       }
       solids.post(put.x, put.z, 0.14, h, 'pole');
       const [gx, gz] = pen.world(0, big ? 1.5 : 0.95);
-      lamps.push({ x: gx, z: gz, y: big ? h - 0.2 : h - 1.45, r: big ? 6.2 : 4.8 });
+      lamps.push({ x: gx, z: gz, y: big ? h - 0.2 : h - 1.45, r: big ? 6.2 : 4.8, side: !big });
     }
   }
   return { wires, poles };

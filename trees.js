@@ -533,7 +533,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
           diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.12, 1.12, 0.88 ), uSpring * green * step( 0.5, vTurn.y ) );
           diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.82, 0.84, 0.84 ), uWinter * step( vTurn.y, 0.5 ) );
           diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.36, 0.56, 0.08 ) ) * vec3( 1.02, 1.0, 0.56 ), 0.34 * green ); // nor is any leaf
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), uSnow * smoothstep( 0.1, 0.75, vTurn.z ) * ( vTurn.y > 0.5 ? 0.45 : 0.75 ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * smoothstep( 0.1, 0.75, vTurn.z ) * ( vTurn.y > 0.5 ? 0.45 : 0.75 ) );
         }`)
       /* A crown is lit as the round thing it is, not a card at a time, and has
          no wrong side. */
@@ -562,7 +562,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
       .replace('#include <common>', '#include <common>\nvarying vec3 vTone; varying float vUp; uniform float uSnow;')
       .replace('#include <color_fragment>', `diffuseColor.rgb = vTone;
         ${barkOf ? '#surface' : ''}
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.85, 0.92 ), uSnow * smoothstep( 0.45, 0.85, vUp ) );`);
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * smoothstep( 0.45, 0.85, vUp ) );`);
     if (barkOf) putSurfacesOn(shader, barkOf, { stuff: 'bark', at: 'woodBark' });
   };
   const woodShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, name: 'boughs-shade' });

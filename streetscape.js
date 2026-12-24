@@ -367,6 +367,7 @@ export function buildStreetscape({ strips = [], lamps = [], crossings = [], bunt
   meshOf(globes, beaconMat, 'beacons');
 
   let lit = 0;
+  let lightless = false; // where the lamps light the street themselves (lamps.js)
   /* night: 0 by day, 1 at midnight (the scene's skyNight). t: seconds. The
      lamps come on through dusk, the way the yard lamps do, rather than at a
      switch; the beacons blink once a second whatever the hour, as real ones
@@ -375,13 +376,14 @@ export function buildStreetscape({ strips = [], lamps = [], crossings = [], bunt
     lit = THREE.MathUtils.smoothstep(night, 0.3, 0.6);
     glassMat.emissiveIntensity = 0.1 + lit * 2.6;
     poolMat.opacity = lit * 0.75;
-    if (poolMesh) poolMesh.visible = lit > 0.01;
+    if (poolMesh) poolMesh.visible = lit > 0.01 && !lightless;
     beaconMat.emissiveIntensity = Math.floor(t * 1.0) % 2 === 0 ? 2.2 : 0.25;
   }
   update(0, 0);
 
   return {
     object: group, solids, update,
+    poolsOff() { lightless = true; poolMesh.visible = false; },
     detail: detailMeshes,
     state: () => ({ lit, glass: glassMat.emissiveIntensity, pools: poolMat.opacity, beacon: beaconMat.emissiveIntensity }),
     report: {

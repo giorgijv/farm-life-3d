@@ -117,7 +117,7 @@ What everything is made of.
 - The beds' crops, leaf by leaf, at each stage.
 - Light through a leaf when the sun is behind it.
 
-### 4. Sky, air and weather
+### 4. Sky, air and weather — done (§76)
 - Clouds with bodies, lit through. The Caucasus as mountains.
 - Haze that is thicker low down and bright towards the sun; shafts of light.
 - Rain that falls, wets, gathers and mirrors. Snow with depth.

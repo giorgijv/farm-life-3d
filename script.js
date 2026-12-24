@@ -223,6 +223,11 @@ function seasonIndex() {
 function currentSeason() {
   return SEASON_ORDER[seasonIndex()];
 }
+/* What it was yesterday, which last night's weather goes by. */
+function seasonBefore() {
+  if (state.clock === 'khoni' || state.day < 2) return currentSeason();
+  return SEASON_ORDER[Math.floor((state.day - 2) / SEASON_LENGTH_DAYS) % SEASON_ORDER.length];
+}
 
 /* Hurricanes. Once a fortnight the weather takes the whole farm: every
    crop in the ground is flattened, with no defence at any price; every animal
@@ -1344,7 +1349,8 @@ function outOfDoors() {
     rising: sun.az < 180,
     hour: state.hour,
     season: currentSeason(),
-    rain: Math.min(1, stormProximity()),
+    // Snow makes no noise.
+    rain: Math.max(currentSeason() === 'winter' ? 0 : whereabouts.rain ?? 0, Math.min(1, stormProximity())),
     place: whereabouts.place,
     bell: whereabouts.bell,
   };
@@ -4349,6 +4355,8 @@ function daySkyState() {
     nightFactor: Almanac.night(heaven.sun.alt),
     isNight: heaven.sun.alt < -0.833,
     hour: state.hour,
+    day: state.day,
+    before: seasonBefore(),
     drift,
     heaven,
   };

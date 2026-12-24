@@ -781,8 +781,13 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     return ((c.x - q.x) * q.nx + (c.z - q.z) * q.nz) * l.dir;
   }
 
+  let beaming = 0;
+  let beams = [];
   return {
     meshes: look.meshes,
+    /** How many cars' headlamps are to be real ones, and which those are. */
+    beam(n) { beaming = n; },
+    beams: () => beams,
     triangles: look.triangles,
     lanes, parked, cars, stops,
     arrive() { cars.length = 0; held.clear(); filled = false; busAt = clock + 6; hailed = 0; },
@@ -816,9 +821,15 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         shown[far ? 'far' : 'near'] += 1;
         look.add({ far, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, paint: c.paint, ...more });
       };
+      /* Where there is a card to do it, the nearest few light what is really in
+         front of them (lamps.js), and only the rest have it painted on the road. */
+      const lamps = beaming ? cars.filter((c) => c.lights).map((c) => [Math.hypot(c.x - eye.x, c.z - eye.z), c])
+        .filter(([d, c]) => d < 60 && people.inPicture(c.x + Math.sin(c.yaw) * 8, c.z + Math.cos(c.yaw) * 8, 0.3, 12))
+        .sort((a, b) => a[0] - b[0]).slice(0, beaming).map(([, c]) => c) : [];
+      beams = lamps.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, long: c.k.long }));
       if (hers) look.shade(hers.x, hers.z, hers.heading, hers.wide, hers.long);
       for (const c of parked) show(c, {});
-      for (const c of cars) show(c, { roll: c.roll, steer: c.steer, lights: c.lights, brake: c.brake, blink: flash * c.blink, pitch: c.pitch });
+      for (const c of cars) show(c, { roll: c.roll, steer: c.steer, lights: c.lights, beams: !lamps.includes(c), brake: c.brake, blink: flash * c.blink, pitch: c.pitch });
       look.end();
     },
     sendBus,

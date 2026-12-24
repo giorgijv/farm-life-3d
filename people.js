@@ -1094,7 +1094,9 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
 
   /* Lamplight on whoever is under a lamp. A sixth of them a frame. */
   let turnAt = 0;
+  let real = false; // where the lamps light whoever is under them without being asked (lamps.js)
   function lampAt(x, z) {
+    if (real) return 0;
     const on = uniforms.uLamp.value;
     let best = 0;
     if (on > 0) for (const l of centre.lamps) best = Math.max(best, 1 - Math.hypot(l.x - x, l.z - z) / l.r);
@@ -1145,6 +1147,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       }
       light();
       this.look(now.camera);
+    },
+    realLamps() { real = true; },
+    /** The nearest few to somewhere, for whoever's light they may be in. */
+    about(x, z, n) {
+      return people.map((p) => [(p.x - x) ** 2 + (p.z - z) ** 2, p]).sort((a, b) => a[0] - b[0]).slice(0, n)
+        .map(([, p]) => ({ x: p.x, y: p.y, z: p.z, high: 1.72 * p.who.height * (p.sat > 0.5 ? 0.76 : 1), wide: 0.2 }));
     },
     /** Whether they take no notice of cars: to see what a car does then. */
     ignoreCars(so) { deaf = so; },

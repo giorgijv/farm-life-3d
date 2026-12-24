@@ -305,12 +305,12 @@ export function buildVehicles(uniforms, most = 26) {
       }`,
     fragmentShader: `varying vec2 vAt;\n${body}`,
   });
-  const under = flat('under-vehicles', soft('void main() { vec2 q = pow( abs( vAt ), vec2( 3.0 ) ); gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.42 * smoothstep( 1.0, 0.35, q.x + q.y ) ); }'), 2, 2, 0);
+  const under = flat('under-vehicles', soft('void main() { vec2 q = pow( abs( vAt ), vec2( 3.0 ) ); gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.42 * ( 1.0 - smoothstep( 0.35, 1.0, q.x + q.y ) ) ); }'), 2, 2, 0);
   const beam = flat('headlights', soft(`
       void main() {
         float far = 0.5 - 0.5 * vAt.y; // 0 at the car, 1 at the end of it
         float wide = abs( vAt.x ) / ( 0.32 + 0.68 * far );
-        float a = smoothstep( 1.0, 0.2, wide ) * smoothstep( 0.0, 0.12, far ) * pow( 1.0 - far, 1.3 );
+        float a = ( 1.0 - smoothstep( 0.2, 1.0, wide ) ) * smoothstep( 0.0, 0.12, far ) * pow( 1.0 - far, 1.3 );
         gl_FragColor = vec4( vec3( 0.42, 0.37, 0.26 ) * a, 1.0 );
         #include <colorspace_fragment>
       }`, { blending: THREE.AdditiveBlending }), 4.6, 8, 4);
@@ -332,7 +332,7 @@ export function buildVehicles(uniforms, most = 26) {
     meshes,
     triangles: Object.fromEntries(Object.entries(sorts).map(([k, s]) => [k, s.map((q) => q.geo.attributes.position.count / 3)])),
     begin() { for (const s of every) s.n = 0; under.count = 0; beam.count = 0; },
-    add({ kind, x, z, yaw, paint, roll = 0, steer = 0, lights = 0, brake = 0, blink = 0, pitch = 0, far = false }) {
+    add({ kind, x, z, yaw, paint, roll = 0, steer = 0, lights = 0, brake = 0, blink = 0, pitch = 0, far = false, beams = true }) {
       const s = sorts[kind][far ? 1 : 0];
       if (s.n >= most) return;
       s.attrs.iAt.setXYZW(s.n, x, z, yaw, pitch);
@@ -341,7 +341,7 @@ export function buildVehicles(uniforms, most = 26) {
       s.n += 1;
       const k = KINDS[kind];
       place(under, x, z, yaw, k.wide * 1.12, k.long * 1.06);
-      if (lights > 0.3) place(beam, x, z, yaw, 1, 1, k.long);
+      if (lights > 0.3 && beams) place(beam, x, z, yaw, 1, 1, k.long);
     },
     shades: () => under.count,
     /** The shade alone, for a car that is drawn elsewhere. */

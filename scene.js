@@ -44,7 +44,11 @@ import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
 import { buildGrove, sprigPaint } from './trees.js';
 import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, roofRack, stores, yardWorks } from './farmyard.js';
-import { bouncedLight, buildLook } from './townlook.js';
+import { bouncedLight, buildLook, streetLamps } from './townlook.js';
+import { lampOf } from './lamps.js';
+import { CLOUD_HIDES } from './clouds.js';
+import { weather } from './weather.js';
+import { buildRain } from './rain.js';
 import { buildSurfaces } from './surfaces.js';
 import { buildSigns } from './signs.js';
 import { buildHighStreet, FRONT } from './highstreet.js';
@@ -432,6 +436,14 @@ function startScene(bridge) {
      second bridge.daySkyState() call in the same frame that could, if the
      clock ticked between them, disagree with the sky it is reflecting. */
   let skyNight = 0;
+  /* What the weather is (weather.js), on a machine that has any but the
+     hurricane's; and what a test has said it is to be. */
+  let sky2 = { cover: 0.45, rain: 0, wet: 0, grey: 0, mist: 0, snow: false };
+  let told = null;
+  function weatherNow() {
+    const { hour, day, before } = bridge.daySkyState();
+    return { ...weather({ day, hour, before, season: bridge.currentSeason(), storm: bridge.stormProximity() }), ...told };
+  }
 
   /* 1 for a clear sky, dimmer as a hurricane closes in — the same
      stormProximity ramp the 2D sky and the day label already key off, so
@@ -449,7 +461,12 @@ function startScene(bridge) {
   function syncSky(now) {
     const { nightFactor, drift, heaven } = bridge.daySkyState();
     skyNight = nightFactor;
-    const cloud = cloudFactor(now, bridge.stormProximity());
+    let cloud = cloudFactor(now, bridge.stormProximity());
+    if (daylight) {
+      sky2 = weatherNow();
+      // The sun is behind it, or as good as.
+      cloud = Math.min(cloud, 1 - 0.62 * sky2.grey);
+    }
 
     skyBehind(heaven.sun.alt, scene.background);
     scene.fog.color.copy(scene.background);
@@ -515,9 +532,10 @@ function startScene(bridge) {
       aloft(heaven.sun, toSun);
       const lit = daylight.update({
         alt: heaven.sun.alt, toward: toSun, cloud, moonlight, dark: skyUniforms.farmNight.value,
-        snow: bridge.currentSeason() === 'winter', mirror: !inside,
+        snow: bridge.currentSeason() === 'winter', mirror: !inside, grey: sky2.grey, rain: sky2.rain, mist: sky2.mist,
       });
       sky.material.uniforms.sunPosition.value.copy(toSun);
+      toCloud.copy(toSun);
       aloft({ az: lamp.az, alt: Math.max(3, lamp.alt) }, toSun);
       // By day the sum says what the sun is; by night there is the moon.
       if (!byMoon) {
@@ -559,6 +577,7 @@ function startScene(bridge) {
        it at all reads as a missing texture rather than as a clear day. */
     skyUniforms.farmCloudTime.value = drift;
     skyUniforms.farmCloudCover.value = 0.45 + (1 - cloud) * 1.1;
+    if (daylight && !inside) daylight.clouds.update({ time: drift, sun: toCloud, cover: sky2.cover, rain: Math.max(sky2.rain, sky2.grey * 0.6) });
     /* Clouds are high enough to go on catching the sun when nobody on the
        ground can, and redder for it, so they are lit until it is eight
        degrees down.
@@ -596,6 +615,7 @@ function startScene(bridge) {
      degrees, and there is none once it has set. */
   const SUNLIGHT = [[-1, 0], [0, 0.07], [3, 0.3], [8, 0.62], [15, 0.88], [25, 1]];
   const toSun = new THREE.Vector3(0, 1, 0); // or to the moon, if that is what is up
+  const toCloud = new THREE.Vector3(0, 1, 0); // never the moon
   /** Points the shadows at what is to be drawn, and gives back what to do when
       it has been. */
   function aimDaylight(from = null) {
@@ -1446,7 +1466,7 @@ ${shader.fragmentShader.replace(
         diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.10, 1.04, 0.79 ),
           smoothstep( 0.52, 0.86, broad ) * 0.60 );
         diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.88, 0.99, 0.87 ),
-          smoothstep( 0.46, 0.14, broad ) * 0.50 );
+          ( 1.0 - smoothstep( 0.14, 0.46, broad ) ) * 0.50 );
       }`,
   )}`;
   };
@@ -1960,7 +1980,7 @@ ${shader.fragmentShader.replace(
          coincident surfaces at a glancing angle fight over the depth buffer.
          Fading the last two percent to nothing settles it without a
          polygonOffset. */
-      float edge = smoothstep( 0.0, 0.30, vDepth ) * smoothstep( 1.0, 0.98, vShore );
+      float edge = smoothstep( 0.0, 0.30, vDepth ) * ( 1.0 - smoothstep( 0.98, 1.0, vShore ) );
       gl_FragColor = vec4(col, edge * mix(0.96, 0.74, shallowness));
     }
   `;
@@ -3482,6 +3502,7 @@ ${shader.fragmentShader.replace(
   let civicBuilt = null;
   let streetMaterial = null;
   let streetscape = null;
+  let countryLights = null; // what its lamps light, where that is worked out (lamps.js)
   /* The town's small things — café chairs, parasols, planters, benches,
      flower beds — drawn only when the camera is close enough to see them.
      From the farm the town is forty to fifty-five units off, behind fog
@@ -3519,6 +3540,7 @@ ${shader.fragmentShader.replace(
     if (!wild) return;
     paints.update({ hour: bridge.daySkyState().hour, night: skyNight, season: bridge.currentSeason(), now: performance.now(), wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2 });
     wild.sort(cam, 160);
+    syncLamps(cam);
   }
   function syncTownDetail(from = camera.position) {
     for (const d of TOWN_DETAIL) d.object.visible = d.box.distanceToPoint(from) < TOWN_DETAIL_RANGE;
@@ -3543,7 +3565,10 @@ ${shader.fragmentShader.replace(
       civicBuilt = civic;
     },
     () => {
-      const street = buildStreetscape({ ...streetscapeLayout(), anisotropy: textureAnisotropy() });
+      const layout = streetscapeLayout();
+      const street = buildStreetscape({ ...layout, anisotropy: textureAnisotropy() });
+      countryLights = daylight?.lamps.plan(layout.lamps.map((l) => lampOf({ x: l.x, y: 3.1, z: l.z, globe: true }))) ?? null;
+      if (countryLights) street.poolsOff();
       street.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(street.object);
       SOLIDS.boxes.push(...street.solids);
@@ -4476,9 +4501,15 @@ ${shader.fragmentShader.replace(
   // question of how many columns are actually falling right now, rather
   // than a re-derivation of the ramp formula at assertion time.
   let rainActiveCount = 0;
+  let rains = null; // the same thing where there is a card to do it properly (rain.js)
 
   function syncWeather(now) {
     const proximity = bridge.stormProximity();
+    if (rains) {
+      const snow = sky2.snow;
+      rains.update({ rain: inside ? 0 : sky2.rain, wet: inside ? 0 : sky2.wet, snow, now, wind: 1 + proximity * 2, still: reducedMotion() });
+      return;
+    }
     rainMesh.visible = proximity > 0;
     if (proximity <= 0) {
       rainLastNow = null; // next storm starts clean, not with a huge dt
@@ -4601,11 +4632,13 @@ ${shader.fragmentShader.replace(
      The sky is a quarter of the frame, so this is the one shader in the
      scene whose cost scales with how much of it you can see. */
   const CLOUD_OCTAVES = shadowsAfforded ? 5 : 3;
-  const heavens = buildHeavens({ clouds: skyUniforms, octaves: CLOUD_OCTAVES });
-  scene.add(heavens.group);
   /* And a machine with a graphics card has a sky worked out from the air, and
      all its light from that (daylight.js). */
-  const daylight = rich ? buildDaylight(renderer, rich, { sun, clouds: skyUniforms, octaves: CLOUD_OCTAVES }) : null;
+  const daylight = rich ? buildDaylight(renderer, rich, { sun }) : null;
+  const heavens = buildHeavens({ clouds: skyUniforms, octaves: CLOUD_OCTAVES, hides: daylight && { shape: CLOUD_HIDES, uniforms: daylight.clouds.uniforms } });
+  scene.add(heavens.group);
+  rains = daylight && buildRain(rich.rain, { wet: paints.surfaces.wet, light: daylight.uniforms, lamps: rich.lamps, air: daylight });
+  if (rains) scene.add(rains.group);
   if (daylight) {
     sky.material = daylight.dome;
     scene.add(daylight.probe, daylight.wide, daylight.wide.target);
@@ -4675,7 +4708,7 @@ ${shader.fragmentShader.replace(
         float band = exp( -up * mix( 11.0, 5.0, farmSunset.y ) );
         vec3 fire = mix( vec3( 0.62, 0.13, 0.030 ), vec3( 1.00, 0.46, 0.13 ), farmSunset.y );
         sky += fire * band * pow( toward, 2.5 ) * farmSunset.x;
-        sky += vec3( 0.16, 0.070, 0.085 ) * exp( -pow( ( up - 0.13 ) * 9.0, 2.0 ) ) * pow( 1.0 - toward, 1.5 ) * farmSunset.x;
+        sky += vec3( 0.16, 0.070, 0.085 ) * exp( -81.0 * ( up - 0.13 ) * ( up - 0.13 ) ) * pow( 1.0 - toward, 1.5 ) * farmSunset.x;
         return sky;
       }
 
@@ -6414,7 +6447,7 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), place: 'khoni', bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
     bridge.setWhereabouts?.({ home: false, place: inside ? 'shop' : 'road', bell: 0.12 });
@@ -7803,7 +7836,8 @@ ${lit}`;
        graphics card, which a phone has none too much of. Whatever is drawn
        again is sent there again. */
     if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
-    for (const o of [hemi, sun, sun.target, daylight?.probe, daylight?.wide, daylight?.wide.target, sky, heavens.group, rainMesh, farmer, carObject]) if (o) to.add(o);
+    for (const o of [hemi, sun, sun.target, daylight?.probe, daylight?.wide, daylight?.wide.target, sky, heavens.group, rainMesh, rains?.group, farmer, carObject]) if (o) to.add(o);
+    if (rains) { if (place) rains.look(renderer, place.stands, place.bounds); else rains.open(); }
     town = place;
     uInTown.value = town ? 1 : 0;
     carAt.x = x;
@@ -7991,7 +8025,7 @@ ${lit}`;
   const townNow = () => ({
     hour: townHour(),
     season: bridge.currentSeason(),
-    rain: Math.min(1, bridge.stormProximity()),
+    rain: Math.max(sky2.rain, Math.min(1, bridge.stormProximity())),
     wish: bridge.khoni.wish(),
     goods: bridge.khoni.canBring(),
     errand: bridge.khoni.errand(),
@@ -8268,6 +8302,24 @@ ${lit}`;
     town.traffic.look(cam);
     town.strays.look(cam);
     storesFor(cam);
+    syncLamps(cam);
+  }
+  /* After dark: which lamps there are, who is standing in their light, and whose
+     headlamps are on (lamps.js). */
+  function syncLamps(cam) {
+    const lamps = daylight?.lamps;
+    if (!lamps) return;
+    lamps.use(inside ? null : town ? town.lights : countryLights);
+    if (inside) { lamps.set({}); return; }
+    const dark = town ? town.lookState() : { uLamp: streetLamps(skyNight), uLit: 0, uGlow: 0 };
+    if (!dark.uLamp) { lamps.set({}); return; }
+    const { folk, beams } = lamps.spec;
+    const people = inCar ? [] : [{ x: at.x, y: farmer?.position.y ?? 0, z: at.z, high: 1.72, wide: 0.2 }];
+    const [x, z] = [cam.position.x * 0.5 + controls.target.x * 0.5, cam.position.z * 0.5 + controls.target.z * 0.5];
+    if (town) people.push(...town.people.about(x, z, folk - people.length));
+    const cars = inCar ? [{ x: carAt.x, z: carAt.z, yaw: carHeading, long: CAR_SOLID.hz, bright: 40 }] : [];
+    if (town) { town.traffic.beam(beams - cars.length); cars.push(...town.traffic.beams()); }
+    lamps.set({ street: dark.uLamp, windows: dark.uLit, glow: dark.uGlow, people, cars });
   }
   let lastTownAt = 0;
   const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true };
@@ -8294,7 +8346,7 @@ ${lit}`;
       hour,
       sunAlt: heaven.sun.alt,
       season: bridge.currentSeason(),
-      rain: Math.min(1, bridge.stormProximity()),
+      rain: Math.max(sky2.rain, Math.min(1, bridge.stormProximity())),
       her: { x: inCar ? carAt.x : at.x, z: inCar ? carAt.z : at.z, foot: !inCar },
       cars: townCars(),
       herCar,
@@ -8324,6 +8376,7 @@ ${lit}`;
       now,
       wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2,
     });
+    syncLamps(camera);
     if (townMap && !townMap.built) {
       townMap.built = true;
       townMap.drawSheet([...town.homes.map((h) => h.house), town.nino7.house, ...town.centre.shops, ...town.centre.places]);
@@ -8453,7 +8506,7 @@ ${lit}`;
      it (picture.js). One without draws the picture straight on to the canvas,
      which is all it can do in time, and none of that is made or compiled. */
   const picture = rich ? buildPicture(renderer, rich, {
-    pixelRatio, haze: daylight.uniforms.airHaze, tooMuch: () => level.asked === 'auto' && tooMuch(level.level),
+    pixelRatio, daylight, wet: paints.surfaces.wet, tooMuch: () => level.asked === 'auto' && tooMuch(level.level),
   }) : null;
 
   /* How hard to filter the town's lettered textures — the signs, the
@@ -8755,6 +8808,14 @@ ${lit}`;
         doors: doors.map((d) => ({ id: d.id, node: d.node.i })),
       };
     },
+    /** For a test, or a picture: the weather is to be this. */
+    weather: (is) => { told = is; return { ...sky2, ...rains?.state() }; },
+    lampState: () => daylight?.lamps.state() ?? null,
+    cloudRow: (at) => Array.from(daylight.clouds.row(at)),
+    /** What stands that many degrees to the right of north. */
+    hillsSeen: (deg) => { const a = deg * THREE.MathUtils.DEG2RAD; const d = KHONI_NORTH.clone().multiplyScalar(Math.cos(a)).addScaledVector(KHONI_EAST, Math.sin(a)); return khoniBuilt().mountains.seen(renderer, d.x, d.z); },
+    roofAt: (x, z) => rains?.roof(renderer, x, z) ?? null,
+    cloudState: () => daylight?.clouds.state() ?? null,
     khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
     /* Number 7: where it is, how its gates stand, and a point of its own
        ground plan on the town's. */
@@ -9640,6 +9701,8 @@ ${lit}`;
     daylight?.again();
     picture?.again();
     khoni?.turf?.again();
+    khoni?.mountains?.again();
+    if (town) rains?.look(renderer, town.stands, town.bounds);
   });
 
   let lastInteriorDraw = 0;

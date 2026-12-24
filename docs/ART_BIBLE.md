@@ -7658,6 +7658,89 @@ somewhere else. Both throw the same number now.
 What it does not do yet: the people walking under the trees are still dolls, and at
 night the lamps light the ground and nothing on it. The second is step four.
 
+## 76. The picture, step four: sky, air and weather
+
+It was always a fine day with a lid of flat cloud on it, and after dark every lamp had
+a disc of yellow paint on the road beneath it. It rains now, and the lamps are lamps.
+
+### Lamps
+
+There are 174 of them, and a card asked to add up 174 lamps for every dot would do
+nothing else. So `lamps.js` cuts the town into squares of five metres and writes down
+for each the few that light it best (three at medium, four above). A dot looks up its
+square. Shop windows light the pavement, and somebody standing under a lamp throws a
+shadow, worked out from where they are and how tall, not drawn from the lamp: a town
+has too many lamps for that. Headlamps are the nearest few cars'; the rest keep a
+painted glow, too far off to tell.
+
+### Clouds, and what is behind them
+
+A cloud has a body now: `clouds.js` goes through it a step at a time towards the sun
+and finds how much light gets that far. Doing that for each dot of each picture is out
+of the question, so the whole sky is done once, 64 strips of it, one to a picture, and
+the next one is faded in when it is done. It takes about two seconds to go round.
+
+`mountains.js` has the real ones, where they are: the hills behind the town, Askhi, and
+on a clear day the snow of the Caucasus. They are looked at once, when the game starts,
+and only lit after that, so they go pink in the evening. The snow comes down in winter
+and goes back up. Between them and the town is the plain: fields in perspective, and
+rows of trees.
+
+### Weather
+
+`weather.js` says what a day has in mind, and it is nothing but the number of the day:
+the same day has the same weather however often it is come back to, and there is nothing
+in the save. It rains on 39 days in a hundred, which is what a wet town is like. The
+first three days are fine. None of it touches the rules of the farm: what flattens
+crops is still the hurricane.
+
+Rain falls where there is no roof. `rain.js` takes the height of everything from
+straight above, once, and a drop, the wet on the ground, and snow all ask it. Two faults
+came of that. The arm of a street lamp kept a neat oval dry beneath it, so nothing
+counts as a roof now that is not over a metre across. And the map stopped at the last
+street, with nine houses beyond it, on whose porches it would have rained: a test found
+that.
+
+A wet road is darker and shines, and water stands where the ground is low. What is in it
+is found in the picture itself: the ground says how much of a mirror it is, and
+`picture.js` follows the way up from there until it goes behind something. A thing that
+is not in the picture is not in the puddle either.
+
+In winter it snows instead. It lies a few hours on the roads, with ruts in it where the
+wheels go, and for good everywhere else.
+
+### Air
+
+The haze is thicker in rain. On a still damp morning there is mist, thick at the ankles
+and gone over the roofs, and the sun comes through it in shafts, with the shadows of
+trees in them: the same shadows as on the ground. After dark it is the lamps' light
+that hangs in it.
+
+### Two things that were wrong before
+
+Looking into a fault in the drops turned up another kind altogether. A shader may be
+asked for a power of a number below nothing, or for a smooth step from high to low,
+and what it answers is not laid down. It was right on every machine this was tried on,
+and the tarmac of step two depended on it. All that a search could find are gone.
+
+And days were never really clear: a rule meant for storms held the sky at 45 % cloud or
+more. About one day in six has hardly any now.
+
+### What it costs
+
+| At medium, in software | Step three | Step four |
+| --- | --- | --- |
+| A dry noon, a picture | 646 ms | 719 ms |
+| Night | 723 ms | 872 ms |
+| Rain | | 822 ms |
+| Rain at night | | 1,064 ms |
+| To the first picture | 15.6 s | 20.8 s |
+
+Triangles and calls are what they were. The start is the part to watch: five seconds
+more on a machine with no card, for the clouds and the mountains to be made and the new
+shaders prepared. On a phone with a card that is a small part of it, and how small
+cannot be known from here.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

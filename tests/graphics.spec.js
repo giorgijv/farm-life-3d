@@ -160,11 +160,14 @@ test.describe('how much picture', () => {
       const THREE = await import('three');
       const { buildPicture } = await import('/picture.js');
       const { choose } = await import('/graphics.js');
+      const { buildDaylight } = await import('/daylight.js');
+      const { wetness } = await import('/rain.js');
       const renderer = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') });
       renderer.setSize(400, 200, false);
       const { spec } = choose({ software: false, floats: true }, 'high');
       let said = 0;
-      const p = buildPicture(renderer, spec, { pixelRatio: 1, haze: { value: new THREE.Vector4() }, tooMuch: () => { said += 1; } });
+      const daylight = buildDaylight(renderer, spec, { sun: new THREE.DirectionalLight() });
+      const p = buildPicture(renderer, spec, { pixelRatio: 1, daylight, wet: wetness(), tooMuch: () => { said += 1; } });
       p.setSize(400, 200);
       const run = (ms, seconds) => { for (let t = 0; t < seconds * 1000; t += ms) p.took(ms); return { ...p.state(), said }; };
       const out = { start: p.state(), keeping: run(33, 20), stall: run(900, 0.5), after: run(33, 5), slower: run(55, 3), back: run(33, 12), again: run(55, 3) };

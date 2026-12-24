@@ -746,7 +746,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     house: { x: mx, z: mz, w: H.w, d: H.d, yaw: LOT.yaw, h: home.top },
     /* Outside the car's gate and outside the narrow one: nothing is to be
        parked or put up in front of either. */
-    lamps: BULBS.map(({ x, y, z, r }) => { const [a, b] = lotToTown(x + PLAN.yard.x, z + PLAN.yard.z); return { x: a, z: b, y, r }; }),
+    lamps: BULBS.map(({ x, y, z, r }) => { const [a, b] = lotToTown(x + PLAN.yard.x, z + PLAN.yard.z); return { x: a, z: b, y, r, home: true }; }),
     doorsteps: [{ x: ox, z: oz }, (([x, z]) => ({ x, z }))(pen.world((wicket.x0 + wicket.x1) / 2, HD + 0.6))],
     /** The plot's own frame, to the town's. */
     world: (x, z) => pen.world(x, z),

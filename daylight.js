@@ -16,7 +16,8 @@
  */
 import * as THREE from 'three';
 import { buildAir, shed, SKY_W, SKY_H } from './air.js';
-import { CLOUD_SHAPE } from './heavens.js';
+import { buildClouds, CLOUD_MAP } from './clouds.js';
+import { buildLamps, lampPars, lampLight } from './lamps.js';
 
 /* How bright a picture is, by how high the sun is: 1 at noon. What it is
    judged by is partly the ground and partly a wall that faces the sun, which
@@ -51,12 +52,78 @@ uniform sampler2D airSky;
 uniform vec3 airToward;  // the way to the sun, along the ground
 uniform vec3 airGround;  // what the ground sends back up
 uniform vec4 airHaze;    // how thick, how far one sees, how much is mirrored, whether to squeeze
+uniform vec3 airMist;    // how thick that is on the ground, how high it goes, and whether there is snow
+/* How much mist there is along the way from the camera: thick at the ankles, and
+   none to speak of over the roofs. */
+float airMisty( vec3 way, float far ) {
+  float k = clamp( way.y * far / airMist.y, -40.0, 40.0 );
+  return airMist.x * far * exp( - max( cameraPosition.y, 0.0 ) / airMist.y ) * ( abs( k ) < 0.001 ? 1.0 : ( 1.0 - exp( - k ) ) / k );
+}
 vec3 airAt( vec3 dir, float soft ) {
   float up = asin( clamp( dir.y, 0.0, 1.0 ) );
   vec2 flatly = dir.xz + vec2( 1e-5, 0.0 );
   float turn = acos( clamp( dot( normalize( flatly ), airToward.xz ), -1.0, 1.0 ) );
   vec2 at = sqrt( vec2( turn / 3.14159265, up / 1.57079633 ) );
   return textureLod( airSky, ( at * ${(SKY_W - 1).toFixed(1)} + 0.5 ) / ${SKY_W.toFixed(1)}, soft ).rgb;
+}
+/* What there is at the end of a street, past where the town stops being drawn: the
+   plain, five kilometres of it, or the sky if one is looking over that. */
+float airBumps( float a, float n ) { // round the horizon, n to the circle
+  float i = floor( a * n ); float f = a * n - i; f = f * f * ( 3.0 - 2.0 * f );
+  vec2 h = fract( sin( mod( vec2( i, i + 1.0 ), n ) * 12.9898 + n ) * 43758.547 );
+  return mix( h.x, h.y, f );
+}
+float airCrowns( float a, float n ) { // trees in a row, with round tops
+  float q = a * n; float f = fract( q ) * 2.0 - 1.0;
+  float h = fract( sin( mod( floor( q ), n ) * 78.233 + n ) * 43758.547 );
+  return ( 0.3 + 0.7 * h ) * sqrt( 1.0 - 0.75 * f * f );
+}
+float airLeaves( vec2 p ) {
+  vec2 i = floor( p ); vec2 f = p - i; f = f * f * ( 3.0 - 2.0 * f );
+  vec4 h = fract( sin( vec4( dot( i, vec2( 12.99, 78.23 ) ), dot( i + vec2( 1.0, 0.0 ), vec2( 12.99, 78.23 ) ), dot( i + vec2( 0.0, 1.0 ), vec2( 12.99, 78.23 ) ), dot( i + 1.0, vec2( 12.99, 78.23 ) ) ) ) * 43758.547 );
+  return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );
+}
+/* Rows of trees between the fields, one behind another, in front of whatever is there. */
+vec3 airWoods( vec3 c, vec3 way, vec3 sky ) {
+  if ( abs( way.y ) > 0.07 ) return c;
+  float round1 = atan( way.z, way.x ) * 0.15915494 + 0.5;
+  float eye = max( cameraPosition.y, 1.5 );
+  float soft = 0.0004 + 0.8 * fwidth( way.y );
+  for ( float k = 0.0; k < 4.0; k ++ ) {
+    float off = 2500.0 * pow( 0.52, k ) * ( 0.84 + 0.32 * airBumps( round1 + k * 0.21, 23.0 + k * 6.0 ) );
+    float there = smoothstep( 0.42, 0.47, airBumps( round1 + k * 0.31, floor( 61.0 - 9.0 * k ) ) + 0.16 * airBumps( round1, 400.0 ) );
+    if ( there <= 0.0 ) continue;
+    float foot = - eye / off;
+    if ( way.y < foot - soft || way.y > foot + 19.0 / off + soft ) continue;
+    float n = floor( 6.0 * 2500.0 * pow( 0.52, k ) / 8.0 );
+    float tall = max( airCrowns( round1, n ), 0.92 * airCrowns( round1 + 0.37 / n, floor( n * 1.61 ) ) );
+    // Leaves, a stride across, until they are too small to see.
+    vec2 on = vec2( round1 * 6.2831853, way.y ) * off; float fine = 1.0 - smoothstep( 0.35, 1.2, fwidth( way.y ) * off );
+    float leafy = mix( 0.5, airLeaves( on * 0.55 ) * 0.6 + airLeaves( on * 1.7 ) * 0.4, fine );
+    float high = ( way.y - foot ) * off;
+    float top = ( 2.5 + 13.5 * tall ) * there + ( leafy - 0.5 ) * 5.0 * there;
+    float in_ = ( 1.0 - smoothstep( top - soft * off, top + soft * off, high ) ) * smoothstep( foot - soft, foot + soft, way.y );
+    float lit = clamp( high / 14.0 + ( leafy - 0.5 ) * 0.9 + 0.35 * ( tall - 0.5 ), 0.0, 1.0 );
+    vec3 wood = airGround * mix( mix( vec3( 0.13, 0.24, 0.07 ), vec3( 0.46, 0.78, 0.20 ), lit ), vec3( 0.3 + 0.35 * lit ), airMist.z );
+    c = mix( c, mix( wood, sky, 1.0 - exp( - airHaze.x * off * 0.85 ) ), in_ );
+  }
+  return c;
+}
+vec3 airBeyond( vec3 way ) {
+  vec3 sky = airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 );
+  if ( way.y > 0.07 ) return sky;
+  vec3 c = sky;
+  if ( way.y < 0.0 ) {
+    // Fields to the foot of the hills, each with something else in it.
+    float d = max( cameraPosition.y, 1.5 ) / max( - way.y, 0.0002 );
+    vec2 g = ( cameraPosition.xz + way.xz * d ) * mat2( 0.88, 0.47, - 0.47, 0.88 ) / vec2( 74.0, 190.0 );
+    vec2 h = fract( sin( vec2( dot( floor( g ), vec2( 127.1, 311.7 ) ), dot( floor( g ), vec2( 269.5, 183.3 ) ) ) ) * 43758.547 );
+    float clear = exp( - d * 0.0011 );
+    vec3 field = mix( vec3( 0.86, 1.30, 0.46 ), h.x > 0.72 ? vec3( 1.42, 1.22, 0.56 ) : h.x < 0.2 ? vec3( 0.60, 0.92, 0.34 ) : vec3( 0.88, 1.36, 0.46 ) * ( 0.85 + 0.3 * h.y ), 0.75 * clear );
+    vec3 land = airGround * mix( field, vec3( 1.0 ), airMist.z );
+    c = mix( land, sky, 1.0 - exp( - airHaze.x * min( d, 9000.0 ) * 0.8 ) );
+  }
+  return airWoods( c, way, sky );
 }
 /* A dot on an edge is the average of what is on either side of it, and the
    average of a white wall in the sun and a dark door is nearly the wall: the
@@ -150,7 +217,7 @@ float airShadow( bool facing ) {
 /** Teaches every material made after this to be lit by it. */
 function teach(uniforms, spec) {
   const C = THREE.ShaderChunk;
-  C.lights_pars_begin = `${PARS}\n${C.lights_pars_begin}`;
+  C.lights_pars_begin = `${PARS}\n${lampPars(spec.lamps)}\n${C.lights_pars_begin}`;
   C.shadowmap_pars_fragment = `${C.shadowmap_pars_fragment}\n${shade(spec)}`;
   /* The two shadow pictures belong to one sun, not two. */
   const loop = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
@@ -174,6 +241,7 @@ function teach(uniforms, spec) {
     }
     #endif
     #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct ) && ! ( defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2 )`);
+  C.lights_fragment_begin += lampLight(spec.lamps);
   /* What is smooth mirrors the sky, or the ground if it faces that way. */
   C.lights_fragment_maps += /* glsl */`
     #if defined( RE_IndirectSpecular ) && ! defined( USE_ENVMAP )
@@ -192,8 +260,8 @@ function teach(uniforms, spec) {
       float far = length( vAirRay );
       vec3 way = vAirRay / max( far, 0.001 );
       // It lies low, so there is less of it looking up.
-      float gone = 1.0 - exp( - airHaze.x * far * ( 1.0 - 0.55 * clamp( way.y * 3.0, 0.0, 1.0 ) ) );
-      gone = max( gone, smoothstep( airHaze.y * 0.62, airHaze.y * 0.97, far ) );
+      float gone = 1.0 - exp( - airHaze.x * far * ( 1.0 - 0.55 * clamp( way.y * 3.0, 0.0, 1.0 ) ) - ( airMist.x > 0.0 ? airMisty( way, far ) : 0.0 ) );
+      if ( far > airHaze.y * 0.62 ) gl_FragColor.rgb = mix( gl_FragColor.rgb, airBeyond( way ), smoothstep( airHaze.y * 0.62, airHaze.y * 0.97, far ) );
       gl_FragColor.rgb = mix( gl_FragColor.rgb, airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 ), gone );
     }
     #endif
@@ -204,9 +272,9 @@ function teach(uniforms, spec) {
   Object.assign(THREE.UniformsLib.fog, uniforms); // for a shader of our own that asks for the haze
 }
 
-/** The light, and everything that carries it. `clouds` is the uniforms the
-    sky's clouds are drawn from, and `sun` the light that is there already. */
-export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
+/** The light, and everything that carries it. `sun` is the light that is there
+    already. */
+export function buildDaylight(renderer, spec, { sun }) {
   const air = buildAir();
   /* Two of them, so that one can be worked out a few rows a frame while the
      other is being looked at. */
@@ -253,16 +321,20 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
     airToward: { value: shared(new THREE.Vector3(1, 0, 0)) },
     airGround: { value: shared(new THREE.Vector3()) },
     airHaze: { value: shared(new THREE.Vector4(0.0012, spec.sight, 1, 0)) },
+    airMist: { value: shared(new THREE.Vector3(0, 2.2, 0)) },
     airNear: { value: shadows[0].depth },
     airFar: { value: shadows[1].depth },
     airNearSize: { value: shadows[0].size },
     airFarSize: { value: shadows[1].size },
   };
+  const lamps = buildLamps(spec.lamps);
+  Object.assign(u, lamps.uniforms);
   teach(u, spec);
 
   const probe = new THREE.LightProbe();
   probe.name = 'sky-light';
-  const lit = { sun: new THREE.Vector3(), level: new THREE.Vector3(), rim: new THREE.Color(), alt: 90, key: 1 };
+  const clouds = buildClouds(renderer, spec.clouds);
+  const lit = { sun: new THREE.Vector3(), high: new THREE.Vector3(), toward: new THREE.Vector3(0, 1, 0), level: new THREE.Vector3(), rim: new THREE.Color(), alt: 90, key: 1 };
 
   /* ---------------------------------------------------------------- */
   /* The dome                                                           */
@@ -273,13 +345,13 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    defines: { FARM_CLOUD_OCTAVES: octaves },
     uniforms: {
-      ...clouds,
-      airSky: u.airSky, airToward: u.airToward, airGround: u.airGround, airHaze: u.airHaze,
+      ...clouds.uniforms,
+      airSky: u.airSky, airToward: u.airToward, airGround: u.airGround, airHaze: u.airHaze, airMist: u.airMist,
       sunPosition: { value: new THREE.Vector3(0, 1, 0) },
       airSun: { value: lit.sun },
       airLevel: { value: lit.level },
+      airHigh: { value: lit.high },
     },
     vertexShader: /* glsl */`
       varying vec3 vWay;
@@ -290,7 +362,8 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
       }`,
     fragmentShader: /* glsl */`
       ${PARS}
-      ${CLOUD_SHAPE}
+      ${CLOUD_MAP}
+      uniform vec3 airHigh;
       uniform vec3 sunPosition;
       uniform vec3 airSun;
       uniform vec3 airLevel;
@@ -298,29 +371,24 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
       void main() {
         vec3 way = normalize( vWay );
         vec3 sunward = normalize( sunPosition );
-        vec3 sky = airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 );
+        vec3 sky = airBeyond( way );
         float c = dot( way, sunward );
         float clear = 1.0;
         if ( way.y > 0.0 ) {
-          vec2 plane = way.xz / ( way.y + 0.22 );
-          vec2 drift = farmCloudDrift();
-          float shape = farmCloudFbm( plane * 1.60 + drift );
-          float amount = farmCloudAmount( shape, way );
-          if ( amount > 0.0 ) {
-            float toward = farmCloudFbm( ( plane + sunward.xz * 0.17 ) * 1.60 + drift );
-            float side = clamp( ( shape - toward ) * 2.6 + 0.55, 0.0, 1.0 );
-            // White where the sun is on it, whiter still round the sun.
-            vec3 bright = airSun * ( 0.15 + 0.17 * pow( max( c, 0.0 ), 6.0 ) ) + airLevel * 0.40;
-            vec3 dull = airSun * 0.045 + airLevel * 0.34;
-            vec3 cloud = mix( dull, bright, side );
-            amount *= 0.94 * ( 1.0 - exp( - way.y * 11.0 ) );
-            sky = mix( sky, cloud, amount );
-            clear = 1.0 - amount;
+          vec4 k = cloudsAt( way ); // how much sun it catches, how much sky, how far off, how much of it
+          if ( k.a > 0.002 ) {
+            vec3 cloud = airHigh * k.r * 0.26 + airLevel * k.g * 0.33;
+            // It goes the way of the hills: into the air, with distance.
+            cloud = mix( sky, cloud, exp( - k.b * 1.5 ) );
+            sky = mix( sky, cloud, k.a * smoothstep( 0.0, 0.03, way.y ) );
+            clear = 1.0 - k.a;
           }
         }
         // The sun itself, far brighter than anything it falls on.
         float disc = smoothstep( 0.99990, 0.99997, c );
         sky += airSun * disc * 14.0 * clear * smoothstep( -0.01, 0.004, way.y );
+        // The mist is between here and that, and there is no end to it lying flat.
+        if ( airMist.x > 0.0 ) sky = mix( airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 ), sky, exp( - airMisty( way, 400.0 ) ) );
         gl_FragColor = vec4( airSqueeze( sky ), 1.0 );
       }`,
   });
@@ -338,7 +406,7 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
 
   /** `alt` in degrees; `toward` the way to the sun; `cloud` 1 for a clear sky,
       less in a storm; `moonlight` 0 to 1; `snow` whether the ground is white. */
-  function update({ alt, toward, cloud = 1, moonlight = 0, dark = 0, snow = false, mirror = true }) {
+  function update({ alt, toward, cloud = 1, moonlight = 0, dark = 0, snow = false, mirror = true, grey = 0, rain = 0, mist = 0 }) {
     const a = Math.max(LOWEST, alt);
     if (paintedAt === null) { air.paint(raw, a * DEG); paintedAt = a; }
     if (paintingAt === null && Math.abs(a - paintedAt) > STEP) { paintingAt = a; row = 0; }
@@ -354,8 +422,13 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
     const h = Math.hypot(toward.x, toward.z) || 1;
     const [tx, tz] = [toward.x / h, toward.z / h];
     u.airToward.value.set(tx, 0, tz);
+    lit.toward.copy(toward).normalize();
     u.airHaze.value.z = mirror ? 1 : 0;
-    const told = [paintedAt, alt.toFixed(1), cloud.toFixed(2), moonlight.toFixed(2), dark.toFixed(2), snow, tx.toFixed(2), tz.toFixed(2)].join();
+    u.airHaze.value.x = mirror ? 0.0012 + 0.0014 * grey + 0.0075 * rain * (snow ? 1.7 : 1) : 0;
+    u.airMist.value.x = mirror ? 0.016 * mist * mist + 0.003 * rain : 0;
+    u.airMist.value.z = snow ? 1 : 0;
+    airy.set({ grey, rain, mist, alt });
+    const told = [paintedAt, alt.toFixed(1), cloud.toFixed(2), moonlight.toFixed(2), dark.toFixed(2), grey.toFixed(2), snow, tx.toFixed(2), tz.toFixed(2)].join();
     if (!fresh && told === toldBy) return lit;
     toldBy = told;
 
@@ -375,7 +448,8 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
     const cover = Math.min(1, 0.32 + (1 - cloud) * 1.1);
     // Late in it the red goes out of the west, and what is left is blue.
     const late = along([[-13, 1], [-3, 0]], alt);
-    const veil = [0, 1, 2].map((c) => ((beam[c] * Math.max(0.12, Math.sin(a * DEG)) * 0.34 + bare.level[c]) / Math.PI) * k[c] * (0.35 + 0.65 * cloud));
+    // An eye opens to a dull day, though never so far that it is not one.
+    const veil = [0, 1, 2].map((c) => ((beam[c] * Math.max(0.12, Math.sin(a * DEG)) * 0.34 + bare.level[c]) / Math.PI) * k[c] * (0.35 + 0.65 * cloud + 0.62 * grey));
     // By night it is never quite black, and a full moon doubles it.
     for (let j = 0; j < SKY_H; j += 1) {
       const up = j / (SKY_H - 1);
@@ -384,8 +458,10 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
         const at = (j * SKY_W + i) * 4;
         for (let c = 0; c < 3; c += 1) {
           const night = (NIGHT_LOW[c] + (NIGHT_TOP[c] - NIGHT_LOW[c]) * up) * dark + NIGHT_MOON[c] * moonlight * (1.25 - 0.6 * up * up);
-          const grey = raw[at] * 0.2 + raw[at + 1] * 0.5 + raw[at + 2] * 0.3;
-          seen[at + c] = (raw[at + c] + (grey * BLUE[c] - raw[at + c]) * late * 0.8) * k[c] * (0.3 + 0.7 * cloud) + night;
+          const pale = raw[at] * 0.2 + raw[at + 1] * 0.5 + raw[at + 2] * 0.3;
+          const clear = (raw[at + c] + (pale * BLUE[c] - raw[at + c]) * late * 0.8) * k[c] * (0.3 + 0.7 * cloud);
+          // Under a lid of cloud it is one colour all over, and a little brighter overhead.
+          seen[at + c] = clear + (veil[c] * (0.72 + 0.5 * up) - clear) * grey * 0.94 + night;
         }
         seen[at + 3] = share;
       }
@@ -393,7 +469,8 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
     fill(levels, seen);
     skyTexture.needsUpdate = true;
 
-    const sunRGB = beam.map((v, c) => v * k[c] * cloud);
+    // Through a lid of cloud there is hardly a shadow.
+    const sunRGB = beam.map((v, c) => v * k[c] * cloud * (1 - 0.88 * grey));
     const day = shed(seen);
     const level = day.level.map((v, c) => v + (veil[c] * Math.PI - v) * cover * 0.6);
     const albedo = snow ? [0.7, 0.72, 0.75] : [0.23, 0.215, 0.17];
@@ -407,10 +484,17 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
       for (let c = 0; c < 3; c += 1) seen[i + c] += (Math.max(veil[c], seen[i + c] * 0.5) - seen[i + c]) * s;
     }
     const { sh } = shed(seen, { ground, toward: [tx, tz] });
+    /* Snow is white and there is a townful of it: what falls into the shade there
+       is blue, but nothing like as blue as the sky it comes from. */
+    if (snow) for (let i = 0; i < 27; i += 3) { const l = luma([sh[i], sh[i + 1], sh[i + 2]]); for (let c = 0; c < 3; c += 1) sh[i + c] += (l - sh[i + c]) * 0.42; }
     for (let i = 0; i < 9; i += 1) probe.sh.coefficients[i].set(sh[i * 3], sh[i * 3 + 1], sh[i * 3 + 2]);
 
     lit.sun.set(...sunRGB);
     lit.level.set(...level);
+    /* A kilometre up the sun sets later, and through less air. */
+    const high = air.sunlight(Math.max(LOWEST, a + 2.2) * DEG);
+    const last = along([[-6, 0], [-1, 1]], alt);
+    lit.high.set(...high.map((v, c) => v * k[c] * (0.35 + 0.65 * cloud) * last));
     lit.rim.setRGB(...day.rim);
     lit.alt = alt;
     lit.key = key;
@@ -426,8 +510,27 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
   const middle = new THREE.Vector3();
   const dir = new THREE.Vector3();
   /** The card has been taken away and given back, and has nothing on it. */
-  function again() { wideFor.scene = null; }
+  function again() { wideFor.scene = null; clouds.again(); }
   const wideFor = { x: 1e9, z: 1e9, dir: new THREE.Vector3(), frames: 0, scene: null };
+
+  /* The light that is in the air itself: see AIRY in picture.js. */
+  const airy = {
+    uniforms: { toNear: { value: sun.shadow.matrix }, toFar: { value: wide.shadow.matrix }, back: { value: new THREE.Matrix4() }, airy: { value: new THREE.Vector4(0, 0, 9, 46) }, sunAt: { value: lit.toward } },
+    ink: { value: new THREE.Vector3() },
+    sun: 0, lamp: 0,
+    from(camera, outside) {
+      this.uniforms.back.value.copy(camera.matrixWorld);
+      this.uniforms.airy.value.x = outside ? this.sun : 0;
+      this.uniforms.airy.value.y = outside && !this.sun ? this.lamp : 0;
+    },
+    /** By how high the sun is and what is in the air. */
+    set({ grey, rain, mist, alt }) {
+      const low = along([[0, 0], [3, 1], [14, 0.75], [35, 0.4]], alt);
+      this.sun = low * (0.012 + 0.008 * mist) * (1 - 0.97 * grey);
+      this.lamp = lamps.uniforms.lampOn.value.x * (0.0006 + 0.006 * mist + 0.0035 * rain);
+      if (this.sun) this.ink.value.copy(lit.sun).multiplyScalar(0.3); else this.ink.value.set(1.0, 0.7, 0.4);
+    },
+  };
 
   function stand({ light, half: h, size }, x, z, y = 0) {
     middle.set(x, y, z);
@@ -490,12 +593,12 @@ export function buildDaylight(renderer, spec, { sun, clouds, octaves }) {
     });
   }
 
-  return { dome, probe, adopt, wide, uniforms: u, update, aim, again, lit, shadows, sight: spec.sight };
+  return { airy, pars: PARS, renderer, hills: spec.hills, lamps, clouds, dome, probe, adopt, wide, uniforms: u, update, aim, again, lit, shadows, sight: spec.sight };
 }
 
 const BLUE = [0.62, 0.86, 1.6];
-const NIGHT_LOW = [0.044, 0.061, 0.105];
-const NIGHT_TOP = [0.021, 0.034, 0.071];
+const NIGHT_LOW = [0.064, 0.090, 0.150];
+const NIGHT_TOP = [0.032, 0.052, 0.104];
 const NIGHT_MOON = [0.026, 0.040, 0.072];
 
 /* The table as the card has it, and smaller and smaller, for what mirrors it
