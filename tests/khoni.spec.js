@@ -1163,8 +1163,8 @@ const observe = (page, seconds, dt = 0.05) => page.evaluate(([limit, step]) => {
     const [dx, dz] = [q.x - c.x, q.z - c.z];
     return Math.max(Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)) - c.wide, Math.abs(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) - c.long);
   };
-  const out = { steps: 0, cars: 0, moving: 0, speeds: {}, touching: [], leaps: [], wrongSide: 0, onLane: 0, turning: 0, crossing: 0, waited: 0 };
-  let before = new Map();
+  const out = { steps: 0, cars: 0, moving: 0, speeds: {}, touching: [], leaps: [], wrongSide: 0, onLane: 0, turning: 0, crossing: 0, waited: 0, born: 0, onTop: [] };
+  let before = new Map(); let loose = null;
   for (let t = 0; t < limit; t += step) {
     s.khoniPeopleRun(step * 0.99, step);
     const { cars, crossing } = s.khoniTraffic();
@@ -1185,6 +1185,13 @@ const observe = (page, seconds, dt = 0.05) => page.evaluate(([limit, step]) => {
       for (const q of who) if (from(c, q) < 0.1) out.touching.push(`${c.kind} ${q.sort}`);
       for (const b of strays) if (from(c, b) < (b.kind === 'cow' ? 0.2 : 0)) out.touching.push(`${c.kind} ${b.kind}`);
     });
+    // Whatever is new, and whether it was put down beside, or under, what was not looked for.
+    if (loose) for (const c of cars) for (const b of strays) {
+      if (before.has(c.id) && loose.has(b.id)) continue;
+      out.born += 1;
+      if (Math.max(from(c, b), 0) < 1.5) out.onTop.push(`${before.has(c.id) ? `a ${b.kind} by a ${c.kind}` : `a ${c.kind} by a ${b.kind}`}, ${from(c, b).toFixed(2)} m`);
+    }
+    loose = new Set(strays.map((b) => b.id));
     before = new Map(cars.map((c) => [c.id, c]));
   }
   return out;
@@ -1521,6 +1528,35 @@ test.describe('Khoni: the traffic', () => {
     expect(r.kept).toBe(0);
     expect(r.longest).toBeLessThan(150);
     expect(r.uninvited).toBe(0);
+  });
+
+  /* Once in a few hours of it a dog came into the town under a car, or a car on
+     top of a dog: each asked after cows and its own kind and not the other. */
+  test('nothing comes into the town on top of what is there already', async ({ page }) => {
+    test.slow();
+    await among(page, [-33, -5], { hour: 11 });
+    const r = await observe(page, 120, 0.07);
+    expect(r.born).toBeGreaterThan(100);
+    expect(r.onTop).toEqual([]);
+    // It is not often that a dog is new, so all of them are, and all the cows: a hundred and fifty times.
+    const anew = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const out = { put: 0, under: [] };
+      for (let k = 0; k < 150; k += 1) {
+        s.khoniStraysAnew(); s.khoniPeopleRun(0.0495, 0.05);
+        const { cars } = s.khoniTraffic();
+        for (const b of s.khoniStrays()) {
+          out.put += 1;
+          for (const c of cars) {
+            const [dx, dz] = [b.x - c.x, b.z - c.z];
+            if (Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)) < c.wide + 1 && Math.abs(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) < c.long + 1.5) out.under.push(`a ${b.kind} by a ${c.kind}`);
+          }
+        }
+      }
+      return out;
+    });
+    expect(anew.put).toBeGreaterThan(900);
+    expect(anew.under).toEqual([]);
   });
 
   test('few are out at three in the morning, and those have their lights on', async ({ page }) => {

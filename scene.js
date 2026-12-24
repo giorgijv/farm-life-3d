@@ -9055,6 +9055,8 @@ ${lit}`;
     khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
     khoniRoom: (x, z) => khoniBuilt().traffic.room(x, z),
+    /** Other cows and other dogs, somewhere else. */
+    khoniStraysAnew: () => khoniBuilt().strays.arrive(),
     khoniCow: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds),
     khoniStrays: () => khoniBuilt().strays.state(),
     /* What the action button does in Khoni, and how things stand there: what

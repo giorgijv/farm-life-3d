@@ -756,7 +756,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     if (seen(c.x, c.z)) tally.inSight += 1;
   }
   /** Is there nothing where a car is to be put down? A cow counts. */
-  const room = (x, z) => !(cars.some((c) => Math.hypot(c.x - x, c.z - z) < 8) || people.close(x, z, 3) || town.strays?.near(x, z).length || (hers && Math.hypot(hers.x - x, hers.z - z) < 9));
+  const room = (x, z) => !(cars.some((c) => Math.hypot(c.x - x, c.z - z) < 8) || people.close(x, z, 3) || town.strays?.close(x, z, 5) || (hers && Math.hypot(hers.x - x, hers.z - z) < 9));
   function another(filling) {
     for (let k = 0; k < 10; k += 1) {
       const l = roll.from(lanes.filter((q) => !q.dead).map((q) => [q, q.beyond ? (q.dir < 0 ? 40 : 0) : q.length * { highway: 2.4, main: 2.6, street: 0.8, lane: 0.12 }[q.cls]]));

@@ -8085,6 +8085,11 @@ lies over anything else.
   twenty-five seconds is let out. The old rule was broken up to 549 times in seven minutes
   of the game and the new one never. In fourteen hours of traffic the longest anybody
   waited was 143 seconds.
+- **A dog under a car.** Found by GitHub's machine, on the last morning, by a test that had
+  been there since there were dogs. One new to the town was put down without asking whether
+  there was a car, and a car came in having asked after cows and not after dogs: 219 times
+  in seven hours of it within two metres, and as many as four of those on top. Each asks
+  now, and it is none.
 - **Everything was made ready twice.** A shader is made for the kind of picture it is to be
   drawn on. Since step one the ones asked for in advance were for the wrong kind, and all
   were made again, one after another, over an empty field. 96 have become 82, and what can
@@ -8135,7 +8140,9 @@ at once, on its card.
 None of this has been timed on a real phone by whoever made it. There is a card in every one
 of them and none here, and the pictures are right and the milliseconds are not. The ground
 between the tufts looks torn from straight above. The arbour's stems go up in zigzags. Nobody
-has an umbrella, and nobody leaves footprints in the snow. In puddles, what is reflected
+has an umbrella, and nobody leaves footprints in the snow. Three times in
+eleven hours of traffic the flank of a turning car went by somebody closer than ten
+centimetres, and they stepped back. In puddles, what is reflected
 from the edge of the picture is grainy.
 
 And it is not what was asked for as a comparison, which is made by thousands of people for

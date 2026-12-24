@@ -199,12 +199,15 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
   const verge = walks.nodes.filter((n) => n.on && n.edge && !n.edge.pave && n.edge.cls !== 'highway' && !streets.onRoad(n.x, n.z, 0.3));
   const anywhere = walks.nodes.filter((n) => n.on && (n.edge || n.open));
 
+  /** Is there no car there, nor just coming? */
+  const room = (x, z) => !cars.some((c) => Math.hypot(c.x - x, c.z - z) < c.long + 5);
   function add(kind, filling) {
     const from = kind === 'cow' ? verge : anywhere;
     for (let k = 0; k < 14; k += 1) {
       const n = pick(from);
       const d = Math.hypot(n.x - her.x, n.z - her.z);
       if (d > 72 || d < 7 || (!filling && people.seen(n.x, n.z))) continue;
+      if (!room(n.x, n.z)) continue;
       const b = {
         id: nextId, kind, wide: SORTS[kind].wide, x: n.x, z: n.z, yaw: roll() * TAU, size: range(0.9, 1.12), coat: new THREE.Color(pick(SORTS[kind].coats)),
         do: 'stand', until: clock + range(1, 9), way: null, leg: 0, phase: roll() * TAU, stride: 0, v: 0, nod: 0, lie: 0, beat: roll() * TAU, mate: 0, fright: 0, lit: 0,
@@ -359,6 +362,8 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       return !!b;
     },
     near: (x, z, r = 4) => list.filter((b) => b.kind === 'cow' && Math.abs(b.x - x) < r && Math.abs(b.z - z) < r).map((b) => b.solid),
+    /** Is there one within `r`, of any sort? */
+    close: (x, z, r) => list.some((b) => Math.hypot(b.x - x, b.z - z) < r),
     /** As people.ahead. */
     ahead(x, z, heading, long, wide) {
       const [s, k] = [Math.sin(heading), Math.cos(heading)];

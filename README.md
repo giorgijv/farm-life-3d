@@ -944,6 +944,7 @@ could see, that they look at her and let her by, that a car driven at them flat
 out touches nobody, and that all of them together are three draws. Of the
 traffic: that it keeps right at a town's pace with nothing touching
 anything, that nobody waits in one junction for the next and nobody waits all day,
+that nothing comes into the town on top of what is there,
 that nobody goes into a junction that is somebody else's,
 that a car stops for her and goes on when she is out of the way, that it stops
 behind her own car and then goes round it, that she cannot drive through one,
