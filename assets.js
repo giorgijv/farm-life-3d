@@ -17,7 +17,6 @@
  * See docs/ART_BIBLE.md for where the models come from and why these ones.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const BASE = './assets/models/';
 
@@ -44,7 +43,11 @@ export const TARGET_HEIGHT = {
   'cube-pets/animal-polar': 0.75,
 };
 
-const loader = new GLTFLoader();
+/* What reads them is as big as a good many of them, and a machine that draws its
+   own trees and animals has nothing for it to read: so it is sent for when the
+   first model is. */
+let reading = null;
+const reader = () => (reading ??= import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader()));
 const cache = new Map();
 
 /* Two things the kits get wrong about their own materials, corrected once
@@ -201,9 +204,9 @@ function conditionMaterials(gltf) {
 /** Parses a model once; repeat calls share the parse. */
 function fetchModel(id) {
   if (!cache.has(id)) {
-    cache.set(id, new Promise((resolve, reject) => {
+    cache.set(id, reader().then((loader) => new Promise((resolve, reject) => {
       loader.load(`${BASE}${id}.glb`, (gltf) => resolve(conditionMaterials(gltf)), undefined, reject);
-    }));
+    })));
   }
   return cache.get(id);
 }

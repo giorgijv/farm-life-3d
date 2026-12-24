@@ -48,7 +48,7 @@ test('a stranger sees the garden, is asked one thing, and is standing in it', as
   await expect.poll(() => page.evaluate(() => window.Farm3DScene.doorAt(0).is), { timeout: 20_000 }).toBe(true);
   // One tap, and it goes in behind whoever it is: not to where the game used to begin.
   await page.locator('.farmer-option').first().click();
-  await expect(page.locator('#farmerPicker')).toBeHidden();
+  await expect(page.locator('#farmerPicker')).toBeHidden({ timeout: 30_000 }); // it waits for whoever it is to be ready, a while
   await expect.poll(() => page.evaluate(() => { const d = window.Farm3DScene.doorAt(null); return d.is || d.coming; }), { timeout: 40_000 }).toBe(false);
   const got = await page.evaluate(() => { const s = window.Farm3DScene, her = s.farmerAt(), [x, z] = s.yardPoint(-3.4, -1.6); return { off: Math.hypot(her.x - x, her.z - z), held: s.handheld() }; });
   expect(got.off).toBeLessThan(0.6);

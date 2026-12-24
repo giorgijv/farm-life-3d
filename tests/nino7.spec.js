@@ -337,7 +337,8 @@ test.describe('Number 7: the farm is here', () => {
     await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [SAVE_KEY, JSON.stringify(makeSave())]);
     await page.goto('/');
     await page.waitForFunction(() => window.Farm3DScene?.place() === 'khoni');
-    expect(asked).toBeGreaterThan(0);
+    // It is sent for when there is a picture up (pace.spec.js), and not before.
+    await expect.poll(() => asked).toBeGreaterThan(0);
     expect((await page.evaluate(() => window.Farm3DScene.car())).stands).toBe(null);
     come();
     await page.waitForFunction(() => window.Farm3DScene.car().stands);
@@ -1042,7 +1043,7 @@ test.describe('Number 7: what it costs', () => {
         if (sessionStorage.getItem('been')) return;
         sessionStorage.setItem('been', '1');
         s.travel('farm');
-        window.driven = s.civicClock() && s.shopWindows().length;
+        window.driven = s.streetscape().then(() => s.civicClock() && s.shopWindows().length);
       }, 1);
     }, [SAVE_KEY, makeSave()]);
     await page.goto('/');

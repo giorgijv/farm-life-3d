@@ -412,8 +412,16 @@ for s in folk:
     blobs = [planes(pos, 0), planes(nor.astype(np.uint8), 0), planes(uv, 0), planes(B.astype(np.uint8), 0), planes(Wt.astype(np.uint8), 0), planes(G.astype(np.uint8), 0), planes(idx[:, None], 0)]
     head.append(dict(name=s.s['name'], n=n, lods=counts, at=len(body), tall=round(tall, 4), joints=[[round(float(c), 4) for c in j] for j in J], has=sorted({int(g) for g in G[:, 1]}))); body += b''.join(blobs)
     print(s.s['name'], n, 'points', [c // 3 for c in counts], 'triangles', round(tall, 2), 'm', flush=True)
-j = json.dumps(dict(reach=REACH, middle=.9, bones=MINE, parents=[-1, 0, 1, 2, 3, 4, 2, 2, 6, 7, 8, 9, 10, 11, 0, 0, 14, 15, 16, 17], folk=head), separators=(',', ':')).encode(); raw = struct.pack('<I', len(j)) + j + body
-z = gzip.compress(raw, 9, mtime=0); open(OUT + '/people.bin', 'wb').write(z); print('people.bin', len(raw), '->', len(z))
+# Hers and his by themselves: she is what is wanted first, and is not to wait for a town.
+ends = [h['at'] for h in head[1:]] + [len(body)]
+def put(name, some):
+    folk, bits = [], b''
+    for h, end in zip(head, ends):
+        if some(h['name']): folk.append(dict(h, at=len(bits))); bits += body[h['at']:end]
+    j = json.dumps(dict(reach=REACH, middle=.9, bones=MINE, parents=[-1, 0, 1, 2, 3, 4, 2, 2, 6, 7, 8, 9, 10, 11, 0, 0, 14, 15, 16, 17], folk=folk), separators=(',', ':')).encode(); raw = struct.pack('<I', len(j)) + j + bits
+    z = gzip.compress(raw, 9, mtime=0); open(OUT + '/' + name, 'wb').write(z); print(name, len(raw), '->', len(z))
+FARMERS = ('her', 'him')
+put('hers.bin', lambda n: n in FARMERS); put('theirs.bin', lambda n: n not in FARMERS)
 skinI, clothI = Image.open(WORK + '/skin.png'), Image.open(WORK + '/cloth.png')
 skinI.save(OUT + '/skin.webp', quality=74, alpha_quality=70, method=6, exact=True); clothI.save(OUT + '/cloth.webp', quality=72, method=6)
 print({f: os.path.getsize(OUT + '/' + f) for f in os.listdir(OUT)})

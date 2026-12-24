@@ -236,7 +236,8 @@ test('without the file the old ones stay, and a machine that cannot draw them ne
   await load(page, '/?graphics=medium');
   expect(await page.evaluate(() => window.Farm3DScene.herded())).toBe(false);
   expect(asked).toBeGreaterThan(0);
-  await expect.poll(() => page.evaluate(() => window.Farm3DScene.herds())).toEqual({ town: null, home: null, old: 10 });
+  // Which are not sent for until it is known that they are wanted.
+  await expect.poll(() => page.evaluate(() => window.Farm3DScene.herds()), { timeout: 40_000 }).toEqual({ town: null, home: null, old: 10 });
 
   asked = 0;
   await page.goto('/');

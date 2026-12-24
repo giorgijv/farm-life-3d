@@ -143,8 +143,9 @@ async function load(page, more = {}, address = '/') {
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
   await page.evaluate(() => {
     const s = window.Farm3DScene; window.put = (x, z) => s.putHerAt(...s.yardPoint(x, z)); window.after = (ms) => new Promise((r) => setTimeout(r, ms));
-    /** So many metres of walking, and what her feet were heard to be on. */
-    window.walk = async (dx, dz, metres) => { const [a, was] = [s.farmerAt(), s.heard()?.steps ?? {}]; s.drive(dx, dz); const give = performance.now() + 20000; let went = 0; let p = a; while (went < metres && performance.now() < give) { await new Promise(requestAnimationFrame); const q = s.farmerAt(); went += Math.hypot(q.x - p.x, q.z - p.z); p = q; } s.drive(0, 0); await window.after(250); const now = s.heard()?.steps ?? {}; const on = {}; for (const [k, v] of Object.entries(now)) if (v > (was[k] ?? 0)) on[k] = v - (was[k] ?? 0); return { went, on, steps: Object.values(on).reduce((x, y) => x + y, 0) }; };
+    /** So many metres of walking, and what her feet were heard to be on. However far
+        one picture takes her there is one step to be heard in it: `told` is the metres less that. */
+    window.walk = async (dx, dz, metres) => { const [a, was] = [s.farmerAt(), s.heard()?.steps ?? {}]; s.drive(dx, dz); const give = performance.now() + 20000; let went = 0; let told = 0; let p = a; while (went < metres && performance.now() < give) { await new Promise(requestAnimationFrame); const q = s.farmerAt(); const d = Math.hypot(q.x - p.x, q.z - p.z); went += d; told += Math.min(d, 0.9); p = q; } s.drive(0, 0); await window.after(250); const now = s.heard()?.steps ?? {}; const on = {}; for (const [k, v] of Object.entries(now)) if (v > (was[k] ?? 0)) on[k] = v - (was[k] ?? 0); return { went, told, on, steps: Object.values(on).reduce((x, y) => x + y, 0) }; };
   });
 }
 const touch = async (page) => { await page.mouse.click(4, 4); await page.waitForFunction(() => window.Farm3DScene.heard()?.on, null, { timeout: 20_000 }); };
@@ -178,7 +179,7 @@ test('her feet are heard on what they are on, and as often as they come down', a
   const got = await page.evaluate(async () => { window.put(3, 26); await window.after(300); return window.walk(1, 0, 6); });
   expect(got.went).toBeGreaterThan(5.5);
   // About three quarters of a metre to a step, at any pace she has.
-  expect(got.went / got.steps).toBeGreaterThan(0.45); expect(got.went / got.steps).toBeLessThan(1.5);
+  expect(got.told / got.steps).toBeGreaterThan(0.45); expect(got.told / got.steps).toBeLessThan(1.5);
   // Winter lies on the grass, and not on what is driven over.
   const winter = await page.evaluate(() => { const s = window.Farm3DScene; const of = (x, z) => s.groundUnder(...s.yardPoint(x, z)); const days = []; for (let d = 1; d < 40; d += 1) { state.day = d; if (window.Farm3DBridge.currentSeason() === 'winter') { days.push(of(-3, -5), of(3, 26), of(11, 0)); break; } } return days; });
   expect(winter).toEqual(['snow', 'asphalt', 'wood']);

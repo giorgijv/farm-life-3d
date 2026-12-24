@@ -28,6 +28,7 @@ async function bare(page) {
     window.B = await import('/bodies.js');
     window.G = await import('/gait.js');
     window.stock = await window.B.fetchBodies({ size: 256 });
+    await window.stock.rest();
   });
 }
 

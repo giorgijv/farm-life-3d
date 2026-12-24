@@ -34,7 +34,6 @@
 <link rel="preload" as="script" href="almanac.js">
 <link rel="preload" as="script" href="ambience.js">
 <link rel="preload" as="script" href="script.js">
-<link rel="modulepreload" href="riders.js">
 <link rel="modulepreload" href="shoulder.js">
 <link rel="modulepreload" href="scene.js">
 <link rel="modulepreload" href="vendor/three.module.js">
@@ -57,27 +56,19 @@
 <link rel="modulepreload" href="gait.js">
 <link rel="modulepreload" href="beasts.js">
 <link rel="modulepreload" href="paces.js">
-<link rel="modulepreload" href="pens.js">
 <link rel="modulepreload" href="raiders.js">
 <link rel="modulepreload" href="gale.js">
 <link rel="modulepreload" href="sounds.js">
 <link rel="modulepreload" href="assets.js">
 <link rel="modulepreload" href="farmer.js">
 <link rel="modulepreload" href="barn.js">
-<link rel="modulepreload" href="coachwork.js">
 <link rel="modulepreload" href="behind.js">
 <link rel="modulepreload" href="wares.js">
 <link rel="modulepreload" href="fittings.js">
 <link rel="modulepreload" href="crops.js">
 <link rel="modulepreload" href="farmyard.js">
 <link rel="modulepreload" href="townlook.js">
-<link rel="modulepreload" href="signs.js">
-<link rel="modulepreload" href="highstreet.js">
-<link rel="modulepreload" href="civic.js">
-<link rel="modulepreload" href="streetscape.js">
-<link rel="modulepreload" href="interiors.js">
 <link rel="modulepreload" href="heavens.js">
-<link rel="modulepreload" href="windows.js">
 <link rel="modulepreload" href="khoni.js">
 <link rel="modulepreload" href="people.js">
 <link rel="modulepreload" href="meadow.js">
@@ -88,12 +79,10 @@
 <link rel="modulepreload" href="townmap.js">
 <link rel="modulepreload" href="talk.js">
 <link rel="modulepreload" href="speech.js">
-<link rel="modulepreload" href="vendor/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="stable.js">
-<link rel="modulepreload" href="vendor/jsm/loaders/GLTFLoader.js">
 <link rel="modulepreload" href="blocks.js">
-<link rel="modulepreload" href="country.js">
 <link rel="modulepreload" href="land.js">
+<link rel="modulepreload" href="pace.js">
 <link rel="modulepreload" href="khonihomes.js">
 <link rel="modulepreload" href="khonicentre.js">
 <link rel="modulepreload" href="walks.js">
@@ -197,6 +186,7 @@
              canvas. Hidden until something is in reach. -->
         <button class="action-prompt" id="actionPrompt" type="button" hidden></button>
         <!-- The picture and nothing else, and back again (wholeScreen in script.js). -->
+        <p class="pace-now" id="paceNow" aria-hidden="true" hidden></p>
         <button class="whole-btn" id="wholeBtn" type="button" aria-pressed="false" aria-label="Fill the screen with the farm">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="whole-out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="whole-in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
         </button>
@@ -308,6 +298,15 @@
       <h2 class="group-title">The picture</h2>
       <div class="difficulty-choice" id="pictureChoice"></div>
       <p class="sky-today" id="pictureNow"></p>
+      <details class="how-fast" id="howFast">
+        <summary>How is it running?</summary>
+        <dl id="howFastList"></dl>
+        <div class="how-fast-doing">
+          <button id="howFastCopy">📋 Copy this</button>
+          <button id="howFastShow" aria-pressed="false">Show it over the farm</button>
+        </div>
+        <p>It is for you to read. Nothing here is sent to anybody.</p>
+      </details>
 
       <h2 class="group-title">Farmer</h2>
       <div class="farmer-choice" id="farmerChoice"></div>

@@ -1,7 +1,7 @@
 /* bodies.js — the people, as people: bodies, faces, hair and clothes.
  *
- * Sixteen figures were made beforehand (tools/people/) and are fetched as one
- * file, and two sheets of what they are covered with. Which of them somebody
+ * Sixteen figures were made beforehand (tools/people/) and are fetched as two
+ * files, hers and his before the rest, and two sheets of what they are covered with. Which of them somebody
  * is, what they have on their head and what colour their clothes are is made
  * of the same few facts that the old figures were drawn from (people.js,
  * `somebody`), so the town has the same people in it either way.
@@ -87,25 +87,46 @@ async function sheet(name, size, more) {
   return t;
 }
 
+/** One of the two files of them: hers and his, or everybody else's. */
+const wound = async (name) => {
+  const res = await fetch(FROM + name);
+  if (!res.ok) throw new Error(`${name}: ${res.status}`);
+  return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+};
+/** Unwinds a file into `figures`, one of them at a time, with a breath between. */
+async function openOut(file, figures) {
+  const long = new DataView(file).getUint32(0, true);
+  const { reach, middle, folk } = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long)));
+  const bytes = new Uint8Array(file, 4 + long);
+  for (const f of folk) {
+    if (figures.size) await new Promise((done) => { setTimeout(done, 0); });
+    figures.set(f.name, unwind(bytes, f, reach, middle));
+  }
+  return { reach, middle };
+}
+
 let stock = null;
-/** All of them, once. Comes to nothing if they cannot be had. */
+/** The two farmers, once, and what everybody is covered with: `figures`. The rest
+    of them come after, with `rest`; `send` has them sent for before they are
+    wanted. Comes to nothing if they cannot be had. */
 export function fetchBodies({ size = 1024, lean = 4 } = {}) {
   stock ??= (async () => {
     if (typeof DecompressionStream === 'undefined') return null;
     const [file, skin, cloth] = await Promise.all([
-      fetch(`${FROM}people.bin`).then((r) => { if (!r.ok) throw new Error(`people.bin: ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }),
+      wound('hers.bin'),
       sheet('skin.webp', size, { colorSpace: THREE.SRGBColorSpace, anisotropy: lean }),
       sheet('cloth.webp', size, { format: THREE.RedFormat, anisotropy: lean }),
     ]);
-    const long = new DataView(file).getUint32(0, true);
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long)));
-    const bytes = new Uint8Array(file, 4 + long);
-    const figures = new Map(head.folk.map((f) => [f.name, unwind(bytes, f, head.reach, head.middle)]));
-    return { figures, skin, cloth, reach: head.reach, middle: head.middle, size,
+    const figures = new Map();
+    const { reach, middle } = await openOut(file, figures);
+    let coming = null; let all = null;
+    const send = () => { if (!coming) { coming = wound('theirs.bin'); coming.catch(() => {}); } return coming; };
+    return { figures, skin, cloth, reach, middle, size, send,
+      rest: () => (all ??= send().then((more) => openOut(more, figures)).then(() => true, (err) => { console.warn('farm: the people did not come, so the old ones stay', err); return false; })),
       /** The card has been taken away, and the sheets with it; and it is back. */
       gone: () => { for (const t of [skin, cloth]) t.userData.gone(); },
       again: () => Promise.all([skin, cloth].map((t) => t.userData.again())) };
-  })().catch((err) => { console.warn('farm: the people did not come, so the old ones stay', err); stock = null; return null; });
+  })().catch((err) => { console.warn('farm: the farmers did not come, so the old ones stay', err); stock = null; return null; });
   return stock;
 }
 

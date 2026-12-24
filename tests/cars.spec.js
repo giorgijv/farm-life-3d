@@ -51,7 +51,7 @@ test('whoever drives has a seat inside it and both hands on the wheel', async ({
   await bare(page);
   const got = await page.evaluate(async () => {
     const [B, G, R] = await Promise.all([import('/bodies.js'), import('/gait.js'), import('/riders.js')]);
-    const stock = await B.fetchBodies({ size: 256 }); const out = { hands: [], seats: [] };
+    const stock = await B.fetchBodies({ size: 256 }); await stock.rest(); const out = { hands: [], seats: [] };
     for (const f of stock.figures.values()) { if (['bichi', 'gogo'].includes(f.name)) continue; const b = { ...B.atEase(), tall: f.tall, sat: 1, seat: 0.42, p: new Float32Array(G.POSE) }; out.hands.push([f.name, R.reach(f, b, { x: 0.15, y: 0.25, z: 0.4 })]); }
     for (const kind of Object.keys(window.C.BODY)) for (const [x, y, z] of window.C.seatsOf(kind)) { const { L, W, H } = window.C.BODY[kind]; out.seats.push([kind, Math.abs(x) < W - 0.25 && Math.abs(z) < L - 0.3 && y > 0.25 && y < H - 0.9]); }
     // A street of them: the same people in the same car each time, and none in the road.

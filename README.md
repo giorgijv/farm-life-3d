@@ -371,7 +371,9 @@ plaster, brick or boards, with the damp and rust they would have. It rains some 
 and snows in winter: the street gets wet, puddles have the houses in them, and it is
 dry under a roof. That is only to look at, and does nothing to the crops. There are
 four levels of it. The game picks one for the machine and draws less finely if it
-falls behind; you can pick for yourself under Market → The picture. A machine
+falls behind; you can pick for yourself under Market → The picture. *How is it
+running?*, below that, says how many pictures a second there are, how long the slow
+ones take, and how long it was till there was something to see. A machine
 without a card gets the same farm drawn plainly.
 
 On a phone the yard gets the screen. The tab row and the top bar each fold to
@@ -700,8 +702,12 @@ offline once loaded.
 - `assets.js` — loads the 3D models, and normalises them to a world scale
 - `assets/` — the models themselves (CC0, from Kenney), and a manifest the
   service worker precaches from
+- `outthere.js` — what is not in the first picture, sent for in one go when that is up:
+  Farm City, the road there, the cars and the pens
+- `pace.js` — how fast it is going, for *How is it running?* on the Market tab
 - `people/` — the figures and what is painted on them, made by `tools/people/` from
-  MakeHuman's bodies and clothes (CC0)
+  MakeHuman's bodies and clothes (CC0): the two farmers in one file, which comes first,
+  and everybody else in another
 - `beasts/` — the animals, sculpted by `tools/beasts/`
 - `vendor/` — three.js itself, kept local so the game stays offline and
   dependency-free
@@ -921,6 +927,10 @@ that nothing lies over anything else and every button can be pressed. `tests/doo
 covers the front door: that the garden is there before anything is asked, that whoever is
 chosen is standing in it afterwards with the camera behind them, that nobody is kept waiting
 for ever, and that everything else can be got at over the picture.
+
+`tests/pace.spec.js` covers how fast it is: what is sent for before there is a picture and how
+much that comes to, that the door waits for the farmer and for nobody else, that a line
+which drops is tried again, and that what the player reads about it is so.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

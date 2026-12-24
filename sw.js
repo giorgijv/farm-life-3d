@@ -8,7 +8,7 @@
  * every older cache.
  */
 
-const CACHE_VERSION = 'farm-life-3d-v81';
+const CACHE_VERSION = 'farm-life-3d-v82';
 
 // Relative so the worker works both at a domain root and under a project
 // path such as /farm-game/ on GitHub Pages.
@@ -74,7 +74,9 @@ const SHELL = [
   './townmap.js',
   './blocks.js',
   './country.js',
+  './outthere.js',
   './land.js',
+  './pace.js',
   './farmer.js',
   './barn.js',
   './crops.js',
@@ -90,6 +92,16 @@ const SHELL = [
   './door/male.webp',
   './door/tall.webp',
   './door/wide.webp',
+];
+
+/* And what only a machine with a graphics card has any use for, which is a good
+   half of everything again: put by when the page says that it is one. */
+const DRAWN = [
+  './people/hers.bin',
+  './people/theirs.bin',
+  './people/skin.webp',
+  './people/cloth.webp',
+  './beasts/beasts.bin',
 ];
 
 /* The models and three.js's own jsm modules are listed in
@@ -120,6 +132,13 @@ self.addEventListener('install', (event) => {
       await self.skipWaiting();
     })(),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data !== 'drawn') return;
+  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => Promise.allSettled(
+    DRAWN.map(async (url) => (await cache.match(url)) || cache.add(url)),
+  )));
 });
 
 self.addEventListener('activate', (event) => {

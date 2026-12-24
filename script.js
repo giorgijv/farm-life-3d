@@ -1833,6 +1833,7 @@ function helpSections() {
         + 'levels of picture, then draws a little less finely if it falls behind. '
         + 'You can pick for yourself under Market → The picture: lower if it is '
         + 'slow or warm in the hand, higher if you have a strong graphics card.',
+        '“How is it running?”, just below that, says how fast it is going on yours.',
       ],
     },
     {
@@ -2244,6 +2245,7 @@ function pictureUp(level) {
 function comeIn() {
   DOOR.ready = true;
   renderFarmerPicker();
+  putBy();
 }
 
 /* Everything else there is, over the picture: the tabs, and what is in the top bar. */
@@ -2348,6 +2350,68 @@ function renderPictureChoice() {
   const line = now ? `Drawn now at: ${now[1]}` : '';
   const says = document.getElementById('pictureNow');
   if (says.textContent !== line) says.textContent = line;
+}
+
+/* How the machine is doing with it (pace.js), for whoever opens that; and, if it
+   is asked for, in a line at the foot of the picture. Read out once a second, and
+   not at all when nobody is looking. */
+const PACE_KEY = 'farmLife3dPace';
+const seconds = (ms) => (ms === null ? 'not yet' : `${(ms / 1000).toFixed(1)} seconds`);
+function howFast() {
+  const now = window.Farm3DScene?.howFast();
+  if (!now) return null;
+  const often = Math.round(now.often);
+  const name = PICTURES.find(([key]) => key === now.level)?.[1] ?? now.level;
+  return {
+    line: now.many ? `${often} a second · slowest ${Math.round(now.slow)} ms` : '…',
+    rows: [
+      ['Pictures a second', now.many ? `${often}, of the ${Math.round(now.most)} it tries for` : 'none drawn yet'],
+      ['One in a hundred takes', now.many ? `${Math.round(now.slow)} ms or more` : '…'],
+      ['Drawn at', `${name}, ${now.dots[0]} × ${now.dots[1]} dots${now.share < 1 ? ', fewer than it was asked for, to keep up' : ''}`],
+      ['Drawn by', now.card || 'something that does not say its name'],
+      ['Something to see after', seconds(now.since.picture)],
+      ['At the front door after', seconds(now.since.door)],
+    ],
+  };
+}
+function renderHowFast() {
+  const open = document.getElementById('howFast').open && activeTab === 'market';
+  const shown = document.getElementById('howFastShow').getAttribute('aria-pressed') === 'true';
+  const foot = document.getElementById('paceNow');
+  foot.hidden = !shown;
+  if (!open && !(shown && activeTab === 'farm')) return;
+  const now = howFast();
+  if (shown) foot.textContent = now?.line ?? '';
+  if (!open) return;
+  const list = document.getElementById('howFastList');
+  const rows = now?.rows ?? [['Pictures a second', 'there is no picture: the farm is played from its buttons']];
+  list.replaceChildren(...rows.map(([what, how]) => {
+    const row = document.createElement('div');
+    for (const [tag, text] of [['dt', what], ['dd', how]]) row.appendChild(document.createElement(tag)).textContent = text;
+    return row;
+  }));
+}
+function readyHowFast() {
+  const show = document.getElementById('howFastShow');
+  const set = (on) => { show.setAttribute('aria-pressed', String(on)); renderHowFast(); };
+  try { set(window.localStorage.getItem(PACE_KEY) === 'yes'); } catch { /* then not */ }
+  show.onclick = () => {
+    const on = show.getAttribute('aria-pressed') !== 'true';
+    try { window.localStorage.setItem(PACE_KEY, on ? 'yes' : 'no'); } catch { /* then only for now */ }
+    set(on);
+  };
+  document.getElementById('howFast').addEventListener('toggle', renderHowFast);
+  document.getElementById('howFastCopy').onclick = async () => {
+    // What is on the page, and nothing that is not.
+    const text = [...document.querySelectorAll('#howFastList > div')].map((row) => [...row.children].map((el) => el.textContent).join(': ')).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied: paste it wherever you like.');
+    } catch {
+      showToast('This browser would not let it be copied. It can still be read out.');
+    }
+  };
+  window.setInterval(renderHowFast, 1000);
 }
 
 function setPicture(key) {
@@ -5327,16 +5391,27 @@ function init() {
   setInterval(firstSteps, 300);
   armMusicOnFirstGesture();
   registerServiceWorker();
+  readyHowFast();
 }
 
 // Caches the app shell so the game keeps working offline and can be installed
 // to a home screen. Registration failing is never fatal — the game runs fine
 // without it (and service workers are unavailable on file:// URLs).
+// It sends for everything there is, which is not to be in the way of what is
+// wanted first: so not before she can be let in, or it is plain she will not be.
+let putBy = () => {};
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
-  const register = () => navigator.serviceWorker.register('sw.js').catch(() => {});
-  if (document.readyState === 'complete') register();
-  else window.addEventListener('load', register, { once: true });
+  let done = false;
+  putBy = () => {
+    if (done) return;
+    done = true;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // And what is only for a machine like this one, if it is one: see DRAWN there.
+    if ((drawnAt() ?? 'simple') !== 'simple') navigator.serviceWorker.ready.then((at) => at.active?.postMessage('drawn')).catch(() => {});
+  };
+  if (DOOR.ready) putBy();
+  else window.addEventListener('load', () => window.setTimeout(putBy, 30_000), { once: true });
 }
 
 init();

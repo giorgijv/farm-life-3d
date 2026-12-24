@@ -714,6 +714,34 @@ body {
   color: #5a3a1c;
 }
 
+.how-fast { margin-top: 10px; font-size: 14px; color: #5a3a1c; }
+.how-fast summary { padding: 14px 0; font-weight: 700; cursor: pointer; }
+.how-fast dl { margin: 0 0 10px; }
+.how-fast dl > div { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 6px 0; border-bottom: 1px solid rgb(90 58 28 / 0.18); }
+.how-fast dt { flex: 0 0 180px; font-weight: 700; }
+.how-fast dd { flex: 1 1 180px; margin: 0; overflow-wrap: anywhere; }
+.how-fast p { margin: 10px 0 16px; font-size: 13px; }
+.how-fast-doing { display: flex; flex-wrap: wrap; gap: 8px; }
+.how-fast-doing button { min-height: 44px; }
+/* And the same in a line, at the foot of the picture. */
+.pace-now {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  z-index: 2;
+  margin: 0;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: rgb(24 26 22 / 0.62);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.pace-now[hidden] { display: none; }
+
 #clockCardChoice, #clockChoice, #pickerClock {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
@@ -1634,7 +1662,7 @@ body {
   margin-bottom: 22px;
 }
 
-.sound-controls button {
+.sound-controls button, .how-fast-doing button {
   padding: 10px 16px;
   font-family: inherit;
   font-size: 0.88rem;
@@ -1648,14 +1676,14 @@ body {
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
-.sound-controls button[aria-pressed="false"] {
+.sound-controls button[aria-pressed="false"], .how-fast-doing button[aria-pressed="false"] {
   color: #6a6255;
   background: linear-gradient(180deg, #e6e0d2, #cdc6b6);
   border-color: #a89f8d;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 4px 0 #a89f8d;
 }
 
-.sound-controls button:active {
+.sound-controls button:active, .how-fast-doing button:active {
   transform: translateY(4px);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 0 0 var(--gold-deep);
 }

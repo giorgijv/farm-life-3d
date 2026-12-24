@@ -40,14 +40,11 @@ import { buildPicture } from './picture.js';
 import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } from './assets.js';
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
-import { buildCoaches } from './coachwork.js';
-import { buildRiders } from './riders.js';
 import { AT_HOME, SHOULDER, focused, held as handsOf, lookAt as aimFor, lowest, nearness, settle, wide as takenIn } from './shoulder.js';
 import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
 import { buildGale } from './gale.js';
 import { buildSounds, footOn } from './sounds.js';
 import { strideOf } from './gait.js';
-import { buildPens } from './pens.js';
 import { buildCrows, buildRaiders } from './raiders.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
@@ -60,13 +57,7 @@ import { CLOUD_HIDES } from './clouds.js';
 import { weather } from './weather.js';
 import { buildRain } from './rain.js';
 import { buildSurfaces } from './surfaces.js';
-import { buildSigns } from './signs.js';
-import { buildHighStreet, FRONT } from './highstreet.js';
-import { buildCivic } from './civic.js';
-import { buildStreetscape } from './streetscape.js';
-import { buildInterior, lampsLit, DISPLAY_LAYER } from './interiors.js';
 import { buildHeavens, CLOUD_SHAPE, DISC } from './heavens.js';
-import { buildShopWindow, buildDarkroom, photoSizeFor, VANTAGE, VANTAGE_NEAR } from './windows.js';
 import { buildKhoni, pushOut } from './khoni.js';
 import { GROUND } from './people.js';
 import { meadow } from './meadow.js';
@@ -77,8 +68,8 @@ import { LOT, PLAN, lotToTown, townToLot } from './nino7.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
-import { buildCountry } from './country.js';
 import { buildFields, hedgerows } from './land.js';
+import { buildPace } from './pace.js';
 import { buildTurf } from './turf.js';
 import { buildVehicles } from './vehicles.js';
 import {
@@ -263,8 +254,6 @@ function startScene(bridge) {
      away. Nothing is drawn out there but terrain and sky, so the extra
      depth range costs only precision, of which this scene has plenty. */
   const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, rich ? 420 : 200);
-  // A shop's window display is on a layer of its own (interiors.js).
-  camera.layers.enable(DISPLAY_LAYER);
 
   /* The sky's fill, on a machine with no graphics card. Where there is one the
      sky's light comes from the sky (daylight.js), and this is put out. */
@@ -2815,7 +2804,23 @@ ${shader.fragmentShader.replace(
      waits until that picture is up, and then comes a piece at a time. */
   let pictureIsUp = null;
   const firstPicture = new Promise((done) => { pictureIsUp = done; });
+  /* How long it was from when the page was asked for till there was something to
+     see, and till she could be let in: in ms (howFast, below). */
+  const since = { picture: null, door: null };
+  firstPicture.then(() => { since.picture = performance.now(); });
   firstPicture.then(() => bridge.pictureUp?.(level.level));
+  /* And nor is what it is made with: see outthere.js. A line that drops is tried
+     again, under another name, or the browser would only say what it said before. */
+  let outThere = null;
+  const sendOut = (tried = 0) => import(`./outthere.js${tried ? `?${tried}` : ''}`).catch(async (err) => {
+    if (tried > 3) throw err; // a quarter of a minute of it
+    await new Promise((done) => { setTimeout(done, 1000 * 2 ** tried); });
+    return sendOut(tried + 1);
+  });
+  const mapOpened = firstPicture.then(() => sendOut()).then((made) => {
+    outThere = made;
+    camera.layers.enable(made.DISPLAY_LAYER); // a shop's window display is on a layer of its own (interiors.js)
+  });
 
   /* What the kits have for plants, and what is grown instead of each on a
      machine that can draw it (trees.js): in the same places, to the same
@@ -2856,7 +2861,50 @@ ${shader.fragmentShader.replace(
     return h ?? usual;
   }
 
+  /* The one of them this file keeps a handle on, because it is the one the player
+     gets to drive. It is wherever she is, which by now is Khoni. */
+  function takeCar(prop, object) {
+    object.position.set(prop.x, 0, prop.z);
+    (town ? town.scene : scene).add(casts(object));
+    addSolid(prop, object);
+    carObject = object;
+    object.traverse((obj) => { for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown, !!rich); });
+    /* The sedan is the one kit model with named moving parts, and this
+       is what makes the difference between driving a car and sliding a
+       car-shaped object: four wheels and a body, each addressable.
+       Found by reading the glTF's node list rather than hoped for. */
+    carParts = {
+      body: object.getObjectByName('body'),
+      fl: object.getObjectByName('wheel-front-left'),
+      fr: object.getObjectByName('wheel-front-right'),
+      bl: object.getObjectByName('wheel-back-left'),
+      br: object.getObjectByName('wheel-back-right'),
+    };
+    dressCar();
+    if (rich) object.traverse((o) => o.layers.set(2)); // until it has been beaten out: see reshapeCar
+    placeCar(); // it may be a while since she got here without it
+  }
+  /** What the sums are done on, where that is all the kit's car would be there for:
+      a box the size of it, with the wheels where they were. */
+  function standIn() {
+    const car = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 2.55).translate(0, 0.575, 0), new THREE.MeshStandardMaterial({ name: 'stand-in', color: 0x7f9fae }));
+    body.name = 'body'; car.add(body);
+    for (const [name, x, z] of [['wheel-front-left', 0.6, 0.8], ['wheel-front-right', -0.6, 0.8], ['wheel-back-left', 0.6, -0.8], ['wheel-back-right', -0.6, -0.8]]) {
+      const hub = new THREE.Object3D(); hub.name = name; hub.position.set(x, 0.3, z); car.add(hub);
+    }
+    return car;
+  }
+  /** And if it could not be: then it is the kit's after all, on the same spot. */
+  const kitCar = () => loadModel(HER_CAR).then(({ object }) => {
+    object.traverse((o) => { for (const mat of [o.material ?? []].flat()) bouncedLight(mat, uInTown, !!rich).toneMapped = false; });
+    for (const o of [roofLoad.parent, ...roofLoad.parent.children]) o.traverse((q) => q.layers.set(0));
+    carObject.add(casts(object));
+  }).catch((err) => console.warn('farm: there is no car', err));
+
   function dress(props) {
+    // Hers is made here, where there is a card (coachwork.js), and has only to have somewhere to be.
+    if (rich && props[0]?.id === HER_CAR) return Promise.resolve().then(() => takeCar(props[0], standIn()));
     if (wild) {
       for (const prop of props.filter((p) => WILD[p.id])) {
         const height = growWild(prop.id, prop.x, 0, prop.z, prop.h, prop.ry);
@@ -2874,30 +2922,11 @@ ${shader.fragmentShader.replace(
         object.traverse((obj) => {
           for (const mat of [obj.material ?? []].flat()) windify(mat).toneMapped = false;
         });
-        // The car is wherever she is, which by now is Khoni; the rest stays here.
-        (prop.id === HER_CAR && town ? town.scene : scene).add(casts(object));
+        if (prop.id === HER_CAR) { takeCar(prop, object); return; }
+        scene.add(casts(object));
         // After scene.add and the position/rotation above, so the box it
         // measures is the one the player will actually walk into.
         addSolid(prop, object);
-        // The one prop this file keeps a handle on, because it is the one
-        // the player gets to drive.
-        if (prop.id === HER_CAR) {
-          carObject = object;
-          object.traverse((obj) => { for (const mat of [obj.material ?? []].flat()) bouncedLight(mat, uInTown, !!rich); });
-          /* The sedan is the one kit model with named moving parts, and this
-             is what makes the difference between driving a car and sliding a
-             car-shaped object: four wheels and a body, each addressable.
-             Found by reading the glTF's node list rather than hoped for. */
-          carParts = {
-            body: object.getObjectByName('body'),
-            fl: object.getObjectByName('wheel-front-left'),
-            fr: object.getObjectByName('wheel-front-right'),
-            bl: object.getObjectByName('wheel-back-left'),
-            br: object.getObjectByName('wheel-back-right'),
-          };
-          dressCar();
-          placeCar(); // it may be a while since she got here without it
-        }
 
         if (!ORCHARD_TREE_IDS.has(prop.id)) return;
         loadModel(`${prop.id}_fall`, prop.h).then(({ object: fall }) => {
@@ -2940,7 +2969,8 @@ ${shader.fragmentShader.replace(
       // And stones along the verges, where the plough has thrown them.
       const strewn = scatterPoints(makeRng(23), 16, ROADSIDE_BOUNDS.xMin, ROADSIDE_BOUNDS.xMax, ROADSIDE_BOUNDS.zMin, ROADSIDE_BOUNDS.zMax, byTheVerge)
         .map(({ x, z }, i) => ({ id: 'rock', x, z, yaw: i * 2.4, h: 0.26 + (i % 5) * 0.07 }));
-      built = await buildCountry({ ...COUNTRY, things: [...COUNTRY.things, ...strewn], look: paints, roads: paved, next: nextRoad, heightAt: terrainGridHeight, rest: inPieces(10) });
+      await mapOpened;
+      built = await outThere.buildCountry({ ...COUNTRY, things: [...COUNTRY.things, ...strewn], look: paints, roads: paved, next: nextRoad, heightAt: terrainGridHeight, rest: inPieces(10) });
       scene.add(built.group);
       SOLIDS.boxes.push(...built.boxes);
     } catch (err) {
@@ -2951,8 +2981,9 @@ ${shader.fragmentShader.replace(
      saloon the town has, in white, with a lamp on the roof. */
   let patrol = null;
   async function buildPatrol() {
+    await mapOpened;
     patrol = paints.sheets
-      ? buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow }, { most: 2 })
+      ? outThere.buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow }, { most: 2 })
       : buildVehicles(null, 2);
     if (patrol.build) for (const level of [2, 1, 0]) { await new Promise((done) => { setTimeout(done, 40); }); patrol.build('saloon', level); }
     for (const m of patrol.meshes ?? [patrol.group]) scene.add(m);
@@ -3384,7 +3415,7 @@ ${shader.fragmentShader.replace(
   }
   const streetSteps = [
     () => {
-      const built = buildHighStreet({ units: SHOPFRONTS, anisotropy: textureAnisotropy() });
+      const built = outThere.buildHighStreet({ units: SHOPFRONTS, anisotropy: textureAnisotropy() });
       built.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(casts(built.object));
       pave(built.object);
@@ -3394,7 +3425,7 @@ ${shader.fragmentShader.replace(
       built.detail.forEach(addTownDetail);
     },
     () => {
-      const civic = buildCivic({ ...CIVIC, anisotropy: textureAnisotropy() });
+      const civic = outThere.buildCivic({ ...CIVIC, anisotropy: textureAnisotropy() });
       civic.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(casts(civic.object));
       pave(civic.object);
@@ -3405,7 +3436,7 @@ ${shader.fragmentShader.replace(
     },
     () => {
       const layout = streetscapeLayout();
-      const street = buildStreetscape({ ...layout, anisotropy: textureAnisotropy() });
+      const street = outThere.buildStreetscape({ ...layout, anisotropy: textureAnisotropy() });
       countryLights = daylight?.lamps.plan(layout.lamps.map((l) => lampOf({ x: l.x, y: 3.1, z: l.z, globe: true }))) ?? null;
       if (countryLights) street.poolsOff();
       street.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
@@ -3420,6 +3451,7 @@ ${shader.fragmentShader.replace(
     () => { Object.keys(WINDOWED).forEach(makeShopWindow); },
   ];
   function buildStreet(steps = Infinity) {
+    if (!outThere) return; // it will be, before she can be there
     try {
       for (let i = 0; i < steps && streetSteps.length; i += 1) streetSteps.shift()();
     } catch (err) {
@@ -3428,14 +3460,15 @@ ${shader.fragmentShader.replace(
     }
   }
   /* One a turn, so that no frame has to wait for all of them. */
-  const streetBuilt = firstPicture.then(async () => {
-    while (streetSteps.length) {
+  const streetBuilt = mapOpened.catch((err) => console.warn('farm: nothing came of what is out there', err)).then(async () => {
+    while (outThere && streetSteps.length) {
       await new Promise((done) => { setTimeout(done, 40); });
       buildStreet(1);
     }
   });
 
   const signed = Promise.all([dressed, streetBuilt]).then(() => {
+    if (!outThere) return;
     const taken = [];
     const fingerposts = [];
     for (const j of JUNCTIONS) {
@@ -3453,7 +3486,7 @@ ${shader.fragmentShader.replace(
       if (!spot) { console.warn(`farm: no clear verge for the ${w.id} board`); continue; }
       boards.push({ id: w.id, ...spot, title: 'Farm City', motto: 'Please drive carefully' });
     }
-    const built = buildSigns({
+    const built = outThere.buildSigns({
       fingerposts, boards, groundAt: terrainHeight,
       anisotropy: textureAnisotropy(),
     });
@@ -4764,7 +4797,9 @@ ${lit}`;
   // Fetched now rather than waited for: fetchModel's own cache means five
   // network requests total, one per kind, however many times this loop
   // calls loadAnimalSlot for it — the same dedupe preload() relies on.
-  PEN_ROWS.forEach((kind) => { for (let i = 0; i < PEN_CAP; i += 1) loadAnimalSlot(kind, i); });
+  // And not at all where there are to be better ones, unless those do not come.
+  const oldAnimals = () => PEN_ROWS.forEach((kind) => { for (let i = 0; i < PEN_CAP; i += 1) loadAnimalSlot(kind, i); });
+  if (!rich) oldAnimals();
 
   function playAnimalClip(slot, name) {
     if (!slot.actions || slot.clip === name) return;
@@ -4959,7 +4994,7 @@ ${lit}`;
   async function beasts() {
     const stock = await fetchBeasts();
     if (!stock) return false;
-    const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    await mapOpened;
     const place = khoniBuilt();
     const [inTown, atNino] = [buildHerd(stock, { most: 11, name: 'khoni-beasts' }), buildHerd(stock, { most: PEN_ROWS.length * 6, name: 'pen-beasts' })];
     await breath();
@@ -4972,11 +5007,10 @@ ${lit}`;
     place.scene.add(inTown.group);
     place.strays.embody(inTown);
     yard.add(atNino.group);
-    pens = buildPens(atNino, {
+    pens = outThere.buildPens(atNino, {
       rows: PEN_ROW_Z, half: PEN_LANE_HALF_Z, x0: roamXMin + 0.35, x1: roamXMax, floor: 0.135, rise: yardRise,
       manger: { x: STABLE_INSIDE.minX + 0.19, high: 0.54 }, hens: HENS,
     });
-    for (const slot of Object.values(animalPool).flat()) if (slot.object) slot.object.visible = false;
     return true;
   }
   function syncPens(state, sunAlt, dt) {
@@ -5185,9 +5219,14 @@ ${lit}`;
   }
 
   /* Where the machine can draw them there are real people to be had
-     (bodies.js), and she is one. They are sent for when everything else is in,
-     and until they come, or if they never do, it is the figure above. */
-  let folkStock = null;
+     (bodies.js), and she is one, and comes first: the door waits for her, and for
+     nobody else. Until they come, or if they never do, it is the figure above. */
+  let herStock = null; // hers and his
+  let folkStock = null; // everybody's
+  /* Sent for at once, while the first picture is being made, one lot after another
+     in the order they are wanted in. */
+  const sentFor = rich?.people ? fetchBodies(rich.people) : Promise.resolve(null);
+  if (rich) sentFor.then((stock) => fetchBeasts().then(() => stock?.send()));
   /* Its materials seen to before it is let into the picture: beside the game,
      on a card that can do that, and all at once on one that cannot, which
      three.js would do as well, but not without a word in the console. */
@@ -5198,20 +5237,31 @@ ${lit}`;
     else asDrawn(() => renderer.compile(group, camera, into));
   }
 
+  const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
   const figures = new Map(); // gender -> her figure, and his
-  function figureOf(gender) {
-    if (!folkStock) return null;
-    if (!figures.has(gender)) figures.set(gender, buildFigure(folkStock, clothe(FARMERS[gender] ?? FARMERS.female, {}), { toneMapped: false }));
+  function figureOf(gender, stock = herStock) {
+    if (!stock) return null;
+    if (!figures.has(gender)) figures.set(gender, buildFigure(stock, clothe(FARMERS[gender] ?? FARMERS.female, {}), { toneMapped: false }));
     return figures.get(gender);
   }
-  async function people() {
-    const stock = await fetchBodies(rich.people);
+  /** Her, and nobody else. */
+  async function herself() {
+    const stock = await sentFor;
     if (!stock) return false;
     /* A card takes a while over a big sheet and over a kind of surface it has
        not seen before, so it is given them one at a time, before anybody is
        drawn with them. */
-    const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
     for (const t of [stock.skin, stock.cloth]) { await breath(); if (!contextLost) renderer.initTexture(t); }
+    const her = figureOf(bridge.getState().farmer ?? 'female', stock);
+    her.play(0, {});
+    await breath();
+    await madeReady(her.object, khoniBuilt().scene);
+    herStock = stock;
+    return true;
+  }
+  async function people() {
+    const stock = await sentFor;
+    if (!stock || !(await stock.rest())) return false;
     const crowd = buildCrowd(stock, { most: 50, name: 'khoni-bodies', toneMapped: false });
     const place = khoniBuilt();
     crowd.begin(); crowd.add(clothe(FARMERS.female, {}), atEase()); crowd.end();
@@ -5220,10 +5270,9 @@ ${lit}`;
     place.people.embody(crowd);
     place.scene.add(crowd.group);
     folkStock = stock;
-    const riders = buildRiders(stock, { cold: () => ['autumn', 'winter'].includes(bridge.currentSeason()) });
+    const riders = outThere.buildRiders(stock, { cold: () => ['autumn', 'winter'].includes(bridge.currentSeason()) });
     place.traffic.seat(riders);
     place.scene.add(riders.group);
-    seatHer(stock);
     for (const room of interiors.values()) room?.embody?.(stock);
     return true;
   }
@@ -5231,16 +5280,14 @@ ${lit}`;
   /* The cars with a shape to them (coachwork.js), one at a time as well: there
      is a frame's work in beating each of them out. */
   async function coaches() {
+    await mapOpened;
     const place = khoniBuilt();
-    const made = buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow });
-    const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    const made = outThere.buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow });
     for (const kind of made.kinds) for (const level of [2, 1, 0]) { await breath(); made.build(kind, level); }
     await breath();
     await madeReady(made.group, place.scene);
     place.traffic.refine(made);
     place.scene.add(made.group);
-    await dressed; // hers may still be on its way
-    await reshapeCar();
     return true;
   }
 
@@ -6634,7 +6681,8 @@ ${lit}`;
   let coach = null; // { cars, sprung, riders }
   async function reshapeCar() {
     if (!carObject || coach) return;
-    const cars = buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow }, { most: 1 });
+    await mapOpened;
+    const cars = outThere.buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow }, { most: 1 });
     for (const level of [1, 0]) { await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))); cars.build('hers', level); }
     await madeReady(cars.group, carObject.parent ?? scene);
     const own = new THREE.Group(); // at its own size, whatever that of the other
@@ -6656,7 +6704,7 @@ ${lit}`;
   const carKit = () => { let n = 0; carObject?.traverse((o) => { if (o.isMesh && o.visible && o.layers.test(camera.layers) && o.material.name !== 'coachwork' && !coach?.own.getObjectById(o.id)) n += 1; }); return n; };
   function seatHer(stock) {
     if (!coach) return;
-    coach.riders = buildRiders(stock, { most: 1, driver: () => ({ ...clothe(FARMERS[bodyGender ?? 'female'] ?? FARMERS.female, {}) }) });
+    coach.riders = outThere.buildRiders(stock, { most: 1, driver: () => ({ ...clothe(FARMERS[bodyGender ?? 'female'] ?? FARMERS.female, {}) }) });
     coach.own.add(coach.riders.group);
   }
   function drawCoach(brake) {
@@ -7471,7 +7519,7 @@ ${lit}`;
       z: f.built.door.z,
       outside: { x: f.built.door.x + f.out.x * 0.7, z: f.built.door.z + f.out.z * 0.7 },
       out: f.out,
-      half: FRONT.door.w / 2 - 0.1,
+      half: outThere.FRONT.door.w / 2 - 0.1,
     };
     doorCache.set(id, door);
     return door;
@@ -7514,7 +7562,7 @@ ${lit}`;
         maxX,
         back: Math.min(...corners.map((p) => p.z)) + wall,
       },
-      door: { x: f.toLocal(f.built.door.x, f.built.door.z).x, w: FRONT.door.w },
+      door: { x: f.toLocal(f.built.door.x, f.built.door.z).x, w: outThere.FRONT.door.w },
       colours: { ...def.colours, paint: f.unit.colours.paint, trim: f.unit.colours.trim },
       floor: def.floor ?? 'boards',
       ...def.details(),
@@ -7531,7 +7579,7 @@ ${lit}`;
     if (!spec) return null;
     let room = null;
     try {
-      room = buildInterior(spec, { anisotropy: textureAnisotropy(), shadows: shadowsAfforded, rich: !!rich });
+      room = outThere.buildInterior(spec, { anisotropy: textureAnisotropy(), shadows: shadowsAfforded, rich: !!rich });
     } catch (err) {
       console.warn(`farm: the inside of the ${spec.name} did not build`, err);
     }
@@ -7553,31 +7601,32 @@ ${lit}`;
      its own door view is best photographed from there, and where it cannot
      its doorstep view is best photographed from 7.8. */
   const WINDOWED = {
-    grocer: VANTAGE,
-    bakery: VANTAGE,
-    cafe: VANTAGE,
-    hardware: VANTAGE,
-    restaurant: VANTAGE_NEAR,
-    pharmacy: VANTAGE_NEAR,
+    grocer: 'VANTAGE',
+    bakery: 'VANTAGE',
+    cafe: 'VANTAGE',
+    hardware: 'VANTAGE',
+    restaurant: 'VANTAGE_NEAR',
+    pharmacy: 'VANTAGE_NEAR',
   };
   const shopWindows = new Map();
   /* Where every window's photographs are taken, one at a time (windows.js):
      its buffers are held only while there is a photograph to take. */
-  const darkroom = buildDarkroom();
+  let darkroom = null;
   /* A photograph has a texel for each pixel of its window seen at its
      largest, in a picture the height this one is when it is taken: on a
      desktop at 1280 by 800 that is the full 512, and a phone held upright
      needs as many, its picture being as tall (ART_BIBLE section 57). */
   const pictureSize = new THREE.Vector2();
-  const photoSize = () => photoSizeFor(renderer.getDrawingBufferSize(pictureSize).y);
+  const photoSize = () => outThere.photoSizeFor(renderer.getDrawingBufferSize(pictureSize).y);
   function makeShopWindow(id) {
     if (shopWindows.has(id)) return true;
     const f = shopFrame(id);
     const spec = roomSpec(id);
     if (!f || !spec) return false;
     try {
-      const win = buildShopWindow({
-        unit: f.unit, panes: f.built.glass, room: spec.room, vantage: WINDOWED[id] ?? VANTAGE, size: photoSize,
+      darkroom ??= outThere.buildDarkroom();
+      const win = outThere.buildShopWindow({
+        unit: f.unit, panes: f.built.glass, room: spec.room, vantage: outThere[WINDOWED[id] ?? 'VANTAGE'], size: photoSize,
       });
       /* The glass inside a group of its own, which is what the town's
          detail range shows and hides — so that the glass's own visibility
@@ -7630,7 +7679,8 @@ ${lit}`;
      is not being drawn and the room is hers. Returns whether it did any
      work. */
   function syncShopWindows() {
-    const lit = lampsLit(skyNight);
+    if (!shopWindows.size) return false;
+    const lit = outThere.lampsLit(skyNight);
     windowStreet.day = 1 - skyNight;
     windowStreet.ground.copy(WINDOW_PAVEMENT).multiplyScalar(0.06 + 0.5 * windowStreet.day);
     const upgrades = bridge.getState().upgrades ?? {};
@@ -7745,7 +7795,7 @@ ${lit}`;
       return buf;
     };
     syncTownDetail(cam.position, cam);
-    entry.win.setLit(lampsLit(night));
+    entry.win.setLit(outThere.lampsLit(night));
     const shown = entry.win.mesh.visible;
     entry.win.mesh.visible = true;
     renderer.setRenderTarget(rt);
@@ -7767,7 +7817,7 @@ ${lit}`;
     renderer.setRenderTarget(prev);
     rt.dispose();
     syncTownDetail();
-    entry.win.setLit(lampsLit(skyNight), bridge.isOpen(id));
+    entry.win.setLit(outThere.lampsLit(skyNight), bridge.isOpen(id));
     renderer.info.render.calls = counts.calls;
     renderer.info.render.triangles = counts.triangles;
     return { mask, glass, truth, width, height };
@@ -8120,10 +8170,17 @@ ${lit}`;
   const heldBack = [];
   let everythingIsIn = null;
   const allShown = new Promise((done) => { everythingIsIn = done; });
-  const coached = rich ? allShown.then(coaches).catch((err) => { console.warn('farm: the cars stay as they were', err); return false; }) : Promise.resolve(false);
-  const herded = rich ? Promise.resolve().then(() => peopled).then(beasts).catch((err) => { console.warn('farm: the old animals stay', err); return false; }) : Promise.resolve(false);
-  const peopled = rich?.people ? coached.then(people).catch((err) => { console.warn('farm: the people could not be put in', err); return false; }) : Promise.resolve(false);
-  Promise.all([firstPicture, peopled]).then(() => bridge.comeIn?.());
+  /* What there is a better kind of where there is a card, one lot after another, in
+     the order it is missed in. First her, and then the door is opened; then her car,
+     which until it is there is not there at all, and what is in her pens; and then
+     the traffic and the town, which have others standing in for them. */
+  const orElse = (what, instead) => (err) => { console.warn(`farm: ${what}`, err); instead?.(); return false; };
+  const hers = rich?.people ? allShown.then(herself).catch(orElse('she stays as she was')) : Promise.resolve(false);
+  const shod = rich ? Promise.all([hers, dressed]).then(reshapeCar).then(() => { if (herStock) seatHer(herStock); return true; }).catch(orElse('her car could not be made', kitCar)) : Promise.resolve(false);
+  const herded = rich ? shod.then(beasts).then((there) => { if (!there) oldAnimals(); return there; }).catch(orElse('the old animals stay', oldAnimals)) : Promise.resolve(false);
+  const coached = rich ? herded.then(coaches).catch(orElse('the cars stay as they were')) : Promise.resolve(false);
+  const peopled = rich?.people ? coached.then(people).catch(orElse('the people could not be put in')) : Promise.resolve(false);
+  Promise.all([firstPicture, hers]).then(() => { since.door = performance.now(); bridge.comeIn?.(); });
   function holdBack(from) {
     for (const kind of HELD_BACK) {
       const some = [];
@@ -8879,7 +8936,9 @@ ${lit}`;
      answer at all for most of its life, which makes it useless to anything
      asking what this scene is costing. */
   let intervalEma = 0;
+  const pace = buildPace();
   function chargeFrame(intervalMs) {
+    pace.took(intervalMs);
     intervalEma = intervalEma ? intervalEma * 0.9 + intervalMs * 0.1 : intervalMs;
     picture?.took(intervalMs);
   }
@@ -9002,6 +9061,8 @@ ${lit}`;
        degrades rather than dying on a machine that cannot afford it. */
     /* How much picture this machine is being given, and how much of that it is
        keeping up with: its level, who chose it, and the size it is drawn at. */
+    /* For whoever asks how it is running: see renderHowFast in script.js. */
+    howFast: () => ({ ...pace.read(), most: 1000 / FRAME_INTERVAL_MS, since: { ...since }, level: level.level, card: level.card, dots: renderer.getDrawingBufferSize(pictureSize).toArray(), share: 1, ...(picture ? (({ width, height, share }) => ({ dots: [width, height], share }))(picture.state()) : null) }),
     graphics: () => ({ level: level.level, asked: level.asked, card: level.card, sheets: surfaces?.drawn ?? 0, sheetsTook: surfaces?.took, sheetsBytes: surfaces?.bytes, ...picture?.state() }),
     surfacesReady: () => surfaces?.ready ?? Promise.resolve(),
     /* For a test: the picture as small as it goes, at once and not by falling
@@ -9363,7 +9424,7 @@ ${lit}`;
     })),
     /* Where they are photographed: whether its buffers are held, and what
        they hold; and the size a photograph taken now would be. */
-    windowDarkroom: () => ({ ...darkroom.report(), photoSize: photoSize() }),
+    windowDarkroom: () => (darkroom ? { ...darkroom.report(), photoSize: photoSize() } : null),
     /* The renders themselves, for a test to count pixels in, in the page:
        { mask, glass, truth, width, height }, bottom row first. */
     windowRender: (id, view = {}) => windowViews(id, view),
@@ -10100,14 +10161,14 @@ ${lit}`;
 
   canvas.addEventListener('webglcontextlost', () => {
     contextLost = true;
-    folkStock?.gone();
+    herStock?.gone();
     // Whatever the photographs held went with the context.
     for (const entry of shopWindows.values()) {
       entry.win.forget();
       entry.shaders = 'wanted';
     }
-    darkroom.release();
-    darkroom.forget();
+    darkroom?.release();
+    darkroom?.forget();
     restoreDeadline = performance.now() + RESTORE_GRACE_MS;
     showSceneLost('The farm view paused while your browser freed up memory. Trying to bring it back…', false);
   });
@@ -10131,7 +10192,7 @@ ${lit}`;
     khoni?.turf?.again();
     lawn?.again();
     khoni?.mountains?.again();
-    folkStock?.again();
+    herStock?.again();
     if (town) rains?.look(renderer, town.stands, town.bounds);
   });
 

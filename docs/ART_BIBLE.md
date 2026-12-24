@@ -8382,6 +8382,69 @@ one and the next; the longest is 20 ms. The lawn, which is last, takes 21.
 is a street of shops without a passer-by in it, and the road to it is hers alone: that is step
 seven now. The crates at the plain level are plain boxes.
 
+## 86. A second look, step six: how fast it is
+
+Everything in this book has been measured on a machine with no graphics card, and nobody has said
+what a telephone makes of it. There were two things to do about that: to ask for less before there is
+anything to see, and to let whoever has the telephone find out.
+
+**What is sent for, and when.** Everything there is used to be asked for at once, and the
+service worker asked for all of it again, to put by, while the first picture was being made. Now:
+
+1. *For the picture*: the page, the code that draws the garden and the street, the three
+   pictures at the door.
+2. *While it is being made*: her and him, and the two sheets that skin and clothes are on. They
+   were in one file with the fourteen who live in the town (`people.bin`, 1,465 KB); they have one of
+   their own now (`hers.bin`, 192 KB, and `theirs.bin`, 1,272).
+3. *When it is up*: `outthere.js`, which is Farm City, its shops, the signs and houses on the way
+   there, and the cars, drivers and pens; the animals; the town's people.
+4. *When she has been let in*: the service worker, which puts by what is left. It puts by
+   the people and the animals as well, on a machine that draws them. It never used to, and a farm
+   opened on an aeroplane had the old ones.
+
+And at the levels that have a better one, the kit's car, its five animals, and what reads them,
+are not sent for at all, unless the better ones cannot be had.
+
+*At a telephone's level, for somebody who has not been before. KB as they are sent, each file
+counted once:*
+
+| | before the second look | after step five | now |
+|---|---|---|---|
+| for the first picture | 1,649 | 1,563 | 957 |
+| and for her, meanwhile | | | 452 |
+| before the door can be opened | | 3,761 | about 1,540 |
+
+*And in seconds, down a line of 4 megabits, twice each. It is a machine with no graphics card,
+so most of it is that; what there is to go by is the difference:*
+
+| | before the second look | after step five | now |
+|---|---|---|---|
+| something to see | 18.8, 17.3 | 12.1, 13.9 | 12.1, 13.5 |
+| let in | | 32.5, 35.5 | 21.1, 22.2 |
+
+**It was to be half, and it is 42 % less.** What is left is nearly all code, and 236 KB of that is what
+is written in it for whoever reads it next. To take that out before it is sent would want something between what is
+written and what is served, and that there is nothing between them is worth more than the half a second it takes down such a line.
+
+**The door** waits for her and for nobody else. It waited for everybody: she was in the same file, and came after the
+cars. Then come her own car, what is in her pens, the traffic, and last the people, for whom there are others standing in till then.
+Her car is there to be walked into from the first, and is not to be seen until it has been beaten out.
+
+**When the line drops** what is out there is asked for again, four times in a quarter of a
+minute. If it never comes there is the garden and the town, the kit's car on the drive, and a road out to where there is
+nothing.
+
+**How is it running?** is on the Market tab, under how the picture is drawn: how many pictures a second, by the middle one of the
+last half minute and not by the average; how long the slowest one in a hundred takes, which is what is
+felt; at what size, and whether that is smaller than was asked for; by what; and how long it was till there was something to see,
+and till the door. It can be copied, and it can be kept in a line at the foot of the picture. It is not sent to anybody
+(`pace.js`).
+
+*What was found on the way:* the front door's own test gave it five seconds, and it is allowed twelve; on GitHub it once took
+more than five.
+
+*What has not been done:* it has still not been seen on a telephone. But now whoever has one can say.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
