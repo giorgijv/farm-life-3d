@@ -158,6 +158,7 @@ export function buildBarn(material) {
       { mesh: front, normal: { x: 0, z: 1 } },
     ],
     roof,
+    posts: [1, -1].flatMap((s) => [[s * (halfW - 1.1), -halfD + 2.2], [s * (halfW - 1.1), halfD - 2.4]]),
     floorY: 0.08,
     wallTop: WALL_TOP,
     height: H,

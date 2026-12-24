@@ -276,3 +276,120 @@ test('in the car, with the house close behind it, she is seen from over it and n
   const { up, off } = await above();
   expect(off > 3.2 || up > 3.2, `${up.toFixed(2)} up, ${off.toFixed(2)} off`).toBe(true);
 });
+
+/* What is between her and the camera, asked of the triangles themselves and not
+   of what the camera was told about them. `at` is places to stand; `ways` how
+   many ways round to look from each. */
+const lookedAt = (page, at, going = false, ways = 8) => page.evaluate(async ([places, going, ways]) => {
+  const THREE = await import('three');
+  const s = window.Farm3DScene;
+  const cells = new Map();
+  const tris = [];
+  const m = new THREE.Matrix4();
+  const v = [0, 1, 2].map(() => new THREE.Vector3());
+  s.khoniScene().updateMatrixWorld(true);
+  s.khoniScene().traverseVisible((o) => {
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    const p = o.geometry?.attributes.position;
+    // Leaves are put aside for her, people walk on, and a car is not there yet.
+    if (!o.isMesh || !p || o.isSkinnedMesh || o.isInstancedMesh || mat.transparent || mat.alphaTest > 0 || mat.side === THREE.BackSide) return;
+    const { index } = o.geometry;
+    const n = index ? index.count : p.count;
+    m.copy(o.matrixWorld);
+    for (let i = 0; i < n; i += 3) {
+      for (let j = 0; j < 3; j += 1) v[j].fromBufferAttribute(p, index ? index.getX(i + j) : i + j).applyMatrix4(m);
+      if (Math.max(v[0].y, v[1].y, v[2].y) < 0.35) continue;
+      const span = (k) => [Math.floor(Math.min(...v.map((q) => q[k]))), Math.floor(Math.max(...v.map((q) => q[k])))];
+      const [[x0, x1], [z0, z1]] = [span('x'), span('z')];
+      if ((x1 - x0) * (z1 - z0) > 900) continue; // the ground, and the sky
+      tris.push([...v[0].toArray(), ...v[1].toArray(), ...v[2].toArray()]);
+      for (let a = x0; a <= x1; a += 1) for (let b = z0; b <= z1; b += 1) { const k = a * 65536 + b; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(tris.length - 1); }
+    }
+  });
+  const ray = new THREE.Ray();
+  const hit = new THREE.Vector3();
+  const blocked = (eye, to) => {
+    ray.origin.fromArray(eye);
+    ray.direction.fromArray(to).sub(ray.origin);
+    const far = ray.direction.length() - 0.12;
+    ray.direction.normalize();
+    const asked = new Set();
+    for (let d = 0; d <= far + 0.3; d += 0.3) asked.add(Math.floor(eye[0] + ray.direction.x * d) * 65536 + Math.floor(eye[2] + ray.direction.z * d));
+    for (const k of asked) {
+      for (const t of cells.get(k) ?? []) {
+        const q = tris[t];
+        if (ray.intersectTriangle(v[0].fromArray(q, 0), v[1].fromArray(q, 3), v[2].fromArray(q, 6), false, hit) && hit.distanceTo(ray.origin) < far && hit.distanceTo(ray.origin) > 0.02) return true;
+      }
+    }
+    return false;
+  };
+  const out = { stood: 0, looks: 0, lost: [], tris: tris.length };
+  for (const [x, z] of places) {
+    if (!s.putHerAt(x, z)) continue;
+    out.stood += 1;
+    for (let k = 0; k < ways; k += 1) {
+      const yaw = (k * 2 * Math.PI) / ways;
+      const { eye } = s.khoniEye(x, z, yaw, going);
+      out.looks += 1;
+      const [c, si] = [Math.cos(yaw) * 0.2, Math.sin(yaw) * 0.2];
+      const body = [[x, 1.55, z], [x, 1.2, z], [x, 0.85, z], [x + c, 1.25, z - si], [x - c, 1.25, z + si]];
+      if (body.filter((p) => blocked(eye, p)).length >= 4) out.lost.push([x, z, k]);
+    }
+  }
+  return out;
+}, [at, going, ways]);
+
+/* Behind the byre, in her own yard, the whole of the screen was a tin roof: one
+   look in eight at home, and one in thirty in the town. */
+test('wherever she stands she is to be seen, at home and in the town', async ({ page }) => {
+  test.slow();
+  await coarse(page);
+  await load(page, '/?graphics=medium');
+  const home = await page.evaluate(() => {
+    const s = window.Farm3DScene;
+    if (s.place() === 'country') s.travel('khoni');
+    return s.yardPoint(0, 5);
+  });
+  const yard = [];
+  for (let x = -15; x <= 15; x += 1.5) for (let z = -15; z <= 17; z += 1.5) yard.push([home[0] + x, home[1] + z]);
+  const town = [];
+  for (let x = -94; x <= 60; x += 5) for (let z = -118; z <= 80; z += 5) town.push([x, z]);
+  const [inYard, inTown] = [await lookedAt(page, yard), await lookedAt(page, town)];
+  expect(inYard.tris).toBeGreaterThan(150_000);
+  expect(inYard.stood).toBeGreaterThan(200);
+  expect(inTown.stood).toBeGreaterThan(500);
+  expect(inYard.lost.length / inYard.looks, JSON.stringify(inYard.lost.slice(0, 6))).toBeLessThan(0.01);
+  expect(inTown.lost.length / inTown.looks, JSON.stringify(inTown.lost.slice(0, 6))).toBeLessThan(0.006);
+  // And on her way, when it has not come round yet and a post may go by.
+  const [going, about] = [await lookedAt(page, yard, true), await lookedAt(page, town, true)];
+  expect(going.lost.length / going.looks, JSON.stringify(going.lost.slice(0, 6))).toBeLessThan(0.018);
+  expect(about.lost.length / about.looks, JSON.stringify(about.lost.slice(0, 6))).toBeLessThan(0.012);
+});
+
+test('with her back to a wall it comes in close, and then round to where there is room', async ({ page }) => {
+  await coarse(page);
+  await load(page, '/?graphics=medium');
+  // In the storehouse, with a post between her and the only way back from her.
+  const r = await page.evaluate(async () => {
+    const s = window.Farm3DScene;
+    if (s.place() === 'country') s.travel('khoni');
+    const [x, z] = [22.1, 102.6];
+    const yaw = (3 * Math.PI) / 4;
+    const put = s.putHerAt(x, z, yaw);
+    s.khoniStandBehind(x, z, yaw);
+    const picture = () => new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q)));
+    const off = () => { const c = s.cameraAt(); return Math.hypot(c.x - x, c.z - z); };
+    await picture();
+    await picture();
+    const first = off();
+    const { turn, eye } = s.khoniEye(x, z, yaw);
+    const till = performance.now() + 20000;
+    while (performance.now() < till && Math.hypot(s.cameraAt().x - eye[0], s.cameraAt().z - eye[2]) > 0.35) await picture();
+    return { put, first, turn, then: off(), short: Math.hypot(s.cameraAt().x - eye[0], s.cameraAt().z - eye[2]) };
+  });
+  expect(r.put).toBe(true);
+  expect(r.first).toBeLessThan(1.7);
+  expect(Math.abs(r.turn)).toBeGreaterThan(0.3);
+  expect(r.short).toBeLessThan(0.36);
+  expect(r.then).toBeGreaterThan(2.5);
+});

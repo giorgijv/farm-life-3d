@@ -193,36 +193,80 @@ export class Solids {
 }
 const NONE = [];
 
-/** How much of the way from `a` to `b` is clear to see along, 0 to 1, past the
-    houses, crowns and arbours in `views`. Each of those has a bottom, `y0`, as
-    well as a height: the camera may look under a tree. Whatever `a` is itself
-    in the shadow of is let off: a camera cannot get out from under that.
+/** How much of the way from `a` to `b` is clear to see along, 0 to 1.
+
+    Two things can be in the way. `walls` is what cannot be walked through: a
+    wall of that is as high as it goes, and matters if it is as high as a face
+    and more than a post. `views` is what is up in the air, a roof or a crown
+    or an arbour, and each of those has a bottom, `y0`, as well as a height:
+    the camera may look under a tree. A building is one of each. It used to be
+    one box, as wide as its roof, and whoever stood under the eaves was inside
+    it; and since a camera cannot get out from under what somebody is in, the
+    whole house was let off, and it looked at her through that.
 
     What has to be clear is a cone, 30 cm round `a` and wider by six
     centimetres for every metre from it. A line would do to see her by, but a
     lens with the edge of a roof beside it has a picture that is a third roof.
-    It stops at 1.2 m, which is as far off as anything in `views` is filed. */
+    What is `slim` is a post, and nobody goes round one for the sake of a
+    camera: see postBefore. It stops at 1.2 m, which is as far off as anything in `views` is filed;
+    and beside a wall she is walking along, short of the wall. */
 const LENS_ROOM = 0.06;
-export function clearView(views, a, b) {
+const inTheWay = (s) => s.h >= 1.5 && (s.r ?? Math.max(s.hx, s.hz)) > 0.3;
+const asideOf = (s, x, z) => {
+  const [dx, dz] = [x - s.x, z - s.z];
+  if (s.r !== undefined) return Math.max(0, Math.hypot(dx, dz) - s.r);
+  return Math.hypot(Math.max(0, Math.abs(dx * s.c - dz * s.s) - s.hx), Math.max(0, Math.abs(dx * s.s + dz * s.c) - s.hz));
+};
+/** Is there a post between the two? From four metres off she is as wide as a
+    lamp-post is from a metre and a half, and it need not be all of her. */
+export function postBefore(filed, a, b) {
+  const [ux, uz] = [a.x - b.x, a.z - b.z];
+  const long = Math.hypot(ux, uz) || 1;
+  const far = long - 0.3;
+  // What is filed is filed by a metre round itself, so ask at every two.
+  const asks = Math.max(1, Math.ceil(far / 2));
+  for (let i = 0; i <= asks; i += 1) {
+    const k = i / asks;
+    for (const s of filed.near(b.x + (ux / long) * far * k, b.z + (uz / long) * far * k)) {
+      if (s.h < 1.5 || s.y0 !== undefined || inTheWay(s)) continue;
+      const along = ((s.x - b.x) * ux + (s.z - b.z) * uz) / long;
+      if (along < 0 || along > far) continue;
+      if (Math.abs((s.x - b.x) * uz - (s.z - b.z) * ux) / long < (s.r ?? 0.1) + 0.12) return true;
+    }
+  }
+  return false;
+}
+export function clearView(views, a, b, walls = null) {
   const d = Math.hypot(b.x - a.x, b.z - a.z);
   const long = Math.hypot(d, b.y - a.y);
   const steps = Math.max(2, Math.ceil(d / 0.2));
-  let r = 0.3;
-  const touches = (s, x, y, z) => {
-    if (y < (s.y0 ?? 0) + 0.2 - r || y > s.h - 0.05 + r) return false;
+  /* How near each may come: all the room there is, or most of what it began with. */
+  const room = new Map();
+  const roomBy = (s) => {
+    if (room.has(s)) return room.get(s);
+    const off = asideOf(s, a.x, a.z);
+    const within = off === 0 && a.y > (s.y0 ?? 0) - 0.1 && a.y < s.h + 0.25;
+    const least = within ? -1 : off > 0 ? Math.max(0.05, off * 0.7) : Infinity;
+    room.set(s, least);
+    return least;
+  };
+  const touches = (s, x, y, z, most) => {
+    const r = Math.min(most, roomBy(s));
+    // What is overhead may come nearer than what is beside: it is only the top of the picture.
+    if (r < 0 || y < (s.y0 ?? 0) + 0.2 - Math.min(r, 0.25) || y > s.h - 0.05 + r) return false;
     const dx = x - s.x;
     const dz = z - s.z;
     if (s.r !== undefined) return dx * dx + dz * dz < (s.r + r) ** 2;
     return Math.abs(dx * s.c - dz * s.s) < s.hx + r && Math.abs(dx * s.s + dz * s.c) < s.hz + r;
   };
-  const over = views.near(a.x, a.z).filter((s) => touches(s, a.x, a.y, a.z));
   for (let i = 1; i <= steps; i += 1) {
     const f = i / steps;
     const x = a.x + (b.x - a.x) * f;
     const y = a.y + (b.y - a.y) * f;
     const z = a.z + (b.z - a.z) * f;
-    r = Math.min(1.2, 0.3 + LENS_ROOM * long * f);
-    for (const s of views.near(x, z)) if (!over.includes(s) && touches(s, x, y, z)) return (i - 1) / steps;
+    const r = Math.min(1.2, 0.3 + LENS_ROOM * long * f);
+    for (const s of views.near(x, z)) if (!s.slim && touches(s, x, y, z, r)) return (i - 1) / steps;
+    if (walls) for (const s of walls.near(x, z)) if (inTheWay(s) && touches(s, x, y, z, r)) return (i - 1) / steps;
   }
   return 1;
 }
@@ -871,7 +915,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     look,
     /** Once a frame drawn: the season on the ground, the haze by the hour,
         and only the squares near the camera. */
-    view: (a, b) => clearView(views, a, b),
+    view: (a, b) => clearView(views, a, b, solids),
+    post: (a, b) => postBefore(solids, a, b) || postBefore(views, a, b),
     over: (a) => overhead(views, a),
     lampsOut(out) { scene.getObjectByName('lamplight').visible = !out && !lights; },
     /** What there is to see by after dark, where that can be worked out (lamps.js). */

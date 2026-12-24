@@ -8149,6 +8149,44 @@ And it is not what was asked for as a comparison, which is made by thousands of 
 machines the size of a suitcase. It is a small town in Imereti, in a web page, on a
 telephone, that one can walk about in and look in at the windows of.
 
+## 81. A second look, step one: she is always to be seen
+
+[SECOND_LOOK.md](SECOND_LOOK.md) is what was found by playing it as a stranger on a
+telephone, and this is the worst of it. Behind the byre, in her own yard, the whole of the
+screen was a tin roof.
+
+**It was one look in eight.** Rays were cast from the camera to her head, her chest, her hips
+and both her shoulders, past every triangle in the town that stands still, from every place in
+the yard she can stand and eight ways round from each. Four of the five blocked is lost.
+
+| | Looks | Lost before | At rest now | On her way |
+|---|---|---|---|---|
+| Her yard | 10,760 | 1,308 (12.2 %) | 30 (0.3 %) | 94 (0.9 %) |
+| The town | 49,712 | 1,612 (3.2 %) | 70 (0.1 %) | 233 (0.5 %) |
+
+Nothing had found it because everything had asked the camera. It has a list of what is in the
+way and steers by that, and by the list it was never wrong. The test asks the triangles.
+
+**What was wrong with the list.** A building was in it as one box, as wide as its roof. Whoever
+stood under the eaves was inside the box, and since a camera cannot get out from under what
+somebody is in, the box was let off: roof, walls and all. A building is two things now, walls
+that go as high as they go and a roof with an underside, and only what is really over her is
+let off. The byre and the storehouse were in it as boxes with no walls; shop awnings, the roofs
+over the wells, railings and the bus shelter were not in it.
+
+**And it would not come nearer than 1.7 m**, wall or no wall. It comes as near as it must, and
+as it runs out of room goes up, and looks over her head at where she is going. When she stands
+still and there is still no room, it goes round to the nearest side where there is some, as it
+does for a bench; and round a post, if there is one between them. It does not go round posts
+while she walks, or it would never be still in a street.
+
+In the byre and the storehouse the roof used to be taken off, and is now left on when the
+camera is in there with her.
+
+**Two tests went by luck.** One wanted more cars in the distance than near by, and GitHub's
+machine counted nine and nine. The other asked whether somebody was out of reach after a second
+and a half, and picked somebody who was walking towards her.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

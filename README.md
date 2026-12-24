@@ -320,6 +320,7 @@ take you home.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
 `docs/NINO7_PLAN.md` is the plan it was moved to, one step at a time.
+`docs/SECOND_LOOK.md` is what was wrong when it was all done, and what is being done about it.
 
 Going is optional. You can farm the whole game without ever driving north —
 the tools just make it easier, and each one costs a trip as well as coins.
@@ -931,7 +932,8 @@ hundred, each on its own street and none in a road or in another, that every
 gate can be walked through as far as the door while the fence and the wall stop
 her, that the windows are dark by day, lit in the evening and mostly out by
 three, and that autumn and winter show. And of the camera there: that nothing
-comes between it and her, that it goes back to where the player put it, and
+comes between it and her, wherever she stands and whichever way she faces, that
+it goes back to where the player put it, and
 that it comes round after her as she walks. Of the centre: that every public
 building and shop has a door that can be reached from the street, that there is
 room to stand at every bench and stall, that the lamps are off at noon, light

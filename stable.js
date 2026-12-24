@@ -107,12 +107,14 @@ export function buildStable({ rowZ = [], dividerZ = [], material } = {}) {
      they end short of the open side, so there is a way along it past all of
      them. */
   let partitions = 0;
+  const posts = [];
   const fabric = made('stable-fabric', material, 964, (pen, roll) => {
     pen.of(KIND.dry());
     pen.quad([-halfW, floorY, halfD], [halfW + 0.3, floorY, halfD], [halfW + 0.3, floorY, -halfD], [-halfW, floorY, -halfD], FLOOR);
     pen.tone(0.8).quad([halfW + 0.3, 0, halfD], [halfW + 0.3, 0, -halfD], [halfW + 0.3, floorY, -halfD], [halfW + 0.3, floorY, halfD], FLOOR).tone(1);
     const x = halfW - 0.16;
     for (const z of [-halfD + 0.16, ...dividerZ.filter((_, i) => i === 0 || i === dividerZ.length - 1), halfD - 0.16]) {
+      posts.push([x, z]);
       pen.box(x, floorY, z, 0.18, WALL_TOP - floorY, 0.18, POST, 't');
       // A brace up to the beam, each side of it.
       for (const s of [-1, 1]) {
@@ -190,6 +192,7 @@ export function buildStable({ rowZ = [], dividerZ = [], material } = {}) {
       { mesh: south, normal: { x: 0, z: 1 } },
     ],
     roof,
+    posts,
     bedding,
     stallCount: partitions + 1,
     floorY,

@@ -354,8 +354,10 @@ function house(pen, near, solids, views) {
 
   const out = stair(pen, near, door, d / 2, 1.7, low);
   solids.box(...pen.world(0, 0), w, d, LOT.yaw, top + rise, 'house');
-  views.box(...pen.world(0, 0), w + 0.5, d + 0.5, LOT.yaw, top + rise, 'house');
+  views.box(...pen.world(0, 0), w + 0.9, d + 0.9, LOT.yaw, top + rise, 'house').y0 = top - 0.1;
   solids.box(...pen.world(door, d / 2 + out / 2), 1.75, out, LOT.yaw, 1.4, 'stair');
+  views.box(...pen.world(door, d / 2 + out / 2), 1.75, out, LOT.yaw, low + 1, 'stair').y0 = 1.2;
+  views.box(...pen.world(door, d / 2 + pd / 2), pw + 0.3, pd + 0.3, LOT.yaw, py + gable, 'porch').y0 = py - 0.4;
   return { out, top: top + rise };
 }
 

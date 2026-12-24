@@ -258,8 +258,7 @@ function church(pen, solids, views, site) {
   solids.box(...pen.world(0, 0), w + 0.5, d * 0.8, yaw, top, 'church');
   solids.box(...pen.world(0, 0), aw, d, yaw, high, 'church');
   solids.post(...pen.world(0, -d / 2 + 0.1), aw * 0.4, high, 'church');
-  views.box(...pen.world(0, 0), w + 0.8, d + 0.6, yaw, high + 1.4, 'church');
-  views.post(...pen.world(0, 0), 2, top, 'church');
+  views.box(...pen.world(0, 0), w + 0.8, d + 0.6, yaw, high + 1.4, 'church').y0 = low;
   return { door: [0, d / 2 + 1.4] };
 }
 
@@ -274,7 +273,7 @@ function belfry(pen, solids, views, x, z, yaw) {
   p.roof(0, 6.02, 0, 3.1, 3.1, 1.9, 0, '#8d7f74');
   p.panel('f', 0, 2.6, 0, 0, 0.95, 2.0, 0.03, '#6b4226');
   solids.box(...p.world(0, 0), 2.7, 2.7, Math.atan2(p.s, p.c), 7.9, 'belfry');
-  views.box(...p.world(0, 0), 3, 3, Math.atan2(p.s, p.c), 7.9, 'belfry');
+  views.box(...p.world(0, 0), 3, 3, Math.atan2(p.s, p.c), 7.9, 'belfry').y0 = 3.4;
 }
 
 function windowsAcross(pen, wall, side, w, y, count, ww, wh, trim, roll, skip = () => false) {
@@ -326,7 +325,7 @@ function townHall(pen, solids, views, signs, site, roll) {
   flag(pen, -w / 2 + 0.6, d / 2 + 0.7, 6.8);
   solids.post(...pen.world(-w / 2 + 0.6, d / 2 + 0.7), 0.1, 6, 'flagpole');
   solids.box(...pen.world(0, body.z), w, body.d, yaw, h + 2, 'townhall');
-  views.box(...pen.world(0, 0), w + 0.7, d, yaw, h + 1.6, 'townhall');
+  views.box(...pen.world(0, 0), w + 0.7, d, yaw, h + 1.6, 'townhall').y0 = h - 0.2;
   return { door: [0, front + 0.6] };
 }
 
@@ -353,7 +352,7 @@ function theatre(pen, solids, views, signs, site, roll) {
   for (const s of ['l', 'r']) windowsAcross(pen, body, s, body.d, 3.4, 2, 0.95, 1.5, TRIM, roll);
   windowsAcross(pen, body, 'k', w, 3.2, 4, 0.95, 1.4, TRIM, roll);
   solids.box(...pen.world(0, body.z), w, body.d, yaw, h + 2, 'theatre');
-  views.box(...pen.world(0, 0), w + 0.6, d, yaw, h + 1.6, 'theatre');
+  views.box(...pen.world(0, 0), w + 0.6, d, yaw, h + 1.6, 'theatre').y0 = h - 0.2;
   return { door: [0, front + 0.6] };
 }
 
@@ -375,7 +374,7 @@ function museum(pen, solids, views, signs, site, roll) {
     solids.post(...pen.world(u * 1.25, d / 2 + 0.75), 0.42, 1, 'jar');
   }
   solids.box(...pen.world(0, 0), w, d, yaw, h + 1.5, 'museum');
-  views.box(...pen.world(0, 0), w + 0.7, d + 0.7, yaw, h + 1.4, 'museum');
+  views.box(...pen.world(0, 0), w + 0.7, d + 0.7, yaw, h + 1.4, 'museum').y0 = h - 0.2;
   return { door: [0, d / 2 + 0.7] };
 }
 
@@ -509,7 +508,7 @@ function flats(pen, near, solids, views, seats, site, roll) {
     bench(pen, solids, seats, x + 2.1, d / 2 + 1.5, 0);
   }
   solids.box(...pen.world(0, 0), w, d, yaw, h, 'flats');
-  views.box(...pen.world(0, 0.4), w + 0.4, d + 1.6, yaw, h + 1, 'flats');
+  views.box(...pen.world(0, 0.4), w + 0.4, d + 1.6, yaw, h + 1, 'flats').y0 = 2.9;
   return { door: [doors[0], d / 2 + 0.8], doors: doors.map((x) => [x, d / 2 + 0.8]) };
 }
 
@@ -618,6 +617,7 @@ function buildShop(blocks, solids, views, signs, shop) {
     const c = roll.pick(CLOTH);
     const [y1, y0, out] = [2.56, 2.2, 1.1];
     const n = Math.round((g1 - g0) / 0.5);
+    views.box(...pen.world((g0 + g1) / 2, d / 2 + 0.06 + out / 2), g1 - g0, out, yaw, 2.5, 'awning').y0 = y0 - 0.2;
     for (let i = 0; i < n; i += 1) {
       const a = g0 + ((g1 - g0) * i) / n;
       const b = g0 + ((g1 - g0) * (i + 1)) / n;
@@ -649,7 +649,7 @@ function buildShop(blocks, solids, views, signs, shop) {
     if (roll.chance(0.6)) pen.box(w * 0.2, h + 0.12, -d * 0.2, 0.9, 0.7, 0.7, '#c9cccb');
   }
   solids.box(shop.x, shop.z, w, d, yaw, h, 'shop');
-  views.box(shop.x, shop.z, w + 0.4, d + 0.4, yaw, h + 0.8, 'shop');
+  views.box(shop.x, shop.z, w + 0.4, d + 0.4, yaw, h + 0.8, 'shop').y0 = h - 0.2;
 
   if (blocks.grained) {
     // The rain off the roof, and what cools the place, at the ends of the front and round the back.
@@ -920,6 +920,7 @@ function bazaar(blocks, solids, views, seats, lamps, stalls, streets) {
     p.box(0, 0.42, -0.42, 2.8, 0.07, 0.42, WOOD, 'B');
     for (const s of [-1, 1]) p.box(s * 1.2, 0, -0.42, 0.1, 0.42, 0.36, IRON, 't');
     solids.box(...p.world(0, -0.55), 3.5, 0.6, yaw, 2.3, 'shelter');
+    views.box(...p.world(0, 0), 3.8, 2.0, yaw, 2.4, 'shelter').y0 = 2.3;
     const [x, z] = p.world(0, -0.42);
     seats.push({ x, z, yaw, seats: 3, stop: true });
   }
@@ -930,6 +931,7 @@ function bazaar(blocks, solids, views, seats, lamps, stalls, streets) {
       if (stand && Math.abs(u - stand[0]) < 3.9 && Math.abs(v - stand[1]) < 3.0) continue;
       stall(frame.from(u, v), nearFrame.from(u, v), solids, stalls, roll);
       views.box(...frame.world(u, v), 2.9, 2.1, yaw, 2.5, 'awning').y0 = 1.75;
+      for (const a of [-1.3, 1.3]) for (const b of [0.72, -0.85]) views.post(...frame.world(u + a, v + b), 0.05, 2.2, 'awning post').slim = true;
       out.push([u, v]);
     }
   }
@@ -1215,7 +1217,7 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
     signs.put(gp, 'guesthouse', 0, 2.36, gs.d / 2 + 0.1, 3.4);
     solids.box(gs.x, gs.z, gs.w, gs.d, gs.yaw, made.top, 'guesthouse');
     solids.box(...gp.world(made.sx, gs.d / 2 + made.out / 2), 1.1, made.out, gs.yaw, 1, 'stair');
-    views.box(gs.x, gs.z, gs.w + 0.8, gs.d + 0.8, gs.yaw, made.top, 'guesthouse');
+    views.box(gs.x, gs.z, gs.w + 0.8, gs.d + 0.8, gs.yaw, made.top, 'guesthouse').y0 = made.built.eaves - 0.1;
     say('guesthouse', gp, gs, { door: [0, gs.d / 2 + 0.8] });
   }
 

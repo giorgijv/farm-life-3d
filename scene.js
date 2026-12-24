@@ -3831,6 +3831,8 @@ ${shader.fragmentShader.replace(
      copy of the dot product would be a second place for the sign to be
      wrong. `at` is the building's origin; `building` is whatever buildBarn
      or buildStable returned. */
+  /* From behind her shoulder the camera is indoors when she is. */
+  const fromAbove = () => !(hands.near > 0.5);
   function revealInterior(building, origin, showInside) {
     building.roof.visible = !showInside;
     for (const piece of building.shell) {
@@ -3902,7 +3904,7 @@ ${shader.fragmentShader.replace(
       stable.bedding.visible = owned;
     }
     const { x, z } = me();
-    revealInterior(stable, STABLE_AT, insideStable(x, z));
+    revealInterior(stable, STABLE_AT, insideStable(x, z) && fromAbove());
   }
 
   /* -------------------------------------------------------------- */
@@ -3974,7 +3976,7 @@ ${shader.fragmentShader.replace(
 
   function syncBarn() {
     const { x, z } = me();
-    revealInterior(barn, BARN_AT, insideBarn(x, z));
+    revealInterior(barn, BARN_AT, insideBarn(x, z) && fromAbove());
     syncStock();
     storesFor(camera);
   }
@@ -7326,31 +7328,93 @@ ${lit}`;
     arm.out = false;
   }
 
+  /* Whoever is holding it ducks under what she has walked under: this far. At
+     its own height it had its head in the leaves of the arbour. */
+  function duckUnder(x, z, offset, high, near) {
+    if (!(near > 0)) return 0;
+    let roof = Infinity;
+    for (const f of [0, 0.5, 1]) roof = Math.min(roof, town.over({ x: x + offset.x * f, y: 1.5, z: z + offset.z * f }));
+    return Math.max(0, high - Math.max(1.2, roof - 0.35)) * near;
+  }
+  /** Where it would come to rest with her at (x, z) and going `yaw`; or where
+      it is while she is still `going`, and it has not come round yet. */
+  function eyeFor(x, z, yaw, going = false) {
+    const want = !hands.want || hands.theirs ? reach3() : atHome({ x, z }) ? AT_HOME : SHOULDER;
+    const near = nearness(want.away);
+    const aim = aimFor(near, camera.aspect);
+    const back = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
+    const target = new THREE.Vector3(x + back.z * aim.right, aim.y, z - back.x * aim.right);
+    const offset = new THREE.Vector3(back.x * Math.cos(want.up), Math.sin(want.up), back.z * Math.cos(want.up)).multiplyScalar(want.away);
+    const turn = going ? 0 : roomyTurn(target, offset, near);
+    offset.applyAxisAngle(swingAxis, turn);
+    const end = target.clone().add(offset);
+    end.y -= duckUnder(x, z, offset, end.y, near);
+    const share = Math.max(leastArm(near) / want.away, town.view(target, end));
+    const eye = new THREE.Vector3();
+    const look = alongArm(target, end, share, near, eye).clone();
+    return { target, eye, look, share, turn };
+  }
+
+  /* How near it may come: on foot and down behind her, as near as it must. */
+  const leastArm = (near) => (near > 0.5 ? 0.12 : ARM_LEAST);
+  /* Where that far along it is, into `eye`, and what is looked at from there.
+     With no room behind her it is held up over her head, and looks past her. */
+  const lookAhead = new THREE.Vector3();
+  function alongArm(target, end, share, near, eye) {
+    eye.copy(end).sub(target);
+    const flat = Math.hypot(eye.x, eye.z) || 1;
+    const tight = near > 0.5 ? Math.max(0, 1 - (flat * share) / ARM_LEAST) : 0;
+    lookAhead.set(-eye.x / flat, 0, -eye.z / flat).multiplyScalar(1.8 * tight).add(target);
+    lookAhead.y -= 0.4 * tight;
+    eye.multiplyScalar(share).add(target);
+    if (tight > 0) eye.y += (Math.min(2.25, town.over({ x: eye.x, y: 1.5, z: eye.z }) - 0.3) - eye.y) * tight;
+    return lookAhead;
+  }
+  /** How far round it would have to go to have room, and the way to go: 0 if
+      it has some, or there is none to be had. */
+  const ROOMY = 1.8;
+  function roomyTurn(target, offset, near) {
+    if (!(near > 0.5)) return 0;
+    const long = offset.length();
+    const has = (turn) => {
+      const end = offset.clone().applyAxisAngle(swingAxis, turn).add(target);
+      end.y -= duckUnder(target.x, target.z, { x: end.x - target.x, z: end.z - target.z }, end.y, near);
+      const share = town.view(target, end);
+      return town.post(target, end.sub(target).multiplyScalar(share).add(target)) ? Math.min(share * long, 1.2) : share * long;
+    };
+    const now = has(0);
+    if (now >= ROOMY) return 0;
+    let best = { score: now / 3, turn: 0 };
+    for (let k = 1; k <= 9; k += 1) {
+      for (const turn of [(k * Math.PI) / 9, (-k * Math.PI) / 9]) {
+        const score = Math.min(3, has(turn)) / 3 - 0.09 * k;
+        if (score > best.score + 0.02) best = { score, turn };
+      }
+    }
+    return best.turn;
+  }
+
   function armToView(dt) {
     arm.offset.copy(camera.position).sub(controls.target);
     armEnd.copy(camera.position);
-    /* Whoever is holding it ducks under what she has walked under. At its own
-       height it had its head in the leaves of the arbour. */
     if (hands.want) {
-      let roof = Infinity;
-      for (const f of [0, 0.5, 1]) roof = Math.min(roof, town.over({ x: at.x + arm.offset.x * f, y: 1.5, z: at.z + arm.offset.z * f }));
-      const low = hands.near > 0 ? Math.max(0, camera.position.y - Math.max(1.2, roof - 0.35)) * hands.near : 0;
+      const low = duckUnder(at.x, at.z, arm.offset, camera.position.y, hands.near);
       arm.duck += (low - arm.duck) * (1 - Math.exp(-4 * dt));
       if (arm.duck < 0.01) arm.duck = 0;
       armEnd.y -= arm.duck;
     }
     const full = arm.offset.length();
-    const free = Math.max(ARM_LEAST / full, town.view(controls.target, armEnd));
+    const free = Math.max(leastArm(hands.near) / full, town.view(controls.target, armEnd));
     const rate = free < arm.share ? ARM_IN : ARM_OUT;
     arm.share += (free - arm.share) * (1 - Math.exp(-dt * rate));
     if (Math.abs(arm.share - free) < 0.004) arm.share = free;
     arm.out = arm.share < 1 || arm.duck > 0;
     if (arm.out) {
-      camera.position.copy(controls.target).addScaledVector(armEnd.sub(controls.target), arm.share);
+      const look = alongArm(controls.target, armEnd, arm.share, hands.near, camera.position);
       /* Where the car is kept there is the house behind it, and as near as
          that is on its roof, among the crates. So it goes up instead. */
       if (inCar && rich) camera.position.y += Math.max(0, 7.4 - full * arm.share) * 0.95;
-      camera.lookAt(controls.target);
+      camera.lookAt(look);
     }
   }
 
@@ -7395,6 +7459,22 @@ ${lit}`;
     seat.turn -= by;
     chaseTmp.copy(camera.position).sub(controls.target).applyAxisAngle(swingAxis, by);
     camera.position.copy(controls.target).add(chaseTmp);
+  }
+
+  /* And wherever she stands with her back to something, once she stands. */
+  const roomy = { turn: 0, asked: 0 };
+  function swingToRoom(dt) {
+    const now = performance.now();
+    if (!(hands.near > 0.5) || seat || driving() || draggingCamera || now - lastDragAt < LOOK_ASIDE_MS || hands.pace > 0.2) { roomy.turn = 0; roomy.asked = now; return; }
+    chaseTmp.copy(camera.position).sub(controls.target);
+    if (!roomy.turn && now - roomy.asked > 350) {
+      roomy.asked = now;
+      roomy.turn = roomyTurn(controls.target, chaseTmp, hands.near);
+    }
+    if (!roomy.turn) return;
+    const by = reducedMotion() || Math.abs(roomy.turn) < 0.01 ? roomy.turn : roomy.turn * (1 - Math.exp(-2.6 * Math.min(dt, 0.1)));
+    roomy.turn -= by;
+    camera.position.copy(controls.target).add(chaseTmp.applyAxisAngle(swingAxis, by));
   }
 
   /* -------------------------------------------------------------- */
@@ -8037,10 +8117,12 @@ ${lit}`;
     }
     khoni.turf?.keepOff(...yardToTown(0, 0), BEDS.x * 2 + 0.16, BEDS.z * 2 + 0.16, LOT.yaw);
     for (const [p, w, d] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH]]) khoni.turf?.keepOff(...yardToTown(p.x, p.z), w, d, LOT.yaw);
-    // And the two of them whole, for a camera to keep out of.
-    for (const [p, w, d, h, id] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT, 'barn'], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH, STABLE_HEIGHT, 'stable']]) {
-      khoni.views.box(...yardToTown(p.x, p.z), w + 0.4, d + 0.4, LOT.yaw, h, id);
+    // And their roofs, for a camera to keep under or out of.
+    for (const [p, w, d, h, low, id] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT, barn.wallTop, 'barn'], [STABLE_AT, STABLE_WIDTH + 0.4, STABLE_DEPTH, STABLE_HEIGHT, stable.wallTop, 'stable']]) {
+      khoni.views.box(...yardToTown(p.x, p.z), w + 0.5, d + 0.5, LOT.yaw, h, id).y0 = low - 0.15;
     }
+    // What holds them up is to see past, and not to go round.
+    for (const [p, made] of [[BARN_AT, barn], [STABLE_AT, stable]]) for (const [x, z] of made.posts) khoni.views.post(...yardToTown(p.x + x, p.z + z), 0.12, 2.4, 'post').slim = true;
     talk = buildTalk({ town: khoni });
     if (canvas.parentElement) {
       townMap = buildTownMap({
@@ -9119,6 +9201,18 @@ ${lit}`;
     /* Where the camera is held from, and how (shoulder.js). */
     /** How much of the way from `a` to `b` there is nothing in the way of. */
     khoniClear: (a, b) => town?.view(a, b),
+    /** Where it would come to rest behind her there; and the town itself, for
+        a test to see for itself what is between the two. */
+    khoniEye: (x, z, yaw, going) => { const { eye, look, share, turn } = eyeFor(x, z, yaw, going); return { eye: eye.toArray(), look: look.toArray(), share, turn }; },
+    khoniScene: () => khoniBuilt().scene,
+    /** Put down behind her there, as if she had walked up to where she is. */
+    khoniStandBehind: (x, z, yaw) => {
+      hands.on = true;
+      const { away, up } = atHome({ x, z }) ? AT_HOME : SHOULDER;
+      controls.target.set(x, 1.46, z);
+      camera.position.set(x - Math.sin(yaw) * Math.cos(up) * away, 1.46 + Math.sin(up) * away, z - Math.cos(yaw) * Math.cos(up) * away);
+      arm.out = false; arm.share = 1; arm.duck = 0;
+    },
     handheld: () => ({ ...reach3(), near: hands.near, on: hands.on, want: hands.want && { ...hands.want }, fov: camera.fov, focus: inFocus() }),
     khoniLook: () => khoniBuilt().lookState(),
     khoniCloseUp: () => { const { wares, panes } = khoniBuilt().closeUp(); return { wares, panes }; },
@@ -10125,7 +10219,7 @@ ${lit}`;
       lastInteriorDraw = now;
     } else {
       followFarmer();
-      if (town) { swingRound(armDt); swingToSeat(armDt); comeDown(armDt); }
+      if (town) { swingRound(armDt); swingToSeat(armDt); swingToRoom(armDt); comeDown(armDt); }
       controls.update();
     }
     if (town) armToView(armDt);

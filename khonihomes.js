@@ -631,10 +631,12 @@ export function buildPlot(blocks, solids, views, plot) {
   const nearHouse = near.from(hx, hz);
   const built = { oda, twoStorey, cottage }[kind](house, nearHouse, solids, roll, { w: hwid, d: hdep });
   solids.box(...house.world(0, 0), hwid, hdep, plot.yaw, built.top, 'house');
-  views.box(...house.world(0, 0), hwid + 0.6, hdep + 0.5, plot.yaw, built.top, 'house');
+  views.box(...house.world(0, 0), hwid + 1, hdep + 0.9, plot.yaw, built.top, 'house').y0 = built.built.eaves - 0.1;
   const doorX = hx + built.sx;
   if (blocks.grained) fitOut(house, nearHouse, plot.id * 131 + 17, built.built);
   if (built.out > 0.4) solids.box(...house.world(built.sx, hdep / 2 + built.out / 2), kind === 'oda' ? 1.5 : 1.1, built.out, plot.yaw, 1, 'stair');
+  // Its rail, which goes on up.
+  if (built.out > 0.4) views.box(...house.world(built.sx, hdep / 2 + built.out / 2), kind === 'oda' ? 1.5 : 1.1, built.out, plot.yaw, Math.max(1.9, (built.built.floor ?? 1) + 0.95), 'stair').y0 = 0.8;
 
   /* The gate, in line with the stair where it can be, and the path to it. */
   const GATE_W = 1.5;
@@ -753,6 +755,7 @@ export function buildPlot(blocks, solids, views, plot) {
       for (const s of [-1, 1]) pen.box(at[0] + s * 0.48, 0, at[1], 0.09, 1.75, 0.09, '#8a6b4a', 't');
       pen.roof(at[0], 1.7, at[1], 1.4, 1.1, 0.5, 1.4, roll.pick(ROOF), '#8a6b4a', 0.06);
       solids.post(...pen.world(...at), 0.56, 1, 'well');
+      views.post(...pen.world(...at), 0.8, 2.2, 'well').y0 = 1.65;
     }
   }
   if (roll.chance(0.4)) {
