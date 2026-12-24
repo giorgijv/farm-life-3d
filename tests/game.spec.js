@@ -1977,9 +1977,11 @@ test.describe('guardians', () => {
     ...Array.from({ length: PLOT_COUNT - 1 }, () => ({ crop: null, plantedAt: null })),
   ];
 
+  /* With the garden in front of her it is crows, in the garden: raiders.spec.js.
+     What is here is for whoever is at another tab when they come. */
   test('crows are shown arriving when they eat a crop', async ({ page }) => {
     await load(page, makeSave({ plots: oneWheat() }));
-    await openFarm(page);
+    await openAnimals(page);
 
     await pestNow(page);
 
@@ -2027,7 +2029,7 @@ test.describe('guardians', () => {
       cats: [{ id: 92, state: 'producing', feedAt: secondsAgo(0) }],
       nextAnimalId: 93,
     }));
-    await openFarm(page);
+    await openAnimals(page);
 
     await pestNow(page);
 
@@ -2078,7 +2080,7 @@ test.describe('guardians', () => {
 
   test('the actors are cleaned up once the raid is over', async ({ page }) => {
     await load(page, makeSave({ plots: oneWheat() }));
-    await openFarm(page);
+    await openAnimals(page);
 
     await pestNow(page);
     await expect(actors(page)).toHaveCount(3);
@@ -2092,7 +2094,7 @@ test.describe('guardians', () => {
       cows: [{ id: 1, state: 'hungry', feedAt: null }],
       nextAnimalId: 2,
     }));
-    await openFarm(page);
+    await openAnimals(page);
 
     await pestNow(page);
     await wolfNow(page); // lands while the crows are still in flight
@@ -2105,7 +2107,7 @@ test.describe('guardians', () => {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
     const quiet = await context.newPage();
     await load(quiet, makeSave({ plots: oneWheat() }));
-    await openFarm(quiet);
+    await openAnimals(quiet);
 
     await pestNow(quiet);
 

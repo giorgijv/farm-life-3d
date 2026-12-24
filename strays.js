@@ -13,11 +13,11 @@
  * where each is and what it is about.
  */
 import * as THREE from 'three';
-import { atGrass, coat, stir } from './beasts.js';
+import { atGrass, coat, stir, WOLF } from './beasts.js';
 
 const SORTS = {
-  cow: { most: 3, wide: 0.55, pace: 0.55, coats: ['#7a4a2c', '#2b2522', '#b98d5c', '#8f3f22', '#d8cdbb'] },
-  dog: { most: 6, wide: 0.24, pace: 1.35, coats: ['#b98a52', '#2a2624', '#d9d2c4', '#6b4a30', '#8a7a68'] },
+  cow: { most: 4, wide: 0.55, pace: 0.55, coats: ['#7a4a2c', '#2b2522', '#b98d5c', '#8f3f22', '#d8cdbb'] },
+  dog: { most: 7, wide: 0.24, pace: 1.35, coats: ['#b98a52', '#2a2624', '#d9d2c4', '#6b4a30', '#8a7a68'] },
 };
 const TAU = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -338,6 +338,8 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
   }
 
   let herd = null;
+  let guests = [];
+  const AS = { wolf: 'dog', chicken: 'hen' };
   let raining = false;
   /** How one is standing, for the herd. */
   const poseOf = (b) => (b.pose ??= Object.assign(atGrass(b.kind, b.size, b.beat), { x: b.x, y: 0.05, z: b.z, yaw: b.yaw, lie: b.lie }));
@@ -353,6 +355,20 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       meshes.push(it.group);
     },
     each(f) { list.forEach(f); },
+    /** Others that are only passing through, and are somebody else's business
+        (raiders.js): drawn with the rest, wherever they are said to be. */
+    visit(those, dt, put) {
+      guests = those;
+      for (const g of those) {
+        const [x, z, yaw] = put(g); const kind = AS[g.kind] ?? g.kind;
+        g.seen ??= { kind, as: g.as ?? (g.kind === 'wolf' ? WOLF : coat(kind, 0.3)), size: g.kind === 'wolf' ? WOLF.size : 1, phase: 0, stride: 0, coat: new THREE.Color(g.kind === 'wolf' ? '#6f675c' : '#7a4a2c') };
+        const s = g.seen; Object.assign(s, { x, z, yaw }); s.lit = people.lampAt(x, z);
+        s.phase = (s.phase + (g.v * dt * TAU) / (0.42 * s.size)) % TAU; s.stride = Math.min(1, g.v);
+        if (!herd) continue;
+        s.pose ??= Object.assign(atGrass(kind, s.size, 1.7), { low: g.kind === 'wolf' ? 1 : 0 }); Object.assign(s.pose, { x, y: 0.05 + g.y, z, yaw });
+        stir(herd.figure(kind), s.pose, dt, { speed: g.v, towards: g.towards === null || g.v < 0.1 ? null : g.towards + yaw - g.yaw });
+      }
+    },
     arrive() { list.length = 0; filled = false; },
     /** Stands a cow somewhere for a while: what a car does about it is a thing
         to be tested, and they are seldom where they are wanted. */
@@ -410,6 +426,7 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
           const far = Math.hypot(b.x - camera.position.x, b.z - camera.position.z);
           if (far < 85 && people.inPicture(b.x, b.z, 0.1)) herd.add(coatOf(b), poseOf(b), far, { lit: b.lit, wet: b.wet ?? 0, muck: b.kind === 'cow' ? 0.5 : 0.35 });
         }
+        for (const { seen: s } of guests) herd.add(s.as, s.pose, Math.hypot(s.x - camera.position.x, s.z - camera.position.z), { lit: s.lit, muck: 0.3 });
         herd.end();
         return;
       }
@@ -420,6 +437,11 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
           d.attrs.iAt.setXYZW(n, b.x, b.z, b.yaw, b.size);
           d.attrs.iGo.setXYZW(n, Math.sin(b.phase) * 0.5 * b.stride * (kind === 'dog' ? 1.3 : 0.8), b.nod, b.tail ?? 0, b.lie);
           d.attrs.iCoat.setXYZW(n, b.coat.r, b.coat.g, b.coat.b, b.lit);
+          n += 1;
+        }
+        for (const { seen: s } of guests) {
+          if (s.kind !== kind || n >= SORTS[kind].most) continue;
+          d.attrs.iAt.setXYZW(n, s.x, s.z, s.yaw, s.size); d.attrs.iGo.setXYZW(n, Math.sin(s.phase) * 0.6 * s.stride, 0.1, 0, 0); d.attrs.iCoat.setXYZW(n, s.coat.r, s.coat.g, s.coat.b, s.lit);
           n += 1;
         }
         d.geo.instanceCount = n;

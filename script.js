@@ -1213,7 +1213,10 @@ const View = {
   flash(target) {
     flashRaidTarget(resolveTarget(target));
   },
+  /* In the picture it is crows, and a wolf (raiders.js). With another tab open, or
+     no picture to be had, it is told as the rest of the page tells things. */
   raid({ attacker, defender, target }) {
+    if (activeTab === 'farm' && window.Farm3DScene?.raid) { window.Farm3DScene.raid({ attacker, defender, target }); return; }
     playRaidFx({ attacker, defender, targetEl: resolveTarget(target) });
   },
   hurricane() {
@@ -4782,8 +4785,11 @@ function playHurricaneFx() {
   if (!layer || reducedMotion()) return;
   layer.innerHTML = '';
   layer.classList.remove('hidden');
+  // Over the picture it is the picture that has things flying about in it.
+  const seen = activeTab === 'farm' && window.Farm3DScene?.storm;
+  if (seen) seen();
 
-  for (let i = 0; i < STORM_DEBRIS; i += 1) {
+  for (let i = 0; !seen && i < STORM_DEBRIS; i += 1) {
     const bit = document.createElement('span');
     bit.className = 'debris';
     bit.textContent = ['🌾', '🍃', '🌽', '🪵', '🍂'][i % 5];

@@ -20,13 +20,14 @@ const WAYS = {
 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const range = (a, b) => a + Math.random() * (b - a);
+const RUNS = { dog: 6.6, cat: 5.2 };
 const own = (id, by) => (((Number(id) || 1) * by) % 1 + 1) % 1; // always the same for the same one
 const WEST = -Math.PI / 2;
 
 /** `rows` is where the middle of each bay is, `half` how far it goes either
     way of that, `x0` and `x1` its ends; `manger` is how far along that is and
     how high the hay in it. `hens` is their run. */
-export function buildPens(herd, { rows, half, x0, x1, manger, hens, floor }) {
+export function buildPens(herd, { rows, half, x0, x1, manger, hens, floor, rise = () => 0.05 }) {
   const pens = Object.fromEntries(Object.keys(WAYS).map((k) => [k, []]));
   const figure = (kind) => herd.figure(kind === 'chicken' ? 'hen' : kind);
   const feed = { cow: nodTo(figure('cow'), (manger.high - floor) / WAYS.cow.size), sheep: nodTo(figure('sheep'), manger.high - floor) };
@@ -60,8 +61,38 @@ export function buildPens(herd, { rows, half, x0, x1, manger, hens, floor }) {
     one.mode = does[Math.floor(Math.random() * does.length)]; one.left = one.mode === 'lie' ? range(15, 40) : one.mode === 'sit' ? range(5, 16) : one.mode === 'graze' ? range(3, 9) : range(1, 4);
   }
 
+  /* Sent out after something, and home again: `after` says where that is, for as
+     long as it is anywhere. */
+  function errand(kind, one, dt) {
+    const { b, out } = one; const w = WAYS[kind]; const r = bay(kind); const door = { x: r.maxX + 0.9, z: rows[kind] };
+    const it = out.after(b); let aim = null; let speed = 0; out.left -= dt;
+    if (out.part === 'waits') { if (it) out.part = 'goes'; else if (out.left < 0) one.out = null; }
+    if (out.part === 'goes' && b.x > r.maxX + 0.5) out.part = 'after';
+    if (out.part === 'after' && !it) Object.assign(out, { part: 'stands', left: 2.4 });
+    if (out.part === 'stands' && out.left < 0) out.part = 'home';
+    if (out.part === 'goes') [aim, speed] = [door, RUNS[kind]];
+    else if (out.part === 'after') { aim = it; speed = Math.hypot(it.x - b.x, it.z - b.z) > 0.9 ? RUNS[kind] : 0; }
+    else if (out.part === 'home') {
+      const outside = b.x > r.maxX + 0.1; aim = outside && Math.abs(b.z - door.z) > 0.4 ? door : { x: r.maxX - 0.7, z: rows[kind] }; speed = w.pace * 1.7;
+      if (!outside && Math.hypot(aim.x - b.x, aim.z - b.z) < 0.4) { one.out = null; one.mode = 'stand'; one.left = 2; }
+    }
+    if (b.lie > 0.1) speed = 0; // up first
+    const towards = aim && Math.atan2(aim.x - b.x, aim.z - b.z);
+    if (aim) { const d = wrap(towards - b.yaw); b.yaw += Math.sign(d) * Math.min(Math.abs(d), 7.5 * dt); speed *= Math.max(0.15, Math.cos(Math.min(1.5, Math.abs(d)))); }
+    out.v += (speed - out.v) * (1 - Math.exp(-6 * dt));
+    b.x += Math.sin(b.yaw) * out.v * dt; b.z += Math.cos(b.yaw) * out.v * dt;
+    const high = b.x > x1 + 0.35 ? rise(b.x, b.z) : floor; b.y += (high - b.y) * (1 - Math.exp(-14 * dt));
+    return { speed: out.v, towards };
+  }
+
   const api = {
     pens, herd,
+    /** One of them that is on duty goes after what `after` says; false if there is none. */
+    send(kind, after, fit = () => true) {
+      const one = pens[kind].find((o) => !o.out && fit(o.id));
+      if (one) one.out = { part: 'waits', after, left: 8, v: 0 };
+      return !!one;
+    },
     /** `herds` is { kind: [{ id, state }] }; `of(kind, i, animal)` says what else
         there is to know of one: { down, held }. */
     step(dt, herds, of, her) {
@@ -73,6 +104,7 @@ export function buildPens(herd, { rows, half, x0, x1, manger, hens, floor }) {
           const { b } = one; const animal = list[i]; const { down, held } = of(kind, i, animal); const hungry = animal.state !== 'producing'; const f = figure(kind);
           const [dx, dz] = [her.x - b.x, her.z - b.z]; const near = Math.hypot(dx, dz); const look = Math.max(-1.25, Math.min(1.25, wrap(Math.atan2(dx, dz) - b.yaw)));
           let does = 'stand'; let speed = 0; let towards = null; let turn = null; let gaze = 0;
+          if (one.out) { stir(f, b, dt, errand(kind, one, dt)); return; }
           if (kind === 'cow') {
             const home = place(i, n); const off = Math.hypot(home.x - b.x, home.z - b.z);
             one.left -= dt; if (one.left < 0) { one.mode = Math.random() < 0.7 ? 'feed' : 'stand'; one.left = one.mode === 'feed' ? range(12, 40) : range(4, 11); }

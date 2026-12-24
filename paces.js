@@ -134,7 +134,7 @@ const A = [0, 0, 0, 0];
       nod                   its head down to the ground, 0 to 1
       lie, sit              how far down it has got
       turn, look            which way its head is: to the left, and down
-      tail, ears, chew      how each of those is
+      tail, ears, chew      how each of those is; `low`, for one that carries its tail down
       beat, t               what sets it apart from the next one, and the time */
 export function bearBeast(g, b, out, at = 0) {
   if (g.hen) return bearHen(g, b, out, at);
@@ -172,7 +172,7 @@ export function bearBeast(g, b, out, at = 0) {
   /* ---- The tail: each part a little behind the one before ---- */
   for (let i = 0; i < 3; i += 1) {
     const swing = way.wags ? (b.tail ?? 0) * (.55 - .1 * i) : (b.tail ?? 0) * (.30 + .15 * i); const late = still * .06 * Math.sin(t * .8 + beat - i * .8) * (1 + i * .5);
-    const curl = way.wags ? (lie * 1.35 + sit * .55) * (i ? .25 : 1.0) - run * .25 : way.hang ? 0 : (sit * 1.0 + lie * .4) * (i ? -.05 : 1) * -.9 + (i === 2 ? .2 * Math.sin(t * 1.1 + beat) * still : 0);
+    const curl = way.wags ? (lie * 1.35 + sit * .55) * (i ? .25 : 1.0) - run * .25 + (b.low ?? 0) * (i ? .62 : 1.25) : way.hang ? 0 : (sit * 1.0 + lie * .4) * (i ? -.05 : 1) * -.9 + (i === 2 ? .2 * Math.sin(t * 1.1 + beat) * still : 0);
     // What hangs swings across; what is held out goes round. And none of it goes into the ground.
     const from = i ? TAIL + i - 1 : HIPS; const across = way.hang || way.wags; const [ax, ay, az] = across ? [-curl + (i ? 0 : up), 0, swing + late] : [curl + (i ? 0 : up * .9), swing + late * 1.6 + (lie + sit) * .55, 0];
     const [ex, ey, ez] = g.tail[i]; const long = Math.hypot(ey, ez); let more = 0;

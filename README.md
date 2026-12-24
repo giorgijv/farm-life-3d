@@ -473,12 +473,12 @@ screen can never drift from the rules being enforced.
   tab shows the coverage and warns when it falls short. Raids are infrequent
   and jittered, and any that fall due while the game is closed are skipped
   rather than resolved, so a farm is never wiped out overnight.
-  Raids are played out rather than merely reported: crows sweep in over the
-  field, a wolf comes in low at the pens, and a guardian on duty charges in and
-  drives them off in front of you. Whatever was taken flashes where it stood.
-  The attacker aims at the real tile or card when you are on that tab and
-  crosses mid-screen when you are not, so a raid is never invisible. All of it
-  is skipped under `prefers-reduced-motion`, which still leaves the message.
+  Raids are played out rather than merely reported: crows come in over the
+  roofs and down round the bed, a wolf comes over the back fence to the byre, and
+  a guardian on duty runs out at them and goes home after. Walk up to the crows
+  and they are off. At another tab cut-out figures cross the screen instead, and
+  away from home there is only the message. All of it is skipped under
+  `prefers-reduced-motion`, which still leaves the message.
 - **Subsidy** — a farm starts with **100 coins**, and every day it keeps going
   the state pays a **government subsidy of 100 coins** (the first on day 2).
   You cannot leave the game shut for a month and come back to a fortune: on one
@@ -645,6 +645,8 @@ offline once loaded.
 - `beasts.js` — cows, sheep, hens, dogs and cats, and the coats on them, out of `beasts/`
 - `paces.js` — how those stand, walk, trot, graze, sit and lie down, feet first
 - `pens.js` — what they do all day in the byre and the run
+- `raiders.js` — the crows and the wolf: how a crow is made, how it flies, and what each does
+- `gale.js` — what a hurricane has in the air with it
 - `shoulder.js` — how the camera follows her: how near, how high, how steady, how focused
 - `behind.js` — the rooms behind Khoni's windows, worked out as they are looked into
 - `wares.js` — what is on the bazaar's stalls and outside the grocers', by the season

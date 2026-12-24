@@ -44,7 +44,9 @@ import { buildCoaches } from './coachwork.js';
 import { buildRiders } from './riders.js';
 import { AT_HOME, SHOULDER, focused, held as handsOf, lookAt as aimFor, lowest, nearness, settle, wide as takenIn } from './shoulder.js';
 import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
+import { buildGale } from './gale.js';
 import { buildPens } from './pens.js';
+import { buildCrows, buildRaiders } from './raiders.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
@@ -325,6 +327,10 @@ function startScene(bridge) {
     'woodBark', 'woodBarkDark', // trunks, so a tree bends instead of shearing
     'crops',           // what is in the beds
   ]);
+  const gale = buildGale({ soft: !rich });
+  /* How near a hurricane is. The forecast is of the next one the moment this one
+     lands, and what is in the air has the last word until it has gone over. */
+  const stormNear = () => Math.max(bridge.stormProximity(), gale.over());
   const windUniforms = {
     farmWindTime: { value: 0 },
     farmWindStrength: { value: 1 },
@@ -375,7 +381,7 @@ function startScene(bridge) {
   function syncWind(now) {
     const gust = 0.85 + 0.35 * Math.sin(now / 5200);
     windUniforms.farmWindTime.value = (now / 1000) * 1.1;
-    windUniforms.farmWindStrength.value = gust * (1 + bridge.stormProximity() * 2.2);
+    windUniforms.farmWindStrength.value = gust * (1 + stormNear() * 2.2 + gale.strength() * 3);
   }
 
   const casts = (object) => {
@@ -448,7 +454,7 @@ function startScene(bridge) {
   let told = null;
   function weatherNow() {
     const { hour, day, before } = bridge.daySkyState();
-    return { ...weather({ day, hour, before, season: bridge.currentSeason(), storm: bridge.stormProximity() }), ...told };
+    return { ...weather({ day, hour, before, season: bridge.currentSeason(), storm: stormNear() }), ...told };
   }
 
   /* 1 for a clear sky, dimmer as a hurricane closes in — the same
@@ -467,7 +473,7 @@ function startScene(bridge) {
   function syncSky(now) {
     const { nightFactor, drift, heaven } = bridge.daySkyState();
     skyNight = nightFactor;
-    let cloud = cloudFactor(now, bridge.stormProximity());
+    let cloud = cloudFactor(now, stormNear());
     if (daylight) {
       sky2 = weatherNow();
       // The sun is behind it, or as good as.
@@ -886,7 +892,8 @@ function startScene(bridge) {
       if (isPlotSpokenFor(i)) tmpColor.lerp(TARGETED_TILE, 0.55);
       if (locked) turfMesh.setColorAt(i - unlocked, tmpColor); else soilMesh.setColorAt(i, tmpColor);
 
-      const plot = plots[i];
+      // What the crows are at is there until they have had it.
+      const plot = plots[i].crop ? plots[i] : raiders.standing(i) ?? plots[i];
       if (locked || !plot.crop) continue;
       if (plot.rotten) { showCrop('rotten', i, x, z, 1, 0xffffff); continue; }
 
@@ -3546,7 +3553,7 @@ ${shader.fragmentShader.replace(
      the picture. */
   function syncWild(cam) {
     if (!wild) return;
-    paints.update({ hour: bridge.daySkyState().hour, night: skyNight, season: bridge.currentSeason(), now: performance.now(), wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2 });
+    paints.update({ hour: bridge.daySkyState().hour, night: skyNight, season: bridge.currentSeason(), now: performance.now(), wind: reducedMotion() ? 0 : 1 + stormNear() * 2 + gale.strength() * 3 });
     wild.sort(cam, 160);
     syncLamps(cam);
   }
@@ -4514,7 +4521,7 @@ ${shader.fragmentShader.replace(
   let rains = null; // the same thing where there is a card to do it properly (rain.js)
 
   function syncWeather(now) {
-    const proximity = bridge.stormProximity();
+    const proximity = stormNear();
     if (rains) {
       const snow = sky2.snow;
       rains.update({ rain: inside ? 0 : sky2.rain, wet: inside ? 0 : sky2.wet, snow, now, wind: 1 + proximity * 2, still: reducedMotion() });
@@ -5120,6 +5127,57 @@ ${lit}`;
 
   let lastAnimalStepAt = 0;
 
+  /* Crows and a wolf (raiders.js). By the time it is asked for here it has been
+     settled; and where there is nobody to see it there is nothing to be seen. */
+  const yardRise = (x, z) => (onBed(x, z) ? BED_HIGH + 0.03 : 0.05);
+  const raiders = buildRaiders({ crows: buildCrows({ soft: !rich }), rise: yardRise, lamp: (x, z) => (town ? town.people.lampAt(...yardToTown(x, z)) : 0) });
+  yard.add(raiders.crows.mesh);
+  const penned = (kind, id) => { const one = pens?.pens[kind]?.find((o) => o.id === id); return one ? { x: one.b.x, z: one.b.z, yaw: one.b.yaw, as: one.as } : null; };
+  /** Where that one is: in its pen, among the old ones, or where its kind is kept. */
+  function whereabout(kind, id, index) {
+    const old = pens ? null : animalPool[kind]?.[index]?.object;
+    if (old?.visible) return { x: old.position.x, z: old.position.z, yaw: old.rotation.y };
+    return penned(kind, id) ?? (kind === 'chicken' ? { x: HENS.maxX - 1, z: (HENS.minZ + HENS.maxZ) / 2 } : { x: roamXMax, z: PEN_ROW_Z[kind] });
+  }
+  function showRaid({ attacker, defender = null, target = {} }) {
+    if (!town || inside || reducedMotion() || raiders.on) return false;
+    const [who, state] = [me(), bridge.getState()];
+    if (Math.hypot(who.x, who.z) > 40) return false;
+    const onDuty = (key) => (id) => state[key].some((a) => a.id === id && a.state === 'producing');
+    if (attacker === 'crow') {
+      const grown = state.plots.map((p, i) => i).filter((i) => i < state.unlockedPlots && state.plots[i].crop);
+      const index = target.plot ?? grown[Math.floor(Math.random() * grown.length)] ?? 5;
+      const spot = tileWorldPos(index); const eye = townToYard(camera.position.x, camera.position.z);
+      // From beyond it as it is being looked at, so that they are seen to come.
+      const a = Math.atan2(spot.x - eye.x, spot.z - eye.z) + randomBetween(-0.55, 0.55);
+      if (defender) pens?.send('cat', (b) => raiders.prey(b.x, b.z), onDuty('cats'));
+      return raiders.crowsAt({ spot, a, defended: !!defender, plot: defender ? null : { index, was: { ...state.plots[index] } } });
+    }
+    const { kind = 'sheep', id = null } = target.animal ?? {}; const list = state[bridge.ANIMALS[kind].stateKey]; const index = list.findIndex((a) => a.id === id);
+    const taken = defender || index < 0 ? null : { kind, id, index, as: penned(kind, id)?.as };
+    const at = whereabout(kind, id, index);
+    if (defender) pens?.send('dog', () => { const w = raiders.on?.wolf; return w && w.z > FENCE_IN ? w : null; }, onDuty('dogs'));
+    return raiders.wolfAt({ at, defended: !!defender, taken, penned: !!pens });
+  }
+  /* A hurricane, going by: what it has in the air (gale.js), wherever she is out
+     of doors, and the trees and the rain with it for as long as it lasts. */
+  let galeAt = 0;
+  function showStorm(seconds = 9) {
+    if (inside || reducedMotion()) return false;
+    activeScene.add(gale.mesh); galeAt = 0;
+    gale.blow(seconds, 2.2, inCar ? carAt : at); return true;
+  }
+  function syncGale(now) {
+    const dt = galeAt ? Math.min((now - galeAt) / 1000, 0.2) : 0; galeAt = now;
+    if (gale.strength() > 0 || gale.mesh.visible || gale.state().blowing) gale.step(inside ? 99 : dt, inCar ? carAt : at);
+  }
+  const FENCE_IN = -5.2; // and no further: it is her yard the dog minds, not the field
+  function syncRaid(dt) {
+    if (!raiders.on) return;
+    raiders.step(dt, { her: me(), cat: pens?.pens.cat.find((o) => o.out)?.b ?? null, dog: pens?.pens.dog.find((o) => o.out)?.b ?? null, find: penned });
+    town?.strays.visit(raiders.guests, dt, (g) => [...yardToTown(g.x, g.z), g.yaw + LOT.yaw]);
+  }
+
   /* The real ones, when they have come (pens.js); until then, and where they never
      do, the ones above. */
   let pens = null;
@@ -5129,15 +5187,19 @@ ${lit}`;
     if (!stock) return false;
     const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
     const place = khoniBuilt();
-    const [inTown, atNino] = [buildHerd(stock, { most: 9, name: 'khoni-beasts' }), buildHerd(stock, { most: PEN_ROWS.length * 6, name: 'pen-beasts' })];
+    const [inTown, atNino] = [buildHerd(stock, { most: 11, name: 'khoni-beasts' }), buildHerd(stock, { most: PEN_ROWS.length * 6, name: 'pen-beasts' })];
     await breath();
     inTown.begin(); for (const kind of stock.figures.keys()) for (const far of [0, 20, 1e3]) inTown.add(coat(kind, 0), atGrass(kind), far); inTown.end();
     await madeReady(inTown.group, place.scene);
+    await madeReady(raiders.crows.mesh, place.scene); await madeReady(gale.mesh, place.scene); // nobody is to wait for a crow
+    // Nor for its shadow, which is only ever made by there being one: one is, far underground.
+    raiders.crows.begin(); raiders.crows.add({ x: 0, y: -60, z: 0, yaw: 0, beat: 0, put: 1, nod: 0, nose: 0, bend: 0, lean: 0, size: 1, lit: 0 }); raiders.crows.end();
+    await breath(); await breath(); if (!raiders.on) raiders.stop();
     place.scene.add(inTown.group);
     place.strays.embody(inTown);
     yard.add(atNino.group);
     pens = buildPens(atNino, {
-      rows: PEN_ROW_Z, half: PEN_LANE_HALF_Z, x0: roamXMin + 0.35, x1: roamXMax, floor: 0.135,
+      rows: PEN_ROW_Z, half: PEN_LANE_HALF_Z, x0: roamXMin + 0.35, x1: roamXMax, floor: 0.135, rise: yardRise,
       manger: { x: STABLE_INSIDE.minX + 0.19, high: 0.54 }, hens: HENS,
     });
     for (const slot of Object.values(animalPool).flat()) if (slot.object) slot.object.visible = false;
@@ -5145,6 +5207,9 @@ ${lit}`;
   }
   function syncPens(state, sunAlt, dt) {
     const herds = Object.fromEntries(PEN_ROWS.map((kind) => [kind, state[bridge.ANIMALS[kind].stateKey]]));
+    // One that the books have lost already is there until what took it has.
+    const kept = raiders.kept();
+    if (kept && !herds[kept.kind].some((a) => a.id === kept.id)) herds[kept.kind] = [...herds[kept.kind].slice(0, kept.index), { id: kept.id, state: 'hungry' }, ...herds[kept.kind].slice(kept.index)];
     pens.step(dt, herds, (kind, i, animal) => ({ down: !bridge.ANIMALS[kind].guards && sunAlt < DUSK(kind, i), held: isAnimalSpokenFor(kind, animal.id) }), me());
     const eye = townToYard(camera.position.x, camera.position.z);
     pens.show(eye, (kind, i, { id }) => ({ wet: kind === 'chicken' ? 0.7 * (paints.surfaces?.wet?.value ?? 0) : 0, tint: TARGETED_TILE, by: isAnimalSpokenFor(kind, id) ? 0.35 : 0 }));
@@ -5159,6 +5224,7 @@ ${lit}`;
     // the Market tab must not be spent crossing the whole pen in one stride.
     const dt = lastAnimalStepAt ? Math.min((now - lastAnimalStepAt) / 1000, 0.2) : 0;
     lastAnimalStepAt = now;
+    syncRaid(dt);
     if (pens) { syncPens(state, sunAlt, dt); return; }
 
     PEN_ROWS.forEach((kind) => {
@@ -8398,7 +8464,7 @@ ${lit}`;
   const townNow = () => ({
     hour: townHour(),
     season: bridge.currentSeason(),
-    rain: Math.max(sky2.rain, Math.min(1, bridge.stormProximity())),
+    rain: Math.max(sky2.rain, Math.min(1, stormNear())),
     wish: bridge.khoni.wish(),
     goods: bridge.khoni.canBring(),
     errand: bridge.khoni.errand(),
@@ -8727,7 +8793,7 @@ ${lit}`;
       hour,
       sunAlt: heaven.sun.alt,
       season: bridge.currentSeason(),
-      rain: Math.max(sky2.rain, Math.min(1, bridge.stormProximity())),
+      rain: Math.max(sky2.rain, Math.min(1, stormNear())),
       her: { x: inCar ? carAt.x : at.x, z: inCar ? carAt.z : at.z, foot: !inCar },
       cars: townCars(),
       herCar,
@@ -8755,7 +8821,7 @@ ${lit}`;
       moonlight,
       camera,
       now,
-      wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2,
+      wind: reducedMotion() ? 0 : 1 + stormNear() * 2 + gale.strength() * 3,
       rain: sky2.rain,
     });
     syncLamps(camera);
@@ -9259,6 +9325,14 @@ ${lit}`;
         a test to see for itself what is between the two. */
     khoniEye: (x, z, yaw, going) => { const { eye, look, share, turn } = eyeFor(x, z, yaw, going); return { eye: eye.toArray(), look: look.toArray(), share, turn }; },
     khoniScene: () => khoniBuilt().scene,
+    /** What a raid looks like, if there is anybody there to see it; and how it is going. */
+    raid: showRaid,
+    storm: showStorm,
+    stormState: () => gale.state(),
+    raidState: () => raiders.state(),
+    /** And so many seconds of it further on, without drawing them. */
+    galeAhead: (s) => { for (let t = 0; t < s - 1e-6; t += 0.05) gale.step(0.05, inCar ? carAt : at); return gale.state(); },
+    raidAhead: (s) => { for (let t = 0; t < s - 1e-6; t += 0.05) { syncRaid(0.05); if (pens) syncPens(bridge.getState(), bridge.daySkyState().heaven.sun.alt, 0.05); } return raiders.state(); },
     /** Holds the view from the door still, so far along its way, or lets it go. */
     doorAt: (t) => { door.held = t; return { is: door.is, coming: door.since > 0 }; },
     /** Put down behind her there, as if she had walked up to where she is. */
@@ -10251,6 +10325,7 @@ ${lit}`;
       syncPlots(now);
       syncAnimals(now);
     }
+    syncGale(now);
     poseFarmer(now);
     if (yardSeen) {
       syncBarn();

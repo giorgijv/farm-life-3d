@@ -54,6 +54,8 @@ const COATS = {
 };
 const c = new THREE.Color();
 const linear = (hex, by = 1) => c.set(hex).toArray().map((v) => v * by);
+/** A wolf is a dog of another colour, and more of it. */
+export const WOLF = { kind: 'dog', marks: 2, seed: 0.42, inks: [linear('#8d8272'), linear('#453f39'), linear('#1a1715'), linear('#b58a3a')], size: 1.26 };
 /** One of them, from two numbers of its own between nought and one. */
 export function coat(kind, a, b = (a * 7.13) % 1) {
   const list = COATS[kind]; let k = a * list.reduce((n, l) => n + l[1], 0); const [marks, , main, other, skin, eye] = list.find((l) => (k -= l[1]) < 0) ?? list[0]; const by = 0.88 + 0.24 * b;

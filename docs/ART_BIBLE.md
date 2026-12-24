@@ -8216,6 +8216,46 @@ in the corner still gives it back for good. Three things are said over the pictu
 it is done: walk, pick a seed, put it in a bed. An address with `?graphics=` in it is somebody
 trying things out, and is left alone.
 
+## 83. A second look, step three: crows are crows
+
+Whatever came for the crops used to come over the glass and not over the garden: three blue 🐦
+across the picture, a 🐺, and for a hurricane 🌽 and 🪵. What each of them costs is settled in
+`script.js` before anything is seen, as it always was. What is seen of it is now in the garden.
+
+**The crows** are hooded crows, grey with a black head, wings and tail, as they are in Khoni.
+One is 553 triangles, and all six are drawn in one go; the wings are bent where they are drawn, the hand a
+little behind the arm. They come in over the roofs from beyond whichever bed it is, as it is
+being looked at, put their feet out and land round it, hop, and put their heads down.
+They are off the moment she is within 1.7 m or the cat within 2.3, or after five
+seconds with what they came for. What they are eating has gone from the books already, and
+stays drawn until they have gone too.
+
+**The wolf** is the dog's figure, a quarter bigger, grey, with its tail down. It comes across
+the field, over the back fence, and stands to one side of the open byre, or of the hens' door.
+If it is to have an animal, that animal bolts: between the beds and the vines, up the side of
+the house and out at the gate, with the wolf where it has just been and never within a length
+of it. That is as much as is ever seen.
+
+**The cat and the dog are hers.** With the real animals there, the one that is on duty gets up,
+goes out at whatever has come, stops at the back fence, and goes home. At the plain level,
+where the animals are the old ones and stay in their places, the crows and the wolf turn back
+by themselves and only the words say who saw them off.
+
+**The storm** has two hundred leaves, straw, the long dry leaves of the maize, five boards and two
+sheets off somebody's roof in it, going by her wherever she is out of doors. The forecast begins
+on the next storm the moment this one lands, and so the sky used to clear in the same second
+as it struck; it now stays as it is until the last of it has gone over.
+
+Nothing is shown where nobody is there to see it: in a shop, away from home, or to whoever has
+asked for less motion. At another tab, where there is no garden to look at, the cut-out figures
+still go by. The numbers that go up from a bed when something is picked keep their little
+pictures: they are words, and not things in the garden.
+
+*Found by the tests, and not by looking:* the sheep at first ran out through the wolf, and the
+wolf, being told where the gate was, got there first. It is now only told where the sheep has
+been. Seven hundred and twenty chases as sums alone, at from five to sixty pictures a second:
+none caught, none stuck.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
