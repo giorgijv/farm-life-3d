@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    name: Playwright tests (shard ${{ matrix.shard }}/12)
+    name: Playwright tests (shard ${{ matrix.shard }}/16)
     runs-on: ubuntu-latest
     strategy:
       # Every shard reports. A failure in one says nothing about the other
@@ -16,7 +16,7 @@ jobs:
       # the lot to find out whether the break was local to one shard.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     # Ten was the budget when this was a 2D farm with a small canvas behind
     # it. The suite has grown from 232 tests to 295 and every one of them now
     # boots a scene with terrain, an atmospheric sky, a rigged character and
@@ -67,6 +67,11 @@ jobs:
     # are and come at the end of the alphabet: on a slow runner the last shard
     # took nineteen and a half minutes where the first took eight. In twelfths
     # the longest of them is a third shorter.
+    #
+    # And four more with the last step of the graphics. The last shard was
+    # fourteen minutes, and on a morning when a runner took six over fetching a
+    # browser that it has in twenty seconds as a rule, it was cancelled with
+    # nothing failed. In sixteenths it is ten.
     timeout-minutes: 20
 
     steps:
@@ -83,7 +88,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run tests
-        run: npm test -- --shard=${{ matrix.shard }}/12
+        run: npm test -- --shard=${{ matrix.shard }}/16
 
       - name: Upload report on failure
         if: failure()
