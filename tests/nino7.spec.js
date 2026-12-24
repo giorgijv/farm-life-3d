@@ -686,6 +686,7 @@ test.describe('Number 7: the kitchen garden', () => {
   });
 
   test('the orchard is in blossom, in leaf, in colour and bare, and the beds are covered for the winter', async ({ page }) => {
+    test.setTimeout(150_000); // four seasons, waited for and photographed twice each: 17 s here, and once over 60 on a slow runner
     await load(page, makeSave({ unlockedPlots: 16 }));
     await stopClock(page, 13);
     const look = async (day) => {
