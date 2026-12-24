@@ -404,7 +404,7 @@ function market(pen, near, solids, views, signs, stalls, site, roll) {
 
 /** A stall: a table of crates, and an awning if it is out in the open. The
     seller stands behind it, at -z, and the customer in front. */
-function stall(pen, near, solids, stalls, roll, awning = true) {
+export function stall(pen, near, solids, stalls, roll, awning = true) {
   const wares = pen.blocks.wares;
   wares?.at(pen, 'stall');
   const w = 2.4;

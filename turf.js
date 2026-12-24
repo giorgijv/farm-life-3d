@@ -23,10 +23,30 @@ const BUNCH = 24;
 const EDGE = 22; // how far past the last house there is any
 const EDGES = 0.42; // and how far from a wall it is left to itself
 
+/* How high the ground is, and which way it faces, on a sheet of dots so far apart. */
+function lieOf({ from, step, n, at }) {
+  const dots = new Uint16Array(n * n * 4);
+  const h = Float32Array.from({ length: n * n }, (_, i) => at(from + (i % n) * step, from + Math.floor(i / n) * step));
+  const half = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const y = (a, b) => h[Math.max(0, Math.min(n - 1, b)) * n + Math.max(0, Math.min(n - 1, a))];
+      const k = (j * n + i) * 4;
+      dots[k] = half(h[j * n + i]); dots[k + 1] = half((y(i - 1, j) - y(i + 1, j)) / (2 * step)); dots[k + 2] = half((y(i, j - 1) - y(i, j + 1)) / (2 * step)); dots[k + 3] = half(1);
+    }
+  }
+  const t = new THREE.DataTexture(dots, n, n, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return { texture: t, at: new THREE.Vector4(from, from, 1 / (step * n), 0.5 / n), high: h.reduce((a, b) => Math.max(a, b), 0), low: h.reduce((a, b) => Math.min(a, b), 0) };
+}
+
 /** `ground` is the meshes that lie flat, `solids` what stands on them. `far` is
     where the last of it lies down, `thick` how many handfuls to a square metre
-    `near` her. */
-export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sprigs = 256, lean = 4, map = 1024, far = 26, near = 6, thick = 34 }) {
+    `near` her. Ground that is not level says so in `lie`: `at(x, z)` is how high
+    it is drawn, asked at `n` by `n` places `step` apart. `covers` is what else
+    there is that nothing grows through, whatever its colour. */
+export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie = null, look, surfaces, sprigs = 256, lean = 4, map = 1024, far = 26, near = 6, thick = 34 }) {
   const wide = bounds.maxX - bounds.minX + EDGE * 2;
   const deep = bounds.maxZ - bounds.minZ + EDGE * 2;
   const mid = [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2];
@@ -51,9 +71,16 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
     fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4( sqrt( vC ), vC.g > max( vC.r, vC.b ) * 1.04 ? 0.5 : 0.0 ); }',
     toneMapped: false,
   });
-  for (const m of ground) {
-    const copy = new THREE.Mesh(m.geometry, colour);
+  const shut = new THREE.ShaderMaterial({ // paved, or roofed over
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: 'void main() { gl_FragColor = vec4( 0.0 ); }', side: THREE.DoubleSide, toneMapped: false,
+  });
+  for (const m of [...ground, ...covers]) {
+    const copy = new THREE.Mesh(m.geometry, ground.includes(m) ? colour : shut);
     copy.frustumCulled = false;
+    m.updateWorldMatrix(true, false);
+    copy.matrixAutoUpdate = false;
+    copy.matrix.copy(m.matrixWorld);
     /* What of it is drawn is settled a picture at a time (blocks.js), and this
        wants all of it. */
     let was = 0;
@@ -131,10 +158,12 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
     sprigs: { value: buildSprigs({ size: sprigs, lean }) },
     surfGrime: { value: surfaces?.grime.texture ?? null },
   };
+  const hilly = lie && lieOf(lie);
+  if (hilly) { uniforms.turfLie = { value: hilly.texture }; uniforms.turfLieAt = { value: hilly.at }; }
   const each = Math.ceil((thick * SQUARE * SQUARE) / BUNCH) * BUNCH; // to a square
 
   const paint = new THREE.MeshStandardMaterial({ name: 'turf', side: THREE.DoubleSide, roughness: 0.8, metalness: 0, alphaTest: 0.4, alphaToCoverage: true });
-  paint.defines = { ...paint.defines, THROUGH: 1 };
+  paint.defines = { ...paint.defines, THROUGH: 1, ...(hilly && { HILLY: 1 }) };
   const square = (name) => `vec4( ${sprigAt(name).map((v) => v.toFixed(5)).join(', ')} )`;
   paint.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, look.uniforms, uniforms);
@@ -143,6 +172,9 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
         attribute vec3 iSquare; // which square of the ground, and the first of its handfuls
         uniform sampler2D turfMap; uniform vec4 turfAt; uniform vec3 turfEye; uniform vec3 turfHer;
         uniform sampler2D surfGrime;
+        #ifdef HILLY
+          uniform sampler2D turfLie; uniform vec4 turfLieAt;
+        #endif
         uniform float uTime; uniform float uWind; uniform float uWinter; uniform float uSpring;
         varying vec2 vSprig; varying vec3 vGround; varying vec2 vUp;
         float chance( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }`)
@@ -151,11 +183,15 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
         vec2 cell = iSquare.xy;
         vec2 root = ( cell + fract( vec2( 0.7548777, 0.5698403 ) * no + vec2( chance( cell ), chance( cell + 7.3 ) ) ) ) * ${SQUARE.toFixed(1)};
         float r1 = chance( cell * 13.7 + no * 1.37 ); float r2 = chance( cell * 3.1 - no * 2.11 ); float r3 = fract( r1 * 17.3 + r2 * 5.1 );
+        vec4 lie_ = vec4( 0.0, 0.0, 0.0, 1.0 ); // how high it is there, and how it slopes
+        #ifdef HILLY
+          lie_ = textureLod( turfLie, ( root - turfLieAt.xy ) * turfLieAt.z + turfLieAt.w, 0.0 );
+        #endif
         float off_ = distance( root, turfEye.xz );
         // How many of them there are at this distance, of those there are at her feet.
         float share = min( 1.0, pow( ${near.toFixed(1)} / max( off_, 0.1 ), 1.7 ) );
         float here = clamp( ( share - ( no + 0.5 ) / ${each.toFixed(1)} ) / ( 0.2 * share ), 0.0, 1.0 );
-        here *= smoothstep( ${far.toFixed(1)}, ${(far * 0.55).toFixed(1)}, off_ ) * smoothstep( 0.5, 1.1, distance( vec3( root.x, 0.1, root.y ), turfEye ) );
+        here *= smoothstep( ${far.toFixed(1)}, ${(far * 0.55).toFixed(1)}, off_ ) * smoothstep( 0.5, 1.1, distance( vec3( root.x, lie_.x + 0.1, root.y ), turfEye ) );
         vec4 ground_ = textureLod( turfMap, ( root - turfAt.xy ) * turfAt.zw, 0.0 );
         vec4 grime_ = textureLod( surfGrime, root * 0.021, 0.0 );
         vec4 closer_ = textureLod( surfGrime, root * 0.17, 0.0 );
@@ -175,10 +211,10 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
         vec3 side_ = vec3( cos( turn_ ), 0.0, sin( turn_ ) );
         vec3 out_ = vec3( - side_.z, 0.0, side_.x );
         // The blades look a little up, as the ground does, and are lit by what lights it.
-        vec3 objectNormal = normalize( vec3( 0.0, 1.0, 0.0 ) + out_ * ( r3 - 0.5 ) * 0.7 );`)
+        vec3 objectNormal = normalize( vec3( lie_.y, 1.0, lie_.z ) + out_ * ( r3 - 0.5 ) * 0.7 );`)
       .replace('#include <begin_vertex>', `
-        vec3 transformed = vec3( root.x, 0.008, root.y );
-        if ( here <= 0.0 ) transformed = vec3( 0.0, -9.0, 0.0 );
+        vec3 transformed = vec3( root.x, lie_.x + 0.008, root.y );
+        if ( here <= 0.0 ) transformed = vec3( 0.0, -99.0, 0.0 );
         else {
           float up_ = position.y * high * here;
           vec2 lean_ = out_.xz * ( r3 - 0.5 ) * 0.5 * up_;
@@ -258,8 +294,8 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
         const dz = Math.max(j * SQUARE - eye.z, eye.z - (j + 1) * SQUARE, 0);
         const d = Math.hypot(dx, dz);
         if (d > far) continue;
-        box.min.set(i * SQUARE - 0.3, 0, j * SQUARE - 0.3);
-        box.max.set((i + 1) * SQUARE + 0.3, 0.6, (j + 1) * SQUARE + 0.3);
+        box.min.set(i * SQUARE - 0.3, hilly?.low ?? 0, j * SQUARE - 0.3);
+        box.max.set((i + 1) * SQUARE + 0.3, (hilly?.high ?? 0) + 0.6, (j + 1) * SQUARE + 0.3);
         if (!seen.intersectsBox(box)) continue;
         const bunches = Math.ceil((each / BUNCH) * Math.min(1, (near / Math.max(d, 0.1)) ** 1.7));
         for (let k = 0; k < bunches && n < room; k += 1) { squares.setXYZ(n, i, j, k * BUNCH); n += 1; }
@@ -274,9 +310,11 @@ export function buildTurf({ renderer, bounds, ground, solids, look, surfaces, sp
   return {
     mesh, sort,
     /** Nothing is to grow in this: a bed, the floor of a barn. */
-    keepOff(x, z, w, d, yaw) { bare.push({ x, z, hx: w / 2, hz: d / 2, c: Math.cos(yaw), s: Math.sin(yaw) }); },
+    keepOff(x, z, w, d = null, yaw = 0) { if (d === null) { bare.push({ x, z, r: w }); return; } bare.push({ x, z, hx: w / 2, hz: d / 2, c: Math.cos(yaw), s: Math.sin(yaw) }); },
     /** The card has been away, and the picture with it. */
     again() { surveyed = null; },
+    /** She has gone where none of this is to be seen: a phone has little enough room. */
+    rest() { surveyed = null; kept.dispose(); },
     /** What the picture says of a place: its colour, and how high grass is let
         grow there, from none (0) through mown (a half) to by a wall (1). */
     at(x, z) {

@@ -16,7 +16,7 @@
  * The Police Station is the opposite kind of building on purpose: red brick,
  * two storeys, plain and square, with stone quoins at its corners, a blue
  * lamp over the door, POLICE STATION across its front and a roller-shuttered
- * garage. The two police cars outside it are the kit's, placed by scene.js.
+ * garage. The two police cars outside it are in the cars' own hand, placed by scene.js.
  *
  * The square across the street from the City Hall is paved, with a tiered
  * fountain in the middle, benches round it, flower beds at its corners and
@@ -874,13 +874,13 @@ function buildPolice(A) {
 
   // The forecourt: tarmac with two parking bays marked out, and bollards
   // along its front edge.
-  const fcD = 3.9;
+  const fcD = 4.6; // a saloon is 3.9 long, and there is room to walk behind it
   swatchBox(B, A, 'tarmac', S.width + 0.6, 0.04, fcD, 0, 0.02, front + fcD / 2);
   /* Two bays, in front of the garage and the window, for cars reversed in
      so they can leave in a hurry. Not in front of the door: the first
      layout parked the second car across it, and the test that walks up to
      the door found a police car where the pavement should be. */
-  for (const x of [-3.55, -1.05, 1.35]) swatchBox(B, A, 'line', 0.08, 0.01, 3.0, x, 0.045, front + 0.4 + 1.5);
+  for (const x of [-3.55, -1.05, 1.35]) swatchBox(B, A, 'line', 0.08, 0.01, 3.8, x, 0.045, front + 0.4 + 1.9);
   const bollards = [];
   for (const x of [3.55, 4.45]) {
     B.atlas.push(at(paint(new THREE.CylinderGeometry(0.1, 0.12, 0.8, 8), A.swatch.iron), x, 0.4, front + fcD - 0.15));
@@ -891,7 +891,7 @@ function buildPolice(A) {
     B, bollards,
     footprint: { minX: -half - 0.1, maxX: half + 0.1, minZ: -front - 0.1, maxZ: front + 0.1 },
     steps: { minX: dx - 1.0, maxX: dx + 1.0, minZ: front, maxZ: front + 1.2 },
-    bays: [-2.3, 0.15].map((x) => ({ x, z: front + 2.2 })),
+    bays: [-2.3, 0.15].map((x) => ({ x, z: front + 2.6 })),
     lamp: { x: dx, y: lampY, z: front + lampZ },
     door: { x: dx, z: front },
     garage: { x: gx, z: front },

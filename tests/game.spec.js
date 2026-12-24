@@ -4090,7 +4090,7 @@ test.describe('asset pipeline', () => {
     expect(res.status()).toBe(200);
 
     const manifest = await res.json();
-    expect(manifest.files.length).toBeGreaterThan(20);
+    expect(manifest.files.length).toBeGreaterThan(15);
 
     const missing = [];
     for (const file of manifest.files) {
@@ -4194,23 +4194,21 @@ test.describe('foliage, instanced', () => {
     await page.evaluate(() => window.Farm3DScene.foliageReady());
     const counts = await page.evaluate(() => window.Farm3DScene.foliageCounts());
 
-    /* Bushes and rocks joined this list when the road to market did: the
+    /* Bushes joined this list when the road to market did: the
        countryside the drive crosses is scattered from the same instancer the
        farm is, so a species that fails to land out there fails here too. */
     expect(Object.keys(counts).sort()).toEqual([
       'nature/grass', 'nature/grass_large', 'nature/plant_bush',
-      'nature/rock_smallA', 'nature/tree_default', 'nature/tree_pineDefaultA',
+      'nature/tree_default', 'nature/tree_pineDefaultA',
     ].sort());
     for (const n of Object.values(counts)) expect(n).toBeGreaterThan(0);
 
     /* Ordered by how much of each there should be, which is the part that
        catches a scatter quietly placing three trees instead of thirty. Grass
-       outnumbers everything; the trees, which are now the farm's fringe plus
-       the roadside, outnumber the rocks. */
+       outnumbers everything. */
     expect(counts['nature/grass']).toBeGreaterThan(counts['nature/grass_large']);
     expect(counts['nature/grass_large']).toBeGreaterThan(counts['nature/tree_default']);
     expect(counts['nature/grass_large']).toBeGreaterThan(counts['nature/tree_pineDefaultA']);
-    expect(counts['nature/tree_default']).toBeGreaterThan(counts['nature/rock_smallA']);
   });
 });
 
@@ -5581,12 +5579,8 @@ test.describe('the size of the place', () => {
        taller than whatever it shares the farm with.
 
        Both buildings are measured by id rather than by `named`, and that is
-       not fussiness. The farmhouse this test was written against is gone —
-       the stable stands on its footprint now — but `building-type-a` is
-       still in the scene, twice, out at the city and the cottage. A
-       substring search would have found one of those, measured a building
-       forty metres away, and passed. The same trap caught this suite once
-       already with `building-type-b`. */
+       not fussiness: a search for part of a name once found a building of
+       that kind forty metres away, measured it, and passed. */
     const height = (b) => b.maxY - b.minY;
     const tallest = (id) => boxes.filter((b) => b.id === id)
       .reduce((a, b) => (a && height(a) >= height(b) ? a : b), null);
@@ -5604,7 +5598,7 @@ test.describe('the size of the place', () => {
     /* And the stall, which had the opposite problem: at its authored 1.24
        it was shorter than she is, so the awning she stands under sat below
        her head. */
-    expect(height(named('stall-green'))).toBeGreaterThan(her * 1.4);
+    expect(height(named('stall'))).toBeGreaterThan(her * 1.4);
   });
 
   test('her car is in the way where it stands, and not where it stood', async ({ page }) => {
@@ -5897,15 +5891,19 @@ test.describe('the scenery is solid', () => {
       });
 
       // Measured heights against a 1.6-unit farmer; see the note in scene.js.
-      for (const id of ['survival/signpost', 'survival/barrel', 'survival/box',
-        'survival/chest', 'nature/tree_default', 'nature/tree_pineDefaultA',
+      for (const id of ['signpost', 'barrel', 'crate', 'chest', 'stall', 'house', 'nature/tree_default', 'nature/tree_pineDefaultA',
         'nature/tree_detailed']) {
         expect(solidIds, `${id} should stop her`).toContain(id);
       }
       for (const id of ['nature/grass_large', 'nature/plant_bush', 'nature/flower_redA',
-        'nature/stump_round', 'nature/log', 'nature/rock_smallA']) {
+        'stump', 'log']) {
         expect(passableIds, `${id} should not be an invisible kerb`).toContain(id);
       }
+      // A stone is one or the other, by the size of it.
+      const { rocks, stones } = await page.evaluate(() => ({ rocks: window.Farm3DScene.solids().boxes.filter((b) => b.id === 'rock').map((b) => b.maxY - b.minY), stones: window.Farm3DScene.props().filter((p) => p.id === 'rock').length }));
+      expect(rocks.length).toBeGreaterThan(2);
+      expect(Math.min(...rocks)).toBeGreaterThan(0.4);
+      expect(stones).toBeGreaterThan(rocks.length + 3);
     });
 
   test('walking into a dooryard prop stops her outside it', async ({ page }) => {
@@ -5928,7 +5926,7 @@ test.describe('the scenery is solid', () => {
       const s = window.Farm3DScene;
       const from = s.farmerAt();
       const near = s.solids().boxes
-        .filter((b) => b.id.startsWith('survival/'))
+        .filter((b) => ['signpost', 'barrel', 'crate', 'chest'].includes(b.id))
         .map((b) => {
           const x = (b.minX + b.maxX) / 2;
           const z = (b.minZ + b.maxZ) / 2;
@@ -6888,8 +6886,11 @@ test.describe('driving the harvest to market', () => {
 
       /* Aimed at a building and held there. A car that passes through it ends up well past it; one
          that is stopped by it ends up against it. */
-      const barn = await page.evaluate(() => window.Farm3DScene.solids().boxes
-        .find((b) => b.id.includes('building-type-b')));
+      const barn = await page.evaluate(() => { // well, a house
+        const { x, z } = window.Farm3DScene.car();
+        const off = (b) => Math.hypot((b.minX + b.maxX) / 2 - x, (b.minZ + b.maxZ) / 2 - z);
+        return window.Farm3DScene.solids().boxes.filter((b) => b.id === 'house').sort((a, b) => off(a) - off(b))[0];
+      });
       await page.evaluate(async (target) => {
         const s = window.Farm3DScene;
         const started = performance.now();
@@ -6909,7 +6910,10 @@ test.describe('driving the harvest to market', () => {
 
       const c = await page.evaluate(() => window.Farm3DScene.car());
       const inside = c.x > barn.minX && c.x < barn.maxX && c.z > barn.minZ && c.z < barn.maxZ;
-      expect(inside, `car at (${c.x.toFixed(1)}, ${c.z.toFixed(1)}) is inside the barn`).toBe(false);
+      expect(inside, `car at (${c.x.toFixed(1)}, ${c.z.toFixed(1)}) is inside the house`).toBe(false);
+      // And it did get there: a car that never arrives is not stopped by anything.
+      const off = Math.hypot(Math.max(barn.minX - c.x, 0, c.x - barn.maxX), Math.max(barn.minZ - c.z, 0, c.z - barn.maxZ));
+      expect(off).toBeLessThan(3);
     });
 });
 
@@ -7193,8 +7197,8 @@ test.describe('the edges of the world, and the car left in it', () => {
         /* And the ground just inside is not blocked by the edge itself —
            otherwise "blocked past the edge" would pass on a map where
            everything is blocked. Three of the four, because the fourth has
-           the city standing on it. */
-        inside: [[e - 0.6, 0], [-e + 0.6, 0], [0, e - 0.6]]
+           the city standing on it; and south of the market, not of its stall. */
+        inside: [[e - 0.6, 0], [-e + 0.6, 0], [20, e - 0.6]]
           .map(([x, z]) => s.carBlockedAt(x, z)),
       };
     }, edge);
@@ -7860,11 +7864,10 @@ test.describe('the two properties at the ends of the lanes', () => {
            and look at what you cannot afford yet. */
         await page.evaluate(() => window.Farm3DScene.alight());
         const house = await page.evaluate((k) => {
-          const id = k === 'house' ? 'building-type-a' : 'building-type-b';
           const s = window.Farm3DScene;
           const dream = s.dreamSites()[k];
           return s.solids().boxes
-            .filter((b) => b.id.includes(id))
+            .filter((b) => b.id === 'house')
             .map((b) => ({ ...b, d: Math.hypot((b.minX + b.maxX) / 2 - dream.x, (b.minZ + b.maxZ) / 2 - dream.z) }))
             .sort((a, b) => a.d - b.d)[0];
         }, key);
@@ -8948,7 +8951,7 @@ test.describe('Farm City: the High Street', () => {
     const r = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       const hs = await s.highStreet();
-      const boxes = s.solids().boxes.filter((b) => b.model && b.model.startsWith('city-commercial/'));
+      const boxes = s.solids().boxes.filter((b) => b.id === 'terrace' || b.id === 'pharmacy');
       const uneven = [];
       for (const b of boxes) {
         for (let x = b.minX; x <= b.maxX + 1e-6; x += (b.maxX - b.minX) / 6) {
@@ -8976,9 +8979,10 @@ test.describe('Farm City: the High Street', () => {
       expect(d.outside, `the pavement outside the ${d.name}`).toBe(false);
       expect(d.inside, `inside the ${d.name}`).toBe(true);
     }
-    /* A town, not a city: nothing over four storeys. The tallest block is
-       10.1 at the street's scale; a fifth storey would be 12.5. */
-    for (const h of r.heights) expect(h).toBeLessThan(11);
+    /* A town, not a city: nothing over four storeys. The tallest is 10.1 to
+       its cornice, and its chimneys take it to 12.7; a fifth storey would be
+       15 with them. */
+    for (const h of r.heights) expect(h).toBeLessThan(13);
   });
 
   test('she can walk the pavement past every terrace, and under every awning', async ({ page }) => {
@@ -9085,7 +9089,7 @@ test.describe('Farm City: the High Street', () => {
       const s = window.Farm3DScene;
       return {
         shop: s.toolShop(),
-        block: s.solids().boxes.find((b) => b.model === 'city-commercial/building-i'),
+        block: s.solids().boxes.find((b) => b.model === 'hardware'),
         city: s.city(),
       };
     });
@@ -9212,7 +9216,7 @@ test.describe('Farm City: the City Hall and the Police Station', () => {
     const r = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       const c = await s.civic();
-      return { c, city: s.city(), cars: s.solids().boxes.filter((b) => b.id === 'car/police') };
+      return { c, city: s.city(), cars: s.solids().boxes.filter((b) => b.id === 'police-car') };
     });
     const pol = r.c.police;
     const dx = r.city.x - pol.x;
@@ -9411,14 +9415,6 @@ test.describe('Farm City: the streets, after dark, and what the town costs', () 
     // Lit one second, dim the next, whatever the hour.
     expect(Math.abs(r[0] - r[1])).toBeGreaterThan(1);
     expect(Math.abs(r[2] - r[3])).toBeGreaterThan(1);
-  });
-
-  test('the shop blocks and the police cars are drawn as one mesh each', async ({ page }) => {
-    await load(page, makeSave());
-    await ready(page);
-    const merged = await page.evaluate(() => window.Farm3DScene.townMerged());
-    expect(merged['town-blocks']).toEqual({ sources: 5, meshes: 1 });
-    expect(merged['police-cars']).toEqual({ sources: 2, meshes: 1 });
   });
 
   test('the town holds to the same draw budget as the farm, from inside it', async ({ page }) => {
@@ -9854,7 +9850,7 @@ test.describe('Farm City: inside the shops', () => {
         floor: s.interior().floor,
         cafe: hs.units.find((u) => u.id === 'cafe'),
         restaurant: hs.units.find((u) => u.id === 'restaurant'),
-        block: s.solids().boxes.find((b) => b.model === 'city-commercial/building-e'),
+        block: s.solids().boxes.find((b) => b.model === 'dining'),
       };
     });
     /* The two share one block. The Café's floor runs from the block's own
@@ -9897,7 +9893,7 @@ test.describe('Farm City: inside the shops', () => {
       s.leave();
       s.enter('restaurant');
       const restaurant = s.interior().floor;
-      const block = s.solids().boxes.find((b) => b.model === 'city-commercial/building-e');
+      const block = s.solids().boxes.find((b) => b.model === 'dining');
       return { cafe, restaurant, block };
     });
     // One wall between them, a little over a tenth of a unit thick...

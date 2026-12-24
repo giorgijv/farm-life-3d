@@ -831,6 +831,27 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const mountains = air && buildMountains(air.hills, { east: { x: -north.z, z: north.x }, north, pars: AIR_PARS, uniforms: air.uniforms, lit: air.lit });
   const horizon = mountains?.mesh ?? buildHorizon();
   scene.add(horizon);
+  /* It is lent to the country round about, where the road out of town goes: the
+     same mountains, seen from where the map is square to the compass. */
+  let faced = [1, 0];
+  const beyond = {
+    mesh: horizon,
+    turned: () => faced,
+    /** `to` is which way north is, wherever it now stands. */
+    face(to) {
+      faced = [north.x * to.x + north.z * to.z, north.x * to.z - north.z * to.x];
+      if (mountains) mountains.face(to);
+      else horizon.rotation.y = Math.atan2(to.x, to.z) - Math.atan2(north.x, north.z);
+    },
+    /** What it all fades to, where there is no card to say. */
+    haze(sunAlt, moonlight, out) { if (!air) hazeAt(sunAlt, moonlight, out); },
+    at(from) { horizon.position.set(from.x, from.y * (1 - 99 / far), from.z); },
+    update({ season: now, night, rain, fog }) {
+      if (mountains) { mountains.update(air.renderer, now, rain); return; }
+      horizon.material.uniforms.haze.value.copy(fog);
+      horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
+    },
+  };
   scene.traverse((o) => { if (o.material) o.material.toneMapped = false; });
 
   /* ---------------------------------------------------------------- */
@@ -864,7 +885,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   function look(from, thin = THIN, camera = null) {
     if (camera) { grove?.sort(camera, far); turf?.sort(camera, paintedFor, her); wares?.sort(camera, paintedFor); }
     blocks.cull(from, far + 2, { near: far * 0.48 }, thin);
-    horizon.position.set(from.x, from.y * (1 - 99 / far), from.z);
+    beyond.at(from);
   }
 
   const past = (x, z) => x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ;
@@ -921,7 +942,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     lampsOut(out) { scene.getObjectByName('lamplight').visible = !out && !lights; },
     /** What there is to see by after dark, where that can be worked out (lamps.js). */
     lights,
-    mountains,
+    mountains, beyond,
     /** What there is behind the windows and on the stalls, where that is drawn. */
     closeUp: () => ({
       wares: wares?.state() ?? null,
@@ -940,12 +961,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       paintGround(now);
       townLook.update({ hour, night, season: now, now: ms, wind });
       centre.light(townLook.uniforms.uLamp.value);
-      if (!air) hazeAt(sunAlt, moonlight, scene.fog.color);
-      if (mountains) mountains.update(air.renderer, now, rain);
-      else {
-        horizon.material.uniforms.haze.value.copy(scene.fog.color);
-        horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
-      }
+      beyond.haze(sunAlt, moonlight, scene.fog.color);
+      beyond.update({ season: now, night, rain, fog: scene.fog.color });
       look(camera.position, undefined, camera);
     },
     /** What is underfoot, by its name in surfaces.js; grass, where there is nothing else. */

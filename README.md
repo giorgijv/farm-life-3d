@@ -136,9 +136,9 @@ market and the load sells itself.
 
 You can stop anywhere along the way, get out and walk a few paces round the
 car — to look at something, or just to stand in a field. The car waits, and
-you can always get back in. What you cannot do is drive off the edge of the
-world: the ground runs out a little way past the farthest road, and the car
-stops at it.
+you can always get back in. The fields go on as far as the haze and the
+mountains stand behind them, the same ones as over Khoni; but the car goes no
+farther than a little way past the last of the roads.
 
 **There are two more lanes, and two places to want.** The country house and
 the grand villa are the two ways the game ends, and each now stands at the end
@@ -688,6 +688,10 @@ offline once loaded.
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
   turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
+- `country.js` — everything built between Khoni and Farm City: the houses, the
+  High Street's upper storeys, the market, the barrels and signposts
+- `land.js` — what it stands on: the roads as they are laid, the fields beyond
+  the last of them, and the hedgerows
 - `townmap.js` — the map in the corner, and the name of the street
 - `squares.js` — cuts a sheet of ground up, so only what is in the picture is
   drawn

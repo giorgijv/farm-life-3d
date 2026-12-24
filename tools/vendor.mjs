@@ -48,20 +48,12 @@ const JSM_ENTRIES = [
 /* The models, by the kit they come from. Kept to what the art bible's entity
    map actually names — every file here is one the game will place. */
 const KENNEY_MODELS = {
+  /* What grows, where there is no card to draw real leaves. All else in the
+     game that was a kit's has since been drawn by hand: the beds and the fences
+     with the kitchen garden, the houses and the stalls with country.js. */
   nature: [
-    // Crops, in the three growth stages the rules already model.
-    'crops_leafsStageA', 'crops_leafsStageB',
-    'crops_wheatStageA', 'crops_wheatStageB',
-    'crops_cornStageB', 'crops_cornStageD',
-    'crop_carrot', 'crop_pumpkin',
-    // The ground they grow in, and what fences it.
-    'crops_dirtSingle', 'crops_dirtRow',
-    'fence_simple', 'fence_corner', 'fence_gate',
-    // Set dressing, all instanced later.
-    'grass', 'grass_large', 'plant_bush',
-    'flower_redA', 'flower_yellowA',
+    'grass', 'grass_large', 'plant_bush', 'flower_redA', 'flower_yellowA',
     'tree_default', 'tree_detailed', 'tree_default_fall', 'tree_detailed_fall', 'tree_pineDefaultA',
-    'stump_round', 'log', 'rock_largeA', 'rock_smallA',
   ],
   'cube-pets': ['animal-cow', 'animal-chick', 'animal-dog', 'animal-cat', 'animal-polar'],
   /* Two of the kit's people rather than the first two files in it: the game's
@@ -70,34 +62,8 @@ const KENNEY_MODELS = {
      character-a, with its beard, as the latter. Checked by rendering the whole
      cast into the scene, not by the file names. */
   'blocky-characters': ['character-a', 'character-e'],
-  survival: ['barrel', 'box', 'chest', 'tool-hoe', 'signpost', 'rock-a'],
-  /* The farmhouse and, standing in for a barn, a second suburban block: the
-     mirror has no barn and no silo in any kit, checked rather than assumed.
-     See the gap noted in docs/ART_BIBLE.md. */
-  'city-suburban': ['building-type-a', 'building-type-b'],
-  /* Not the windmill — that entry stayed empty for a reason recorded in
-     scene.js — but stall-green checked out where it didn't: one mesh, one
-     material, a 1x1.24x1 footprint, a real assembled stall rather than a
-     part of one. Placed as set dressing in step 11; nothing in this game
-     ever walks her to it, since the Market is a flat tab with no seat in
-     the 3D world, the same as Achievements and Dream. */
-  'fantasy-town': ['stall-green'],
-  /* A road and a car for the market stall, set dressing the same way the
-     stall itself is — nothing in this game ever drives it. Two kits, found
-     by probing the mirror rather than guessed at: neither 'city-suburban'
-     nor 'fantasy-town' has a road or a vehicle of its own, but a dedicated
-     'city-roads' kit and a 'car' kit both exist alongside them. road-end
-     caps the short pull-in off the stall so it reads as a real turning, not
-     a strip that stops for no reason. */
-  'city-roads': ['road-straight', 'road-end'],
-  /* The sedan is the farm's car; the police car stands outside Farm City's
-     Police Station, with its light bar and push bar. */
-  car: ['sedan', 'police'],
-  /* Farm City's High Street. Five of the fourteen blocks, chosen by
-     measuring all fourteen: two to four storeys, and none of the five- and
-     six-storey ones, because the town was asked to stay a town. Every block
-     is one mesh on the kit's one texture. */
-  'city-commercial': ['building-a', 'building-d', 'building-e', 'building-h', 'building-i'],
+  // Hers, on a machine without a card.
+  car: ['sedan'],
 };
 
 /* Kits whose models reference a shared texture atlas by a relative URI
@@ -105,12 +71,7 @@ const KENNEY_MODELS = {
    Nature Kit is absent on purpose: its models carry their own materials. */
 const KIT_TEXTURES = {
   'cube-pets': ['Textures/colormap.png'],
-  survival: ['Textures/colormap.png'],
-  'city-suburban': ['Textures/colormap.png'],
-  'fantasy-town': ['Textures/colormap.png'],
-  'city-roads': ['Textures/colormap.png'],
   car: ['Textures/colormap.png'],
-  'city-commercial': ['Textures/colormap.png'],
   // Blocky characters are textured per character rather than per kit.
   'blocky-characters': ['Textures/texture-a.png', 'Textures/texture-e.png'],
 };

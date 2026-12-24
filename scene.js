@@ -77,7 +77,10 @@ import { LOT, PLAN, lotToTown, townToLot } from './nino7.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildCountry } from './country.js';
+import { buildFields, hedgerows } from './land.js';
+import { buildTurf } from './turf.js';
+import { buildVehicles } from './vehicles.js';
 import {
   buildStable, STABLE_WIDTH, STABLE_DEPTH, STABLE_HEIGHT,
   STABLE_INSIDE as STABLE_INSIDE_LOCAL,
@@ -1232,13 +1235,23 @@ function startScene(bridge) {
     const iz = Math.floor(gz);
     const fx = gx - ix;
     const fz = gz - iz;
-    const at = (cx, cz) => terrainHeight(-TERRAIN_HALF + cx * step, -TERRAIN_HALF + cz * step);
+    const at = (cx, cz) => hillHeight(-TERRAIN_HALF + cx * step, -TERRAIN_HALF + cz * step);
     const ha = at(ix, iz);
     const hb = at(ix + 1, iz);
     const hc = at(ix, iz + 1);
     if (fx + fz <= 1) return ha + (hb - ha) * fx + (hc - ha) * fz;
     const hd = at(ix + 1, iz + 1);
     return hd + (hc - hd) * (1 - fx) + (hb - hd) * (1 - fz);
+  }
+
+  /* Past the edge of the map the hills go down, over so many more squares, to the
+     level of the plain: see buildFields in land.js. */
+  const HILL_RIM = 10;
+  const RIM_WIDTH = HILL_RIM * ((TERRAIN_HALF * 2) / TERRAIN_SEGMENTS);
+  function hillHeight(x, z) {
+    const out = Math.max(Math.abs(x), Math.abs(z)) - TERRAIN_HALF;
+    if (out <= 0) return terrainHeight(x, z);
+    return out >= RIM_WIDTH - 1e-6 ? 0 : terrainHeight(x, z) * (1 - THREE.MathUtils.smoothstep(out, 0, RIM_WIDTH));
   }
 
   function terrainHeight(x, z) {
@@ -1279,6 +1292,12 @@ function startScene(bridge) {
      module body runs to completion before any callback does, so the
      override is always in place by the time the first file is parsed. */
   overrideKitColor('grass', GRASS_BLADE);
+  /* And its trees, which are a teal that nothing is that grows: the greens the
+     trees of Khoni are, so that it is one country they stand in. */
+  overrideKitColor('leafsGreen', 0x6b9a44);
+  overrideKitColor('leafsDark', 0x3f6b3a);
+  overrideKitColor('woodBark', 0x7d5f45);
+  overrideKitColor('woodBarkDark', 0x5f4735);
 
   /* Surface finish, registered here for the same reason and with the same
      "before anything is parsed" guarantee as the colour above.
@@ -1497,6 +1516,19 @@ ${shader.fragmentShader.replace(
     square.position.y = -0.08; // the same offset the flat ground used to sit at
     scene.add(catches(square));
   }
+  /* And what is past the edge of it, which nobody gets to: the end of the hills,
+     and the fields of the plain. */
+  const fields = buildFields({
+    half: TERRAIN_HALF, step: (TERRAIN_HALF * 2) / TERRAIN_SEGMENTS, rim: HILL_RIM, sight: rich?.sight ?? 64,
+    heightAt: hillHeight, paint: terrainVertexColor,
+  });
+  fields.season(bridge.currentSeason());
+  for (const geo of inSquares(fields.geo, 96)) {
+    const square = new THREE.Mesh(geo, terrainMaterial);
+    square.name = 'fields';
+    square.position.y = -0.08;
+    scene.add(catches(square));
+  }
 
   /* Repaints the terrain's own vertex colours for a season, in place —
      buildTerrain's geometry, index and normals never change with the
@@ -1506,6 +1538,7 @@ ${shader.fragmentShader.replace(
      change, not per frame — the same "rebuild on change" idiom the plot
      tiles already use for buildPlotCell. */
   function applySeasonToTerrain(season) {
+    fields.season(season);
     const geo = terrainGeo;
     const posAttr = geo.getAttribute('position');
     const normalAttr = geo.getAttribute('normal');
@@ -2105,20 +2138,13 @@ ${shader.fragmentShader.replace(
      strip of tarmac by the stall was set dressing that led nowhere — the
      art bible said as much, twice. Now it goes somewhere.
 
-     Built as one ribbon on a spline rather than as tiles. The kit's road
-     pieces are a metre square, so the sixty-odd units of road below would
-     have been well over a hundred models and a hundred draw calls, laid on
-     a grid that cannot bend — a road made of squares can only ever turn in
-     right angles, which is a street, not a country lane. A generated
-     ribbon is one geometry, one draw call, curves as smoothly as it is
-     sampled, and follows the ground it crosses. The kit's tiles stay where
-     they already were, as the pull-in beside the stall; this picks up from
-     their southern end.
+     It is a line on a spline, and what lies along it — the tarmac, its
+     worn edge, its paint and its verge — is laid by land.js.
 
      It is deliberately not flat. The road takes its height from
      terrainHeight, the same function the hills are built from, so it rolls
      over them — and the car below reads its own height from that same
-     function rather than from this mesh, which is what keeps the two in
+     function rather than from what is laid, which is what keeps the two in
      agreement without the car having to raycast anything. */
   const ROAD_WIDTH = 4.4;
   const ROAD_LIFT = 0.06; // clear of the terrain sheet, under the grass blades
@@ -2384,139 +2410,41 @@ ${shader.fragmentShader.replace(
   const TRUNK_ROAD_SETBACK = ROAD_WIDTH / 2 + CAR_RADIUS + TRUNK_MAX_R + 0.5;
   const trunkOffRoad = (x, z) => nearestOnAnyRoad(x, z).distance > TRUNK_ROAD_SETBACK;
 
-  function buildRoadMesh(route = marketRoute) {
-    const position = [];
-    const uv = [];
-    const index = [];
-    /* Seven points across, not one at each edge. The ground's own squares
-       are 1.28 wide and the road is 4.4: laid from edge to edge in one
-       plank, it went under wherever a hill humped between them, and there
-       were ragged islands of grass in the carriageway at the villa turning.
-       And a rung every six tenths of a unit, however long the road, rather
-       than one at every sample, which on a short road is every six
-       hundredths: so the seven cost about what the two did. */
-    const ACROSS = 7;
-    const samples = route.samples;
-    const length = route.curve.getLength();
-    const rungs = Math.min(samples.length - 1, Math.ceil(length / 0.6));
-    for (let i = 0; i <= rungs; i += 1) {
-      const u = Math.round((i / rungs) * (samples.length - 1));
-      const s = samples[u];
-      const run = (u / (samples.length - 1)) * length;
-      for (let k = 0; k < ACROSS; k += 1) {
-        const v = k / (ACROSS - 1);
-        const hx = s.x + s.nx * ROAD_WIDTH * (0.5 - v);
-        const hz = s.z + s.nz * ROAD_WIDTH * (0.5 - v);
-        position.push(hx, terrainGridHeight(hx, hz) + ROAD_LIFT, hz);
-        // u runs along the road in world units, v across it 0..1, which is
-        // what the centre line below is drawn from.
-        uv.push(run, v);
-      }
-      if (i > 0) {
-        for (let k = 0; k < ACROSS - 1; k += 1) {
-          const a = (i - 1) * ACROSS + k;
-          const b = a + ACROSS;
-          index.push(a, a + 1, b, a + 1, b + 1, b);
-        }
-      }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(index);
-    /* Normals taken from the slope of the ground rather than from the
-       triangles, which is not a refinement — computeVertexNormals got this
-       visibly wrong. On a bend tight enough that the inner edge of the
-       ribbon barely advances between one rung and the next, the winding of
-       those triangles flips, their computed normal points into the hill, and
-       the road renders in black patches. Every point of a road lying on a
-       hillside has a normal that is knowable without reference to any
-       triangle: it is the hill's, and the hill's is its gradient. */
-    const normal = [];
-    const D = 0.35;
-    for (let i = 0; i < position.length; i += 3) {
-      const px = position[i];
-      const pz = position[i + 2];
-      const dx = terrainGridHeight(px + D, pz) - terrainGridHeight(px - D, pz);
-      const dz = terrainGridHeight(px, pz + D) - terrainGridHeight(px, pz - D);
-      const n = new THREE.Vector3(-dx, 2 * D, -dz).normalize();
-      normal.push(n.x, n.y, n.z);
-    }
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    return geo;
-  }
-
-  const ROAD_SURFACE = 0x4a4a4e;
-  const roadMaterial = new THREE.MeshStandardMaterial({
-    color: ROAD_SURFACE,
-    roughness: 0.94,
-    metalness: 0,
+  /* What the roads are drawn from: land.js does it, with the houses, in what the
+     town's are made of. The ones from place to place have a line down the
+     middle; the ones to somebody's gate do not. */
+  const ZEBRAS = [20.4, 31.2]; // along High Street, which is painted there already
+  const THROUGH = new Set(['market', 'khoni', 'city', 'high-street', 'town-road']);
+  const paved = ROUTES.map((route) => ({
+    id: route.id, samples: route.samples, length: route.curve.getLength(), half: ROAD_WIDTH / 2, through: THROUGH.has(route.id), open: route.id === 'khoni' ? 'end' : null,
+    bare: route.id === 'high-street' ? ZEBRAS.map((x) => ({ x, z: -28.4 })) : [],
+  }));
+  /* The road to Khoni goes on past the edge of the map, to be seen and not driven on. */
+  const [[kx0, kz0], [kx1, kz1]] = KHONI_WAYPOINTS.slice(-2);
+  const onward = makeRoute('khoni-onward', [[kx1, kz1], [kx1 * 2 - kx0, kz1 * 2 - kz0], [72, 27.4], [104, 31.5], [TERRAIN_HALF + (rich?.sight ?? 64), 29]]);
+  paved.push({ id: 'khoni', samples: onward.samples, length: onward.curve.getLength(), half: ROAD_WIDTH / 2, through: true, open: 'start' });
+  /** From (x, z) to the middle of any road but this one, and half how wide that is. */
+  const nextRoad = (road, x, z) => ({
+    distance: ROUTES.reduce((least, route) => (route.id === road.id ? least : Math.min(least, nearestOnRoute(route, x, z).distance)), Infinity),
+    half: ROAD_WIDTH / 2,
   });
-  /* The markings, drawn in the shader off the UVs rather than modelled or
-     textured. A dashed centre line and two solid edges cost nothing here —
-     no second mesh, no second draw call, no texture to load and no texture
-     to go missing — and the dashes are struck from the same along-the-road
-     distance the ribbon was built with, so they stay a fixed length however
-     sharply the road bends. */
-  roadMaterial.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-      {
-        float across = abs( vMapUv.y - 0.5 ) * 2.0;      // 0 centre, 1 kerb
-        float dash = step( 0.5, fract( vMapUv.x * 0.18 ) );
-        float centre = ( 1.0 - step( 0.055, across ) ) * dash;
-        float edge = step( 0.90, across ) * ( 1.0 - step( 0.965, across ) );
-        // Worn rather than fresh: a country lane's paint has had a winter.
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.72, 0.70, 0.62 ),
-          clamp( centre + edge, 0.0, 1.0 ) * 0.78 );
-      }`,
-    );
-  };
-  /* The material needs a map slot for three.js to declare vMapUv at all —
-     the varying only exists when something asks for it. A 1x1 white pixel
-     is the cheapest thing that asks. */
-  roadMaterial.map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  roadMaterial.map.needsUpdate = true;
-  paints.spread(roadMaterial, 'asphalt');
-
-  /* One mesh per route, all sharing the one material — so the markings
-     shader, the colour and the finish are decided once and every lane in the
-     county is surfaced the same way. */
-  for (const route of ROUTES) {
-    scene.add(catches(new THREE.Mesh(buildRoadMesh(route), roadMaterial)));
-  }
 
   /* -------------------------------------------------------------- */
   /* Farm City's High Street                                           */
   /* -------------------------------------------------------------- */
 
-  /* The kit's commercial blocks, as measured rather than as named. Width,
-     height and depth are the bounding box in the kit's own units, read off
-     each model in a browser; `face` is where the ground-floor wall actually
-     is, found by casting rays at it, because the box is not the wall — the
-     plinth and the window frames stand proud of it, by 0.12 to 0.36 of a
-     world unit depending on the block, and a shopfront mounted on the box
-     would have floated off the brickwork by that much.
-
-     Unlike the suburban houses, whose boxes are twice the building because
-     they include each one's plot, these boxes are the building. Checked by
-     overlaying the box on a render of each one. */
-  const COMMERCIAL_KIT = {
-    'city-commercial/building-a': { w: 0.88, h: 1.29, d: 0.94, face: 0.45 },
-    'city-commercial/building-h': { w: 0.88, h: 1.29, d: 1.01, face: 0.444 },
-    'city-commercial/building-e': { w: 1.64, h: 0.89, d: 1.01, face: 0.444 },
-    'city-commercial/building-i': { w: 1.24, h: 1.68, d: 1.30, face: 0.611 },
-    'city-commercial/building-d': { w: 0.84, h: 1.29, d: 0.90, face: 0.39 },
+  /* The five houses the shops are under: how wide each is, how high, how deep,
+     and how far in front of the middle of it its wall stands. They were a
+     kit's once, and measured; now they are drawn to these (country.js), and
+     the shops' own rooms are made to fit inside them. Two storeys to four, and
+     no more: a town, and not a city. */
+  const HOUSE = {
+    grocer: { w: 5.28, h: 7.74, d: 5.64, face: 2.7 },
+    bakery: { w: 5.28, h: 7.74, d: 6.06, face: 2.664 },
+    dining: { w: 9.84, h: 5.34, d: 6.06, face: 2.664 },
+    hardware: { w: 7.44, h: 10.08, d: 7.8, face: 3.666 },
+    pharmacy: { w: 5.04, h: 7.74, d: 5.4, face: 2.34 },
   };
-  /* One scale for every block on the street, so a two-storey shop is two
-     storeys beside a three-storey one rather than every block stretched to
-     the same height. Six puts a kit door — 0.3 tall — at 1.8 against the
-     farmer's 1.45, and a storey at 2.4: a town at the farmer's scale. The
-     tallest block on the street comes out at 10.1, which is four storeys
-     and the ceiling the plan set: no towers. */
-  const COMMERCIAL_SCALE = 6;
 
   /* Where the street's two sides were measured to have room.
 
@@ -2533,32 +2461,18 @@ ${shader.fragmentShader.replace(
   const HIGH_STREET_FACE = -33.2;
   const HIGH_STREET_WEST = -1.0;
   const HIGH_STREET_GAP = 0.1;
-  const HIGH_STREET_TINT = {
-    grocer: 0xe4ecd6, bakery: 0xf5e5c0, dining: 0xf1d6c8, hardware: 0xd3dce8, pharmacy: 0xd9eee4,
-  };
   const HIGH_STREET_BLOCKS = (() => {
     let cursor = HIGH_STREET_WEST;
-    const north = [
-      { key: 'grocer', id: 'city-commercial/building-a' },
-      { key: 'bakery', id: 'city-commercial/building-h' },
-      { key: 'dining', id: 'city-commercial/building-e' },
-      { key: 'hardware', id: 'city-commercial/building-i' },
-    ].map((b) => {
-      const k = COMMERCIAL_KIT[b.id];
-      const w = k.w * COMMERCIAL_SCALE;
+    const north = ['grocer', 'bakery', 'dining', 'hardware'].map((key) => {
+      const { w, face } = HOUSE[key];
       const x = cursor + w / 2;
       cursor += w + HIGH_STREET_GAP;
-      return { ...b, x, z: HIGH_STREET_FACE - k.face * COMMERCIAL_SCALE, ry: 0, w, faceZ: HIGH_STREET_FACE };
+      return { key, x, z: HIGH_STREET_FACE - face, ry: 0, w, faceZ: HIGH_STREET_FACE };
     });
     // The pharmacy faces north across the street, so its wall is its -z side.
-    const k = COMMERCIAL_KIT['city-commercial/building-d'];
-    const front = -25.0;
-    const z = front + (k.d / 2) * COMMERCIAL_SCALE;
-    const south = {
-      key: 'pharmacy', id: 'city-commercial/building-d', x: 19.35, z, ry: Math.PI,
-      w: k.w * COMMERCIAL_SCALE, faceZ: z - k.face * COMMERCIAL_SCALE,
-    };
-    return [...north, south];
+    const { w, d, face } = HOUSE.pharmacy;
+    const z = -25.0 + d / 2;
+    return [...north, { key: 'pharmacy', x: 19.35, z, ry: Math.PI, w, faceZ: z - face }];
   })();
   const blockOf = (key) => HIGH_STREET_BLOCKS.find((b) => b.key === key);
 
@@ -2566,7 +2480,7 @@ ${shader.fragmentShader.replace(
      little narrower than the block so the fascia's end brackets stay on its
      own brickwork. The wide two-storey block is two businesses — the café in
      its single-storey wing, the restaurant in the taller half — because the
-     kit's widest low building is the one shape on the street that reads as
+     widest low building is the one shape on the street that reads as
      two shops side by side, and two cafés and a restaurant were what the
      street was asked for. The bakery's tea room is the second café.
 
@@ -2648,295 +2562,75 @@ ${shader.fragmentShader.replace(
   // The station's front wall, from its middle: half its depth.
   const POLICE_FRONT = 2.8;
 
+  /* What grows out here, and her car. What has been built is after it. */
   const PROPS = [
     /* --- where the farm was ---
        A farmhouse stood to the west here once, then a stable; the beds were
        in the middle and the barn to the east. They are behind number 7 in
        Khoni now (see the yard, at the top). What was planted round them has
-       been left, and so has the stall by the road. */
+       been left, and so has the stall by the road. All of it knee-high, and
+       clear of the pond: there is a test that nothing stands in the water. */
     { id: 'nature/plant_bush', x: -10.4, z: -3.9 },
     { id: 'nature/flower_redA', x: -9.2, z: -3.7 },
     { id: 'nature/plant_bush', x: -7.4, z: 6.3 },
     { id: 'nature/flower_yellowA', x: -6.3, z: 7.0 },
-    { id: 'survival/box', x: -4.85, z: 5.45, ry: -0.3, h: 0.5, blocks: 'box' },
-    { id: 'nature/stump_round', x: -7.6, z: 7.4, ry: 1.1 },
     { id: 'nature/plant_bush', x: -6.4, z: 8.8 },
     { id: 'nature/grass_large', x: -7.0, z: 8.1 },
-
-    { id: 'nature/log', x: 6.8, z: 5.6, ry: 0.7 },
-    { id: 'nature/rock_largeA', x: 9.2, z: 7.0, ry: 0.6 },
-    { id: 'nature/plant_bush', x: 8.1, z: 6.3 },
-
-    /* No windmill. fantasy-town/windmill turns out to be the sail assembly
-       on its own — a ladder of blades meant to be pinned to a building, not a
-       standalone mill — so at any scale it hangs in the air beside the
-       farmhouse looking like a fallen gate. Dropped rather than dressed
-       around; the gap is recorded in the art bible with the missing barn and
-       silo. */
-
-    /* --- the dooryard, south: knee-high only, so nothing blocks the view ---
-       Everything here is also arranged around the pond, which the step that
-       dug it moved into this yard. Four entries changed: the two barrels and
-       the yellow flower stood where the water now is, and one box was close
-       enough to the rim to argue about. They were moved onto the bank rather
-       than deleted, which is what a farm looks like — things get put down
-       near the water, not cleared away from it — and the reeds and the log
-       below are new, because a rim of bare mud reads as a hole. */
-    /* The survival kit is authored small — a barrel comes out of the file
-       0.34 units tall, which beside a 1.45-unit farmer is a bucket. Given
-       heights here for the same reason the buildings are: the kit's own
-       scale is not this game's. */
-    { id: 'survival/signpost', x: -6.6, z: 5.85, ry: 0.4, h: 1.7, blocks: 'box' },
-    { id: 'survival/barrel', x: 8.35, z: 6.4, ry: 0.2, h: 0.75, blocks: 'box' },
-    { id: 'survival/barrel', x: 8.7, z: 10.05, ry: 1.1, h: 0.7, blocks: 'box' },
-    { id: 'survival/box', x: -2.15, z: 9.3, ry: -0.3, h: 0.5, blocks: 'box' },
-    { id: 'survival/box', x: -5.35, z: 9.0, ry: 0.6, h: 0.5, blocks: 'box' },
-    { id: 'survival/chest', x: -0.3, z: 9.6, ry: -0.2, h: 0.55, blocks: 'box' },
-    /* The market stall — step 11's, not step 7's leftover windmill site.
-       fantasy-town/stall-green checked out where the windmill didn't: one
-       mesh, a real assembled stall rather than a modular piece of one. It
-       is not the 2D Market tab's counter — nothing in this game ever walks
-       her to it, since that tab has no seat in the 3D world at all, the
-       same as Achievements or Dream — just what a dooryard already thick
-       with crates and a chest would plausibly also have standing in it.
-
-       At its authored 1.24 it stood shorter than the farmer, who would have
-       had to crawl under her own awning; 2.5 puts the counter at her waist
-       and the canopy over her head.
-
-       Moved north-east off the water's edge. Its collision box and the
-       enlarged pond used to share a seam — 249 sampled points sat inside
-       both — and two exclusions that overlap are a place the farmer gets
-       stuck, because each one's way out is inside the other. There is now
-       a test that no solid may overlap the pond, which is what stops this
-       coming back the next time the pond or the stall moves. */
-    { id: 'fantasy-town/stall-green', x: 3.25, z: 5.1, ry: -0.5, h: 2.5, blocks: 'box' },
-    /* A short pull-in and a car, so the stall reads as somewhere goods
-       actually arrive rather than a booth that stands alone in the grass.
-       Neither city-suburban nor fantasy-town has a road or a vehicle of its
-       own — found by probing the mirror, not assumed from a kit name — but
-       a dedicated city-roads kit and a car kit both exist alongside them.
-       Pure set dressing, the same as the stall itself: nothing drives it,
-       nothing walks her to it. road-end caps the far side so the strip
-       reads as a real turning off rather than tarmac that stops for no
-       reason; the near end is left open, toward the rest of the farm.
-
-       Two lanes wide and five tiles long now, where it was one lane and
-       three. The tiles are a metre square and the sedan is 1.5 across, so
-       a single-lane strip was narrower than the car standing on it — an
-       error that only became obvious once everything around it was the
-       right size. With a real road under it the car's rotation is no
-       longer a judgement call either: it faces along the lane, which is
-       what the earlier broadside compromise was reaching for when there
-       was no lane to face along. It stands in the west lane, leaving the
-       east one clear, so the road still reads as a road rather than as
-       something hidden under a car. */
-    /* The two road-end caps that used to close this off are gone: the strip
-       is no longer a pull-in that stops for no reason, it is the first ten
-       metres of a road that leaves the farm. The ribbon above takes over
-       from here south. */
-    { id: 'city-roads/road-straight', x: 4.2, z: 8.5 },
-    { id: 'city-roads/road-straight', x: 5.2, z: 8.5 },
-    { id: 'city-roads/road-straight', x: 4.2, z: 7.5 },
-    { id: 'city-roads/road-straight', x: 5.2, z: 7.5 },
-    { id: 'city-roads/road-straight', x: 4.2, z: 6.5 },
-    { id: 'city-roads/road-straight', x: 5.2, z: 6.5 },
-    { id: 'city-roads/road-straight', x: 4.2, z: 5.5 },
-    { id: 'city-roads/road-straight', x: 5.2, z: 5.5 },
+    { id: 'nature/plant_bush', x: 7.5, z: 4.6 },
     { id: 'car/sedan', x: 4.2, z: 8.4, blocks: 'box' },
     { id: 'nature/plant_bush', x: -2.2, z: 4.5 },
     { id: 'nature/plant_bush', x: 1.95, z: 7.8 },
     { id: 'nature/flower_redA', x: -2.6, z: 4.1 },
     { id: 'nature/flower_yellowA', x: -2.8, z: 7.3 },
-    { id: 'nature/stump_round', x: 1.9, z: 5.4, ry: 0.9 },
-    // Reeds on the west bank, a log rolled down to the south one.
+    // Reeds on the west bank.
     { id: 'nature/grass_large', x: -2.95, z: 5.4 },
     { id: 'nature/grass_large', x: -2.2, z: 8.3 },
-    { id: 'nature/log', x: -0.6, z: 8.95, ry: 1.5 },
-    // The open south end of the dooryard the enlargement opened up.
     { id: 'nature/plant_bush', x: -1.6, z: 8.9 },
     { id: 'nature/flower_yellowA', x: 0.4, z: 9.4 },
-    { id: 'nature/rock_smallA', x: 1.7, z: 8.6, ry: 0.9 },
     { id: 'nature/grass_large', x: -0.8, z: 9.6 },
 
-    /* --- the market, at the far end of the road ---
-       Built entirely from kits already vendored for the farm: two suburban
-       blocks for the buildings, the fantasy-town stall the farm's own
-       market booth comes from, and barrels and boxes off the survival kit.
-       Nothing new was fetched for it, which is worth saying because the
-       obvious move was to pull the `mini-market` kit the mirror does have —
-       it would have meant a new texture atlas, a new manifest entry and a
-       new set of colour corrections to check, to arrive at a row of stalls
-       this game can already build.
-
-       Deliberately a hamlet rather than a town. It is seen at the end of a
-       drive, through fog, from a car; four buildings and a cluster of stalls
-       read as somewhere to take a crop to, and forty would read as a
-       different game. */
-    { id: 'city-suburban/building-type-a', x: -5.0, z: 36.5, ry: 1.25, h: 4.8, blocks: 'box' },
-    { id: 'city-suburban/building-type-b', x: 9.8, z: 31.0, ry: -0.5, h: 5.4, blocks: 'box' },
-    { id: 'fantasy-town/stall-green', x: 1.2, z: 32.6, ry: 0.2, h: 2.6, blocks: 'box' },
-    { id: 'fantasy-town/stall-green', x: 2.6, z: 42.0, ry: -1.1, h: 2.6, blocks: 'box' },
-    /* Loose clutter, deliberately without colliders. Everything above is a
-       box the car will be stopped by; a barrel is not, and a market square
-       whose crates each carry their own no-go zone is a car park with
-       bollards. */
-    { id: 'survival/barrel', x: 2.4, z: 33.9, ry: 0.4, blocks: 'box' },
-    { id: 'survival/barrel', x: 3.1, z: 33.5, ry: -0.8, blocks: 'box' },
-    { id: 'survival/box', x: 0.4, z: 39.4, ry: 0.2, blocks: 'box' },
-    { id: 'survival/box', x: 0.9, z: 40.0, ry: 1.1, blocks: 'box' },
-    { id: 'survival/signpost', x: 4.4, z: 43.1, ry: -0.6, blocks: 'box' },
+    // --- the market, at the far end of the road ---
     { id: 'nature/tree_detailed', x: -3.6, z: 42.0, h: 4.6, blocks: 'trunk' },
     { id: 'nature/tree_default', x: 9.8, z: 36.4, h: 4.2, blocks: 'trunk' },
     { id: 'nature/plant_bush', x: -1.8, z: 34.4 },
     { id: 'nature/plant_bush', x: 6.4, z: 35.4 },
 
-    /* --- the city, north past the orchard ---
-       The market is a hamlet: four buildings seen through fog at the end of
-       a drive. This has to read as somewhere else from the same two
-       suburban blocks, and what does it is height and mass rather than
-       count. Everything here is 6.2 to 7 units against the market's 4.8 and
-       5.4, so the smallest building in town is taller than the barn, which
-       is the tallest thing on the farm.
-
-       Four buildings and not the seven the first draft had, and the reason
-       is measurement rather than taste. These blocks are far bigger than
-       they look — type-b at 7 units tall measures 11 by 7, type-a at 6.6
-       measures 8 by 10 — so seven of them on a ring around a square either
-       overlapped each other or ran off the edge of the terrain, and the
-       road went straight through one. Four, well spaced, with the stalls
-       and crates filling the square between them, reads as a town; seven
-       overlapping ones read as a bug.
-
-       Nothing stands east of the square, because that is the sector the
-       road arrives through. */
-    /* That last sentence stopped being true when High Street went east,
-       and the fourth house moved for it, to the north side of the street.
-       Step 1 left a note that the shops might want its plot. They did, and
-       so did the house behind the square's north side, whose box already
-       reached z -44.9 — past the world's edge, so it was standing a unit
-       off the end of the ground. Both are gone; the two on the square's
-       west side are what is left of the residential town, and the north
-       side of High Street is a terrace of shops. */
-    { id: 'city-suburban/building-type-b', x: -8.5, z: -27.5, ry: Math.PI / 2, h: 7.0, blocks: 'box' },
-    /* The cottage on the square's north-west corner is gone too: the
-       Police Station stands there, facing the square. */
-    /* The two police cars, reversed into the station's marked bays — at
-       the kit's own size, like the farm's car, and the kit's own model,
-       which has the light bar and the push bar. Their positions come from
-       the station's, so moving one moves the other. */
-    { id: 'car/police', x: CIVIC.police.x - 2.3, z: CIVIC.police.z + POLICE_FRONT + 2.2, ry: 0, blocks: 'box', merge: 'police-cars' },
-    { id: 'car/police', x: CIVIC.police.x + 0.15, z: CIVIC.police.z + POLICE_FRONT + 2.2, ry: 0, blocks: 'box', merge: 'police-cars' },
-
-    /* The High Street's blocks. Placed from the measured table above
-       rather than typed in, and tinted, because the kit paints every block
-       the same pale grey and a high street is a row of different buildings.
-       The tint multiplies the kit's texture, so the walls take the colour
-       and the dark ground floors and the windows stay dark — which is the
-       point, since the shopfronts in front of them are what carries the
-       colour at street level. */
-    ...HIGH_STREET_BLOCKS.map((b) => ({
-      id: b.id, x: b.x, z: b.z, ry: b.ry,
-      h: COMMERCIAL_KIT[b.id].h * COMMERCIAL_SCALE,
-      tint: HIGH_STREET_TINT[b.key],
-      blocks: 'box',
-      solid: b.ry === 0 ? 'farm-city/high-street-terrace' : undefined,
-      merge: 'town-blocks',
-    })),
-
-    /* The square's two stalls were the tool merchants, standing in for a
-       shop the kit did not have. The tool shop is Hardware & Feed now, and
-       the stalls went with it. The barrels, the crate and the chest that
-       stood round them went too — to Hardware & Feed's pavement, east of
-       its door, which is where a feed merchant keeps that sort of thing. */
-    { id: 'survival/barrel', x: blockOf('hardware').x + 2.15, z: HIGH_STREET_FACE + 0.45, ry: 0.4, blocks: 'box' },
-    { id: 'survival/barrel', x: blockOf('hardware').x + 2.75, z: HIGH_STREET_FACE + 0.55, ry: -0.8, blocks: 'box' },
-    { id: 'survival/barrel', x: blockOf('hardware').x + 2.45, z: HIGH_STREET_FACE + 1.1, ry: 1.1, blocks: 'box' },
-    { id: 'survival/chest', x: blockOf('hardware').x + 1.35, z: HIGH_STREET_FACE + 0.45, ry: 0.1, blocks: 'box' },
-    { id: 'survival/box', x: -2.6, z: -27.2, ry: 0.2, blocks: 'box' },
-    { id: 'survival/box', x: -2.0, z: -26.6, ry: 1.1, blocks: 'box' },
-    /* One tree and nothing else green. A city planted like the farm is a
-       village with taller houses. There were two; the other stood where
-       the bakery is. */
+    /* --- Farm City ---
+       One tree and nothing else green. A city planted like the farm is a
+       village with taller houses. */
     { id: 'nature/tree_default', x: -3.6, z: -25.4, h: 4.4, blocks: 'trunk' },
 
     /* --- the country house, at the top of the meadow ---
-       The cheaper of the two endings, and it has to look like the cheaper
-       one from the car: a cottage, a garden wall of bushes, an apple tree
-       and nothing else. The card calls it "a warm stone cottage at the top
-       of the meadow", so it stands on the rise the lane climbs to rather
-       than on the flat, and its door faces back down the hill toward the
-       farm she is saving it up from.
-
-       Same suburban block the farmhouse is, one size smaller: at 4.2 it
-       reads as a house for one family rather than the working farmstead,
-       which is exactly the difference between the two. */
-    { id: 'city-suburban/building-type-a', x: -30.4, z: -26.8, ry: 0.35, h: 4.2, blocks: 'box' },
+       The garden stands *beside* the lane, not on it: the first version put
+       the hedge across the last few metres of tarmac. */
     { id: 'nature/tree_detailed', x: -24.8, z: -26.8, h: 4.4, blocks: 'trunk' },
-    /* The garden stands *beside* the lane, not on it. The first version put
-       the bush hedge across the last few metres of tarmac, where it was
-       invisible — swallowed by a road drawn over the top of it — which is
-       the sort of thing that looks like the props failing to load. */
     { id: 'nature/plant_bush', x: -31.6, z: -21.2 },
     { id: 'nature/plant_bush', x: -32.2, z: -23.0 },
-    { id: 'nature/plant_bush', x: -31.4, z: -25.2 },
+    { id: 'nature/plant_bush', x: -34.9, z: -25.2 },
     { id: 'nature/flower_redA', x: -30.8, z: -19.9 },
     { id: 'nature/flower_yellowA', x: -32.6, z: -24.2 },
-    { id: 'nature/grass_large', x: -30.6, z: -26.4 },
-    { id: 'nature/rock_smallA', x: -24.6, z: -22.8, ry: 0.5 },
-    { id: 'survival/signpost', x: -21.8, z: -21.4, ry: 0.8, blocks: 'box' },
+    { id: 'nature/grass_large', x: -25.9, z: -26.4 },
 
     /* --- the grand villa, out east past the long bend ---
        "Cypress avenue, fountain, the lot" is what the card has always
-       promised, so that is what is built: a double row of pines flanking
-       the last stretch of the lane, and a fountain on the turning circle in
-       front of the steps. The building is the taller suburban block at 7.5
-       — half again the farmhouse, and the biggest thing standing anywhere
-       in the game, which is the point of it.
-
-       The avenue is hand-placed in pairs rather than scattered, because an
-       avenue is the one planting in this game that must not look natural.
-       The pairs are set wide enough that the gap between them is a lane and
-       not a slalom.
-
-       That sentence used to end "Trees carry trunk colliders, so the pairs
-       are set wide enough", and it was wrong in both halves at once. These
-       trees carried no collider — `blocks` was never on them — and the
-       pairs were not set wide enough: the second pine stood 1.27 from the
-       middle of the carriageway, which is inside it. Nobody noticed because
-       you drove straight through the tree. Giving every tree a collider
-       made the claim true and the placement false on the same afternoon, so
-       the four pines and one of the market trees moved out to
-       TRUNK_ROAD_SETBACK. The widest move was 3.4 units. */
-    /* Set well back from where the lane stops, which is what leaves room for
-       a forecourt with the fountain on it. At 7.5 this block measures a good
-       seven by eight, so a house placed where it "looked right" from the
-       road had its own bounding box out across the turning circle. */
-    { id: 'city-suburban/building-type-b', x: 39.8, z: -6.6, ry: 2.9, h: 7.5, blocks: 'box' },
+       promised. The avenue is placed by hand, in pairs, because an avenue is
+       the one planting in this game that must not look natural; and each of
+       them clear of the lane by TRUNK_ROAD_SETBACK, since a trunk stops a
+       car. */
     { id: 'nature/tree_pineDefaultA', x: 30.5, z: 9.3, h: 5.6, blocks: 'trunk' },
     { id: 'nature/tree_pineDefaultA', x: 39.3, z: 12.3, h: 5.6, blocks: 'trunk' },
     { id: 'nature/tree_pineDefaultA', x: 31.5, z: 5.4, h: 6.0, blocks: 'trunk' },
     { id: 'nature/tree_pineDefaultA', x: 40.6, z: 7.1, h: 6.0, blocks: 'trunk' },
     { id: 'nature/tree_pineDefaultA', x: 32.4, z: 1.6, h: 5.8, blocks: 'trunk' },
     { id: 'nature/tree_pineDefaultA', x: 40.4, z: 2.6, h: 5.8, blocks: 'trunk' },
-    { id: 'nature/rock_largeA', x: 42.4, z: 6.4, ry: 0.3 },
-    { id: 'nature/plant_bush', x: 34.6, z: -2.6 },
-    { id: 'nature/plant_bush', x: 43.2, z: -1.8 },
+    { id: 'nature/plant_bush', x: 33.4, z: -1.2 },
+    { id: 'nature/plant_bush', x: 42.4, z: -1.2 },
 
     /* --- the orchard, north: rows that loosen toward the hills ---
-       Two of these were tree_default_fall permanently, for variety, before
-       this step gave the orchard a real autumn of its own. Turning the
-       whole orchard together, all six trees at once, reads as a season
-       changing; two trees fixed in fall colour year-round would have argued
-       with it instead of joining in. See syncSeason and orchardTrees.
-
-       The heights are this pass's, not the original step's. An orchard tree
-       at 2.7 was shorter than twice the farmer — a sapling she could see
-       over — where a fruit tree she picks from is three times her and a
-       pine in the windbreak behind it four. The rows moved apart to suit:
-       tree_detailed throws a 3.2-unit canopy at these heights, so anything
-       closer than about three and a half units between trunks would have
-       grown one tree out of another. */
+       Turning the whole of it together, all six trees at once, reads as a
+       season changing: see syncSeason and orchardTrees. A fruit tree she
+       picks from is three times her height and the pines behind four, and no
+       two of them are nearer than three and a half units. */
     { id: 'nature/tree_default', x: -4.6, z: -6.5, ry: 0.3, h: 4.7, blocks: 'trunk' },
     { id: 'nature/tree_detailed', x: -1.1, z: -6.8, ry: 1.2, h: 5.0, blocks: 'trunk' },
     { id: 'nature/tree_default', x: 2.4, z: -6.6, ry: 2.1, h: 4.4, blocks: 'trunk' },
@@ -2947,12 +2641,6 @@ ${shader.fragmentShader.replace(
     { id: 'nature/tree_pineDefaultA', x: 6.3, z: -11.1, ry: 2.2, h: 5.8, blocks: 'trunk' },
     { id: 'nature/tree_default', x: -3.9, z: -13.2, ry: 1.0, h: 4.2, blocks: 'trunk' },
     { id: 'nature/tree_default', x: 3.5, z: -13.5, ry: 2.8, h: 4.4, blocks: 'trunk' },
-    { id: 'nature/stump_round', x: 0.4, z: -8.6, ry: 0.5 },
-    { id: 'nature/stump_round', x: 7.4, z: -8.8, ry: 1.9 },
-    { id: 'nature/log', x: -0.3, z: -12.1, ry: 1.3 },
-    { id: 'nature/rock_largeA', x: 7.9, z: -5.2, ry: 0.6 },
-    { id: 'nature/rock_smallA', x: -6.9, z: -7.4, ry: 1.4 },
-    { id: 'nature/rock_smallA', x: 4.3, z: -9.2, ry: 0.2 },
     { id: 'nature/plant_bush', x: -6.2, z: -12.4 },
     { id: 'nature/plant_bush', x: 6.7, z: -13.6 },
     { id: 'nature/plant_bush', x: 0.9, z: -13.9 },
@@ -2960,6 +2648,86 @@ ${shader.fragmentShader.replace(
     { id: 'nature/grass_large', x: 5.0, z: -10.2 },
     { id: 'nature/grass_large', x: -7.6, z: -9.6 },
   ];
+
+  /* And what people have put here, all of which country.js draws: see there.
+     Every house stands square to the map, so that what is in the way is a
+     plain box; and on whatever ground there is, on stone. */
+  const SHOP_PROUD = 0.35; // how far out of its wall a shop's front stands
+  const FEED = blockOf('hardware').x;
+  const COUNTRY = {
+    /* The grocer, the bakery, the café with the restaurant, and Hardware &
+       Feed, wall to wall along the north side of High Street; and across from
+       them the pharmacy. One terrace, as far as walking into it goes: the seam
+       between two of them is a party wall, and not a gap. */
+    street: HIGH_STREET_BLOCKS.map(({ key, x, ry, faceZ }) => ({
+      key, x, z: faceZ, yaw: ry, w: HOUSE[key].w, h: HOUSE[key].h, d: HOUSE[key].d / 2 + HOUSE[key].face,
+      id: ry === 0 ? 'terrace' : 'pharmacy',
+      box: () => (ry === 0 ? { maxZ: faceZ + SHOP_PROUD } : { minZ: faceZ - SHOP_PROUD }),
+    })),
+    houses: [
+      /* The market is a hamlet: an old wooden house on legs, a newer one of
+         two floors, and what is left standing about. */
+      { id: 'house', kind: 'oda', x: -6.0, z: 36.5, yaw: Math.PI / 2, w: 8.4, d: 6.4, seed: 21 },
+      { id: 'house', kind: 'twoStorey', x: 9.8, z: 30.4, yaw: 0, w: 9.2, d: 6.8, seed: 8 },
+      // On the west side of Farm City's square, and facing it.
+      { id: 'house', kind: 'twoStorey', x: -10.5, z: -27.5, yaw: Math.PI / 2, w: 10.4, d: 6.2, seed: 33 },
+      // "A warm stone cottage at the top of the meadow", as the card has it...
+      { id: 'house', kind: 'cottage', x: -30.4, z: -26.9, yaw: 0, w: 7.6, d: 6.2, seed: 5, wall: '#c3b9a4', roof: '#b0533f' },
+      // ...and the villa: the biggest house in the game, which is the point of it.
+      { id: 'house', kind: 'villa', x: 37.4, z: -6.8, yaw: 0, w: 11.4, d: 9.4, seed: 3 },
+    ],
+    stalls: [
+      { id: 'stall', x: 3.2, z: 4.7, yaw: 0, seed: 4 }, // by the road at the old farm
+      { id: 'stall', x: 1.0, z: 32.7, yaw: 0.12, seed: 9 },
+      { id: 'stall', x: 2.7, z: 42.2, yaw: Math.PI - 0.16, seed: 14 },
+    ],
+    police: [-2.3, 0.15].map((dx) => ({ x: CIVIC.police.x + dx, z: CIVIC.police.z + POLICE_FRONT + 2.6, yaw: 0 })),
+    things: [
+      // The old dooryard. Put down on the bank, and not in the water.
+      { id: 'crate', x: -4.85, z: 5.45, yaw: -0.3, h: 0.5 },
+      { id: 'crate', x: -2.15, z: 9.3, yaw: -0.3, h: 0.5 },
+      { id: 'crate', x: -5.35, z: 9.0, yaw: 0.6, h: 0.5 },
+      { id: 'signpost', x: -6.6, z: 5.85, yaw: 0.4, h: 1.7 },
+      { id: 'barrel', x: 8.35, z: 6.4, yaw: 0.2, h: 0.85 },
+      { id: 'barrel', x: 8.7, z: 10.05, yaw: 1.1, h: 0.8 },
+      { id: 'chest', x: -0.3, z: 9.6, yaw: -0.2, h: 0.55 },
+      { id: 'stump', x: -7.6, z: 7.4, yaw: 1.1, h: 0.4 },
+      { id: 'stump', x: 1.9, z: 6.3, yaw: 0.9, h: 0.36 },
+      { id: 'log', x: 6.8, z: 5.6, yaw: 0.7, h: 0.4 },
+      { id: 'log', x: -3.4, z: 8.9, yaw: 1.5, h: 0.34 },
+      { id: 'rock', x: 9.2, z: 7.0, yaw: 0.6, h: 0.75 },
+      { id: 'rock', x: 1.7, z: 8.6, yaw: 0.9, h: 0.3 },
+      // The orchard.
+      { id: 'stump', x: 0.4, z: -8.6, yaw: 0.5, h: 0.42 },
+      { id: 'stump', x: 7.4, z: -8.8, yaw: 1.9, h: 0.36 },
+      { id: 'log', x: -0.3, z: -12.1, yaw: 1.3, h: 0.42 },
+      { id: 'rock', x: 7.9, z: -6.8, yaw: 0.6, h: 0.7 },
+      { id: 'rock', x: -6.9, z: -7.4, yaw: 1.4, h: 0.34 },
+      { id: 'rock', x: 4.3, z: -9.2, yaw: 0.2, h: 0.3 },
+      // The market.
+      { id: 'barrel', x: 2.75, z: 32.5, yaw: 0.4, h: 0.85 },
+      { id: 'barrel', x: 3.4, z: 33.1, yaw: -0.8, h: 0.85 },
+      { id: 'crate', x: 0.3, z: 41.6, yaw: 0.2, h: 0.42 },
+      { id: 'crate', x: 0.7, z: 42.3, yaw: 1.1, h: 0.5 },
+      { id: 'signpost', x: 4.7, z: 43.1, yaw: -0.6, h: 1.6 },
+      /* On Hardware & Feed's pavement, east of its door, which is where a feed
+         merchant keeps that sort of thing; and two crates in the square. */
+      { id: 'barrel', x: FEED + 2.15, z: HIGH_STREET_FACE + 0.5, yaw: 0.4, h: 0.75 },
+      { id: 'barrel', x: FEED + 2.75, z: HIGH_STREET_FACE + 0.6, yaw: -0.8, h: 0.75 },
+      { id: 'barrel', x: FEED + 2.45, z: HIGH_STREET_FACE + 1.12, yaw: 1.1, h: 0.62 },
+      { id: 'chest', x: FEED + 1.35, z: HIGH_STREET_FACE + 0.5, yaw: 0.1, h: 0.42 },
+      { id: 'crate', x: -2.6, z: -27.2, yaw: 0.2, h: 0.42 },
+      { id: 'crate', x: -2.0, z: -26.6, yaw: 1.1, h: 0.42 },
+      // The cottage and the villa.
+      { id: 'rock', x: -24.6, z: -22.8, yaw: 0.5, h: 0.4 },
+      { id: 'signpost', x: -21.8, z: -21.4, yaw: 0.8, h: 1.6 },
+      { id: 'rock', x: 42.4, z: 6.4, yaw: 0.3, h: 0.8 },
+    ],
+    grounds: [
+      // What the wheels have made of it, by the stall at the old farm.
+      { ring: [[1.4, 3.5], [6.9, 4.1], [6.7, 9.4], [2.6, 9.4]], hex: '#a08a68', fray: 0.6 },
+    ],
+  };
 
   /* Loaded after the scene is standing, like the farmer, so nothing waits on
      the network to start playing. Failures are per-prop and silent beyond a
@@ -3018,11 +2786,7 @@ ${shader.fragmentShader.replace(
     const b = new THREE.Box3().setFromObject(object);
     if (prop.blocks === 'box') {
       SOLIDS.boxes.push({
-        /* `solid` names the thing a box belongs to when that is more than
-           one model: the High Street's north side is four blocks built as one
-           terrace, wall to wall, and the seam between two of them is a party
-           wall rather than a gap between two buildings. */
-        id: prop.solid ?? prop.id,
+        id: prop.id,
         model: prop.id,
         minX: b.min.x, maxX: b.max.x,
         minZ: b.min.z, maxZ: b.max.z,
@@ -3057,6 +2821,27 @@ ${shader.fragmentShader.replace(
      machine that can draw it (trees.js): in the same places, to the same
      height, and as much in the way. */
   const wild = rich?.plants ? buildGrove({ look: paints, surfaces: paints.surfaces, ...rich.plants }) : null;
+  /* The grass itself, blade by blade, as in the town: laid last, since it grows
+     where nothing else has been put. */
+  let lawn = null;
+  const paving = []; // what there is out here that is not to have any growing through it
+  const down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1.2);
+  const onPaving = (x, z) => { down.ray.origin.set(x, terrainHeight(x, z) + 0.8, z); return down.intersectObjects(paving, false).length > 0; };
+  const pave = (object) => object.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position) paving.push(o); });
+  const stoodOn = []; // SOLIDS, the way turf.js likes them
+  function sowLawn() {
+    for (const b of SOLIDS.boxes) stoodOn.push({ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, hx: (b.maxX - b.minX) / 2, hz: (b.maxZ - b.minZ) / 2, c: 1, s: 0, h: b.maxY - Math.max(0, b.minY), id: b.id });
+    for (const p of SOLIDS.posts) stoodOn.push({ x: p.x, z: p.z, r: p.r, h: 2 });
+    const flat = [...scene.children.filter((m) => m.name === 'terrain' || m.name === 'fields'), ...built?.blocks.meshes.filter((m) => m.userData.layer === 'ground') ?? []];
+    const step = (TERRAIN_HALF * 2) / TERRAIN_SEGMENTS;
+    const n = TERRAIN_SEGMENTS + 38;
+    lawn = buildTurf({
+      renderer, look: paints, surfaces: paints.surfaces, bounds: { minX: -TERRAIN_HALF, maxX: TERRAIN_HALF, minZ: -TERRAIN_HALF, maxZ: TERRAIN_HALF }, solids: stoodOn, ground: flat, covers: [...paving, water],
+      lie: { from: -(n - 1) / 2 * step, step, n, at: (x, z) => terrainGridHeight(x, z) - 0.08 }, ...rich.plants, ...rich.plants.turf,
+    });
+    lawn.mesh.material.toneMapped = false;
+    scene.add(lawn.mesh);
+  }
   const TURF = [1.02, 1.32, 0.52];
   const WILD = {
     'nature/tree_default': ['round', 4.5], 'nature/tree_detailed': ['fruit', 4.5], 'nature/tree_pineDefaultA': ['pine', 5.6],
@@ -3083,20 +2868,6 @@ ${shader.fragmentShader.replace(
       loadModel(prop.id, prop.h).then(({ object }) => {
         object.position.set(prop.x, 0, prop.z);
         object.rotation.y = prop.ry ?? 0;
-        /* A tinted prop gets materials of its own. Clones of a model share
-           their materials with the cached original, so tinting in place
-           would have painted every block on the street the last colour set. */
-        if (prop.tint !== undefined) {
-          object.traverse((obj) => {
-            if (!obj.material) return;
-            obj.material = [obj.material].flat().map((m) => {
-              const own = m.clone();
-              own.color.multiply(new THREE.Color(prop.tint));
-              return own;
-            });
-            if (obj.material.length === 1) obj.material = obj.material[0];
-          });
-        }
         /* Materials that arrive after the scene-wide pass have to opt out of
            tone mapping themselves — see that pass for why only the sky wants
            it. */
@@ -3108,7 +2879,6 @@ ${shader.fragmentShader.replace(
         // After scene.add and the position/rotation above, so the box it
         // measures is the one the player will actually walk into.
         addSolid(prop, object);
-        if (prop.merge) object.userData.merge = prop.merge;
         // The one prop this file keeps a handle on, because it is the one
         // the player gets to drive.
         if (prop.id === HER_CAR) {
@@ -3150,9 +2920,56 @@ ${shader.fragmentShader.replace(
   }
   let carObject = null;
   let carParts = null;
+  /* What has been built, after the first picture is up and before anything is
+     sown round it. */
+  let built = null;
+  /** For something long: to be waited for between one piece of it and the next, it
+      lets the picture be drawn whenever it has gone on for so many milliseconds;
+      or, where a picture takes long, for a quarter of what one takes. */
+  const inPieces = (most) => {
+    let from = performance.now(); let piece = most;
+    return async (now = false) => {
+      const so = performance.now();
+      if (!now && so - from < piece) return;
+      await new Promise((done) => { setTimeout(done, 0); });
+      from = performance.now(); piece = Math.max(most, (from - so) / 4);
+    };
+  };
+  async function buildUp() {
+    try {
+      // And stones along the verges, where the plough has thrown them.
+      const strewn = scatterPoints(makeRng(23), 16, ROADSIDE_BOUNDS.xMin, ROADSIDE_BOUNDS.xMax, ROADSIDE_BOUNDS.zMin, ROADSIDE_BOUNDS.zMax, byTheVerge)
+        .map(({ x, z }, i) => ({ id: 'rock', x, z, yaw: i * 2.4, h: 0.26 + (i % 5) * 0.07 }));
+      built = await buildCountry({ ...COUNTRY, things: [...COUNTRY.things, ...strewn], look: paints, roads: paved, next: nextRoad, heightAt: terrainGridHeight, rest: inPieces(10) });
+      scene.add(built.group);
+      SOLIDS.boxes.push(...built.boxes);
+    } catch (err) {
+      console.warn('farm: nothing was built in the country', err);
+    }
+  }
+  /* The two that stand at the police station, reversed into its bays: the
+     saloon the town has, in white, with a lamp on the roof. */
+  let patrol = null;
+  async function buildPatrol() {
+    patrol = paints.sheets
+      ? buildCoaches({ surfaces: paints.sheets, snow: paints.uniforms.uSnow }, { most: 2 })
+      : buildVehicles(null, 2);
+    if (patrol.build) for (const level of [2, 1, 0]) { await new Promise((done) => { setTimeout(done, 40); }); patrol.build('saloon', level); }
+    for (const m of patrol.meshes ?? [patrol.group]) scene.add(m);
+    syncPatrol(camera.position);
+  }
+  function syncPatrol(from) {
+    if (!patrol) return;
+    patrol.begin();
+    COUNTRY.police.forEach((c, i) => {
+      const off = Math.hypot(from.x - c.x, from.y - 1, from.z - c.z);
+      if (off < TOWN_DETAIL_RANGE + 6) patrol.add({ ...c, kind: 'saloon', paint: '#eceeef', off, far: off > 20, muck: 0.12, own: 40 + i });
+    });
+    patrol.end();
+  }
   const dressed = Promise.all([
     dress(PROPS.filter((p) => p.id === HER_CAR)),
-    firstPicture.then(() => dress(PROPS.filter((p) => p.id !== HER_CAR))),
+    firstPicture.then(async () => { await buildUp(); return dress(PROPS.filter((p) => p.id !== HER_CAR)); }),
   ]);
 
   /* -------------------------------------------------------------- */
@@ -3487,7 +3304,7 @@ ${shader.fragmentShader.replace(
     ];
     /* Two zebra crossings: from the pharmacy's side to Hardware & Feed's,
        and from the civic square to the City Hall. */
-    const crossings = [20.4, 31.2].map((x) => {
+    const crossings = ZEBRAS.map((x) => {
       const { q } = at(x, 1, 0);
       return { x: q.x, z: q.z, dx: -q.nz, dz: q.nx, width: ROAD_WIDTH };
     });
@@ -3506,9 +3323,8 @@ ${shader.fragmentShader.replace(
   }
 
   /* The shopfronts, the City Hall, the Police Station and the civic square,
-     built here and now, while the scene is being set up, rather than once
-     the kit blocks behind the shops have landed. None of it needs them —
-     every piece is built in code — and building it later made it a long
+     built here and now, while the scene is being set up, rather than later
+     on: every piece is built in code, and building it later made it a long
      task in the middle of play: a tenth of a second here, more on CI's
      machine, which the walk credits in full as one frame, so a farmer
      tapped off to a far plot could arrive between two looks at her. Built
@@ -3528,12 +3344,7 @@ ${shader.fragmentShader.replace(
      the City Hall built, the worst-case frame reached 104,000 triangles
      against the 100,000 it is held to. At forty units the fog is a third of
      the way in, which is where a table stops being a table. */
-  /* The two police cars are on the list too, and they are the biggest
-     thing on it: the kit's car is six meshes, and the pair of them came to
-     6,300 triangles and twelve draw calls in the frame from the farm —
-     more than the whole of the High Street's shopfronts — for two cars
-     forty-eight units off in fog. Everything here stands still, so each
-     entry's box is measured once. */
+  /* Everything here stands still, so each entry's box is measured once. */
   const TOWN_DETAIL = [];
   const TOWN_DETAIL_RANGE = 40;
   const addTownDetail = (object) => {
@@ -3553,13 +3364,22 @@ ${shader.fragmentShader.replace(
 
   /* Out here nobody else keeps the leaves' clock, nor asks which trees are in
      the picture. */
+  const COUNTRY_SIGHT = (rich?.sight ?? 64) + 2; // past the fog there is nothing to see
   function syncWild(cam) {
-    if (!wild) return;
     paints.update({ hour: bridge.daySkyState().hour, night: skyNight, season: bridge.currentSeason(), now: performance.now(), wind: reducedMotion() ? 0 : 1 + stormNear() * 2 + gale.strength() * 3 });
-    wild.sort(cam, 160);
+    if (khoni && !town) {
+      khoni.beyond.at(cam.position);
+      khoni.beyond.haze(bridge.daySkyState().heaven.sun.alt, moonlight, scene.fog.color);
+      khoni.beyond.update({ season: bridge.currentSeason(), night: skyNight, rain: sky2.rain, fog: scene.fog.color });
+    }
+    if (!wild) return;
+    wild.sort(cam, COUNTRY_SIGHT);
+    lawn?.sort(cam, bridge.currentSeason(), inCar ? { x: 1e6, z: 1e6 } : at);
     syncLamps(cam);
   }
-  function syncTownDetail(from = camera.position) {
+  function syncTownDetail(from = camera.position, cam = camera, thin = undefined) {
+    built?.look(cam, COUNTRY_SIGHT, thin, bridge.currentSeason());
+    syncPatrol(from);
     for (const d of TOWN_DETAIL) d.object.visible = d.box.distanceToPoint(from) < TOWN_DETAIL_RANGE;
   }
   const streetSteps = [
@@ -3567,6 +3387,7 @@ ${shader.fragmentShader.replace(
       const built = buildHighStreet({ units: SHOPFRONTS, anisotropy: textureAnisotropy() });
       built.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(casts(built.object));
+      pave(built.object);
       SOLIDS.boxes.push(...built.solids);
       streetReport = built.report;
       streetMaterial = built.material;
@@ -3576,6 +3397,7 @@ ${shader.fragmentShader.replace(
       const civic = buildCivic({ ...CIVIC, anisotropy: textureAnisotropy() });
       civic.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(casts(civic.object));
+      pave(civic.object);
       SOLIDS.boxes.push(...civic.solids);
       SOLIDS.posts.push(...civic.posts);
       civic.detail.forEach(addTownDetail);
@@ -3588,10 +3410,12 @@ ${shader.fragmentShader.replace(
       if (countryLights) street.poolsOff();
       street.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
       scene.add(street.object);
+      pave(street.object);
       SOLIDS.boxes.push(...street.solids);
       street.detail.forEach(addTownDetail);
       streetscape = street;
     },
+    () => { buildPatrol().catch((err) => console.warn('farm: no police cars', err)); },
     // And the rooms seen through its windows, which are hung in its frames.
     () => { Object.keys(WINDOWED).forEach(makeShopWindow); },
   ];
@@ -3608,62 +3432,6 @@ ${shader.fragmentShader.replace(
     while (streetSteps.length) {
       await new Promise((done) => { setTimeout(done, 40); });
       buildStreet(1);
-    }
-  });
-
-  /* The five High Street blocks, and the two police cars, each merged into
-     one mesh once they have loaded. Each block is its own draw call
-     otherwise, and each police car six — one per wheel, a body and a
-     grille. The tint each block was given rides along as a vertex colour,
-     so one material draws the whole terrace in its five colours. Their
-     solids were measured off the loaded models already, and stay. */
-  const TOWN_MERGED = {};
-  dressed.then(() => {
-    for (const key of ['town-blocks', 'police-cars']) {
-      const sources = scene.children.filter((o) => o.userData.merge === key);
-      if (!sources.length) continue;
-      const byMap = new Map();
-      for (const src of sources) {
-        src.updateMatrixWorld(true);
-        src.traverse((m) => {
-          if (!m.isMesh) return;
-          const mat = Array.isArray(m.material) ? m.material[0] : m.material;
-          let g = m.geometry.clone().applyMatrix4(m.matrixWorld);
-          if (g.index) g = g.toNonIndexed();
-          for (const name of Object.keys(g.attributes)) {
-            if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
-          }
-          const n = g.getAttribute('position').count;
-          if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-          const colour = new Float32Array(n * 3);
-          for (let i = 0; i < n; i += 1) colour.set([mat.color.r, mat.color.g, mat.color.b], i * 3);
-          g.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-          /* Grouped by the kit material, not by texture identity: each of
-             the five blocks is its own glTF file, so each parsed its own
-             copy of the one kit texture, and grouping by the copy merged
-             nothing. Within one group they are all the same kit. */
-          const k = `${mat.name}:${mat.map ? 'map' : 'none'}`;
-          if (!byMap.has(k)) byMap.set(k, { mat, parts: [] });
-          byMap.get(k).parts.push(g);
-        });
-        scene.remove(src);
-      }
-      const meshes = [];
-      for (const { mat, parts } of byMap.values()) {
-        const merged = new THREE.MeshStandardMaterial({
-          name: key, map: mat.map, vertexColors: true,
-          roughness: mat.roughness, metalness: mat.metalness,
-        });
-        merged.toneMapped = false;
-        const mesh = new THREE.Mesh(mergeGeometries(parts, false), merged);
-        for (const g of parts) g.dispose();
-        mesh.name = key;
-        scene.add(casts(mesh));
-        meshes.push(mesh);
-      }
-      // The police cars are small and forty-eight units from the farm.
-      if (key === 'police-cars') meshes.forEach(addTownDetail);
-      TOWN_MERGED[key] = { sources: sources.length, meshes: meshes.length };
     }
   });
 
@@ -4231,7 +3999,7 @@ ${shader.fragmentShader.replace(
   const foliageCounts = {};
 
   const FARM_BOUNDS = { xMin: FARM_LEFT - 0.5, xMax: FARM_RIGHT + 0.5, zMin: FARM_NORTH - 0.5, zMax: FARM_SOUTH + 0.5 };
-  const onFarmGround = (x, z) => !inFarmClearing(x, z);
+  const onFarmGround = (x, z) => !inFarmClearing(x, z) && nearestOnAnyRoad(x, z).distance > ROAD_WIDTH / 2 + 0.7 && !(x > 1.2 && x < 7.2 && z > 3.2 && z < 9.7);
 
   /* A fringe of trees on the hillside just past the farm, so the transition
      from flat ground to hill is not a bare green slope — the gap left after
@@ -4346,7 +4114,8 @@ ${shader.fragmentShader.replace(
      these are the old numbers scaled by the new area, which keeps the farm
      looking as planted as it did. */
   const foliageReady = signed.then(() => Promise.all([
-    scatterInstanced('nature/grass', 540, {
+    // Where there is a lawn it is only the longer sort that is put about by hand.
+    wild ? [] : scatterInstanced('nature/grass', 540, {
       heightRange: [0.22, 0.34], seed: 1, bounds: FARM_BOUNDS, accept: onFarmGround,
       shadowing: catches, tintSpread: 0.22,
     }).then(sow)
@@ -4398,9 +4167,6 @@ ${shader.fragmentShader.replace(
       tintSpread: 0.14,
     }).catch((err) => console.warn('farm: roadside bushes did not load', err)),
 
-    scatterInstanced('nature/rock_smallA', 16, {
-      heightRange: [0.3, 0.6], seed: 23, bounds: ROADSIDE_BOUNDS, accept: byTheVerge,
-    }).catch((err) => console.warn('farm: roadside rocks did not load', err)),
   ]).then((meshes) => {
     /* Every trunk the scatter planted, handed to the collision system in one
        go now that no scatter is still asking SOLIDS where it may stand.
@@ -4416,6 +4182,12 @@ ${shader.fragmentShader.replace(
        already on this list and both kinds are the same thing to everything
        downstream. */
     SOLIDS.posts.push(...scatteredTrunks);
+    if (wild) {
+      for (const t of hedgerows({ from: TERRAIN_HALF + 2, to: Math.min(150, COUNTRY_SIGHT), clear: (x, z) => !(x > 0 && Math.abs(z - 29) < 6) })) {
+        growWild({ round: 'nature/tree_default', pine: 'nature/tree_pineDefaultA', bush: 'nature/plant_bush' }[t.kind], t.x, terrainGridHeight(t.x, t.z) - 0.1, t.z, t.kind === 'bush' ? 1.5 : t.h);
+      }
+      sowLawn();
+    }
     if (wild) { scene.add(wild.build()); wild.group.traverse((o) => { if (o.material) o.material.toneMapped = false; }); }
     return meshes;
   }));
@@ -7711,9 +7483,8 @@ ${lit}`;
     const f = shopFrame(id);
     const block = blockOf(def.block);
     if (!f || !block) return null;
-    const k = COMMERCIAL_KIT[block.id];
-    const hw = (k.w * COMMERCIAL_SCALE) / 2;
-    const hd = (k.d * COMMERCIAL_SCALE) / 2;
+    const hw = HOUSE[block.key].w / 2;
+    const hd = HOUSE[block.key].d / 2;
     const corners = [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]
       .map(([dx, dz]) => f.toLocal(block.x + dx, block.z + dz));
     const wall = 0.12;
@@ -7973,7 +7744,7 @@ ${lit}`;
       renderer.readRenderTargetPixels(rt, 0, 0, width, height, buf);
       return buf;
     };
-    syncTownDetail(cam.position);
+    syncTownDetail(cam.position, cam);
     entry.win.setLit(lampsLit(night));
     const shown = entry.win.mesh.visible;
     entry.win.mesh.visible = true;
@@ -8275,6 +8046,9 @@ ${lit}`;
     if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
     for (const o of [hemi, sun, sun.target, daylight?.probe, daylight?.wide, daylight?.wide.target, sky, heavens.group, rainMesh, rains?.group, farmer, carObject]) if (o) to.add(o);
     if (rains) { if (place) rains.look(renderer, place.stands, place.bounds); else rains.open(); }
+    // The mountains are one lot of mountains, wherever they are looked at from.
+    if (khoni) { to.add(khoni.beyond.mesh); khoni.beyond.face(place ? KHONI_NORTH : FARM_NORTHWARD); }
+    if (to !== activeScene) (place ? lawn : khoni?.turf)?.rest();
     town = place;
     uInTown.value = town ? 1 : 0;
     carAt.x = x;
@@ -8785,7 +8559,7 @@ ${lit}`;
   /** What her foot is on, as a foot knows it. */
   function underfoot(x = at.x, z = at.z) {
     if (inside) return inside.toLocal(x, z).z > 0 ? 'paving' : inside.report.underfoot;
-    if (!town) return nearestOnAnyRoad(x, z).distance <= ROAD_WIDTH / 2 ? 'asphalt' : 'grass';
+    if (!town) return nearestOnAnyRoad(x, z).distance <= ROAD_WIDTH / 2 ? 'asphalt' : onPaving(x, z) ? 'paving' : 'grass';
     const who = townToYard(x, z); let on = null;
     if (atHome({ x, z })) on = onBed(who.x, who.z) ? 'soil' : insideBarn(who.x, who.z) ? 'wood' : insideStable(who.x, who.z) ? 'straw' : null;
     if (on) return on;
@@ -9473,6 +9247,39 @@ ${lit}`;
       townLook(camera);
       return url;
     },
+    /* And the same of the country, where the ground is not flat: `position` and
+       `target` have their heights from the ground under each. */
+    /** What there is at a place in the country, from the top down: what it is
+        called, and how high it is drawn. The grass itself is not in it. */
+    countryGround: (() => {
+      let lie = null;
+      const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+      return (x, z) => {
+        lie ??= [...scene.children.filter((m) => m.name === 'terrain' || m.name === 'fields'), ...built.blocks.meshes.filter((m) => m.userData.layer === 'ground')];
+        ray.ray.origin.set(x, 20, z);
+        return lie.flatMap((m) => {
+          m.updateMatrixWorld();
+          const [was, some] = [m.visible, m.geometry.drawRange.count];
+          m.visible = true; m.geometry.setDrawRange(0, Infinity);
+          const hits = ray.intersectObject(m, false).map((h) => ({ what: m.name === 'terrain' || m.name === 'fields' ? m.name : built.blocks.made(m, h.faceIndex), y: h.point.y, up: h.face.normal.y }));
+          m.visible = was; m.geometry.setDrawRange(0, some);
+          return hits;
+        }).sort((a, b) => b.y - a.y);
+      };
+    })(),
+    lawnState: () => lawn?.state() ?? null,
+    lawnAt: (x, z) => lawn?.at(x, z) ?? null,
+    /** The hills on the horizon: whose scene they are in, and how far round they have been turned. */
+    horizonNow: () => { const b = khoni?.beyond; return b && { in: b.mesh.parent === scene ? 'country' : b.mesh.parent === khoni.scene ? 'khoni' : null, turn: b.turned(), north: [KHONI_NORTH.x, KHONI_NORTH.z] }; },
+    countryPicture: (position, target, fov = camera.fov) => {
+      if (town || inside) return null;
+      const cam = camera.clone(); cam.fov = fov; cam.updateProjectionMatrix();
+      cam.position.set(position[0], terrainGridHeight(position[0], position[2]) + position[1], position[2]);
+      cam.lookAt(target[0], terrainGridHeight(target[0], target[2]) + target[1], target[2]); cam.updateMatrixWorld();
+      const from = sky.position.clone(); sky.position.copy(cam.position); syncTownDetail(cam.position, cam); syncWild(cam);
+      if (picture) { renderer.shadowMap.needsUpdate = true; const putBack = aimDaylight(cam); picture.render(scene, cam); putBack(); } else renderer.render(scene, cam);
+      const url = canvas.toDataURL('image/png'); sky.position.copy(from); syncTownDetail(); syncWild(camera); return url;
+    },
     /* Puts her somewhere in Khoni on foot, if she could stand there. */
     putHerAt: (x, z, yaw = null) => {
       if (!town || inCar || town.solids.hit(x, z, BODY_RADIUS)) return false;
@@ -9499,7 +9306,6 @@ ${lit}`;
       streetscape.update(night, t);
       return streetscape.state();
     },
-    townMerged: () => dressed.then(() => ({ ...TOWN_MERGED })),
     /* What a frame costs from a given place, looking at a given point:
        rendered once from a camera put there, with the town's detail decided
        for that camera, then everything put back. How a test holds the town
@@ -9513,7 +9319,7 @@ ${lit}`;
          autoReset is turned off), so this render is measured from a reset
          of its own and the frame's figures are put back after it. */
       const frame = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) { town.look(cam.position, thin, cam); townLook(cam); } else { syncTownDetail(cam.position); syncWild(cam); }
+      if (town) { town.look(cam.position, thin, cam); townLook(cam); } else { syncTownDetail(cam.position, cam, thin); syncWild(cam); }
       renderer.info.reset();
       renderer.render(town ? town.scene : scene, cam);
       const cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
@@ -9666,7 +9472,7 @@ ${lit}`;
        street being built, like signs() does. */
     highStreet: () => streetBuilt.then(() => streetReport && JSON.parse(JSON.stringify({
       ...streetReport,
-      blocks: HIGH_STREET_BLOCKS.map(({ key, id, x, z, ry, faceZ }) => ({ key, id, x, z, ry, faceZ })),
+      blocks: HIGH_STREET_BLOCKS.map(({ key, x, z, ry, faceZ }) => ({ key, x, z, ry, faceZ })),
     }))),
     /* Farm City's levelled ground, which is where the town is now — the
        circle above is still the square, and still where the tool shop is. */
@@ -9957,7 +9763,7 @@ ${lit}`;
        around these numbers and several of them moved; a test that walks the
        list can hold what no single assertion can — that nothing ended up in
        the pond, or outside the ground it is standing on. */
-    props: () => PROPS.map(({ id, x, z }) => ({ id, x, z })),
+    props: () => [...PROPS, ...COUNTRY.houses, ...COUNTRY.stalls, ...COUNTRY.things].map(({ id, x, z }) => ({ id, x, z })),
     /* The walkable rectangle, so a test can say how big the farm is without
        driving her to each wall and timing it. */
     roam: () => ({ ...ROAM }),
@@ -10323,6 +10129,7 @@ ${lit}`;
     surfaces?.draw();
     daylight?.again();
     khoni?.turf?.again();
+    lawn?.again();
     khoni?.mountains?.again();
     folkStock?.again();
     if (town) rains?.look(renderer, town.stands, town.bounds);

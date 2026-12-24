@@ -230,6 +230,25 @@ export class Blocks {
     p.tri(a[0], y, a[1], c[0], y, c[1], s[0], y, s[1], col, shade, 1 - this.snow, two, col.made, [fa, fc, fs]);
   }
 
+  /** The same on ground that is not level: each corner is [x, y, z], and `lean`
+      which way the ground there faces, so that a road over a hill is as round
+      as the hill is. */
+  drape(layer, corners, hex, { shade = 1, cut = null, fray = null, lean = null } = {}) {
+    const [a, b, c, d] = corners;
+    const p = this.part((a[0] + c[0]) / 2, (a[2] + c[2]) / 2, layer);
+    const col = linear(hex);
+    const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0;
+    const flat = cut ?? corners.map((q) => [q[0], q[2]]);
+    for (const [i, j, k] of up ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]]) {
+      const [q, r, t] = [corners[i], corners[j], corners[k]];
+      const on = p.made && [...flat[i], ...flat[j], ...flat[k]];
+      if (on && cut) on.across = true;
+      const n = p.n;
+      p.tri(...q, ...r, ...t, col, shade, 1 - this.snow, on, col.made, fray && [fray[i], fray[j], fray[k]]);
+      if (lean && p.n > n) [i, j, k].forEach((m, v) => { for (let e = 0; e < 3; e += 1) p.nor[n * 12 + v * 4 + e] = Math.round(lean[m][e] * 127); });
+    }
+  }
+
   /** A strip round a piece of ground, `wide` across, where it gives way to
       what it lies on: grass into a path, a path into grass. */
   frayed(layer, ring, y, hex, wide, shade = 1) {
@@ -341,6 +360,12 @@ export class Blocks {
       }
     }
     return of === null ? null : STUFF_NAMES[of];
+  }
+
+  /** What one face of a mesh of these is made of, by its name in surfaces.js. */
+  made({ geometry }, face) {
+    const { color: { array: c }, made } = geometry.attributes;
+    return STUFF_NAMES[made ? made.array[face * 12 + 2] : inks.get(inkOf(c[face * 12], c[face * 12 + 1], c[face * 12 + 2])) ?? 0];
   }
 
   triangles() {

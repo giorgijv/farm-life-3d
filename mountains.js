@@ -125,14 +125,17 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
     uniforms: {
       ...uniforms, ...clouds, airSun: { value: lit.sun }, airLevel: { value: lit.level },
       kept: { value: kept.texture }, rough: { value: tile.texture }, dots: { value: new THREE.Vector2(wide, high) },
-      snowline: { value: 3 }, veil: { value: 0 }, leaves: { value: new THREE.Vector3(0.06, 0.1, 0.035) }, sunAt: { value: lit.toward },
+      snowline: { value: 3 }, veil: { value: 0 }, leaves: { value: new THREE.Vector3(0.06, 0.1, 0.035) }, sunAt: { value: lit.toward }, turn: { value: new THREE.Vector2(1, 0) },
     },
     vertexShader: /* glsl */`
+      uniform vec2 turn;
       varying vec3 vWay;
+      varying vec3 vOwn;
       varying vec2 vAt;
       void main() {
-        vWay = position; vAt = uv;
-        gl_Position = projectionMatrix * vec4( mat3( viewMatrix ) * position * 100.0, 1.0 );
+        vOwn = position; vAt = uv;
+        vWay = vec3( turn.x * position.x - turn.y * position.z, position.y, turn.y * position.x + turn.x * position.z );
+        gl_Position = projectionMatrix * vec4( mat3( viewMatrix ) * vWay * 100.0, 1.0 );
         gl_Position.z = gl_Position.w * 0.99995;
       }`,
     fragmentShader: /* glsl */`
@@ -147,12 +150,14 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
       uniform float snowline;
       uniform float veil; // rain: 0 to 1
       uniform vec3 leaves;
-      varying vec3 vWay;
+      uniform vec2 turn;
+      varying vec3 vWay; // which way it is, and where in the picture that was
+      varying vec3 vOwn;
       varying vec2 vAt;
       void main() {
         vec3 way = normalize( vWay );
         vec3 sky = airAt( vec3( way.x, max( way.y, 0.012 ), way.z ), 0.0 );
-        vec2 p = vec2( atan( vWay.z, vWay.x ) / 6.2831853 + 0.5, vAt.y ) * dots - 0.5;
+        vec2 p = vec2( atan( vOwn.z, vOwn.x ) / 6.2831853 + 0.5, vAt.y ) * dots - 0.5;
         vec2 i = floor( p ); vec2 f = p - i;
         vec4 sum = vec4( 0.0 ); float through = 0.0;
         vec2 bits = textureLod( rough, vec2( p.x / dots.y * 1.1, p.y / dots.y * 1.9 ), 0.0 ).xy;
@@ -162,13 +167,13 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
           vec4 g = texelFetch( kept, at, 0 );
           float w = ( o.x > 0.5 ? f.x : 1.0 - f.x ) * ( o.y > 0.5 ? f.y : 1.0 - f.y );
           if ( g.w < 1.0 ) continue;
-          vec3 n = normalize( vec3( g.x, 0.85, g.y ) );
+          vec3 n = normalize( vec3( turn.x * g.x - turn.y * g.y, 0.85, turn.y * g.x + turn.x * g.y ) );
           float steep = 1.0 - n.y;
           float h = g.z + ( bits.y - 0.5 ) * 0.7 + ( bits.x - 0.4 ) * 0.25;
           vec3 c = leaves * ( 0.7 + bits.y * 0.6 );
           c = mix( c, vec3( 0.115, 0.125, 0.05 ), smoothstep( 1.75, 2.15, h ) );                       // grass, above the trees
           c = mix( c, vec3( 0.17, 0.155, 0.14 ), max( smoothstep( 2.5, 3.0, h ), smoothstep( 0.24, 0.42, steep ) * smoothstep( 1.0, 1.7, h ) ) ); // and rock above that
-          float snow = smoothstep( snowline - 0.35, snowline + 0.35, h - steep * 1.7 + n.z * 0.15 );
+          float snow = smoothstep( snowline - 0.35, snowline + 0.35, h - steep * 1.7 + normalize( vec3( g.x, 0.85, g.y ) ).z * 0.15 );
           // In woods it is on the ground, and one sees the trees.
           c = mix( c, vec3( 0.82, 0.86, 0.92 ), snow * mix( 0.45, 1.0, smoothstep( 1.6, 2.1, h ) ) );
           float sun = clamp( dot( n, sunAt ), 0.0, 1.0 );
@@ -214,6 +219,9 @@ export function buildMountains({ wide, high, steps }, { east, north, pars, unifo
       material.uniforms.leaves.value.set(...LEAVES[season]);
     },
     again() { looked = false; },
+    /** The town is not laid out square to the compass, and the country round it is.
+        `north` is which way that is, where she now is. */
+    face(to) { material.uniforms.turn.value.set(north.x * to.x + north.z * to.z, north.x * to.z - north.z * to.x); },
     /** For a test: how far up it goes that way, and how far off what is there is. */
     seen(renderer, x, z) {
       const col = Math.floor((Math.atan2(z, x) / (Math.PI * 2) + 0.5) * wide) % wide;

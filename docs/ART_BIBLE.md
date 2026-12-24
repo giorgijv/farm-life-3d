@@ -8310,6 +8310,78 @@ liked. It had been so since the road to Khoni was laid. Foot down at the end of 
 these things are made of, and measured. Whether gravel sounds like gravel is for whoever plays
 it to say.
 
+## 85. A second look, step five: one game
+
+Past the sign that says Khoni everything was still the old toy kit: houses with one face
+painted on each side, a lawn with a road laid on it like a ribbon, and nothing at all where the lawn
+stopped. It is now one country, out of the same two pots as the town: `blocks.js` for what is built,
+`turf.js` and `trees.js` for what grows.
+
+**What people have put there** is `country.js`. The High Street's five upper storeys, to the
+measure of the shops that were under them already; an old wooden house on legs and a two-storey one at
+the market; the cottage and the villa that the game is played for; three stalls out of the
+bazaar; two police cars, which are the town's saloon in white with a lamp on it; and every crate,
+barrel, chest, signpost, stump, log and stone. What is in the way is found from what has been
+drawn, below the height of a head, so there is no second set of numbers to keep right. A house on a
+slope stands on stone that goes down to wherever the ground is, and a stall has its feet packed up.
+
+**What it stands on** is `land.js`. A road is tarmac with a crumbled edge, mended here and
+there, and a verge that goes down to the grass; it has a line down the middle if it goes from one place to another,
+and none if it goes to somebody's gate, and none where two of them meet. Round the
+map the hills run out into the plain, in fields of so many colours by the season, with hedgerow trees between
+them, as far as the haze; and behind that are the same mountains as over the town, turned so that
+north is north. The road to Khoni goes on into them.
+
+**What it weighs.** Twenty-nine files of the kit are not sent for by anybody any more, and are gone:
+1.38 MB of the 2.63 MB of models.
+
+*Calls and triangles, at a telephone's level, before and after:*
+
+| | before | after |
+|---|---|---|
+| Khoni's sign | 67 / 121,800 | 58 / 191,300 |
+| the road | 42 / 195,600 | 46 / 230,600 |
+| into the market | 22 / 88,000 | 37 / 159,500 |
+| the market | 83 / 267,000 | 59 / 326,400 |
+| the old farm | 74 / 147,900 | 55 / 190,600 |
+| the pond | 56 / 143,100 | 53 / 185,800 |
+| the road to town | 66 / 105,500 | 68 / 154,000 |
+| into town | 31 / 56,400 | 47 / 116,900 |
+| High Street, east | 44 / 53,100 | 59 / 117,700 |
+| High Street, west | 54 / 99,200 | 62 / 144,200 |
+| City Hall | 14 / 27,900 | 32 / 83,200 |
+| the villa | 49 / 90,900 | 56 / 144,700 |
+
+It is inside what the town takes, which is what it was to be held to; and it is not less than it
+was. Without a card nothing here is over the farm's own ceiling of 300 calls and 100,000
+triangles; the most is 157 and 82,100.
+
+It is made after the first picture, and took 232 ms in one go to make, which on a telephone would have
+been the garden standing still for half a second. It is made in pieces now, with a picture between
+one and the next; the longest is 20 ms. The lawn, which is last, takes 21.
+
+*What was found on the way, and was not what was being looked for:*
+
+- **A wet hill was red.** What is seen in a puddle is worked out as if the water lay level, and
+  takes out the sky that would have been in it. On a road that slopes there was less sky in it than
+  that, and what is left of a grey road with too much blue taken out is dark red. In the town,
+  which is flat, it could not be seen. Water now stands only where it is level, and no more
+  is taken out than went in.
+- **The car met the hill it was on.** The ground is a grid and the road is not, so a road laid as a
+  plank from edge to edge went under wherever the ground rose between them. It is laid in
+  strips now, every one on the ground that is under it.
+- **Big stones could be walked through**, as small ones may be. Anything over six tenths is in the way.
+- **Her feet** made the sound of grass on the pavements of Farm City.
+- **The trees at the plain level** were teal, and their trunks orange. They have the greens of the town's.
+- **Two things stood too close**, and it was the oldest tests that said so. The house on the corner
+  of the square came to 1.86 m of the middle of the High Street, where nothing may come nearer than
+  2.5; and the police cars were backed to 30 cm of the station, which is a gap that she does not fit
+  through. The house has moved 90 cm and the cars 25.
+
+*What has not been done:* there is nobody out there. The stalls have nobody behind them, Farm City
+is a street of shops without a passer-by in it, and the road to it is hers alone: that is step
+seven now. The crates at the plain level are plain boxes.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

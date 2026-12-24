@@ -731,10 +731,12 @@ const FRAGMENT = (ground) => /* glsl */`
       surfRough = mix( surfRough, mix( 0.36, 0.7, grassy ), smoothstep( 0.1, 0.7, how ) );
       // It stands where the ground is low, which is the last of it to dry.
       float dip = 0.50 * far_.x + 0.40 * far_.z + 0.22 * near_.y - 0.14 * ( surfHigh - 0.5 );
-      float pool = smoothstep( 0.0, 0.11, dip - 0.80 + 0.27 * how ) * hard;
+      // And only where it is level: off a hill it runs.
+      float level = smoothstep( 0.9935, 0.9990, abs( dot( normalize( vNormal ), viewMatrix[ 1 ].xyz ) ) );
+      float pool = smoothstep( 0.0, 0.11, dip - 0.80 + 0.27 * how ) * hard * level;
       c *= 1.0 - 0.42 * pool;
       surfRough = mix( surfRough, 0.035, pool );
-      surfMirror = max( pool, 0.4 * how * hard );
+      surfMirror = max( pool, 0.4 * how * hard * level );
       // Long before it is deep enough to be a mirror it has filled the grain.
       surfLean *= ( 1.0 - 0.45 * how * hard ) * ( 1.0 - smoothstep( 0.0, 0.3, pool ) );
       if ( wetHow.y > 0.0 && pool + how * hard > 0.0 ) {

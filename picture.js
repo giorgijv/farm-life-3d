@@ -250,7 +250,10 @@ vec3 gleam( vec3 c, float much ) {
   vec3 seen = min( mix( texture2D( glow, at ).rgb / ${(glow ? Array.from({ length: glow }, (_, i) => 0.75 ** i).reduce((a, v) => a + v) : 1).toFixed(3)}, lit( at ), sharp ), vec3( 14.0 ) );
   vec2 edge = 1.0 - smoothstep( vec2( 0.42 ), vec2( 0.5 ), abs( at - 0.5 ) );
   vec3 sky = airAt( mat3( back ) * r, 0.0 );
-  return max( c + ( seen - sky ) * f * much * edge.x * edge.y, c * 0.25 );
+  f *= much * edge.x * edge.y;
+  // No more sky is taken out of it than went in: too much, and what is left is red.
+  vec3 out1 = sky * f; vec3 of = c * 0.8 / max( out1, vec3( 1e-5 ) );
+  return c - out1 * min( 1.0, min( of.x, min( of.y, of.z ) ) ) + seen * f;
 }
 #endif
 void main() {

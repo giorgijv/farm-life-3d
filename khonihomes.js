@@ -217,7 +217,7 @@ export function doorway(pen, wall, side, u, y, w, h, trim, leaf) {
 /* A balcony across a front: its floor, posts to the eaves with a bracket each
    side of every one, two rails, and the turned bars between them. Bars are on
    the near layer: past sixty units they are not seen, and there are a lot. */
-function balcony(pen, near, { w, d, z, y, h, posts, trim, floor, gap = null }) {
+export function balcony(pen, near, { w, d, z, y, h, posts, trim, floor, gap = null }) {
   const front = z + d / 2;
   pen.box(0, y - 0.14, z, w, 0.14, d, floor, 'B');
   const step = (w - 0.16) / (posts - 1);
@@ -255,7 +255,7 @@ function balcony(pen, near, { w, d, z, y, h, posts, trim, floor, gap = null }) {
 }
 
 /* A straight stair, its foot at the front, climbing back to `y`. */
-function stair(pen, x, z, w, y, colour, run = 0.3) {
+export function stair(pen, x, z, w, y, colour, run = 0.3) {
   const n = Math.max(3, Math.round(y / 0.21));
   for (let i = 0; i < n; i += 1) {
     const h = (y * (n - i)) / n;
@@ -264,13 +264,13 @@ function stair(pen, x, z, w, y, colour, run = 0.3) {
   return n * run;
 }
 
-function chimney(pen, x, z, y, h, colour) {
+export function chimney(pen, x, z, y, h, colour) {
   pen.box(x, y, z, 0.55, h, 0.45, colour);
   pen.box(x, y + h, z, 0.7, 0.12, 0.6, '#d8d2c4', 'B');
 }
 
 /* One storey, off the ground on stone: the old house of the region. */
-function oda(pen, near, solids, roll, o) {
+export function oda(pen, near, solids, roll, o) {
   const { w, d } = o;
   const base = roll.range(0.75, 1.25);
   const wallH = 2.35;
@@ -377,12 +377,12 @@ export function twoStorey(pen, near, solids, roll, o) {
 
 /* A small brick or plastered cottage, flat on the ground, with a gable and a
    porch: the newer, or the poorer. */
-function cottage(pen, near, solids, roll, o) {
+export function cottage(pen, near, solids, roll, o) {
   const { w, d } = o;
   const h = 2.45;
-  const wall = roll.pick(roll.chance(0.45) ? BRICK : PLASTER);
+  const wall = o.wall ?? roll.pick(roll.chance(0.45) ? BRICK : PLASTER);
   const trim = roll.pick(TRIM);
-  const roof = roll.pick(ROOF);
+  const roof = o.roof ?? roll.pick(ROOF);
   const porch = 1.2;
   const bodyD = d - porch;
   const body = { w, d: bodyD, x: 0, z: -porch / 2 };
@@ -562,7 +562,7 @@ function pergola(pen, solids, views, yaw, x, z0, z1, w, roll) {
 const POST = 2.4;
 
 /* A light fence: posts and two rails. */
-function railFence(pen, solids, xa, za, xb, zb, colour) {
+export function railFence(pen, solids, xa, za, xb, zb, colour) {
   const l = Math.hypot(xb - xa, zb - za);
   if (l < 0.4) return;
   const n = Math.max(1, Math.round(l / POST));
@@ -574,7 +574,7 @@ function railFence(pen, solids, xa, za, xb, zb, colour) {
 
 /* The fence on the street, which is the one people see: pickets, sheet metal,
    or a low wall with a railing on it. */
-function frontFence(pen, near, solids, xa, xb, z, style, colour) {
+export function frontFence(pen, near, solids, xa, xb, z, style, colour) {
   const l = xb - xa;
   if (l < 0.3) return;
   const n = Math.max(1, Math.round(l / 2.2));
