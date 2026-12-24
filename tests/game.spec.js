@@ -600,6 +600,9 @@ test.describe('difficulty', () => {
     await expect(page.locator('#farmerPicker')).toBeVisible();
     await expect(page.locator('#pickerDifficulty .difficulty-btn')).toHaveCount(3);
 
+    // They are out of the way until they are wanted.
+    await expect(page.locator('#pickerDifficulty')).toBeHidden();
+    await page.locator('#pickerMore summary').click();
     // Choosing a tier does not dismiss the picker — only a farmer does.
     await page.locator('#pickerDifficulty .difficulty-btn').first().click();
     await expect(page.locator('#farmerPicker')).toBeVisible();
@@ -3022,6 +3025,7 @@ test.describe('the clock', () => {
 
   test('a new farm is asked on its first screen instead', async ({ page }) => {
     await load(page, undefined);
+    await page.locator('#pickerMore summary').click();
     await page.locator('#pickerClock [data-clock="khoni"]').click();
     await expect(page.locator('#farmerPicker')).toBeVisible(); // still choosing
     await page.locator('.farmer-option').first().click();

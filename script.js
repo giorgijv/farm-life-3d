@@ -1434,6 +1434,7 @@ let activeTab = 'farm';
 
 function setActiveTab(tab) {
   activeTab = tab;
+  openMenu(false);
   SFX.click();
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -1884,11 +1885,19 @@ function closeHelp() {
 /* ------------------------------------------------------------------ */
 
 /* Shown over everything on the very first run — the farm has to belong to
-   somebody before any of it means anything. */
+   somebody before any of it means anything. Over the garden, that is: until it
+   can be drawn, a picture of it. */
+const DOOR = { chosen: 0, ready: false };
+/* Whoever chooses before the garden is up is kept at the door until it is: the
+   page behind it is not what they came for. Not for ever, should it never come. */
+const DOOR_WAITS = 12_000;
+const atDoor = () => !state.gameOver && (!state.farmer || (!DOOR.ready && Date.now() - DOOR.chosen < DOOR_WAITS));
 function renderFarmerPicker() {
   const picker = document.getElementById('farmerPicker');
-  const needed = !state.farmer && !state.gameOver;
+  const needed = atDoor();
   picker.classList.toggle('hidden', !needed);
+  picker.classList.toggle('waiting', needed && !!state.farmer);
+  document.body.classList.toggle('at-door', needed);
   if (!needed) return;
 
   renderDifficultyChoice('pickerDifficulty');
@@ -1903,7 +1912,7 @@ function renderFarmerPicker() {
     const btn = document.createElement('button');
     btn.className = 'farmer-option';
     btn.setAttribute('aria-label', farmer.label);
-    btn.innerHTML = `<span class="farmer-option-emoji" aria-hidden="true">${farmer.emoji}</span>`;
+    btn.innerHTML = `<img class="farmer-option-face" src="door/${key}.webp" alt="" width="132" height="132">`;
     const label = document.createElement('span');
     label.className = 'farmer-option-label';
     label.textContent = farmer.label;
@@ -1921,6 +1930,7 @@ function chooseFarmer(key) {
   if (first) {
     state.farmerFedUntil = Date.now() + farmerMealMs();
     state.clockAsked = true; // it was on the same screen
+    DOOR.chosen = Date.now();
   }
   SFX.buy();
   showToast(`${FARMERS[key].emoji} ${first ? 'Welcome to the farm!' : 'Farmer changed.'}`);
@@ -2200,6 +2210,7 @@ function renderClockChoice(containerId) {
 const WHOLE_KEY = 'farmLife3dWhole';
 function wholeScreen(on, asked = false) {
   document.body.classList.toggle('whole', on);
+  if (!on) openMenu(false);
   const btn = document.getElementById('wholeBtn');
   btn.setAttribute('aria-pressed', String(on));
   btn.setAttribute('aria-label', on ? 'Back to the page' : 'Fill the screen with the farm');
@@ -2211,12 +2222,73 @@ function wholeScreen(on, asked = false) {
   if (on && !document.fullscreenElement) root.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {});
   if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
 }
+/* What scene.js says as soon as there is something to see. With a graphics card
+   there is a picture worth the whole screen, so that is how it is given to
+   whoever has not said otherwise; an address that asks for a kind of picture is
+   somebody trying things out. Remembered, so that the page does not change its
+   mind in front of them the next time. */
+const DRAWN_KEY = 'farmLife3dDrawn';
+const drawnAt = () => { try { return window.localStorage.getItem(DRAWN_KEY); } catch { return null; } };
+const wholeByItself = (level) => !!level && level !== 'simple' && !new URLSearchParams(window.location.search).has('graphics');
+const wholeKept = () => { try { return window.localStorage.getItem(WHOLE_KEY); } catch { return null; } };
+function pictureUp(level) {
+  try { window.localStorage.setItem(DRAWN_KEY, level); } catch { /* it will be told again */ }
+  if (wholeKept() === null) wholeScreen(wholeByItself(level));
+  document.body.classList.toggle('drawn', level !== 'simple');
+}
+/* And whoever is chosen has a face to come in with. */
+function comeIn() {
+  DOOR.ready = true;
+  renderFarmerPicker();
+}
+
+/* Everything else there is, over the picture: the tabs, and what is in the top bar. */
+function openMenu(on) {
+  document.body.classList.toggle('menu', on);
+  document.getElementById('menuBtn').setAttribute('aria-expanded', String(on));
+}
+
+/* The first three things there are to do, one at a time, for somebody who has
+   never done them. The page has its own way of saying it, above the seeds. */
+const FIRST = { from: null, walked: 0, told: '', until: 0 };
+function firstSteps() {
+  const el = document.getElementById('firstSteps');
+  const { at, wheel } = whereabouts;
+  if (at && !wheel) {
+    const went = FIRST.from ? Math.hypot(at[0] - FIRST.from[0], at[1] - FIRST.from[1]) : 0;
+    if (went < 3 && !atDoor()) FIRST.walked += went; // further than that in a third of a second she was put there
+    FIRST.from = at;
+  }
+  const planted = state.plots.find((p) => p.crop && p.plantedAt);
+  const thumbs = window.matchMedia?.('(pointer: coarse)').matches;
+  let say = '';
+  if (atDoor() || !document.body.classList.contains('whole')) say = '';
+  else if (!state.onboarded && planted) {
+    if (FIRST.told) FIRST.until = Date.now() + 9000; // and not to somebody who knew
+    dismissOnboarding();
+    say = FIRST.told;
+  } else if (Date.now() < FIRST.until && planted) say = `That is ${CROPS[planted.crop].name.toLowerCase()} in the ground. While it grows, the gate is open: the town is outside.`;
+  else if (state.onboarded) say = '';
+  else if (FIRST.walked < 1.2) say = thumbs ? 'Put your thumb on the ring and push to walk. Drag anywhere else to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
+  else if (!state.selectedSeed) say = 'Pick a seed. Wheat is the quickest.';
+  else say = `Walk up to an empty bed and press ${thumbs ? 'the button' : 'the button, or space'}.`;
+  if (say === FIRST.told) return;
+  FIRST.told = say;
+  el.hidden = !say;
+  el.textContent = say;
+}
+
 function bindWholeScreen() {
   const isWhole = () => document.body.classList.contains('whole');
+  document.getElementById('menuBtn').addEventListener('click', () => { SFX.click(); openMenu(!document.body.classList.contains('menu')); });
+  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) openMenu(false); });
   document.getElementById('wholeBtn').addEventListener('click', () => { SFX.click(); wholeScreen(!isWhole(), true); });
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || activeTab !== 'farm' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (atDoor()) return;
     if (e.key === 'f' || e.key === 'F') wholeScreen(!isWhole(), true);
+    else if (isWhole() && (e.key === 'm' || e.key === 'M')) openMenu(!document.body.classList.contains('menu'));
+    else if (e.key === 'Escape' && document.body.classList.contains('menu')) openMenu(false);
     else if (e.key === 'Escape' && isWhole()) wholeScreen(false, true);
   });
   // Left by the browser's own way out of it, which on a telephone is "back".
@@ -2225,10 +2297,8 @@ function bindWholeScreen() {
     if (had && !document.fullscreenElement && isWhole()) wholeScreen(false, true);
     had = !!document.fullscreenElement;
   });
-  let kept = null;
-  try { kept = window.localStorage.getItem(WHOLE_KEY); } catch { /* nowhere to keep it */ }
   showWhereabouts();
-  wholeScreen(kept === 'yes');
+  wholeScreen(wholeKept() === null ? wholeByItself(drawnAt()) : wholeKept() === 'yes');
 }
 
 /* How much picture this machine is asked to draw. scene.js reads the choice
@@ -3040,6 +3110,10 @@ window.Farm3DBridge = {
     whereabouts = where;
     showWhereabouts();
   },
+  /* Nobody lives here yet; and there is something to see. */
+  atDoor,
+  pictureUp,
+  comeIn,
   /* Whether a place has its door open at this hour, and what is said if not. */
   isOpen,
   opensAt,
@@ -5243,6 +5317,7 @@ function init() {
   showWelcomeBack(awayReport);
   setInterval(tick, 1000);
   setInterval(listen, LISTEN_MS);
+  setInterval(firstSteps, 300);
   armMusicOnFirstGesture();
   registerServiceWorker();
 }

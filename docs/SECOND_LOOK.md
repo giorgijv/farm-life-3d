@@ -53,7 +53,7 @@ The farm's sums. That it runs from a page with no build and nothing to install.
 | | Step | Done when |
 |---|---|---|
 | 1 ✓ | **She is always to be seen.** The camera steers by walls as walls and roofs as roofs. The two tests of luck. | Measured from every place she can stand, eight ways round. *It was one look in eight at home; it is one in 360, and one in 700 in the town.* |
-| 2 | **The front door.** The game fills the screen from the first moment, alive behind one question at a time; the page is what one goes back to. | A stranger sees the garden before anything is asked, and is walking about in it two taps later |
+| 2 ✓ | **The front door.** The game fills the screen from the first moment, alive behind one question at a time; the page is what one goes back to. | A stranger sees the garden before anything is asked, and is walking about in it two taps later |
 | 3 | **Crows are crows.** What comes for the crops and the animals comes in the world: down out of a tree, over the wall. The storm bends the trees. | No emoji is ever drawn over the picture as a thing in it |
 | 4 | **Something to hear.** Steps by what she walks on, the engine by how fast, the traffic by where it is, rain on a roof, wind. | With the eyes shut one can tell the street from the yard |
 | 5 | **One game.** The road out, the market and Farm City in the same hand as Khoni. | The same twelve measures as the town |

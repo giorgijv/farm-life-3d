@@ -76,6 +76,11 @@ own yard than in the street, and is held by somebody: it breathes, goes with her
 step, ducks under the vines, and has her in focus and not the mountains. Pinch it
 back out to look over the whole farm and it stays there.
 
+A new farm begins in its garden, with one question over it: who is running it. On a
+machine with a graphics card the picture then has the whole screen, and everything else
+(animals, market, dream home) is behind the button with three lines on it, or **M**.
+**F**, *Escape* or the button in the corner gives the page back, and it stays as you left it.
+
 The farmer is a person rather than a toy — six and a half heads tall, with a
 neck, shoulders, a waist and limbs that bend at the elbow and knee, built from
 scratch because no kit in the library has a human in it. She has a belt, a
@@ -905,7 +910,10 @@ town with all of it is house for house the town without. `tests/shoulder.spec.js
 camera: that it settles behind her on any machine, stays out of the ground and where the
 player puts it, that what is far off is out of focus and she is not, that it ducks and that
 leaves in front of her are put aside; and the whole-screen picture at six sizes of screen,
-that nothing lies over anything else and every button can be pressed.
+that nothing lies over anything else and every button can be pressed. `tests/door.spec.js`
+covers the front door: that the garden is there before anything is asked, that whoever is
+chosen is standing in it afterwards with the camera behind them, that nobody is kept waiting
+for ever, and that everything else can be got at over the picture.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

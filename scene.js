@@ -3042,6 +3042,7 @@ ${shader.fragmentShader.replace(
      waits until that picture is up, and then comes a piece at a time. */
   let pictureIsUp = null;
   const firstPicture = new Promise((done) => { pictureIsUp = done; });
+  firstPicture.then(() => bridge.pictureUp?.(level.level));
 
   /* What the kits have for plants, and what is grown instead of each on a
      machine that can draw it (trees.js): in the same places, to the same
@@ -5707,6 +5708,7 @@ ${lit}`;
 
   /** Set from the keyboard and the on-screen stick, in the range -1..1. */
   function setDrive(x, z) {
+    if (door.is) x = z = 0; // whose legs?
     drive.x = Math.max(-1, Math.min(1, x || 0));
     drive.z = Math.max(-1, Math.min(1, z || 0));
   }
@@ -6565,7 +6567,7 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), at: [who.x, who.z], wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
     bridge.setWhereabouts?.({ home: false, place: inside ? 'shop' : 'road', bell: 0.12 });
@@ -7262,7 +7264,7 @@ ${lit}`;
     return { away, up: Math.asin(Math.min(1, Math.max(-1, chaseTmp.y / away))) };
   };
   if (hands.want) {
-    controls.addEventListener('start', () => { armFull(); hands.took = inCar || inside || !town ? null : reach3(); });
+    controls.addEventListener('start', () => { armFull(); hands.took = inCar || inside || !town || door.since ? null : reach3(); });
     controls.addEventListener('end', () => {
       const [was, now] = [hands.took, inCar || inside || !town ? null : reach3()];
       hands.took = null;
@@ -7271,6 +7273,54 @@ ${lit}`;
       else if (Math.abs(now.up - was.up) > 0.05) { hands.want.up = Math.max(-0.12, now.up); hands.theirs = true; }
     });
   }
+  /* Until somebody lives here there is nobody to follow, and it goes to and fro
+     across the end of the beds, looking at the house. Held upright a picture
+     is all sky and question, so there it looks lower. The seconds are for a
+     test, and for the picture that stands in for this one (door/). */
+  const DOOR = { from: [-4, 1.6, -7], to: [-6.1, 2.35, -8.3], look: [0, 2.3, 8], round: 48, in: { x: -3.4, z: -1.6 }, takes: 2400 };
+  const door = { is: false, since: 0, stand: new THREE.Vector3(), look: new THREE.Vector3(), held: null };
+  /* Then whoever it is comes in along the path, in front of whoever is looking,
+     and from there on they are followed: a few steps in behind them. */
+  function comeIn(now) {
+    [at.x, at.z] = yardToTown(DOOR.in.x, DOOR.in.z);
+    facing = LOT.yaw;
+    hands.on = true;
+    hands.was = [at.x, at.z];
+    door.stand.copy(camera.position);
+    door.look.copy(controls.target);
+    door.since = reducedMotion() ? now - DOOR.takes : now;
+  }
+  function comingIn(now) {
+    const t = (now - door.since) / DOOR.takes;
+    if (!door.since || !town || inside || inCar) { door.since = 0; return false; }
+    if (t >= 1) door.since = 0;
+    const k = t >= 1 ? 1 : t * t * (3 - 2 * t);
+    const aim = aimFor(1, camera.aspect);
+    const [away, up] = [AT_HOME.away * Math.cos(AT_HOME.up), AT_HOME.away * Math.sin(AT_HOME.up)];
+    const [dx, dz] = [Math.sin(LOT.yaw), Math.cos(LOT.yaw)];
+    controls.target.set(at.x - dz * aim.right, aim.y, at.z + dx * aim.right);
+    camera.position.set(controls.target.x - dx * away, aim.y + up, controls.target.z - dz * away);
+    controls.target.lerpVectors(door.look, controls.target, k);
+    camera.position.lerpVectors(door.stand, camera.position, k);
+    camera.lookAt(controls.target);
+    return true;
+  }
+  function atTheDoor(now) {
+    const was = door.is;
+    door.is = !!hands.want && !!town && !inside && !inCar && !!bridge.atDoor?.();
+    if (was && !door.is && bridge.getState().farmer) comeIn(now);
+    if (!door.is) return comingIn(now);
+    const t = door.held ?? (reducedMotion() ? 0 : (1 - Math.cos((now / 1000 / DOOR.round) * Math.PI * 2)) / 2);
+    const [x, y, z] = DOOR.from.map((v, i) => v + (DOOR.to[i] - v) * t);
+    const upright = Math.min(1, Math.max(0, (1.15 - camera.aspect) / 0.6));
+    const [ex, ez] = yardToTown(x, z);
+    const [lx, lz] = yardToTown(DOOR.look[0] - 0.8 * upright, DOOR.look[2]);
+    camera.position.set(ex, y, ez);
+    controls.target.set(lx, DOOR.look[1] - 2.6 * upright, lz);
+    camera.lookAt(controls.target);
+    return true;
+  }
+
   /** Once a picture, on foot in the town, before the controls have their say. */
   function comeDown(dt) {
     if (!hands.want) return;
@@ -8228,6 +8278,7 @@ ${lit}`;
   const coached = rich ? allShown.then(coaches).catch((err) => { console.warn('farm: the cars stay as they were', err); return false; }) : Promise.resolve(false);
   const herded = rich ? Promise.resolve().then(() => peopled).then(beasts).catch((err) => { console.warn('farm: the old animals stay', err); return false; }) : Promise.resolve(false);
   const peopled = rich?.people ? coached.then(people).catch((err) => { console.warn('farm: the people could not be put in', err); return false; }) : Promise.resolve(false);
+  Promise.all([firstPicture, peopled]).then(() => bridge.comeIn?.());
   function holdBack(from) {
     for (const kind of HELD_BACK) {
       const some = [];
@@ -9205,6 +9256,8 @@ ${lit}`;
         a test to see for itself what is between the two. */
     khoniEye: (x, z, yaw, going) => { const { eye, look, share, turn } = eyeFor(x, z, yaw, going); return { eye: eye.toArray(), look: look.toArray(), share, turn }; },
     khoniScene: () => khoniBuilt().scene,
+    /** Holds the view from the door still, so far along its way, or lets it go. */
+    doorAt: (t) => { door.held = t; return { is: door.is, coming: door.since > 0 }; },
     /** Put down behind her there, as if she had walked up to where she is. */
     khoniStandBehind: (x, z, yaw) => {
       hands.on = true;
@@ -10217,12 +10270,12 @@ ${lit}`;
       inside.update(skyNight, lastInteriorDraw ? (now - lastInteriorDraw) / 1000 : 0);
       inside.stock(bridge.getState().upgrades);
       lastInteriorDraw = now;
-    } else {
+    } else if (!atTheDoor(now)) {
       followFarmer();
       if (town) { swingRound(armDt); swingToSeat(armDt); swingToRoom(armDt); comeDown(armDt); }
       controls.update();
     }
-    if (town) armToView(armDt);
+    if (town && !door.is && !door.since) armToView(armDt);
     inHand(now, armDt);
     /* A frame that built a room or photographed one is not charged to the
        budget: it is a one-off, like the frames that compile the shaders,

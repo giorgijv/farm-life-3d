@@ -8187,6 +8187,35 @@ camera is in there with her.
 machine counted nine and nine. The other asked whether somebody was out of reach after a second
 and a half, and picked somebody who was walking towards her.
 
+## 82. A second look, step two: the front door
+
+The first thing the game ever showed anybody was a form: a paragraph, two emoji, three buttons
+for how hard and two for how long, on a sheet of parchment over a blurred page. After it came
+the page, with the picture in 22 % of a telephone's screen, and to be playing took finding a
+button in the corner of that.
+
+**The garden is there first.** A picture of it is on the screen as soon as there is a page:
+taken in the game, from where the camera is going to be, one for a screen held upright and one
+for the rest, 38 and 48 KB, and only somebody new is sent it. When the garden itself can be
+drawn it fades in over its own picture, from the same place, and goes slowly to and fro.
+
+**One thing is asked**, with the two faces instead of two emoji. How hard it is and how long a
+day lasts have an answer already and can be changed on any day, so they are one line below it.
+Whoever answers before there is anything to walk about in is kept at the door until there is,
+for twelve seconds at the most.
+
+**Then somebody is standing in it.** The game used to begin under the arbour, seen from the far
+end of the beds, and came down behind her when she walked. A newcomer comes in at the near end
+of the path with the beds at her left hand and her back to whoever is looking, and the camera
+goes in after her. The door waits for her as well, so that nobody comes in as the kit's figure
+and is changed for a person on the way.
+
+**The picture has the screen**, on any machine with a graphics card and unless somebody has
+said otherwise. The page is behind a button with three lines on it, and *Escape* or the button
+in the corner still gives it back for good. Three things are said over the picture, each until
+it is done: walk, pick a seed, put it in a bed. An address with `?graphics=` in it is somebody
+trying things out, and is left alone.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

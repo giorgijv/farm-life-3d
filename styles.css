@@ -2380,42 +2380,82 @@ body {
    ================================================================== */
 
 /* First-run picker: nothing else on the farm matters until it has an owner. */
+/* The door. What is behind it is the garden: drawn, where there is anything to
+   draw it with, and until then, or without, a picture of the same place. */
 .farmer-picker {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(28, 16, 4, 0.72);
-  backdrop-filter: blur(3px);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 18px;
+  padding: calc(clamp(12px, 5vh, 52px) + env(safe-area-inset-top)) calc(clamp(12px, 5vw, 64px) + env(safe-area-inset-right)) calc(clamp(12px, 5vh, 52px) + env(safe-area-inset-bottom)) calc(clamp(12px, 5vw, 64px) + env(safe-area-inset-left));
+  overflow: auto;
 }
+.farmer-picker.hidden { display: none; }
+.door-view {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #4c5a4a url('door/wide.webp') 50% 45% / cover no-repeat;
+  transition: opacity 1.1s ease;
+}
+body.whole.drawn .door-view { opacity: 0; }
+.farmer-picker::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, rgb(14 18 12 / 0.62), rgb(14 18 12 / 0) 55%), linear-gradient(180deg, rgb(14 18 12 / 0.4), rgb(14 18 12 / 0) 24%);
+}
+.door-name {
+  margin: 0;
+  color: #fffaf0;
+  font-size: clamp(0.95rem, 0.8rem + 0.6vw, 1.2rem);
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 22px rgb(0 0 0 / 0.35);
+}
+.door-name b { display: block; font-size: clamp(2.3rem, 1.7rem + 2.8vw, 4rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; }
 
 .farmer-picker-panel {
-  width: min(440px, 100%);
-  padding: 24px 20px 20px;
-  text-align: center;
-  border-radius: 22px;
-  background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-deep) 100%);
-  border: 4px solid var(--wood-dark);
-  box-shadow: 0 8px 0 var(--wood-dark), 0 18px 32px rgba(30, 16, 3, 0.45);
-  animation: popIn 0.4s cubic-bezier(.34, 1.56, .64, 1);
+  width: min(410px, 100%);
+  padding: 16px;
+  border-radius: 20px;
+  background: rgb(255 251 240 / 0.94);
+  box-shadow: 0 14px 40px rgb(10 14 8 / 0.42);
 }
 
 .farmer-picker-panel h2 {
-  margin-bottom: 8px;
-  font-size: 1.25rem;
+  margin: 0 2px 12px;
+  font-size: 1.12rem;
   font-weight: 800;
   color: var(--text);
 }
-
-.farmer-picker-panel p {
-  margin-bottom: 18px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.5;
+.door-wait { display: none; margin: 0; color: #fffaf0; font-weight: 600; text-shadow: 0 1px 3px rgb(0 0 0 / 0.55); }
+.farmer-picker.waiting .door-wait { display: block; }
+.farmer-picker.waiting .farmer-picker-panel { display: none; }
+.picker-more { margin-top: 12px; }
+.picker-more summary {
+  min-height: 34px;
+  padding: 8px 2px;
+  font-size: 0.86rem;
+  font-weight: 700;
   color: var(--text-soft);
+  cursor: pointer;
+}
+.picker-more[open] summary { margin-bottom: 6px; }
+
+@media (max-width: 560px) and (orientation: portrait) {
+  .farmer-picker { justify-content: space-between; }
+  .farmer-picker-panel { align-self: center; }
+  .door-view { background-image: url('door/tall.webp'); }
+}
+@media (max-height: 520px) {
+  .farmer-picker { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .door-name { align-self: flex-start; }
+  .farmer-picker-panel { width: min(330px, 56%); max-height: 100%; overflow: auto; padding: 12px; }
 }
 
 .farmer-picker-options {
@@ -2427,31 +2467,26 @@ body {
 .farmer-option {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 18px 10px 14px;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   font-weight: 800;
   cursor: pointer;
   color: var(--text);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffbe9 0%, #ffedbe 100%);
-  border: 3px solid var(--gold-dark);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9), 0 5px 0 var(--gold-deep);
-  transition: transform 0.09s ease, box-shadow 0.09s ease;
+  border-radius: 14px;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 0 0 2px rgb(74 48 18 / 0.22);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-
-.farmer-option:active {
-  transform: translateY(3px);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 2px 0 var(--gold-deep);
-}
-
-.farmer-option-emoji {
-  font-size: 3rem;
-  line-height: 1;
-  filter: drop-shadow(0 3px 4px rgba(120, 82, 10, 0.4));
-}
+.farmer-option:hover, .farmer-option:focus-visible { box-shadow: 0 0 0 3px var(--gold-dark); outline: none; }
+.farmer-option:active { transform: scale(0.975); }
+.farmer-option-face { display: block; width: 100%; height: clamp(104px, 21vh, 172px); object-fit: cover; object-position: 50% 24%; background: #6f7d68; }
+.farmer-option-label { padding: 10px 6px 11px; }
+@media (max-height: 520px) { .farmer-option-face { height: 27vh; } .farmer-option-label { padding: 7px 4px 8px; } }
 
 /* The farmer's own strip above the seed bar, on the green field. */
 .farmer-strip {
@@ -3497,6 +3532,34 @@ body {
 body.whole .whole-btn .whole-in { display: inline; }
 .whole-btn:focus-visible { outline: 3px solid #fffdf0; outline-offset: 3px; }
 
+/* The way to everything else, where the picture is all there is. */
+.menu-btn { display: none; }
+.menu-btn svg { display: block; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+/* What to do first, said over the picture. */
+.first-steps {
+  position: absolute;
+  left: 50%;
+  top: calc(max(9px, env(safe-area-inset-top)) + 106px); /* under the map, over the sky */
+  z-index: 3;
+  width: max-content;
+  max-width: min(320px, calc(100% - 124px));
+  margin: 0;
+  padding: 11px 15px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: rgb(20 24 16 / 0.72);
+  color: #fffaf0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.first-steps[hidden] { display: none; }
+body:not(.whole) .first-steps { display: none; }
+@media (max-height: 520px) { .first-steps { top: calc(max(8px, env(safe-area-inset-top)) + 4px); left: 54%; max-width: min(320px, calc(100% - 420px)); } }
+
 /* The "the browser took the canvas away" panel. Covers the scene box rather
    than the page: the rest of the game — the market, the animals, the awards —
    is all still working while the 3D view is gone, and taking the whole screen
@@ -3928,7 +3991,27 @@ body.whole .whole-btn .whole-in { display: inline; }
    it always did. */
 @media screen {
   body.whole:has(#farmTab:not(.hidden)) { overflow: hidden; }
-  body.whole:has(#farmTab:not(.hidden)) :is(.tabbar, .logo, #helpBtn, #muteBtn, .welcome-banner, .clock-card, .onboarding-banner) { display: none; }
+  body.whole:has(#farmTab:not(.hidden)) :is(.tabbar, .logo, #helpBtn, #muteBtn, .onboarding-banner) { display: none; }
+
+  /* What happened while nobody was here, and then the one question an old farm
+     is asked: over the picture until they are answered, one at a time. */
+  body.whole:has(#farmTab:not(.hidden)) :is(.welcome-banner, .clock-card):not(.hidden) {
+    position: fixed;
+    top: calc(max(9px, env(safe-area-inset-top)) + 106px);
+    left: 0;
+    right: 0;
+    z-index: 8;
+    width: min(420px, calc(100% - 20px));
+    max-height: calc(100% - 126px);
+    margin: 0 auto; /* not by a transform: they come in with one */
+    overflow: auto;
+  }
+  body.whole:has(#farmTab:not(.hidden)) .welcome-banner:not(.hidden) ~ .clock-card { display: none; }
+  body.whole:has(:is(.welcome-banner, .clock-card):not(.hidden)) .first-steps { display: none; }
+  body.whole.at-door :is(.welcome-banner, .clock-card) { visibility: hidden; }
+  @media (max-height: 520px) {
+    body.whole:has(#farmTab:not(.hidden)) :is(.welcome-banner, .clock-card):not(.hidden) { top: calc(max(8px, env(safe-area-inset-top)) + 48px); max-height: calc(100% - 60px); }
+  }
 
   body.whole:has(#farmTab:not(.hidden)) .topbar {
     position: fixed;
@@ -3993,6 +4076,41 @@ body.whole .whole-btn .whole-in { display: inline; }
 
   /* While the map is open it is what is being looked at. */
   body.whole:has(.town-map.open) :is(#farmTab .seed-bar, .topbar, .whole-btn, #farmTab .farmer-strip) { visibility: hidden; }
+
+  /* The menu, and what is in it: the tabs, how to play, and the sound. */
+  body.whole:has(#farmTab:not(.hidden)) .menu-btn {
+    display: block;
+    flex: none;
+    width: 42px;
+    height: 42px;
+    padding: 9px;
+    border: 2px solid rgb(255 255 255 / 0.55);
+    border-radius: 12px;
+    background: rgb(24 26 22 / 0.42);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .menu-btn:focus-visible { outline: 3px solid #fffdf0; outline-offset: 3px; }
+  body.whole.menu:has(#farmTab:not(.hidden)) .topbar { z-index: 9; }
+  body.whole.menu:has(#farmTab:not(.hidden)) :is(#helpBtn, #muteBtn) { display: grid; place-items: center; width: 42px; height: 42px; pointer-events: auto; }
+  body.whole.menu:has(#farmTab:not(.hidden)) #tabbar {
+    position: fixed;
+    top: calc(max(8px, env(safe-area-inset-top)) + 56px);
+    left: max(8px, env(safe-area-inset-left));
+    z-index: 9;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: min(340px, calc(100% - 16px));
+    margin: 0;
+    padding: 10px;
+    border-radius: 18px;
+    background: rgb(24 26 22 / 0.6);
+  }
+  body.whole.menu :is(.town-map, #farmTab .seed-bar, .errand-note, .first-steps, .street-name) { visibility: hidden; }
+
+  /* Nobody is out there yet to be steered about. */
+  body.at-door :is(.topbar, #farmTab .seed-bar, .drive-stick, .action-prompt, .whole-btn, .town-map, .errand-note, .street-name, #farmTab .farmer-strip) { visibility: hidden; }
 
   /* Her strip is two buttons, and only when one of them is wanted. */
   body.whole #farmTab .farmer-strip { display: none; }
