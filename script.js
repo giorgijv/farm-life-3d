@@ -2251,15 +2251,9 @@ function openMenu(on) {
 
 /* The first three things there are to do, one at a time, for somebody who has
    never done them. The page has its own way of saying it, above the seeds. */
-const FIRST = { from: null, walked: 0, told: '', until: 0 };
+const FIRST = { told: '', until: 0 };
 function firstSteps() {
   const el = document.getElementById('firstSteps');
-  const { at, wheel } = whereabouts;
-  if (at && !wheel) {
-    const went = FIRST.from ? Math.hypot(at[0] - FIRST.from[0], at[1] - FIRST.from[1]) : 0;
-    if (went < 3 && !atDoor()) FIRST.walked += went; // further than that in a third of a second she was put there
-    FIRST.from = at;
-  }
   const planted = state.plots.find((p) => p.crop && p.plantedAt);
   const thumbs = window.matchMedia?.('(pointer: coarse)').matches;
   let say = '';
@@ -2270,7 +2264,7 @@ function firstSteps() {
     say = FIRST.told;
   } else if (Date.now() < FIRST.until && planted) say = `That is ${CROPS[planted.crop].name.toLowerCase()} in the ground. While it grows, the gate is open: the town is outside.`;
   else if (state.onboarded) say = '';
-  else if (FIRST.walked < 1.2) say = thumbs ? 'Put your thumb on the ring and push to walk. Drag anywhere else to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
+  else if (!(whereabouts.trod >= 1.2)) say = thumbs ? 'Put your thumb on the ring and push to walk. Drag anywhere else to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
   else if (!state.selectedSeed) say = 'Pick a seed. Wheat is the quickest.';
   else say = `Walk up to an empty bed and press ${thumbs ? 'the button' : 'the button, or space'}.`;
   if (say === FIRST.told) return;

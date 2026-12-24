@@ -6327,6 +6327,7 @@ ${lit}`;
     facing += Math.max(-cap, Math.min(cap, eased));
   }
 
+  let trod = 0; // metres, with somebody's hand on the stick
   function advanceFarmer(dt) {
     // She is in the car; the stick is steering, not walking.
     if (inCar) return;
@@ -6344,7 +6345,9 @@ ${lit}`;
       // than resumed the moment she is let go of, which would feel haunted.
       jobQueue.length = 0;
       activeJob = null;
+      const [x, z] = [at.x, at.z];
       steer(dt);
+      trod += Math.hypot(at.x - x, at.z - z);
       stance = 'walking';
       throughDoor();
       return;
@@ -6567,10 +6570,10 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), at: [who.x, who.z], wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), trod, wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
-    bridge.setWhereabouts?.({ home: false, place: inside ? 'shop' : 'road', bell: 0.12 });
+    bridge.setWhereabouts?.({ home: false, trod, place: inside ? 'shop' : 'road', bell: 0.12 });
   }
 
   function syncShop() {
