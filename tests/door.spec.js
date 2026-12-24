@@ -183,3 +183,13 @@ for (const [name, w, h] of [['held up', 390, 780], ['smallest', 320, 568], ['on 
     await expect(page.locator('#pickerClock [data-clock="khoni"]')).toHaveAttribute('aria-pressed', 'true');
   });
 }
+
+test('the picture does not take the screen from somebody who is at another tab', async ({ page }) => {
+  await load(page, '/', {});
+  const got = await page.evaluate(() => {
+    const o = {}; const tab = (t) => document.querySelector(`.tab-btn[data-tab="${t}"]`).click(); const whole = () => document.body.classList.contains('whole');
+    tab('market'); window.Farm3DBridge.pictureUp('medium'); o.reading = whole(); o.market = document.getElementById('marketTab').offsetHeight > 0;
+    tab('farm'); window.Farm3DBridge.pictureUp('medium'); o.farm = whole(); return o;
+  });
+  expect(got).toEqual({ reading: false, market: true, farm: true });
+});

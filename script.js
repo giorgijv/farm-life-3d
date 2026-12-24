@@ -2233,7 +2233,8 @@ const wholeByItself = (level) => !!level && level !== 'simple' && !new URLSearch
 const wholeKept = () => { try { return window.localStorage.getItem(WHOLE_KEY); } catch { return null; } };
 function pictureUp(level) {
   try { window.localStorage.setItem(DRAWN_KEY, level); } catch { /* it will be told again */ }
-  if (wholeKept() === null) wholeScreen(wholeByItself(level));
+  // Not out of the hands of somebody who has gone to look at another tab meanwhile.
+  if (wholeKept() === null && (activeTab === 'farm' || !wholeByItself(level))) wholeScreen(wholeByItself(level));
   document.body.classList.toggle('drawn', level !== 'simple');
 }
 /* And whoever is chosen has a face to come in with. */

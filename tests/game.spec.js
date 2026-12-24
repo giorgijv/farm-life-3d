@@ -8605,7 +8605,7 @@ test.describe('moving her is comfortable', () => {
              it at the frame rate a software rasteriser manages, which is what
              pushed this test over its budget on CI. */
           const settled = Math.abs(wrapTo(now - target)) < 0.02;
-          if (settled || performance.now() - t0 > 3000) done();
+          if (settled || performance.now() - t0 > 9000) done();
           else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);

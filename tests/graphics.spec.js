@@ -146,6 +146,10 @@ test.describe('how much picture', () => {
     // It starts again, at an address that no longer asks for something else.
     await page.waitForFunction(() => window.Farm3DScene?.graphics().level === 'medium', null, { timeout: 60_000 });
     expect(new URL(page.url()).search).toBe('');
+    // What was chosen has the whole screen, and the tabs are behind the button.
+    await expect(page.locator('body')).toHaveClass(/drawn/, { timeout: 60_000 });
+    await expect(page.locator('body')).toHaveClass(/whole/);
+    await page.click('#menuBtn');
     await page.click('.tab-btn[data-tab="market"]');
     await expect(chosen).toHaveAttribute('data-picture', 'medium');
     await expect(page.locator('#pictureNow')).toContainText('Medium');
