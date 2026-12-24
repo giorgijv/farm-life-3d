@@ -15,6 +15,8 @@ const save = {
   muted: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: Date.now() + 9e8, lastSeenAt: Date.now(),
 };
 async function load(page, address, more = {}) {
+  // Small, because there may be no card to draw it with, and nothing here is about its size.
+  await page.setViewportSize({ width: 360, height: 420 });
   await page.addInitScript(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [SAVE_KEY, { ...save, ...more, lastSeenAt: Date.now() }]);
   await page.goto(address);
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
