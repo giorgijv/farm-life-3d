@@ -8256,6 +8256,55 @@ wolf, being told where the gate was, got there first. It is now only told where 
 been. Seven hundred and twenty chases as sums alone, at from five to sixty pictures a second:
 none caught, none stuck.
 
+## 84. A second look, step four: something to hear
+
+There was a cock at dawn and an owl at night, and between them a silence in which she walked
+without feet and drove without an engine. `sounds.js` is the rest. None of it is a recording:
+it is noise, cut to shape, and a few plain notes, made when they are wanted, so that it weighs
+nothing to send.
+
+**Her feet.** Eleven floors: tarmac, paving, tile, boards, gravel, beaten earth, dug soil, grass,
+straw, carpet and snow. Each is a thud, a body and so many small grains, and again a little less
+of it as the foot rolls over. They come down when they come down in the picture. What is under
+them is asked of the ground itself, `blocks.under()`: the faces that are drawn there know already
+what they are made of, so there is no second map to fall out of step with the first. In winter
+there is snow on whatever is not driven over, and after rain there is water in every step.
+
+**Engines** are two notes, a filter that opens as they work, and tyres. Hers changes gear. Of
+everybody else's the nearest four are heard one by one, from the side they are on, higher coming
+and lower going, a lorry lower than a saloon; the rest are a hum over the roofs.
+
+**The air** is wind, and what it goes through; rain, which hisses in the open, drums on the tin of
+the byre and on the roof of the car, and is a long way off in a shop; the bazaar, which is
+seven voices that never say a word; and the walls of a street or of a room, which give a step back
+where a garden does not. Crows, hens, sheep and cows are heard from where they are, and the dog at
+a wolf.
+
+It is on the switch that says Outdoors, waits as everything here does until the page has been
+touched, and stops by itself a second and a half after nobody has told it how things are: at
+another tab, or with the telephone put away, it is unplugged and costs nothing.
+
+| | |
+|---|---|
+| Which floor, by one footstep, from what a telephone's loudspeaker gives of it | 129 right of 132; by guessing, 12 |
+| Where leaves are, above 5,000 Hz: anywhere in the town against anywhere in the yard, five places and three, four times each | 10 to 22 dB less |
+| Where voices are, 350 to 3,000 Hz: the bazaar against the yard | 8 to 17 dB more |
+| The same in the square | 2 to 5 dB more |
+| The same in a lane with no car in it | no more than the yard |
+| The most that comes out, with everything at once and six lorries | 0.54 of what there is room for |
+| To make, once | 12 ms, and 13 ms more the first time near the bazaar |
+| To play | 2.6% of one core in a quiet yard; 9% with everything there is at once |
+
+*What the measuring found, and trying it had not:* at first eight places, four of them in the yard and
+four in the town, were within 4 dB of one another in every band. The feet could be told
+apart, but between one step and the next everywhere was the same wind in the same leaves.
+The wind is now less between houses, leaves are only where there are leaves, the house
+and the fence stand between her and the road, and the town has its own noise.
+
+*What has not been done:* nobody has listened to it. It was made by somebody with no ears, from what is known of what
+these things are made of, and measured. Whether gravel sounds like gravel is for whoever plays
+it to say.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

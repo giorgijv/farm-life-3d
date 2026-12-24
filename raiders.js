@@ -198,7 +198,7 @@ const over = (z) => 0.72 * Math.max(0, 1 - ((z - FENCE) / 1.15) ** 2);
 
 /** `rise(x, z)` is how high the ground is; `lamp(x, z)` how much light a lamp
     throws there. */
-export function buildRaiders({ crows, rise = () => 0, lamp = () => 0 }) {
+export function buildRaiders({ crows, rise = () => 0, lamp = () => 0, say = () => {} }) {
   let raid = null; let clock = 0; let flock = []; let guests = [];
 
   /* Crows. ------------------------------------------------------------ */
@@ -219,6 +219,7 @@ export function buildRaiders({ crows, rise = () => 0, lamp = () => 0 }) {
     c.off = clock + after; c.from = from;
   }
   function up(c) {
+    say('wings', c); if (Math.random() < 0.5) say('caw', c);
     const a = c.from ? Math.atan2(c.x - c.from.x, c.z - c.from.z) + range(-0.45, 0.45) : range(0, TAU);
     Object.assign(c, { mode: 'go', t: 0, away: a, vx: Math.sin(c.yaw) * 0.9, vz: Math.cos(c.yaw) * 0.9, vy: 2.7, climb: range(3.6, 4.6), pace: range(7.6, 9.2) });
   }
@@ -289,7 +290,7 @@ export function buildRaiders({ crows, rise = () => 0, lamp = () => 0 }) {
       w.towards = Math.atan2(raid.at.x - w.x, raid.at.z - w.z); w.yaw += wrap(w.towards - w.yaw) * Math.min(1, 4 * dt);
       if (raid.defended ? clock - raid.since > 3 || (dog && Math.hypot(dog.x - w.x, dog.z - w.z) < 3.4) : clock - raid.since > 1.1) {
         if (raid.defended || !t) turnTail(w);
-        else { raid.part = 'after'; Object.assign(w, { way: [], leg: 0, pace: t.pace, stops: false }); Object.assign(t, find?.(t.kind, t.id)); guests = [w, t]; }
+        else { raid.part = 'after'; Object.assign(w, { way: [], leg: 0, pace: t.pace, stops: false }); Object.assign(t, find?.(t.kind, t.id)); guests = [w, t]; say({ cow: 'moo', sheep: 'baa' }[t.kind] ?? 'cluck', t); }
       }
     } else if (raid.part === 'after') {
       go(t, dt);
@@ -342,6 +343,7 @@ export function buildRaiders({ crows, rise = () => 0, lamp = () => 0 }) {
       clock += dt;
       if (raid.kind === 'wolf') { if (!wolf(dt, world)) raid = null; return; }
       flock = flock.filter((c) => crow(c, dt, world));
+      if (flock.length && Math.random() < dt * (flock[0].mode === 'on' ? 0.25 : 0.7)) say('caw', flock[Math.floor(Math.random() * flock.length)]);
       const down = flock.filter((c) => c.mode === 'on'); const first = Math.min(...down.map((c) => c.down));
       if (down.length && clock - first > (raid.defended ? 6.5 : 5.2)) for (const c of flock) startle(c, null, range(0, 0.6));
       if (flock.some((c) => c.mode === 'go') && !raid.defended) raid.eaten = true;

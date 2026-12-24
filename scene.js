@@ -45,6 +45,8 @@ import { buildRiders } from './riders.js';
 import { AT_HOME, SHOULDER, focused, held as handsOf, lookAt as aimFor, lowest, nearness, settle, wide as takenIn } from './shoulder.js';
 import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
 import { buildGale } from './gale.js';
+import { buildSounds, footOn } from './sounds.js';
+import { strideOf } from './gait.js';
 import { buildPens } from './pens.js';
 import { buildCrows, buildRaiders } from './raiders.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
@@ -5130,7 +5132,7 @@ ${lit}`;
   /* Crows and a wolf (raiders.js). By the time it is asked for here it has been
      settled; and where there is nobody to see it there is nothing to be seen. */
   const yardRise = (x, z) => (onBed(x, z) ? BED_HIGH + 0.03 : 0.05);
-  const raiders = buildRaiders({ crows: buildCrows({ soft: !rich }), rise: yardRise, lamp: (x, z) => (town ? town.people.lampAt(...yardToTown(x, z)) : 0) });
+  const raiders = buildRaiders({ crows: buildCrows({ soft: !rich }), rise: yardRise, lamp: (x, z) => (town ? town.people.lampAt(...yardToTown(x, z)) : 0), say: (what, p) => cry(what, ...yardToTown(p.x, p.z)) });
   yard.add(raiders.crows.mesh);
   const penned = (kind, id) => { const one = pens?.pens[kind]?.find((o) => o.id === id); return one ? { x: one.b.x, z: one.b.z, yaw: one.b.yaw, as: one.as } : null; };
   /** Where that one is: in its pen, among the old ones, or where its kind is kept. */
@@ -5212,7 +5214,7 @@ ${lit}`;
     if (kept && !herds[kept.kind].some((a) => a.id === kept.id)) herds[kept.kind] = [...herds[kept.kind].slice(0, kept.index), { id: kept.id, state: 'hungry' }, ...herds[kept.kind].slice(kept.index)];
     pens.step(dt, herds, (kind, i, animal) => ({ down: !bridge.ANIMALS[kind].guards && sunAlt < DUSK(kind, i), held: isAnimalSpokenFor(kind, animal.id) }), me());
     const eye = townToYard(camera.position.x, camera.position.z);
-    pens.show(eye, (kind, i, { id }) => ({ wet: kind === 'chicken' ? 0.7 * (paints.surfaces?.wet?.value ?? 0) : 0, tint: TARGETED_TILE, by: isAnimalSpokenFor(kind, id) ? 0.35 : 0 }));
+    pens.show(eye, (kind, i, { id }) => ({ wet: kind === 'chicken' ? 0.7 * (paints.surfaces?.wet?.wetHow?.value.x ?? 0) : 0, tint: TARGETED_TILE, by: isAnimalSpokenFor(kind, id) ? 0.35 : 0 }));
   }
 
   function syncAnimals(now) {
@@ -8768,6 +8770,94 @@ ${lit}`;
     if (town) { town.traffic.beam(beams - cars.length); cars.push(...town.traffic.beams()); }
     lamps.set({ street: dark.uLamp, windows: dark.uLit, glow: dark.uGlow, people, cars });
   }
+  /* -------------------------------------------------------------- */
+  /* What there is to hear                                             */
+  /* -------------------------------------------------------------- */
+
+  /* sounds.js makes it, and this tells it how things are: as they are where she
+     is, and to whichever side of the picture they are on. */
+  const hearing = { sounds: null, ctx: null, is: null, phase: 0, x: 0, z: 0, crowd: null, crowdAt: 0, roundAt: 0, built: 0, leaves: 0, next: {}, on: '' };
+  const looksTo = new THREE.Vector3();
+  const underRoof = () => { const who = me(); return !!town && atHome(at) && (insideBarn(who.x, who.z) || insideStable(who.x, who.z)); };
+  /** What her foot is on, as a foot knows it. */
+  function underfoot(x = at.x, z = at.z) {
+    if (inside) return inside.toLocal(x, z).z > 0 ? 'paving' : inside.report.underfoot;
+    if (!town) return nearestOnAnyRoad(x, z).distance <= ROAD_WIDTH / 2 ? 'asphalt' : 'grass';
+    const who = townToYard(x, z); let on = null;
+    if (atHome({ x, z })) on = onBed(who.x, who.z) ? 'soil' : insideBarn(who.x, who.z) ? 'wood' : insideStable(who.x, who.z) ? 'straw' : null;
+    if (on) return on;
+    on = footOn(town.underfoot(x, z));
+    // Snow lies on whatever nobody drives over.
+    return bridge.currentSeason() === 'winter' && on !== 'asphalt' ? 'snow' : on;
+  }
+  function cry(what, x, z, how) { hearing.sounds?.call(what, { x, z }, how); }
+  /* Hers, and the ones in the street: each says something now and then, by day. */
+  const SAYS = { chicken: ['cluck', 3, 10], sheep: ['baa', 14, 45], cow: ['moo', 28, 80] };
+  function beastsSay(now) {
+    const light = bridge.daySkyState().heaven.sun.alt > -4;
+    for (const [kind, [what, soon, late]] of Object.entries(SAYS)) {
+      const due = hearing.next[kind] ??= now + randomBetween(soon * 0.3, late) * 1000;
+      if (now < due) continue;
+      hearing.next[kind] = now + randomBetween(soon, late) * 1000;
+      const herd = bridge.getState()[bridge.ANIMALS[kind].stateKey]; const one = herd[Math.floor(Math.random() * herd.length)];
+      if (one && light && Math.hypot(me().x, me().z) < 60) { const p = whereabout(kind, one.id, herd.indexOf(one)); cry(what, ...yardToTown(p.x, p.z)); }
+    }
+  }
+  /* And a dog that is on duty, at a wolf, for as long as it is there. */
+  function dogSays(now) {
+    if (!raiders.on?.wolf || !raiders.on.defended || now < (hearing.next.dog ?? 0)) return;
+    hearing.next.dog = now + randomBetween(900, 1700);
+    const dogs = bridge.getState()[bridge.ANIMALS.dog.stateKey]; const i = dogs.findIndex((d) => d.state === 'producing');
+    if (i >= 0) { const p = whereabout('dog', dogs[i].id, i); cry('bark', ...yardToTown(p.x, p.z)); }
+  }
+  /* It is not worth a picture: a browser that will not have some part of it does
+     without all of it. */
+  function hear(now) {
+    if (hearing.deaf) return;
+    try { listen(now); } catch (err) { hearing.deaf = true; hearing.sounds?.hush(); hearing.sounds = null; console.warn('farm: there will be nothing to hear', err); }
+  }
+  function listen(now) {
+    const dt = hearing.at ? Math.min((now - hearing.at) / 1000, 1) : 0; hearing.at = now;
+    const { ctx, volume } = bridge.loudspeaker?.() ?? {};
+    if (!ctx) { hearing.sounds?.hush(); return; }
+    if (hearing.ctx !== ctx) { hearing.ctx = ctx; hearing.sounds = buildSounds(ctx); }
+    const who = inCar ? carAt : at; camera.getWorldDirection(looksTo);
+    const rain = bridge.currentSeason() === 'winter' ? 0 : Math.max(sky2.rain, Math.min(1, stormNear()));
+    if (town && now - hearing.crowdAt > 900) {
+      hearing.crowdAt = now; const { x, z } = town.centre.stop; let [n, sx, sz] = [0, 0, 0];
+      for (const p of town.people.people) if (Math.hypot(p.x - x, p.z - z) < 24) { n += 1; sx += p.x; sz += p.z; }
+      hearing.crowd = n > 2 ? { many: n, x: sx / n, z: sz / n } : null;
+    }
+    const under = inCar ? 'car' : inside ? 'shop' : underRoof() ? 'tin' : null;
+    // What is round about, by what is on the ground there: what grows, or what is built.
+    if (now - hearing.roundAt > 400) {
+      hearing.roundAt = now; const [on, season] = [footOn(town ? town.underfoot(who.x, who.z) : 'grass'), bridge.currentSeason()];
+      hearing.built = inside || !town ? 0 : atHome(who) ? 0 : { asphalt: 0.75, paving: 1, gravel: 0.8 }[on] ?? 0.6; // there are houses along every street
+      hearing.leaves = inside ? 0 : (1 - 0.85 * hearing.built) * ({ winter: 0.25, autumn: 1.25 }[season] ?? 1);
+    }
+    hearing.sounds.frame(dt, hearing.is = {
+      volume, under, rain, ears: { x: who.x, z: who.z, yaw: Math.atan2(looksTo.x, looksTo.z) },
+      wind: 1 + Math.min(1, stormNear()) * 1.6 + gale.strength() * 2.4, leaves: hearing.leaves, among: hearing.built, behind: town && atHome(who) ? 1 : 0,
+      cars: town ? town.traffic.list().map((c) => ({ key: c.solid, x: c.x, z: c.z, v: Math.abs(c.speed), kind: c.kind })) : [],
+      own: inCar ? { v: Math.abs(carSpeed), push: Math.abs(drive.z), kind: 'jeep', loose: carOnRoad() && !(town && town.underfoot(carAt.x, carAt.z) === 'gravel') ? 0 : 1 } : null,
+      crowd: town ? hearing.crowd : null,
+    });
+    beastsSay(now); dogSays(now);
+    /* Her feet: as each comes down in the picture, where it is her figure that is
+       walking, and as often as it would, where it is not. */
+    const went = Math.hypot(at.x - hearing.x, at.z - hearing.z); hearing.x = at.x; hearing.z = at.z;
+    if (inCar || seat || went > 3 || went < 0.002 || dt <= 0) return;
+    const speed = Math.min(7, went / dt); const was = hearing.phase;
+    hearing.phase = figure ? figure.b.phase : (was + went / strideOf(speed, 1.7)) % 1;
+    const crossed = (at) => (was <= hearing.phase ? was < at && hearing.phase >= at : was < at || hearing.phase >= at);
+    const foot = crossed(0.5) ? 1 : was > hearing.phase ? 0 : null;
+    if (foot === null) return;
+    hearing.on = underfoot();
+    const wet = inside || underRoof() ? 0 : Math.max(rain, paints.surfaces?.wet?.wetHow?.value.x ?? 0) * ({ grass: 0.45, straw: 0, snow: 0.2 }[hearing.on] ?? 0.9);
+    hearing.sounds.step({ on: hearing.on, speed, foot, wet });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hearing.sounds?.hush(); });
+
   let lastTownAt = 0;
   const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true };
   /* Everything on wheels, for whoever has to look out for it. */
@@ -9330,6 +9420,10 @@ ${lit}`;
     storm: showStorm,
     stormState: () => gale.state(),
     raidState: () => raiders.state(),
+    /** What is being heard, and what is under a place. */
+    heard: () => (hearing.sounds ? { ...hearing.sounds.state(), on: hearing.sounds.on() } : null),
+    ears: () => hearing.is,
+    groundUnder: (x, z) => underfoot(x, z),
     /** And so many seconds of it further on, without drawing them. */
     galeAhead: (s) => { for (let t = 0; t < s - 1e-6; t += 0.05) gale.step(0.05, inCar ? carAt : at); return gale.state(); },
     raidAhead: (s) => { for (let t = 0; t < s - 1e-6; t += 0.05) { syncRaid(0.05); if (pens) syncPens(bridge.getState(), bridge.daySkyState().heaven.sun.alt, 0.05); } return raiders.state(); },
@@ -10261,6 +10355,7 @@ ${lit}`;
        the Market tab: a job taken before the outage has to finish, or the
        tap that started it is quietly lost. */
     if (contextLost) {
+      hearing.sounds?.hush();
       pictureIsUp();
       letIn(Infinity);
       lastDrawAt = 0;
@@ -10296,6 +10391,7 @@ ${lit}`;
        zero, quietly disabling the step-down on the machines that need it. */
     if (document.hidden || !farmTabVisible()) {
       // Or there would never be one, and nothing that waits for it would come.
+      hearing.sounds?.hush();
       pictureIsUp();
       letIn(Infinity);
       lastDrawAt = 0;
@@ -10327,6 +10423,7 @@ ${lit}`;
     }
     syncGale(now);
     poseFarmer(now);
+    hear(now);
     if (yardSeen) {
       syncBarn();
       syncStable();

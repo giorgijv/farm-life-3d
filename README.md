@@ -647,11 +647,12 @@ offline once loaded.
 - `pens.js` — what they do all day in the byre and the run
 - `raiders.js` — the crows and the wolf: how a crow is made, how it flies, and what each does
 - `gale.js` — what a hurricane has in the air with it
+- `sounds.js` — what there is to hear of where she is: steps, engines, wind, rain, the bazaar, and what the animals say
 - `shoulder.js` — how the camera follows her: how near, how high, how steady, how focused
 - `behind.js` — the rooms behind Khoni's windows, worked out as they are looked into
 - `wares.js` — what is on the bazaar's stalls and outside the grocers', by the season
 - `fittings.js` — gutters, downpipes, gas pipes, dishes, coolers, doors and washing
-- `ambience.js` — what there is to hear out of doors, and when
+- `ambience.js` — what calls out of doors, and at what hour: the cock, the owl, the bell
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
 - `signs.js` — the fingerposts and welcome boards, lettered from one canvas

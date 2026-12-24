@@ -3144,6 +3144,12 @@ window.Farm3DBridge = {
      in with. */
   currentSeason,
   stormProximity,
+  /* Something to be heard through, if anybody is to hear it: how loud, and what
+     by. Not before the page has been touched, or a browser will not have it. */
+  loudspeaker() {
+    const volume = state.natureOn && !state.gameOver ? masterVolume() : 0;
+    return { volume, ctx: touched && volume > 0 && !document.hidden ? getAudioCtx() : null };
+  },
 };
 
 /* ------------------------------------------------------------------ */

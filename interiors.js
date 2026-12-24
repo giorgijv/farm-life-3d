@@ -2842,6 +2842,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
     report: {
       id: spec.id,
       name: spec.name,
+      underfoot: { checker: 'tile', carpet: 'carpet' }[spec.floor] ?? 'wood',
       floor: { width: maxX - minX, depth: front - back, ...worldRect([minX, maxX], [back, front]) },
       door,
       walk,

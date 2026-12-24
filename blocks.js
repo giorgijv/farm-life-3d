@@ -29,6 +29,8 @@ import * as THREE from 'three';
 import { FINE, SHEETS, STUFF, STUFF_NAMES, stuffOf } from './surfaces.js';
 
 const colourCache = new Map();
+const inks = new Map(); // and back again, from what is on a face to what it is made of
+const inkOf = (r, g, b) => (r * 65536 + g) * 65536 + b;
 /* A colour as linear 0..65535 components. Sixteen bits rather than eight:
    light falls off so steeply in linear terms that eight bits leave only a
    handful of steps for everything darker than a doorway. */
@@ -39,6 +41,7 @@ function linear(hex) {
     c = [k.r, k.g, k.b];
     c.made = stuffOf(hex);
     colourCache.set(hex, c);
+    inks.set(inkOf(...c.map((v) => Math.min(65535, Math.round(v * 65535)))), c.made);
   }
   return c;
 }
@@ -316,6 +319,28 @@ export class Blocks {
       m.visible = d < (ranges[m.userData.layer] ?? range);
       if (m.visible) m.geometry.setDrawRange(0, 3 * m.userData.atLeast[stepOf(Math.max(0.01, d * fine))]);
     }
+  }
+
+  /** What is uppermost of a layer that lies flat, at (x, z): its name in
+      surfaces.js, or null where there is nothing. For a foot coming down, twice
+      a second at the most: it looks at every face of the square it is in. */
+  under(layer, x, z) {
+    let [high, of] = [-Infinity, null];
+    for (const m of this.meshes) {
+      const { min, max } = m.geometry.boundingBox;
+      if (m.userData.layer !== layer || x < min.x || x > max.x || z < min.z || z > max.z || max.y < high) continue;
+      const { position: { array: p }, color: { array: c }, made } = m.geometry.attributes;
+      for (let i = 0; i < p.length; i += 9) {
+        if (p[i + 1] < high) continue;
+        const [ax, az, bx, bz, cx, cz] = [p[i] - x, p[i + 2] - z, p[i + 3] - x, p[i + 5] - z, p[i + 6] - x, p[i + 8] - z];
+        const [u, v, w] = [ax * bz - az * bx, bx * cz - bz * cx, cx * az - cz * ax];
+        if (!((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0))) continue;
+        const k = (i / 9) * 12;
+        if (made && made.array[k + 3] > 500) continue; // the frayed end of something, and there is more of what it lies on
+        high = p[i + 1]; of = made ? made.array[k + 2] : inks.get(inkOf(c[k], c[k + 1], c[k + 2])) ?? 0;
+      }
+    }
+    return of === null ? null : STUFF_NAMES[of];
   }
 
   triangles() {

@@ -837,7 +837,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     /** None at all, for looking at the roads without them. */
     clear(off) { empty = off; cars.length = 0; held.clear(); filled = off; for (const l of [look, coaches, crowd]) { l?.begin(); l?.end(); } },
     /** For people.js and for her car: every one of them, as a thing on wheels. */
-    list: () => cars.map((c) => ({ x: c.x, z: c.z, heading: c.yaw, speed: c.v, long: c.k.long, wide: c.k.wide, solid: c.solid, careful: true, stopped: c.waited > 0.4, bus: c.bus ? c : null })),
+    list: () => cars.map((c) => ({ kind: c.kind, x: c.x, z: c.z, heading: c.yaw, speed: c.v, long: c.k.long, wide: c.k.wide, solid: c.solid, careful: true, stopped: c.waited > 0.4, bus: c.bus ? c : null })),
     /** The nearest few, as solids for her to walk round. */
     near(x, z, r = 5) { return cars.filter((c) => Math.abs(c.x - x) < r && Math.abs(c.z - z) < r).map((c) => c.solid); },
     update(dt, now) {

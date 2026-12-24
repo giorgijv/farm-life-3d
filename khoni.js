@@ -948,6 +948,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       }
       look(camera.position, undefined, camera);
     },
+    /** What is underfoot, by its name in surfaces.js; grass, where there is nothing else. */
+    underfoot: (x, z) => blocks.under('ground', x, z) ?? 'grass',
     report: () => ({
       junctions: Object.keys(streets.nodes).filter((k) => !k.endsWith('+')).length,
       roads: streets.edges.filter((e) => !e.beyond).length,
