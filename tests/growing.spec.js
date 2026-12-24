@@ -134,12 +134,14 @@ test('turf grows on grass and nowhere else, and highest where nobody mows', asyn
 
 test('leaves turn, fall, and come after the flowers', async ({ page }) => {
   test.setTimeout(150_000);
-  // Day by day through the year, the same tree against the same sky.
+  // Through the year, the same tree against the same sky.
   const seen = {};
+  await load(page, '/?graphics=medium', { day: 2 });
   for (const [season, day] of [['spring', 2], ['summer', 9], ['autumn', 16], ['winter', 23]]) {
-    await load(page, '/?graphics=medium', { day });
-    seen[season] = await page.evaluate(async () => {
-      Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => 12, set() {}, configurable: true });
+    seen[season] = await page.evaluate(async (now) => {
+      const state = window.Farm3DBridge.getState();
+      Object.defineProperty(state, 'hour', { get: () => 12, set() {}, configurable: true });
+      state.day = now;
       const s = window.Farm3DScene;
       await s.surfacesReady();
       await new Promise((r) => { let i = 0; const t = () => { i += 1; if (i > 4) r(); else requestAnimationFrame(t); }; t(); });
@@ -160,7 +162,7 @@ test('leaves turn, fall, and come after the flowers', async ({ page }) => {
         if (r > 105 && r > v * 1.01 && b > v * 0.88 && b < r * 1.02) n.pale += 1;
       }
       return n;
-    });
+    }, day);
     expect(seen[season].season).toBe(season);
   }
   expect(seen.summer.green).toBeGreaterThan(seen.autumn.green * 2);
