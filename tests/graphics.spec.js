@@ -177,6 +177,22 @@ test.describe('how much picture', () => {
       const scene = new THREE.Scene();
       p.render(scene, new THREE.PerspectiveCamera(50, 2, 0.1, 100)); // and still draws
       out.fine = renderer.getContext().getError();
+      /* And what is in no corner is no darker for there being none: a grey wall, seen
+         straight on, with them and without. */
+      const wall = new THREE.Scene();
+      wall.add(new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: 0x6a6a6a })));
+      const eye = new THREE.PerspectiveCamera(50, 2, 0.1, 100);
+      eye.position.z = 6;
+      const grey = (to) => {
+        p.giveWay(to);
+        p.render(wall, eye);
+        const gl = renderer.getContext();
+        const dot = new Uint8Array(4);
+        gl.readPixels(200, 100, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+        return dot[1];
+      };
+      out.grey = [grey(0), grey(4), grey(5)];
+      out.gone = p.state().corners;
       // A great wall of a screen is not drawn dot for dot.
       p.giveWay(0);
       p.setSize(4000, 2000);
@@ -197,6 +213,9 @@ test.describe('how much picture', () => {
     expect(got.worst).toMatchObject({ share: 0.52, corners: 0 });
     expect(got.last.said).toBe(1);
     expect(got.fine).toBe(0);
+    expect(got.gone).toBe(0);
+    expect(got.grey[0]).toBeGreaterThan(40);
+    for (const g of got.grey) expect(Math.abs(g - got.grey[0])).toBeLessThan(6);
     expect(got.wall.width * got.wall.height).toBeLessThan(2.4e6);
   });
 });

@@ -7726,6 +7726,24 @@ and the tarmac of step two depended on it. All that a search could find are gone
 And days were never really clear: a rule meant for storms held the sky at 45 % cloud or
 more. About one day in six has hardly any now.
 
+### One that was wrong for an hour after it went out
+
+A machine that cannot keep up gives up the dark in corners last of all. The sheet that
+says where there is any is then wiped to say there is none: white, and nothing in the
+fourth channel, which since this step is how much light there is in the air. But a
+colour that is wiped with is first multiplied by its fourth channel, so white and
+nothing is black, and black is a corner everywhere. On a phone that was slow enough,
+a wall by day lost a good part of its light and a street by night most of it: under
+one lamp, 105 of 255 became 20.
+
+Here it passed all 566 tests. The test of the lamps failed on the project's own test
+machine, which is slower, and gave up the corners between one measurement and the
+next. Two guesses at why (a car's headlamps, a passer-by in the way) were tried and
+were wrong; writing down everything that lights the scene from one picture to the next
+showed the corners going at the very picture the light did. Now nothing is wiped: when
+there are no corners they are not asked about, which is also less to do. A grey wall
+is looked at with them and without in `tests/graphics.spec.js`.
+
 ### What it costs
 
 | At medium, in software | Step three | Step four |

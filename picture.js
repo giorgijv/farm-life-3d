@@ -180,6 +180,7 @@ uniform sampler2D corners;
 uniform sampler2D glow;
 uniform vec2 dot1;       // of the light
 uniform vec2 dotC;       // of the corners
+uniform float cornered;  // whether there are any, or they have been given up
 uniform vec4 lens;
 uniform vec4 look;       // exposure, sharpness, how dark the toe is, colour
 uniform float grain;
@@ -258,7 +259,7 @@ void main() {
   if ( wetHow.x > 0.0 && wetHow.w < 0.5 ) { float much = 1.0 - texture2D( light, vUv ).a; if ( much > 0.03 ) c = gleam( c, much ); }
   #endif
   #if ${corners ? 1 : 0}
-  {
+  if ( cornered > 0.5 ) {
     // The four nearest, by how near to this in depth each is.
     float z = deep( vUv );
     vec2 at = vUv / dotC - 0.5; vec2 f = fract( at ); at = ( floor( at ) + 0.5 ) * dotC;
@@ -340,7 +341,7 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
   const upMat = made('glow-up', GLOW_UP, { from: { value: null }, dot1: v2(), share: { value: 0.75 } }, { transparent: true, blending: THREE.AdditiveBlending });
   const developMat = made('develop', DEVELOP({ corners: cornersOn, glow: spec.glow, mirror: spec.mirror, pars: daylight.pars }), {
     ...daylight.uniforms, ...wet, back,
-    light: { value: light.texture }, depths: { value: depth }, corners: { value: c2?.texture ?? null }, glow: { value: glows[0]?.texture ?? null },
+    light: { value: light.texture }, depths: { value: depth }, corners: { value: c2?.texture ?? null }, cornered: { value: 1 }, glow: { value: glows[0]?.texture ?? null },
     dot1: v2(), dotC: v2(), lens, airInk: daylight.airy.ink, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, grain: { value: 0 }, squeezed,
   });
 
@@ -350,7 +351,6 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     renderer.render(sheet, flat);
   }
 
-  const cleared = new THREE.Color();
   let shown = [4, 4]; // the canvas, in the page's own dots
   let step = 0;
   const drawn = new THREE.Vector2(4, 4);
@@ -391,15 +391,7 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     renderer.render(scene, camera);
     haze.value.w = 0;
     if (cornersOn && !bare) { daylight.airy.from(camera, squeeze); pass(cornersMat, c1); pass(blurMat, c2); }
-    if (cornersOn && bare === 1) { // no more of those: a sheet with none on it, once
-      renderer.setRenderTarget(c2);
-      renderer.getClearColor(cleared);
-      const alpha = renderer.getClearAlpha();
-      renderer.setClearColor(0xffffff, 0);
-      renderer.clear(true, false, false);
-      renderer.setClearColor(cleared, alpha);
-      bare = 2;
-    }
+    developMat.uniforms.cornered.value = cornersOn && !bare ? 1 : 0;
     let from = light.texture;
     let size = drawn;
     glows.forEach((g, i) => {
@@ -434,7 +426,7 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
 
      When it is as small as it goes, the dark in corners goes too. After that
      there is nothing left to give, and it says so. */
-  let bare = 0; // 1 when the corners have just been given up, 2 when they are gone
+  let bare = false; // whether the corners have been given up
   let gap = 0; // the gap between pictures, on average, in ms
   let behind = 0; // and how long it has been too long, or short enough
   let ahead = 0;
@@ -447,7 +439,7 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     ahead = gap < 36 ? ahead + ms : 0;
     if (behind > (gap > 80 ? 600 : 1800)) {
       if (step < SHARES.length - 1) { failed[step] += 1; step += 1; fit(); }
-      else if (cornersOn && !bare) bare = 1;
+      else if (cornersOn && !bare) bare = true;
       else if (!said) { said = true; tooMuch(); }
     } else if (step > 0 && ahead > 9000 * 3 ** (failed[step - 1] - 1)) {
       step -= 1;
@@ -462,10 +454,8 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     setSize(w, h) { shown = [w, h]; fit(); },
     look: developMat.uniforms.look.value,
     state: () => ({ share: SHARES[step], width: drawn.x, height: drawn.y, gap, samples, glow: glows.length, corners: bare ? 0 : spec.corners }),
-    /** The card has been taken away and given back, and has nothing on it. */
-    again() { if (bare) bare = 1; },
     /** For a test, which has no card to be slow on. */
-    giveWay(to) { step = Math.max(0, Math.min(SHARES.length - 1, to)); fit(); },
+    giveWay(to) { step = Math.max(0, Math.min(SHARES.length - 1, to)); bare = to >= SHARES.length; fit(); },
     dispose() { for (const t of [light, c1, c2, ...glows]) t?.dispose(); },
   };
 }

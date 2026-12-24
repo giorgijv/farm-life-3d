@@ -9699,7 +9699,6 @@ ${lit}`;
     // And what was drawn once, at the start, and kept.
     surfaces?.draw();
     daylight?.again();
-    picture?.again();
     khoni?.turf?.again();
     khoni?.mountains?.again();
     if (town) rains?.look(renderer, town.stands, town.bounds);
