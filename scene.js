@@ -7485,7 +7485,7 @@ ${lit}`;
     if (!spec) return null;
     let room = null;
     try {
-      room = buildInterior(spec, { anisotropy: textureAnisotropy(), shadows: shadowsAfforded });
+      room = buildInterior(spec, { anisotropy: textureAnisotropy(), shadows: shadowsAfforded, rich: !!rich });
     } catch (err) {
       console.warn(`farm: the inside of the ${spec.name} did not build`, err);
     }
@@ -9040,6 +9040,7 @@ ${lit}`;
     /* Puts the street lamps out, or lets them follow the hour again. */
     khoniLampsOut: (out) => { khoniBuilt().lampsOut(out); },
     khoniLook: () => khoniBuilt().lookState(),
+    khoniCloseUp: () => { const { wares, panes } = khoniBuilt().closeUp(); return { wares, panes }; },
     khoniOnRoad: (x, z, margin) => khoniBuilt().onRoad(x, z, margin),
     khoniPlaceName: (x, z) => khoniBuilt().placeName(x, z),
     townMap: () => townMap?.state() ?? null,

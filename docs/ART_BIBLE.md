@@ -7955,6 +7955,95 @@ In the shade the wool goes a flat grey. The haystacks beside the byre are now th
 crudest thing in the yard, and the two police cars in Farm City are the kit's own. Behind every window there is still a wall painted dark,
 and that is the next step.
 
+## 79. The picture, step seven: houses and shops, close to
+
+Every window in Khoni was a wall painted dark, and at night a wall painted yellow. On the
+stalls were six coloured lumps to a crate. From across the street neither mattered; from
+the pavement they were what gave the town away.
+
+### There is somebody living there
+
+`behind.js` puts a room behind each of the town's fifteen hundred windows, and there is no
+room there. The glass is still one flat face. For every dot of it, the shader follows the
+line of sight on through and works out what it would meet: a floor with a rug, wallpaper, a
+door, a picture, a table, a sofa, a lamp. From beside a window one sees other things
+through it than from in front, as one should, and it costs the same however much is in
+there.
+
+- **No two are alike.** Each window has a number of its own, and its paper, furniture, nets,
+  heavy curtains and flower pots come out of that.
+- **By day** they are dim, lit from the window they are seen through, with the sun in a
+  patch on the floor when it is on that side. **By night** a lamp is on for as long as
+  somebody is up, and one window in seven has the blue of a television in it.
+- **Shops** have what the shop sells: loaves, cakes, shoe boxes, a chemist's white shelves,
+  a barber's mirrors, and their lights on while they are open.
+- **The street is in the glass**: sky, roofs and the fronts opposite, faint from straight on
+  and strong from the side. It is a street and not *the* street; see below.
+
+### Tomatoes
+
+`wares.js` makes twenty-two kinds of thing to sell, one at a time, and heaps them: tomatoes
+with their green stars, ridged cucumbers, aubergines, peaches with a blush, grapes, walnuts,
+herbs in bunches, sulguni, churchkhela on its strings. What there is follows the season, and
+nobody has peaches in January. A crate near enough to touch is up to twenty thousand
+triangles; six metres off it is a third of that and beyond nineteen a hundred. No picture
+waits for more than two of them to be made.
+
+### What is screwed to a house
+
+`fittings.js` hangs gutters under the eaves and brings pipes down from them, a kick at the
+foot. Doors have frames, panels and handles. The yellow gas pipe is round and has elbows. A
+cable comes to every house from the nearest pole, there is a meter by the door, coolers and
+dishes on the flats, washing on the balconies and in the yards. Every dish in the town looks
+south, because they do.
+
+Bunches of grapes hang through the vines from late summer. The haystacks beside the byre are
+combed, seventeen hundred wisps to each, and lit as something round. Farm City's shops have
+had their floors varnished and their counters used.
+
+Not one house moved for any of it. The dice are thrown in the same order as before, so the
+town with a graphics card is house for house and wall for wall the town without; a test
+holds the two side by side. Without a card none of this is made, and nothing there changed.
+
+### What was wrong on the way
+
+- **Grass in the market.** Once there was something on the stalls worth looking at, there
+  was grass growing up through the concrete under the covered ones. It had been since step
+  three.
+- **Sacking.** Cloth had a weave you could have put a finger through, on every awning. It
+  has creases now.
+- **Worms.** The pits in the concrete had run together into something like them.
+- **A cloth floating over the cherries**, ninety centimetres up: the lining of the
+  crate, laid with dice that had been told always to say nine tenths.
+- **Night under an awning.** At eleven in the morning cucumbers were black. The light that
+  reaches a stall comes mostly off its own cloth and the pavement, and there was none.
+
+### What it costs
+
+Three places, at medium, in software, with fourteen animals at home:
+
+| | Step six | Step seven |
+| --- | --- | --- |
+| Down the street: a picture, calls, triangles | 824 ms, 92, 289 k | 777 ms, 90, 303 k |
+| The middle of town | 826 ms, 156, 327 k | 803 ms, 171, 397 k |
+| In the byre | 1,082 ms, 165, 399 k | 1,062 ms, 170, 431 k |
+| To the first picture | 23.5 s, 23.7 s | 26.1 s, 25.7 s |
+
+The machine was slower on the day than it was for step six, so only the two columns are to
+be compared and not this table with the last. A picture filled with a shop's window is no
+dearer than it was (0.49 s against 0.61), one of the bazaar a little (0.73 against 0.68),
+and one of nothing but flats a third (0.66 against 0.51). **The start is a tenth
+later.** Part of that is a shader more to make ready and part the town's extra faces. The
+last step has to look at it.
+
+### What is not good
+
+What is mirrored in a window is a likeness of a street and not what is across the road, so
+nobody walks past in it. Rooms are empty: a lamp is on and nobody is under it. The writing on
+a café's board is not writing. Goods do not go down as the day goes on. The two police cars
+in Farm City are still the kit's own. And all of this is for somebody who stops and looks,
+while the camera hangs up at the height of a first floor, which is the last step.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

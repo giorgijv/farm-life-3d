@@ -27,7 +27,7 @@ import { PARS as AIR_PARS } from './daylight.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
 import { LOT, buildNino7 } from './nino7.js';
 import { layShops, buildCentre } from './khonicentre.js';
-import { BAZAAR } from './khonisites.js';
+import { BAZAAR, SITES } from './khonisites.js';
 import { layWalks } from './walks.js';
 import { buildPeople } from './people.js';
 import { parkCars, buildTraffic } from './traffic.js';
@@ -35,6 +35,7 @@ import { buildStrays } from './strays.js';
 import { buildGrove } from './trees.js';
 import { buildTurf } from './turf.js';
 import { lampOf, windowLamp } from './lamps.js';
+import { buildWares } from './wares.js';
 import { buildMountains } from './mountains.js';
 import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
 
@@ -739,6 +740,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
   scene.add(nino7.swing);
   const gates = [...homes, ...nino7.doorsteps.map((gate) => ({ gate }))];
+  const wares = blocks.grained ? buildWares() : null; // what is on the stalls
+  blocks.wares = wares;
   const centre = buildCentre({
     blocks, solids, views, streets, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
     lamps: nino7.lamps,
@@ -755,12 +758,17 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   });
   scene.add(stands);
 
+  if (wares) scene.add(wares.group);
   if (grove) scene.add(grove.build());
   const turf = plants && buildTurf({
     look: townLook, surfaces: townLook.surfaces, bounds, solids: solids.all, ...plants, ...plants.turf,
     ground: [...scene.children.filter((m) => m.name === 'grass'), ...blocks.meshes.filter((m) => m.userData.layer === 'ground')],
   });
-  if (turf) scene.add(turf.mesh);
+  if (turf) {
+    const hall = SITES.market; // which has a floor, and is open at the front
+    turf.keepOff(hall.x, hall.z, hall.w + 0.3, hall.d + 0.3, hall.yaw);
+    scene.add(turf.mesh);
+  }
 
   const north = new THREE.Vector3(MAP.north.x, 0, MAP.north.z).normalize();
   const mountains = air && buildMountains(air.hills, { east: { x: -north.z, z: north.x }, north, pars: AIR_PARS, uniforms: air.uniforms, lit: air.lit });
@@ -797,7 +805,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
 
   const her = new THREE.Vector3(1e6, 0, 1e6); // where she stands, if she is on foot
   function look(from, thin = THIN, camera = null) {
-    if (camera) { grove?.sort(camera, far); turf?.sort(camera, paintedFor, her); }
+    if (camera) { grove?.sort(camera, far); turf?.sort(camera, paintedFor, her); wares?.sort(camera, paintedFor); }
     blocks.cull(from, far + 2, { near: far * 0.48 }, thin);
     horizon.position.set(from.x, from.y * (1 - 99 / far), from.z);
   }
@@ -855,6 +863,16 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     /** What there is to see by after dark, where that can be worked out (lamps.js). */
     lights,
     mountains,
+    /** What there is behind the windows and on the stalls, where that is drawn. */
+    closeUp: () => ({
+      wares: wares?.state() ?? null,
+      panes: blocks.meshes.filter((m) => m.userData.layer === 'panes').flatMap((m) => {
+        const { position: p, normal: n, color: c, made } = m.geometry.attributes;
+        return Array.from({ length: p.count / 6 }, (_, i) => i * 6).map((i) => ({
+          x: p.getX(i), y: p.getY(i), z: p.getZ(i), nx: n.getX(i), nz: n.getZ(i), whose: c.getW(i), room: Math.round(c.getZ(i) * 255), w: made?.getX(i) ?? 0, h: made?.getY(i) ?? 0,
+        }));
+      }),
+    }),
     /** Everything that stands still, for whoever wants to look at it from above (rain.js). */
     stands,
     /* The numbers the hour and the season come down to. */

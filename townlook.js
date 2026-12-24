@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { Blocks } from './blocks.js';
 import { putSurfacesOn, surfaceUniforms } from './surfaces.js';
+import { buildPanes } from './behind.js';
 
 /* What of number 7's trees and vines is there at all at this time of year: see
    KIND in blocks.js. Shadows ask too, or a bare tree would have a full one. */
@@ -65,6 +66,7 @@ export function buildLook({ rich = false, surfaces = null } = {}) {
     uGlow: { value: 0 }, // and how much that light shows, against the day
     uLamp: { value: 0 }, // the street lamps: off, or on
     uDay: { value: 1 },
+    uOpen: { value: 0 }, // whether the shops have their lights on
     uSnow: { value: 0 },
     uAutumn: { value: 0 },
     uWinter: { value: 0 },
@@ -181,7 +183,7 @@ export function buildLook({ rich = false, surfaces = null } = {}) {
     spread,
     surfaces,
     sheets,
-    materials: { ground, solid, near: solid },
+    materials: { ground, solid, near: solid, ...(sheets && { panes: buildPanes(u) }) },
     /** For what casts a shadow and is not there all the year round. */
     shade,
     uniforms: u,
@@ -190,6 +192,7 @@ export function buildLook({ rich = false, surfaces = null } = {}) {
       u.uLit.value = windowsLit(hour, night);
       u.uLamp.value = streetLamps(night);
       u.uDay.value = 1 - night;
+      u.uOpen.value = hour > 8.5 && hour < 20 ? 1 : 0;
       u.uGlow.value = 0.35 + 0.85 * Math.min(1, night * 1.6);
       u.uSnow.value = season === 'winter' ? 1 : 0;
       u.uWinter.value = season === 'winter' ? 1 : 0;

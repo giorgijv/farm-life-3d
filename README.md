@@ -629,6 +629,9 @@ offline once loaded.
 - `beasts.js` — cows, sheep, hens, dogs and cats, and the coats on them, out of `beasts/`
 - `paces.js` — how those stand, walk, trot, graze, sit and lie down, feet first
 - `pens.js` — what they do all day in the byre and the run
+- `behind.js` — the rooms behind Khoni's windows, worked out as they are looked into
+- `wares.js` — what is on the bazaar's stalls and outside the grocers', by the season
+- `fittings.js` — gutters, downpipes, gas pipes, dishes, coolers, doors and washing
 - `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`
@@ -883,6 +886,10 @@ has lamps at both ends, somebody in it and both hands on the wheel, and that she
 get into hers. `tests/beasts.spec.js` covers the animals: that a foot that is down stays
 down, that they reach the grass and lie on the ground and not in it, that each keeps to
 its bay and a hungry one waits, and that she goes up to one and not into it.
+`tests/closeup.spec.js` covers houses and shops from near: that every window has a room
+behind it with a lamp in it when somebody is up, that the stalls have what is ripe, in its
+crate, and less of it to draw from further off, that every dish looks south, and that the
+town with all of it is house for house the town without.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

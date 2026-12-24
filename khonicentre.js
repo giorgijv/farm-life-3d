@@ -13,6 +13,9 @@ import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
+import { pane, roomOf } from './behind.js';
+import { slatted } from './wares.js';
+import { downpipe, putUp, washing } from './fittings.js';
 import { dice, glazing, doorway, tree, standing, twoStorey, LEAF, ROOF, PLASTER, thrown } from './khonihomes.js';
 
 const PALE = '#efe8d6';
@@ -403,6 +406,8 @@ function market(pen, near, solids, views, signs, stalls, site, roll) {
 /** A stall: a table of crates, and an awning if it is out in the open. The
     seller stands behind it, at -z, and the customer in front. */
 function stall(pen, near, solids, stalls, roll, awning = true) {
+  const wares = pen.blocks.wares;
+  wares?.at(pen, 'stall');
   const w = 2.4;
   pen.box(0, 0.72, 0, w, 0.08, 0.95, '#a9835a', 'B');
   for (const s of [-1, 1]) pen.box(s * (w / 2 - 0.1), 0, 0, 0.09, 0.72, 0.8, '#8a6a48', 't');
@@ -410,10 +415,11 @@ function stall(pen, near, solids, stalls, roll, awning = true) {
   pen.panel('f', 0, 0.95, 0, 0.2, w, 0.58, 0.01, cloth);
   for (let i = 0; i < 3; i += 1) {
     const x = -0.78 + i * 0.78;
-    pen.box(x, 0.8, 0.05, 0.68, 0.15, 0.7, '#c6a270');
     const hue = roll.pick(PRODUCE);
+    if (wares) slatted(near, x, 0.8, 0.05, 0.68, 0.7, 0.13);
+    else pen.box(x, 0.8, 0.05, 0.68, 0.15, 0.7, '#c6a270');
     for (let k = 0; k < 6; k += 1) {
-      near.tone(roll.range(0.88, 1.12)).drum(x - 0.2 + (k % 3) * 0.2, 0.93, -0.1 + Math.floor(k / 3) * 0.28, 0.12, 0.05, 0.13, hue, 5);
+      if (wares) roll(); else near.tone(roll.range(0.88, 1.12)).drum(x - 0.2 + (k % 3) * 0.2, 0.93, -0.1 + Math.floor(k / 3) * 0.28, 0.12, 0.05, 0.13, hue, 5);
     }
   }
   near.tone(1);
@@ -476,7 +482,8 @@ function flats(pen, near, solids, views, seats, site, roll) {
         // Left as it was built: a rail, and usually some washing.
         pen.box(u, y + 0.1, z + 0.46, bw, 0.85, 0.06, roll.pick(['#b7b2a4', '#8fa7a5', '#b98f6a']));
         for (const s of [-1, 1]) pen.box(u + s * (bw / 2 - 0.03), y + 0.1, z, 0.06, 0.85, 0.95, '#b7b2a4');
-        for (let c = 0; c < 3; c += 1) if (roll.chance(0.6)) near.panel('f', 0, (z + 0.52) * 2, u - 0.6 + c * 0.55, y + 0.45, 0.42, 0.8, 0.01, roll.pick(CLOTH));
+        for (let c = 0; c < 3; c += 1) if (roll.chance(0.6)) { const cloth = roll.pick(CLOTH); if (!pen.blocks.grained) near.panel('f', 0, (z + 0.52) * 2, u - 0.6 + c * 0.55, y + 0.45, 0.42, 0.8, 0.01, cloth); }
+        if (pen.blocks.grained) { near.bar(u - bw / 2, z + 0.62, u + bw / 2, z + 0.62, y + 1.33, 0.012, 0.012, '#8b8f8c'); washing(near, u - bw / 2 + 0.05, u + bw / 2 - 0.05, y + 1.34, z + 0.62, i * 31 + k * 7 + Math.round(site.x), 0.7); }
         glazing(pen, body, 'f', u, y + 0.5, 1.2, 1.6, TRIM, roll);
       } else {
         // Shut in: boards or tin below, glass above.
@@ -486,6 +493,14 @@ function flats(pen, near, solids, views, seats, site, roll) {
         glazing(pen, box, 'f', 0, y + 1.0, bw - 0.25, 1.1, TRIM, roll, 3);
       }
     }
+  }
+  if (pen.blocks.grained) {
+    // Pipes down between the stairs, and on every other window a dish or a box that hums.
+    const top = 0.6 + floors * floor + 0.1;
+    for (const u of [-w / 2 + 0.3, w / 2 - 0.3]) for (const s of [1, -1]) downpipe(near, u, top, s * (d / 2 + 0.1), s, s * (d / 2), 0.2);
+    const spots = [];
+    for (let k = 0; k < floors; k += 1) for (let i = 0; i < cols; i += 1) { const u = -w / 2 + (w * (i + 1)) / cols; if (i < cols - 1) { spots.push(['k', u, 0.6 + k * floor + 1.3]); if (i % 5 !== 0 && i % 5 !== 4 && i % 5 !== 3) spots.push(['f', u, 0.6 + k * floor + 1.3]); } }
+    putUp(near, body, Math.round(site.x * 7 + site.z), spots, { dishes: 0.24, coolers: 0.2 });
   }
   for (const x of doors) {
     doorway(pen, { ...body, d: d + 0.14 }, 'f', x, 0.05, 1.3, 2.2, '#8d887c', '#5c6b70');
@@ -586,12 +601,12 @@ function buildShop(blocks, solids, views, signs, shop) {
   const g0 = door > 0 ? -w / 2 + 0.35 : door + 0.85;
   const g1 = door > 0 ? door - 0.85 : w / 2 - 0.35;
   const panes = Math.max(2, Math.round((g1 - g0) / 1.4));
-  pen.panel('f', w, d, (g0 + g1) / 2, 0.45, g1 - g0, 1.95, 0.03, frame);
   // A shop is lit in lamplight; the blue in the windows is for televisions.
   let glow = roll.range(0.05, 0.5);
   while ((glow * 23) % 1 > 0.8) glow -= 0.012;
-  pen.of(KIND.glass(glow));
-  for (let i = 0; i < panes; i += 1) {
+  if (blocks.grained) pane(pen, body, 'f', (g0 + g1) / 2, 0.45, g1 - g0, 1.95, frame, glow, { panes, sort: roomOf(trade), sill: 0.45, bar: 0.07, proud: 0.07 });
+  else pen.panel('f', w, d, (g0 + g1) / 2, 0.45, g1 - g0, 1.95, 0.03, frame).of(KIND.glass(glow));
+  for (let i = 0; i < panes && !blocks.grained; i += 1) {
     const pw = (g1 - g0 - 0.12) / panes;
     pen.panel('f', w, d, g0 + 0.06 + pw * (i + 0.5), 0.55, pw - 0.1, 1.75, 0.05, '#6f8a96');
   }
@@ -636,10 +651,23 @@ function buildShop(blocks, solids, views, signs, shop) {
   solids.box(shop.x, shop.z, w, d, yaw, h, 'shop');
   views.box(shop.x, shop.z, w + 0.4, d + 0.4, yaw, h + 0.8, 'shop');
 
+  if (blocks.grained) {
+    // The rain off the roof, and what cools the place, at the ends of the front and round the back.
+    downpipe(near, (shop.id % 2 ? 1 : -1) * (w / 2 - 0.16), h, d / 2 + 0.06, 1, d / 2, 0.12);
+    const up = h > 4.5; putUp(near, { w, d, x: 0, z: 0 }, shop.id * 17 + 3, [['l', 0.6, up ? 3.6 : 1.9], ['r', -0.6, up ? 3.6 : 1.9], ['k', w * 0.2, 2.2], ['k', -w * 0.25, up ? 4.4 : 2.0], ...(up ? [['f', w / 2 - 0.75, h - 1.1]] : [])], { dishes: 0.35, coolers: 0.4 });
+  }
+
   // Things put out on the pavement, against the wall and out of the way.
   if (trade === 'flowers' || trade === 'shop' || trade === 'bread') {
+    const wares = blocks.wares;
+    if (wares) wares.at(pen, trade === 'flowers' ? 'flowers' : 'crates', { at: [0, 1, 2].map((i) => (g0 + g1) / 2 - 0.8 + i * 0.8), z: d / 2 + 0.3 });
     for (let i = 0; i < 3; i += 1) {
       const x = (g0 + g1) / 2 - 0.8 + i * 0.8;
+      if (wares) {
+        for (let k = 0; k < 4; k += 1) roll();
+        if (trade !== 'flowers') { pen.box(x, 0, d / 2 + 0.3, 0.55, 0.3, 0.4, '#b98f63', 'tB'); slatted(near, x, 0.3, d / 2 + 0.3, 0.55, 0.4, 0.13, '#b98f63'); }
+        continue;
+      }
       pen.box(x, 0, d / 2 + 0.3, 0.55, 0.4, 0.4, '#b98f63');
       for (let k = 0; k < 4; k += 1) near.drum(x - 0.16 + (k % 2) * 0.32, 0.4, d / 2 + 0.22 + Math.floor(k / 2) * 0.18, 0.05, 0.14, trade === 'flowers' ? 0.34 : 0.14, roll.pick(PRODUCE), 5);
     }
@@ -929,8 +957,9 @@ function chanceOf(a, b) {
 
 /** Lamps down the pavements of the main road and the highway, and on the
     electricity poles of the side streets, with the wires between them. */
-function streetLamps(blocks, solids, lamps, streets, keepClear) {
+function streetLamps(blocks, solids, lamps, streets, keepClear, homes = []) {
   const wires = [];
+  const posts = []; // the tops of them
   let poles = 0;
   const ok = (e, x, z) => {
     const other = streets.nearest(x, z, 9, (o) => o === e);
@@ -987,11 +1016,21 @@ function streetLamps(blocks, solids, lamps, streets, keepClear) {
           }
         }
         last = { ...put, pen };
+        posts.push([put.x, h - 0.42, put.z]);
       }
       solids.post(put.x, put.z, 0.14, h, 'pole');
       const [gx, gz] = pen.world(0, big ? 1.5 : 0.95);
       lamps.push({ x: gx, z: gz, y: big ? h - 0.2 : h - 1.45, r: big ? 6.2 : 4.8, side: !big });
     }
+  }
+  /* And from the nearest pole to every house: down to a corner of its eaves. */
+  for (const { drop } of homes) {
+    if (!drop) continue;
+    const [x, y, z] = drop;
+    const [from] = posts.filter((p) => Math.hypot(p[0] - x, p[2] - z) < 24).sort((a, b) => (a[0] - x) ** 2 + (a[2] - z) ** 2 - (b[0] - x) ** 2 - (b[2] - z) ** 2);
+    if (!from) continue;
+    const at = (t) => [from[0] + (x - from[0]) * t, from[1] + (y - from[1]) * t - 4 * 0.35 * t * (1 - t), from[2] + (z - from[2]) * t];
+    for (let j = 0; j < 7; j += 1) wires.push(...at(j / 7), ...at((j + 1) / 7));
   }
   return { wires, poles };
 }
@@ -1185,7 +1224,7 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
   garden(blocks, solids, views, seats, lamps, streets, churchDoor);
   const stand = bazaar(blocks, solids, views, seats, lamps, stalls, streets);
   const doors = [...homes.map((h) => h.gate), ...shopfronts.map((s) => s.door), ...places.map((p) => p.door)];
-  const { wires, poles } = streetLamps(blocks, solids, lamps, streets, doors);
+  const { wires, poles } = streetLamps(blocks, solids, lamps, streets, doors, homes);
 
   const signMesh = signs.build(anisotropy);
   const wireGeo = new THREE.BufferGeometry();

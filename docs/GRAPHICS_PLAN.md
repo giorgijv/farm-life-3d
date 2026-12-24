@@ -134,7 +134,7 @@ What everything is made of.
   too.
 - Cows, hens, sheep, dogs and cats with the right shape and a coat.
 
-### 7. Houses and shops, close to
+### 7. Houses and shops, close to — done (§79)
 - Rooms behind the windows, curtains, a lamp on. Glass that mirrors the street.
 - Gutters, pipes, wires, cracked steps, laundry, satellite dishes, grapes.
 - The shops' insides lit and made of the same stuff.

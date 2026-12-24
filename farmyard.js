@@ -301,10 +301,13 @@ export const STACKS = [{ x: -10.9, z: -4.35, r: 1.02, h: 2.9 }, { x: -8.35, z: -
     them. They stand on their feet, to be made lower as they are eaten; the
     poles are with the rest of the yard, and stay. */
 export function haystacks(material) {
-  return made('hay', material, 941, (at, roll) => STACKS.forEach((k, i) => haystack(at.from(k.x, k.z), roll, k, 941 + i)));
+  const hay = made('hay', material, 941, (at, roll) => STACKS.forEach((k, i) => haystack(at.from(k.x, k.z), roll, k, 941 + i)));
+  if (Blocks.grained) rounded(hay.geometry);
+  return hay;
 }
 
 function haystack(pen, roll, { r, h }, seed) {
+  if (pen.blocks.grained) { combed(pen, roll, r, h, seed); return; }
   const rings = [[0, 0.9], [0.13, 1.03], [0.34, 0.95], [0.6, 0.66], [0.82, 0.34], [1, 0.05]];
   const S = 11;
   const pt = (k, i) => {
@@ -332,6 +335,44 @@ function haystack(pen, roll, { r, h }, seed) {
   pen.tone(1);
 }
 
+/* Nothing about hay has a flat side to it: every face is lit as the round of
+   the stack it lies on, and leans only a little by itself. */
+function rounded(geo) {
+  const { position: p, normal: n } = geo.attributes;
+  const v = new THREE.Vector3(); const own = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 1) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const s = STACKS.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+    v.set(x - s.x, 0, z - s.z).normalize().setY(0.12 + 0.75 * Math.min(1, Math.max(0, y / s.h - 0.2))).normalize();
+    own.fromBufferAttribute(n, i);
+    v.lerp(own, own.dot(v) > 0 ? 0.28 : 0).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+}
+
+/* The same stack where there is a card to draw it with: rounder, never quite
+   round, and the hay of it to be seen, combed down all over and coming out at
+   the foot. */
+function combed(pen, roll, r, h, seed) {
+  const S = 36; const RINGS = 16; const hues = ['#b89a55', '#c4a862', '#a88b4a', '#bfab70', '#9c8350'];
+  const wide = (y) => (y < 0.3 ? 0.9 + 0.13 * Math.sin((y / 0.3) * 2.2) : Math.max(0.035, 1.005 * (1 - ((y - 0.3) / 0.7) ** 1.35) * (1 + 0.14 * Math.sin(((y - 0.3) / 0.7) * Math.PI))));
+  const bulge = (a, y) => 1 + 0.035 * Math.sin(a * 2 + seed) + 0.028 * Math.sin(a * 5 + y * 9 + seed * 2) + 0.018 * Math.sin(a * 11 - y * 21 + seed);
+  const at = (a, y, out = 0) => { const f = r * wide(y) * bulge(a, y) + out; return [Math.sin(a) * f, y * h, Math.cos(a) * f]; };
+  pen.made('straw');
+  for (let k = 0; k < RINGS; k += 1) for (let i = 0; i < S; i += 1) {
+    const [a, b, y0, y1] = [(i / S) * Math.PI * 2, ((i + 1) / S) * Math.PI * 2, (k / RINGS) ** 1.1, ((k + 1) / RINGS) ** 1.1];
+    pen.tone(0.97 + 0.03 * Math.sin(i * 1.7 + k * 2.3)).quad(at(a, y0), at(b, y0), at(b, y1), at(a, y1), '#a98d50');
+  }
+  // The hay itself: every wisp starts in it, and ends lying down the outside of it.
+  for (let i = 0; i < 1700; i += 1) {
+    const a = roll() * Math.PI * 2; const y = 0.04 + 0.92 * roll() ** 1.2; const long = roll.range(0.16, 0.42) / h; const side = roll.range(-0.16, 0.16) / Math.max(0.3, wide(y)); const y1 = Math.max(-0.0, y - long); const w = roll.range(0.004, 0.011);
+    const foot = y1 < 0.03 ? roll.range(0.05, 0.2) : 0; const [p, q, m] = [at(a, y, -0.01), at(a + side, y1, 0.012 + foot + roll.range(0, 0.035)), at(a + side * 0.45, y - long * 0.5, 0.03)]; const [c, s] = [Math.cos(a) * w, -Math.sin(a) * w];
+    pen.tone(roll.range(0.8, 1.22)); const hex = roll.pick(hues); const [ml, mr] = [[m[0] - c, m[1], m[2] - s], [m[0] + c, m[1], m[2] + s]];
+    pen.tri(ml, mr, p, hex).tri(q, mr, ml, hex);
+  }
+  pen.tone(1).made();
+}
+
 /* -------------------------------------------------------------------- */
 /* The arbour                                                             */
 /* -------------------------------------------------------------------- */
@@ -351,8 +392,9 @@ export const BULBS = [
 
 function bulbs(pen) {
   for (const { x, y, z } of BULBS) {
-    pen.of(1).tone(1).box(x, y + 0.07, z, 0.03, 0.22, 0.03, '#2c2a28').drum(x, y + 0.06, z, 0.13, 0.03, 0.07, '#50606a', 7, true);
-    pen.of(KIND.lamp()).ball(x, y, z, 0.06, 0.075, 0.06, '#f3e2b8');
+    pen.of(1).tone(1).box(x, y + 0.07, z, 0.03, 0.22, 0.03, '#2c2a28').drum(x, y + 0.06, z, 0.13, 0.03, 0.07, '#50606a', pen.blocks.grained ? 16 : 7, true);
+    if (pen.blocks.grained) pen.of(KIND.lamp()).globe(x, y + 0.005, z, 0.036, 0.05, 0.036, '#f3e2b8', { sides: 10, rings: 8, taper: 0.25 });
+    else pen.of(KIND.lamp()).ball(x, y, z, 0.06, 0.075, 0.06, '#f3e2b8');
   }
   pen.of(1);
 }
@@ -404,7 +446,7 @@ function arbour(pen, roll, leaves) {
     pen.tri(l, tip, r, hex).tri(r, tip, l, hex);
   }
   // And in autumn, what they are for: black, and some white.
-  for (let i = 0; i < 26; i += 1) {
+  for (let i = 0; i < (pen.blocks.grained ? 0 : 26); i += 1) { // where the vines are grown, so are these (khonihomes.js)
     const x = roll.range(minX + 0.1, maxX - 0.1);
     const z = roll.range(minZ + 0.1, maxZ - 0.1);
     const white = i % 4 === 0;

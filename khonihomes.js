@@ -16,6 +16,8 @@
 import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
+import { pane } from './behind.js';
+import { door, dropAt, fitOut, gasPipe, ridged, washing } from './fittings.js';
 import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
 
 /** Numbers from 0 to 1, the same ones every time for the same seed. */
@@ -193,7 +195,8 @@ madeOf('rubble', '#b5aea0');
 
 /** A window: a frame, and two panes of glass in it. `wall` is the box it is
     in the side of: { w, d, x, z } in the pen's frame. */
-export function glazing(pen, wall, side, u, y, w, h, trim, roll, panes = 2) {
+export function glazing(pen, wall, side, u, y, w, h, trim, roll, panes = 2, more = {}) {
+  if (pen.blocks.grained) { pane(pen, wall, side, u, y, w, h, trim, roll(), { panes, ...more }); return; }
   const p = wall.x || wall.z ? pen.from(wall.x || 0, wall.z || 0) : pen;
   p.of(1).panel(side, wall.w, wall.d, u, y, w, h, 0.03, trim);
   const pw = (w - 0.1 * (panes + 1)) / panes;
@@ -205,6 +208,7 @@ export function glazing(pen, wall, side, u, y, w, h, trim, roll, panes = 2) {
 }
 
 export function doorway(pen, wall, side, u, y, w, h, trim, leaf) {
+  if (pen.blocks.grained) { const v = Math.sin(pen.x * 12.9 + pen.z * 78.2 + u * 37.7 + y) * 43758.5; door(pen, side, wall, u, y, w, h, trim, leaf, v - Math.floor(v)); return; }
   const p = wall.x || wall.z ? pen.from(wall.x || 0, wall.z || 0) : pen;
   p.panel(side, wall.w, wall.d, u, y, w + 0.24, h + 0.12, 0.03, trim);
   p.panel(side, wall.w, wall.d, u, y, w, h, 0.05, leaf);
@@ -306,8 +310,10 @@ function oda(pen, near, solids, roll, o) {
   const eaves = base + wallH;
   const rise = roll.range(1.3, 1.9);
   pen.roof(0, eaves, 0, w + 1.0, d + 0.9, rise, Math.max(0.6, w - d + 0.9), roof);
+  if (pen.blocks.grained) ridged(near, 0, eaves, 0, w + 1.0, d + 0.9, rise, Math.max(0.6, w - d + 0.9), roof);
+  const built = { eaves, w, d, body, half: w / 2 + 0.5, front: d / 2 + 0.45, back: -d / 2 - 0.45, wallFront: d / 2 - 0.02, wallBack: -d / 2, floor: base, meter: sx + (sx > 0 ? -0.82 : 0.82) };
   if (roll.chance(0.7)) chimney(pen, w * roll.pick([-0.22, 0.24]), -d * 0.12, eaves + rise * 0.45, rise * 0.85, roll.pick(BRICK));
-  return { out, sx, top: eaves + rise };
+  return { out, sx, top: eaves + rise, built };
 }
 
 /* Two storeys: a plastered or block-built ground floor, and the balcony
@@ -363,8 +369,10 @@ export function twoStorey(pen, near, solids, roll, o) {
   const eaves = h0 + h1;
   const rise = roll.range(1.3, 1.8);
   pen.roof(0, eaves, 0, w + 0.9, d + 0.8, rise, Math.max(0.6, w - d + 0.9), roof);
+  if (pen.blocks.grained) ridged(near, 0, eaves, 0, w + 0.9, d + 0.8, rise, Math.max(0.6, w - d + 0.9), roof);
+  const built = { eaves, w, d, body, half: w / 2 + 0.45, front: d / 2 + 0.4, back: -d / 2 - 0.4, wallFront: d / 2 - 0.02, wallBack: -d / 2, meter: door + (door > 0 ? -0.85 : 0.85) };
   if (roll.chance(0.7)) chimney(pen, w * roll.pick([-0.22, 0.24]), -d * 0.12, eaves + rise * 0.45, rise * 0.85, roll.pick(BRICK));
-  return { out, sx, top: eaves + rise };
+  return { out, sx, top: eaves + rise, built };
 }
 
 /* A small brick or plastered cottage, flat on the ground, with a gable and a
@@ -390,8 +398,10 @@ function cottage(pen, near, solids, roll, o) {
   glazing(pen, body, 'k', 0, 1.05, 1.0, 0.95, trim, roll);
   const rise = roll.range(1.5, 2.0);
   pen.roof(0, h, body.z, w + 0.7, bodyD + 0.8, rise, w + 0.7, roof, wall);
+  if (pen.blocks.grained) ridged(near, 0, h, body.z, w + 0.7, bodyD + 0.8, rise, w + 0.7, roof);
+  const built = { eaves: h, w, d, body, half: w / 2 + 0.35, front: body.z + bodyD / 2 + 0.4, back: -d / 2 - 0.4, wallFront: body.z + bodyD / 2, wallBack: -d / 2, gap: [sx - 1.46, sx + 1.46], floor: 0.22, foot: 0.3, meter: sx + (sx > 0 ? -0.82 : 0.82) };
   if (roll.chance(0.6)) chimney(pen, w * 0.28, body.z - 0.6, h + rise * 0.4, rise * 0.9, roll.pick(BRICK));
-  return { out: 0.2, sx, top: h + rise };
+  return { out: 0.2, sx, top: h + rise, built };
 }
 
 /* -------------------------------------------------------------------- */
@@ -496,6 +506,24 @@ export function vines(pen, x0, z0, x1, z1, h, seed = 1) {
     for (let j = 0; j < nz; j += 1) {
       const [x, z] = pen.world(x0 + ((x1 - x0) * (i + 0.5)) / nx, z0 + ((z1 - z0) * (j + 0.5)) / nz);
       pen.blocks.grove.plant('vines', [x, h, z], { h: k, yaw: pen.yaw + (((i + j * 2) % 4) * Math.PI) / 2, seed: seed + i * 5 + j });
+      bunches(pen, x0 + ((x1 - x0) * (i + 0.5)) / nx, z0 + ((z1 - z0) * (j + 0.5)) / nz, h, k, seed + i * 5 + j);
+    }
+  }
+}
+
+/* And the grapes on them, from the end of the summer until they are picked:
+   two or three bunches to a square, hanging down through the leaves. */
+function bunches(pen, x, z, h, k, seed) {
+  const r = dice(seed * 13 + 7);
+  const near = pen.from(0, 0).on('near').of(KIND.autumn());
+  const hex = ['#3a1c40', '#8f9a45', '#4a2038'][seed % 3];
+  near.made('painted');
+  for (let i = r.chance(0.5) ? 3 : 4; i > 0; i -= 1) {
+    const [a, b, y] = [x + r.range(-0.42, 0.42) * k, z + r.range(-0.42, 0.42) * k, h - 0.05 - r.range(0, 0.06)];
+    for (let n = 0; n < 9; n += 1) {
+      const t = n * 2.4;
+      const wide = 0.036 * (1 - n / 10);
+      near.tone(r.range(0.8, 1.25)).ball(a + Math.cos(t) * wide, y - 0.02 - n * 0.019, b + Math.sin(t) * wide, 0.022, 0.024, 0.022, hex);
     }
   }
 }
@@ -605,6 +633,7 @@ export function buildPlot(blocks, solids, views, plot) {
   solids.box(...house.world(0, 0), hwid, hdep, plot.yaw, built.top, 'house');
   views.box(...house.world(0, 0), hwid + 0.6, hdep + 0.5, plot.yaw, built.top, 'house');
   const doorX = hx + built.sx;
+  if (blocks.grained) fitOut(house, nearHouse, plot.id * 131 + 17, built.built);
   if (built.out > 0.4) solids.box(...house.world(built.sx, hdep / 2 + built.out / 2), kind === 'oda' ? 1.5 : 1.1, built.out, plot.yaw, 1, 'stair');
 
   /* The gate, in line with the stair where it can be, and the path to it. */
@@ -654,15 +683,16 @@ export function buildPlot(blocks, solids, views, plot) {
     if (carGate !== null) hops.push([carGate - 1.75, carGate + 1.75]);
     hops.sort((a, b) => a[0] - b[0]);
     let from = -hw;
-    for (const [a, b] of hops) {
+    if (blocks.grained) gasPipe(pen, -hw, hw, z, low, high, hops, plot.shares !== 'l', plot.shares !== 'r', PIPE);
+    else for (const [a, b] of hops) {
       pen.bar(from, z, a, z, low, 0.07, 0.07, PIPE);
       pen.bar(a, z, b, z, high, 0.07, 0.07, PIPE);
       for (const x of [a, b]) pen.box(x, 0, z, 0.07, high + 0.07, 0.07, PIPE, 't');
       from = b;
     }
-    pen.bar(from, z, hw, z, low, 0.07, 0.07, PIPE);
-    if (plot.shares !== 'l') pen.box(-hw, 0, z, 0.07, low + 0.07, 0.07, PIPE);
-    if (plot.shares !== 'r') pen.box(hw, 0, z, 0.07, low + 0.07, 0.07, PIPE);
+    if (!blocks.grained) pen.bar(from, z, hw, z, low, 0.07, 0.07, PIPE);
+    if (!blocks.grained && plot.shares !== 'l') pen.box(-hw, 0, z, 0.07, low + 0.07, 0.07, PIPE);
+    if (!blocks.grained && plot.shares !== 'r') pen.box(hw, 0, z, 0.07, low + 0.07, 0.07, PIPE);
   }
 
   /* The other three sides. A side shared with the last house built already
@@ -745,6 +775,7 @@ export function buildPlot(blocks, solids, views, plot) {
         const x = at[0] - 1.0 + i * 0.66;
         const hang = roll.range(0.5, 0.85);
         const cloth = roll.pick(['#f4f4f0', '#c9574b', '#5b84b1', '#e6c65a', '#8fb89a', '#e8e3da']);
+        if (blocks.grained) { if (!i) washing(near, at[0] - 1.35, at[0] + 1.35, 1.63, at[1], plot.id * 7 + 5); continue; }
         near.panel('f', 0, at[1] * 2, x, 1.62 - hang, 0.5, hang, 0.01, cloth);
         near.panel('k', 0, -at[1] * 2, -x, 1.62 - hang, 0.5, hang, 0.01, cloth);
       }
@@ -780,6 +811,7 @@ export function buildPlot(blocks, solids, views, plot) {
     id: plot.id, kind, x: plot.x, z: plot.z, yaw: plot.yaw, w, d, street: plot.street,
     house: { x: house.x, z: house.z, w: hwid, d: hdep, yaw: plot.yaw, h: built.top },
     gate: { x: outX, z: outZ }, door: { x: inX, z: inZ }, bench,
+    ...(blocks.grained && { drop: (() => { const [x, y, z] = dropAt(built.built, gx > hx ? 1 : -1); const [a, b] = house.world(x, z); return [a, y, b]; })() }),
   };
 }
 

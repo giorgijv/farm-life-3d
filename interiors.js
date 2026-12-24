@@ -2475,6 +2475,34 @@ function hello(hour) {
   return 'Evening';
 }
 
+/* On a machine with a card, what a shop is made of has a skin to it. Its
+   boards have gaps between them and are worn where people stand, its paper has
+   a tooth, and what is painted one colour in the picture it is drawn from has
+   been painted by somebody, and handled since. The relief is read off the
+   pictures themselves: what is dark in them is deep. */
+const FEEL = {
+  // how deep, how far from its own roughness, how coarse a grain
+  floor: { deep: 1.6, shine: -0.3, grain: 26 }, wall: { deep: 0.9, shine: 0, grain: 60 }, pave: { deep: 1.4, shine: 0, grain: 40 }, atlas: { deep: 0, shine: -0.12, grain: 55 },
+};
+function handled(m, name) {
+  const feel = FEEL[name];
+  if (!feel) return;
+  if (feel.deep && m.map) { m.bumpMap = m.map; m.bumpScale = feel.deep; }
+  m.roughness = Math.max(0.2, m.roughness + feel.shine);
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRub;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRub = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */`#include <common>
+        varying vec3 vRub;
+        float rubAt( vec3 p ) { vec3 i = floor( p ); vec3 f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); vec4 a = vec4( 0.0, 1.0, 57.0, 58.0 ) + dot( i, vec3( 1.0, 57.0, 113.0 ) );
+          vec4 k = mix( fract( sin( a ) * 43758.5453 ), fract( sin( a + 113.0 ) * 43758.5453 ), f.z ); vec2 n = mix( k.xy, k.zw, f.y ); return mix( n.x, n.y, f.x ); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float rubbed = 0.6 * rubAt( vRub * 2.3 ) + 0.4 * rubAt( vRub * 7.1 ); float tooth = rubAt( vRub * vec3( ${feel.grain}.0, ${feel.grain * 2}.0, ${feel.grain}.0 ) );
+        diffuseColor.rgb *= ( 0.80 + 0.36 * rubbed ) * ( 0.94 + 0.12 * tooth );`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor + 0.34 * ( rubbed - 0.42 ) + 0.12 * ( tooth - 0.5 ), 0.12, 1.0 );');
+  };
+}
+
 /* -------------------------------------------------------------------- */
 /* Building one                                                          */
 /* -------------------------------------------------------------------- */
@@ -2489,7 +2517,7 @@ function hello(hour) {
  * Returns { scene, solids, walk, door, view, update, report, greeting,
  *           toLocal }, everything that leaves here in world coordinates.
  */
-export function buildInterior(spec, { anisotropy = 1, shadows = false } = {}) {
+export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = false } = {}) {
   const A = makeAtlas(spec);
   const kit = makeKit(A);
   buildShell(kit, spec);
@@ -2503,6 +2531,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false } = {}) {
   const material = (name, opts) => {
     const m = new THREE.MeshStandardMaterial({ name: `interior-${name}`, roughness: 0.82, metalness: 0, ...opts });
     m.toneMapped = false;
+    if (rich) handled(m, name);
     return m;
   };
   const atlasTex = new THREE.CanvasTexture(A.canvas);

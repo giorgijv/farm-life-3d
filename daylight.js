@@ -259,7 +259,12 @@ function teach(uniforms, spec) {
         float blurred = 0.02 + material.roughness * 0.35;
         seen = mix( airGround * vec3( 0.62, 0.66, 0.60 ), seen, smoothstep( roofs - blurred, roofs + blurred, mirrored.y ) );
       #endif
+      #ifdef PANES
+        seen = streetIn( mirrored, seen );
+        radiance += seen * airHaze.z;
+      #else
       radiance += mix( airGround, seen, smoothstep( -0.12 - material.roughness * 0.5, 0.06 + material.roughness * 0.5, mirrored.y ) ) * airHaze.z;
+      #endif
     }
     #endif`;
   C.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying vec3 vAirRay;\n#endif';

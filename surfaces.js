@@ -248,10 +248,10 @@ void main() {
     cover = body * ( 0.6 + 0.5 * n.x );
   #elif SHEET == 6 // concrete, cast
     vec4 n = rough( u, ivec2( 14 ), 5, 0.55, 8 );
-    float pit = smoothstep( 0.66, 0.74, soft( u * 60.0, ivec2( 60 ), 12 ).x );
+    float pit = smoothstep( 0.76, 0.88, soft( u * 150.0, ivec2( 150 ), 12 ).x ); // bubbles in it
     float line = abs( rough( u + ( big.zw - 0.5 ) * 0.1, ivec2( 3 ), 4, 0.5, 21 ).x - 0.5 );
     float crack = ( 1.0 - smoothstep( 0.0, 0.004, line ) ) * smoothstep( 0.52, 0.6, big.z );
-    h = 0.006 * big.x + 0.005 * n.x - 0.004 * pit - 0.006 * crack + 0.001 * grit.y;
+    h = 0.006 * big.x + 0.005 * n.x - 0.0022 * pit - 0.006 * crack + 0.001 * grit.y;
     tint *= ( 0.78 + 0.44 * big.y ) * ( 0.88 + 0.24 * n.y ) * ( 1.0 - 0.4 * crack ) * ( 1.0 - 0.2 * pit );
     tint *= mix( vec3( 1.04, 1.0, 0.94 ), vec3( 0.97, 1.0, 1.03 ), n.z );
     r = 0.88 + 0.1 * n.w;
@@ -391,11 +391,10 @@ void main() {
     tint *= ( 0.5 + 0.58 * plate ) * ( 0.75 + 0.5 * n.y ) * ( 0.86 + 0.28 * s.id.y );
     r = 0.95;
   #else // cloth
-    vec2 p = u * 64.0;
-    float weave = mod( floor( p.x ) + floor( p.y ), 2.0 );
-    vec2 f = abs( fract( p ) - 0.5 );
-    h = 0.0011 * ( 1.0 - 2.0 * mix( f.x, f.y, weave ) ) + 0.012 * big.x;
-    tint *= ( 0.90 + 0.20 * big.y ) * ( 0.95 + 0.1 * weave );
+    // Canvas: threads too fine to see but as a sort of grain; and the creases it was folded in.
+    float crease = 1.0 - abs( 2.0 * rough( u + 0.03 * big.yx, ivec2( 3, 5 ), 4, 0.5, 12 ).y - 1.0 );
+    h = 0.0085 * big.x + 0.0036 * crease * crease * crease;
+    tint *= ( 0.90 + 0.20 * big.y ) * ( 0.94 + 0.12 * crease ) * ( 0.96 + 0.08 * rough( u, ivec2( 96, 24 ), 2, 0.5, 13 ).x );
     r = 0.92;
   #endif
   outTint = vec4( tint, h );
@@ -450,7 +449,7 @@ void main() { at = position.xy * 0.5 + 0.5 + start; gl_Position = vec4( position
    painted; and how high the highest of it stands. Measured, by
    tests/surfaces.spec.js, which says so if one of them changes. */
 export const LEVELS = {
-  brick: 1.06, rubble: 1.04, tile: 1.13, boards: 1.07, soil: 1.4, grass: 1.38, straw: 1.64, leaf: 1.1, bark: 1.25,
+  brick: 1.06, rubble: 1.04, tile: 1.13, boards: 1.07, soil: 1.4, grass: 1.38, straw: 1.64, leaf: 1.1, bark: 1.25, cloth: 0.952,
 };
 export const DEEP = {
   plain: 0.0012, plaster: 0.016, brick: 0.016, rubble: 0.07, rock: 0.06, block: 0.018, concrete: 0.014, sheet: 0.03, tile: 0.075, boards: 0.02,
