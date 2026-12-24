@@ -1477,7 +1477,8 @@ test.describe('Khoni: the traffic', () => {
       const id = s.khoniBus();
       const { stops } = s.khoniTraffic();
       const seen = { id, start: null, stood: 0, where: null, gone: false };
-      for (let t = 0; t < 150; t += 0.5) {
+      // A minute and a half, as a rule; and more behind a cow.
+      for (let t = 0; t < 240; t += 0.5) {
         s.khoniPeopleRun(0.49, 0.07);
         const b = s.khoniTraffic().cars.find((c) => c.id === id);
         if (!b) { seen.gone = true; break; }
@@ -1493,6 +1494,33 @@ test.describe('Khoni: the traffic', () => {
     expect(r.stood).toBeLessThan(20);
     expect(r.where).toBeLessThan(3);
     expect(r.gone).toBe(true);
+  });
+
+  /* What it took to bring the whole town to a stop, which it did sometimes
+     after five minutes and sometimes after four hours for as long as there had
+     been traffic in it: one car at a line with a junction beyond it in its
+     pocket, that the one in its way needed. */
+  test('nobody waits at a junction with another one in its pocket, and nobody is there all day', async ({ page }) => {
+    await among(page, [-46, -30], { hour: 11, run: 1 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const seen = { waits: 0, kept: 0, longest: 0 };
+      for (let t = 0; t < 420; t += 0.5) {
+        if (t % 90 === 0) s.khoniBus();
+        s.khoniPeopleRun(0.49, 0.07);
+        for (const c of s.khoniTraffic().cars) {
+          seen.longest = Math.max(seen.longest, c.waited);
+          if (c.why !== 'junction' || c.v > 0 || c.waited < 0.5 || c.cls === 'turn') continue;
+          seen.waits += 1;
+          if (c.keeps) seen.kept += 1;
+        }
+      }
+      return { ...seen, uninvited: s.khoniTraffic().uninvited };
+    });
+    expect(r.waits).toBeGreaterThan(50);
+    expect(r.kept).toBe(0);
+    expect(r.longest).toBeLessThan(150);
+    expect(r.uninvited).toBe(0);
   });
 
   test('few are out at three in the morning, and those have their lights on', async ({ page }) => {

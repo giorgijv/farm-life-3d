@@ -290,9 +290,12 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     out.z -= (ux / l) * off;
     return out;
   }
+  /* It knows its way as far as it can see, and on from there to somewhere it
+     could stand: see mayGo. */
+  const standing = (c, l) => l.length >= c.k.long * 2 + 1.2;
   function plan(c) {
     let length = c.way.reduce((a, l) => a + l.length, 0) - c.s;
-    while (length < 34) {
+    while (length < 34 || c.way.at(-1).turn || !standing(c, c.way.at(-1))) {
       const l = c.way.at(-1);
       if (l.beyond && l.dir > 0) break; // on its way out of town
       const list = l.turn ? null : l.next;
@@ -360,27 +363,53 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   const major = (l) => l.cls === 'main' || l.cls === 'highway';
   /* Two junctions with a piece of street between them too short to stand in
      are both its own, or neither: one that stopped in there, for a dog, had
-     its nose over the second line already, and went on from it unasked. */
+     its nose over the second line already, and went on from it unasked. By the
+     bazaar there are six in a row, and it is all of them or none. For a while
+     one that was refused the third gave back the second and forgot the fourth,
+     and stood at the line with a junction in its pocket that the one it was
+     waiting for was waiting for. The town was at a standstill from there to
+     both ends of it, and stayed so. */
   function straightAfter(c, t) {
     const i = c.way.indexOf(t);
-    return i >= 0 && t.to.length < c.k.long * 2 + 1.2 ? c.way[i + 2] : null;
+    return i >= 0 && !standing(c, t.to) ? c.way[i + 2] : null;
   }
   function mayGo(c, t) {
-    const next = straightAfter(c, t);
-    const both = next && !c.holds.includes(next);
-    if (both && !mayGo(c, next)) return false;
-    if (itsTurn(c, t)) return true;
-    if (both) letGo(c, next);
-    return false;
+    if (c.holds.includes(t)) return true; // and with it all that had to come with it
+    const taken = [];
+    for (let n = t; n; n = straightAfter(c, n)) {
+      if (c.holds.includes(n)) continue;
+      if (!itsTurn(c, n)) { for (const h of taken) letGo(c, h); return false; }
+      taken.push(n);
+    }
+    return true;
   }
   function itsTurn(c, t) {
     if (!t.against.size && streets.nodes[t.node].edges.length <= 2) return true;
     const now = held.get(t.node) ?? [];
     if (now.some((h) => h.by === c && h.turn === t)) return true;
-    if (now.some((h) => h.by !== c && (t.against.has(h.turn)))) return false;
-    // Room on the far side to get right across.
+    const bars = now.filter((h) => h.by !== c && t.against.has(h.turn));
+    /* Should it ever come to that again, somebody waves somebody else on: what
+       is kept by one that is going nowhere, and is not in it, is given up. */
+    const idle = (o) => c.waited > 30 && o.waited > 20 && !o.way[0].turn;
+    if (bars.some((h) => !idle(h.by))) return false;
+    for (const h of bars) { tally.waved += 1; for (const k of [...h.by.holds]) if (h.by.way.includes(k)) letGo(h.by, k); }
+    /* Somebody let out of a side street, by the next who has a mind to: a main
+       road with enough on it has no gap in it all day. */
+    if (c.waited < 1 && cars.some((o) => o !== c && o.waited > 25 && o.waited < 60 && o.why === 'junction' && o.way[1]?.node === t.node && t.against.has(o.way[1]) && !o.holds.length)) return false;
+    // One that is out on the wrong side has the whole of it to itself.
+    if (now.some((h) => h.by !== c && h.by.claim)) return false;
+    /* Room on the far side to get right across: behind whoever is standing
+       there, and at the end of the queue there would be if everyone who has
+       been let into that street already had to stop in it. Two that had each
+       followed another in, at either end of the same thirteen metres, were
+       each in the way of what the other was behind. */
     const out = t.to;
     if (cars.some((o) => o !== c && o.way[0] === out && o.s < c.k.long * 2 + o.k.long + 1.2 && o.v < 1)) return false;
+    if (standing(c, out) && out.length < 40) {
+      let left = out.length - c.k.long * 2 - 1.2;
+      for (const o of cars) if (o !== c && (o.way[0] === out || (o.way[0].turn && o.way[0].to === out) || o.holds.some((h) => h.to === out))) left -= o.k.long * 2 + 1.4;
+      if (left < 0) return false;
+    }
     /* From a side street, or turning across the main road: not in front of
        anyone on it who would have to brake. Nobody waits for ever. */
     if (c.waited < 14) {
@@ -433,7 +462,8 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
      way of whoever was turning in, who was in the way of it. */
   function short(c, back) {
     const l = c.way[0];
-    if (l.turn) return true;
+    const alone = (t) => !(held.get(t.node) ?? []).some((h) => h.by !== c);
+    if (l.turn) return alone(l);
     let left = l.length - c.s - back - c.k.long;
     const queue = cars.filter((o) => o !== c && o.way[0] === l && o.s > c.s);
     for (const o of queue) left -= o.k.long * 2 + 1.4;
@@ -447,7 +477,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       if (other.length && !c.holds.includes(t)) { c.way.length = 1; c.way.push(roll.pick(other)); plan(c); }
       return false;
     }
-    return !queue.length && mayGo(c, c.way[1]);
+    return !queue.length && alone(t) && mayGo(c, t);
   }
   /* And that much of the other side of the road is its own until then:
      whoever is coming waits at the far end of it. Without this the two of
@@ -582,6 +612,14 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         }
       }
     }
+    /* What it went round has gone, and there is something else where it is now:
+       as you were. It had moved over for a dog, and then stood for a minute and
+       a half against somebody on the kerb. */
+    if (c.wantOff && !c.claim && c.held > 3) {
+      let free = true;
+      for (let d = 0; d < 5 && free; d += 0.6) { const p = ahead(c, k.long + d, p1); free = !p || !close.some((q) => gap(q, p.x, p.z) < k.wide + 0.14); }
+      if (free) { c.wantOff = 0; c.held = 0; }
+    }
     if (c.wantOff) {
       c.out += c.v * dt;
       // Back in, once there is nothing where it would be: sooner before a junction.
@@ -708,7 +746,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   const shown = { near: 0, far: 0 }; // drawn in the last picture, in full and plainly
   let tidyAt = 0;
   let filled = false;
-  const tally = { came: 0, went: 0, inSight: 0, uninvited: 0 };
+  const tally = { came: 0, went: 0, inSight: 0, uninvited: 0, waved: 0 };
   const seen = (x, z) => people.seen(x, z, 104);
   function gone(c) {
     c.gone = true;
@@ -853,7 +891,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     coming: () => !!calling(),
     state: () => cars.map((c) => ({
       id: c.id, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, v: c.v, cls: c.way[0].turn ? 'turn' : c.way[0].cls, edge: c.way[0].edge?.id ?? null, dir: c.way[0].dir ?? 0,
-      off: c.off, lane: laneOff(c), why: c.why, waited: c.waited, blink: c.blink, brake: c.brake, lights: c.lights ?? 0, bus: !!c.bus, stopped: c.stop?.t ?? 0, long: c.k.long, wide: c.k.wide, soon: ahead(c, 10, {}), // where it is about to be
+      off: c.off, lane: laneOff(c), why: c.why, waited: c.waited, keeps: c.holds.filter((t) => t !== c.way[0] && c.way.includes(t)).length, blink: c.blink, brake: c.brake, lights: c.lights ?? 0, bus: !!c.bus, stopped: c.stop?.t ?? 0, long: c.k.long, wide: c.k.wide, soon: ahead(c, 10, {}), // where it is about to be
     })),
     /* Two in the middle of a junction at once, on paths that cross: what
        giving way is for, asked of where they are and not of who was let go. */
