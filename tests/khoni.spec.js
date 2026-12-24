@@ -1901,8 +1901,8 @@ test.describe('Khoni: living there', () => {
     expect(saved.place).toBe(next.offer.place);
     const places = await page.evaluate(() => window.Farm3DScene.khoniPlaces());
     expect(places.map((p) => p.id)).toContain(saved.place);
-    // No goods this farm could not bring: it has no animals.
-    if (saved.kind === 'fetch') expect(['wheat', 'corn', 'carrot', 'pumpkin']).toContain(saved.good);
+    // No goods this farm could not bring: it has no animals, so it is something that grows.
+    if (saved.kind === 'fetch') expect(await page.evaluate(() => Object.keys(window.Farm3DBridge.CROPS))).toContain(saved.good);
     await frames(page);
     await expect(page.locator('#errandNote')).toBeVisible();
     await expect(page.locator('#errandNote')).toContainText(saved.who);

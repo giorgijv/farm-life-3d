@@ -690,7 +690,8 @@ test.describe('Number 7: the kitchen garden', () => {
     await load(page, makeSave({ unlockedPlots: 16 }));
     await stopClock(page, 13);
     const look = async (day) => {
-      await page.evaluate((d) => { window.Farm3DBridge.getState().day = d; }, day);
+      // With whatever hurricane there was on the way there gone by: this is not a picture of one.
+      await page.evaluate((d) => { Object.assign(window.Farm3DBridge.getState(), { day: d, hurricanesSeen: Math.floor((d - 1) / 14) }); }, day);
       await frames(page, 12);
       // The cherry and the apple by the way in, against the garden behind them.
       const seen = await shares(page, { from: [-1, 3.2, 14], to: [7, 1.8, 5], fov: 62 }, {
