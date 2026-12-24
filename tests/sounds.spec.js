@@ -120,6 +120,9 @@ test('with everything going at once it is never too loud, and it stops when nobo
     const left = await window.hear(5, (t) => (t < 1.5 ? all : null)); return { most, during: window.dB(left.l, 0.8, 1.5), after: window.dB(left.l, 4.2, 5) };
   });
   expect(got.most).toBeLessThan(0.62); expect(got.during).toBeGreaterThan(-35); expect(got.after).toBeLessThan(got.during - 45);
+  // And a hen that clucks when it has been told to be quiet clucks to nobody.
+  const said = await page.evaluate(async () => { const { s } = await window.hear(1, {}, [[0.5, (q) => { q.hush(); q.call('cluck', { x: 1, z: 1 }); }]]); return s.state().calls; });
+  expect(said).toEqual({});
 });
 
 /* -------------------------------------------------------------------- */

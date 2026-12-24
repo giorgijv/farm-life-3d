@@ -260,7 +260,7 @@ export function buildSounds(ctx, out = ctx.destination) {
   };
   /** Something cries out, from where it is. */
   function call(what, where, how = 1) {
-    if (!CRIES[what]) return false;
+    if (!CRIES[what] || said < 0) return false; // nobody is listening
     const { d, pan, much, dull } = from(where); told.calls[what] = (told.calls[what] ?? 0) + 1; told.lastCall = { what, d, pan };
     const loud = how * 0.20 * Math.max(much, 0.02 * (d < 80 ? 1 : 0)); if (loud < 0.002) return true;
     const s = side(outside); if (s.pan) s.pan.value = pan; CRIES[what](filter('lowpass', dull, 0.3, gain(loud, s.node)), at0() + 0.01); return true;

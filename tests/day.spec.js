@@ -73,6 +73,11 @@ const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => {
     home, in Khoni. */
 const outOfTown = (page) => page.evaluate(() => window.Farm3DScene.toOldFarm());
 
+/** Stops the day at an hour: one goes by here in a minute. */
+const stopClock = (page, hour) => page.evaluate((h) => {
+  Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => h, set() {}, enumerable: true, configurable: true });
+}, hour);
+
 test.describe('A day in town: what is open', () => {
   test('a shop is locked until it opens and once it has shut, and says when that is', async ({ page }) => {
     // Into all six, building each room: 25 seconds here, over a minute on CI.
@@ -354,6 +359,8 @@ test.describe('A day in town: what there is to hear', () => {
       AudioContext.prototype.createOscillator = function counted() { window.notes += 1; return make.call(this); };
     });
     await load(page, makeSave({ hour: 23.5, day: 10, muted: false, hurricanesSeen: 9 }));
+    // Half an hour is thirty seconds, and at midnight there is a note for the new day.
+    await stopClock(page, 23.5);
     const notes = async () => { await page.evaluate(() => { window.notes = 0; }); await page.waitForTimeout(3600); return page.evaluate(() => window.notes); };
     // Not before the page has been touched: a browser would not have it.
     expect(await notes()).toBe(0);

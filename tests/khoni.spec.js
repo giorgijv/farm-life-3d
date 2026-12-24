@@ -85,7 +85,11 @@ const driveAlong = (page, pts, until = null, ms = 40000) => page.evaluate(([path
   const tick = () => {
     const c = s.car();
     top = Math.max(top, c.speed);
-    while (i < path.length - 1 && Math.hypot(path[i][0] - c.x, path[i][1] - c.z) < 4) i += 1;
+    /* On to the next when she is at one, or has gone by it: on a machine that
+       draws three pictures a second a car is four metres on in each, and it
+       would go back for it. */
+    const past = ([ax, az], [bx, bz]) => (c.x - ax) * (bx - ax) + (c.z - az) * (bz - az) > 0;
+    while (i < path.length - 1 && (Math.hypot(path[i][0] - c.x, path[i][1] - c.z) < 4 || past(path[i], path[i + 1]))) i += 1;
     const there = i === path.length - 1 && Math.hypot(path[i][0] - c.x, path[i][1] - c.z) < 3;
     if (there || s.place() === place || performance.now() - t0 > limit) {
       s.drive(0, 0);
@@ -248,14 +252,13 @@ test.describe('Khoni: the road there', () => {
     const x = s.exits[0];
     await page.evaluate(([px, pz, h]) => window.Farm3DScene.putCarAt(px, pz, h),
       [highway.pts[14][0], highway.pts[14][1], Math.atan2(-dx, -dz)]);
+    // With the road to herself: down the middle of it, one car coming in and one going out would have her stuck between them.
+    await page.evaluate(() => window.Farm3DScene.khoniTrafficOut(true));
     const home = await driveAlong(page,
       [...highway.pts.slice(0, 13).reverse(), [x.x + x.dx * 6, x.z + x.dz * 6]], 'country');
     expect(home.place).toBe('country');
-    const h = await page.evaluate(() => {
-      const f = window.Farm3DScene;
-      const car = f.car();
-      return { car, on: f.onRoute('khoni', car.x, car.z) };
-    });
+    // As she came out, and not wherever she had rolled to by the time anybody asked.
+    const h = await page.evaluate((car) => ({ car, on: window.Farm3DScene.onRoute('khoni', car.x, car.z) }), home.car);
     expect(h.on.distance).toBeLessThan(2.5);
     expect(h.on.along).toBeGreaterThan(0.3);
     // Facing west, along the road to everywhere else, and not the way she just came.
@@ -324,6 +327,42 @@ test.describe('Khoni: the road there', () => {
     expect(r.car.x).toBeLessThanOrEqual(s.bounds.maxX);
     expect(r.car.x).toBeGreaterThan(s.bounds.maxX - 3);
     expect((await page.evaluate(() => window.said)).filter((t) => /edge of Khoni/.test(t)).length).toBe(1);
+  });
+});
+
+test.describe('Khoni: the road there, slowly', () => {
+  test('a machine that draws three pictures a second is taken in and out of town all the same', async ({ page }) => {
+    test.slow();
+    await load(page);
+    await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('country'); });
+    /* The car is at the edge of the map, and stopped by it, within a picture;
+       and there the road has to take her on. */
+    const slowly = (x, z, heading) => page.evaluate(([px, pz, h]) => new Promise((done) => {
+      const s = window.Farm3DScene;
+      const from = s.place();
+      s.khoniTrafficOut(true);
+      s.putCarAt(px, pz, h);
+      let n = 0;
+      const tick = () => {
+        s.drive(0, -1);
+        const until = performance.now() + 330;
+        while (performance.now() < until); // nothing else gets done
+        n += 1;
+        if (s.place() !== from || n > 14) { s.drive(0, 0); done({ place: s.place(), n }); } else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }), [x, z, heading]);
+    const road = await page.evaluate(() => window.Farm3DScene.roadNetwork().find((r) => r.id === 'khoni').pts);
+    const [[ax, az], [bx, bz]] = [road[road.length - 30], road[road.length - 1]];
+    expect((await slowly(ax, az, Math.atan2(bx - ax, bz - az))).place).toBe('khoni');
+    const s = await page.evaluate(() => window.Farm3DScene.khoniStreets());
+    const highway = s.edges.find((e) => e.a === s.exits[0].id && !e.beyond).pts;
+    const [[cx, cz], [dx, dz]] = [highway[5], highway[0]];
+    expect((await slowly(cx, cz, Math.atan2(dx - cx, dz - cz))).place).toBe('country');
+    // But stood there with her foot off it, she is let stand.
+    await page.evaluate(([x, z, h]) => { window.Farm3DScene.drive(0, 0); window.Farm3DScene.putCarAt(x, z, h); }, [bx - 0.5, bz, Math.atan2(bx - ax, bz - az)]);
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(() => window.Farm3DScene.place())).toBe('country');
   });
 });
 

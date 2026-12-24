@@ -8416,7 +8416,10 @@ ${lit}`;
   /* Off the end of the road, either way, if she is driving at it. True if
      that is where she has just gone. */
   function takeTheRoad() {
-    if (carSpeed < 0.5) return false;
+    /* Driving at it, or stood against the edge of the map with her foot down: a
+       machine that draws three pictures a second has the car there and stopped
+       within one of them, and she would never have got any further. */
+    if (carSpeed < 0.5 && drive.z > -0.2) return false;
     const hx = Math.sin(carHeading);
     const hz = Math.cos(carHeading);
     if (town) {

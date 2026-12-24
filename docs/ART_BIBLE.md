@@ -8301,6 +8301,11 @@ apart, but between one step and the next everywhere was the same wind in the sam
 The wind is now less between houses, leaves are only where there are leaves, the house
 and the fence stand between her and the road, and the town has its own noise.
 
+*What GitHub found after it had gone up,* on machines slower than this one: a car that covers four
+metres in each picture came to the edge of the map and was stopped by it within one of them, and
+the road only took on a car that was moving, so she stood there with her foot down for as long as she
+liked. It had been so since the road to Khoni was laid. Foot down at the end of the road is now enough.
+
 *What has not been done:* nobody has listened to it. It was made by somebody with no ears, from what is known of what
 these things are made of, and measured. Whether gravel sounds like gravel is for whoever plays
 it to say.
