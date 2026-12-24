@@ -616,13 +616,13 @@ const VERTEX_PARS = (stuff) => /* glsl */`
   varying vec3 vGrain; // where on the sheet, and how frayed
   varying vec3 vWhere;
   flat varying int vStuff;`;
-const VERTEX = (stuff) => /* glsl */`
+const VERTEX = (stuff, at) => /* glsl */`
   vec4 where = vec4( transformed, 1.0 );
   #ifdef USE_INSTANCING
     where = instanceMatrix * where;
   #endif
   vWhere = ( modelMatrix * where ).xyz;
-  ${stuff ? `vGrain = vec3( vWhere.xz / ${SHEETS[STUFF[stuff].sheet].toFixed(1)}, 0.0 ); vStuff = ${STUFF_NAMES.indexOf(stuff)};`
+  ${stuff ? `vGrain = vec3( ${at ?? 'vWhere.xz'} / ${SHEETS[STUFF[stuff].sheet].toFixed(1)}, 0.0 ); vStuff = ${STUFF_NAMES.indexOf(stuff)};`
     : `vGrain = vec3( made.xy / ${FINE}.0, ( made.w - 1.0 ) / 1000.0 ); vStuff = int( made.z + 0.5 );
   #ifdef USE_INSTANCING
     vGrain.xy += instanceMatrix[ 3 ].xz * 0.137; // no two of them off the same piece
@@ -720,13 +720,14 @@ const LEAN = /* glsl */`
   }`;
 
 /** Puts them on a material as it is made. `stuff` for one that is all one
-    thing; `ground` for what lies flat. Snow, and whatever else goes over the
+    thing, and `at` where on it a corner is, in metres, if that is not how it
+    lies on the map; `ground` for what lies flat. Snow, and whatever else goes over the
     top, comes after `#surface` in the shader if that is in it. */
-export function putSurfacesOn(shader, uniforms, { stuff = null, ground = false } = {}) {
+export function putSurfacesOn(shader, uniforms, { stuff = null, at = null, ground = false } = {}) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${VERTEX_PARS(stuff)}`)
-    .replace('#include <project_vertex>', `${VERTEX(stuff)}\n#include <project_vertex>`);
+    .replace('#include <project_vertex>', `${VERTEX(stuff, at)}\n#include <project_vertex>`);
   const body = FRAGMENT(ground);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)

@@ -27,9 +27,9 @@ const KEPT = 'farmLife3dGraphics';
    `sheets`: what everything is made of (surfaces.js): dots across a sheet, and
    how far off square it can be seen and still be sharp. */
 const SPECS = {
-  medium: { ratio: 2, dots: 0.9, samples: 4, near: 1536, far: 1024, taps: 5, contact: false, corners: 1, glow: 4, sight: 150, sheets: { size: 256, lean: 4 } },
-  high: { ratio: 2, dots: 2.3, samples: 4, near: 2048, far: 2048, taps: 8, contact: true, corners: 2, glow: 5, sight: 210, sheets: { size: 512, lean: 8 } },
-  ultra: { ratio: 3, dots: 8, samples: 8, near: 4096, far: 2048, taps: 14, contact: true, corners: 3, glow: 6, sight: 300, sheets: { size: 1024, lean: 16 } },
+  medium: { ratio: 2, dots: 0.9, samples: 4, near: 1536, far: 1024, taps: 5, contact: false, corners: 1, glow: 4, sight: 150, sheets: { size: 256, lean: 4 }, plants: { near: 14, sprigs: 256, lean: 4, turf: { map: 1024, far: 26, near: 6, thick: 34 } } },
+  high: { ratio: 2, dots: 2.3, samples: 4, near: 2048, far: 2048, taps: 8, contact: true, corners: 2, glow: 5, sight: 210, sheets: { size: 512, lean: 8 }, plants: { near: 26, sprigs: 384, lean: 8, turf: { map: 1536, far: 40, near: 9, thick: 44 } } },
+  ultra: { ratio: 3, dots: 8, samples: 8, near: 4096, far: 2048, taps: 14, contact: true, corners: 3, glow: 6, sight: 300, sheets: { size: 1024, lean: 16 }, plants: { near: 48, sprigs: 512, lean: 16, turf: { map: 2048, far: 60, near: 14, thick: 60 } } },
 };
 
 /** What is wanted: a level, or 'auto'. An address with ?graphics= in it wins. */

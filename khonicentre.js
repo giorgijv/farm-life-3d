@@ -13,7 +13,7 @@ import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
-import { dice, glazing, doorway, tree, standing, twoStorey, LEAF, ROOF, PLASTER } from './khonihomes.js';
+import { dice, glazing, doorway, tree, standing, twoStorey, LEAF, ROOF, PLASTER, thrown } from './khonihomes.js';
 
 const PALE = '#efe8d6';
 const TRIM = '#fbf7ec';
@@ -174,6 +174,8 @@ function apron(blocks, pen, w, z, deep, hex = '#c2b9a6') {
 function flowerbed(pen, near, x, z, r, roll) {
   pen.drum(x, 0, z, r, r - 0.08, 0.16, GREY, 9);
   pen.drum(x, 0.16, z, r - 0.14, r - 0.3, 0.05, '#6d5136', 9);
+  const { grove } = pen.blocks;
+  if (grove) { grove.plant(roll.pick(['pinks', 'golds', 'daisies']), [pen.wx(x, z), 0.18, pen.wz(x, z)], { h: (r - 0.2) * 2, yaw: roll() * 6, seed: Math.floor(roll() * 999) }); thrown(roll, 11); return; }
   const colour = roll.pick([['#e6503c', '#f2c641'], ['#d94f8a', '#f6efe0'], ['#8a5cc4', '#f2c641'], ['#f08a3c', '#fff3d8']]);
   for (let i = 0; i < 13; i += 1) {
     const a = i * 2.4;
@@ -675,6 +677,7 @@ function park(blocks, solids, views, seats, lamps, streets, water) {
     blocks.flat('ground', [cx + nx, cz + nz], [mx + nx, mz + nz], [mx - nx, mz - nz], [cx - nx, cz - nz], 0.045, PATH);
   });
   /* A low hedge round it, open where the paths come in. */
+  const hedge = [];
   poly.forEach((p, i) => {
     const q = poly[(i + 1) % poly.length];
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -691,8 +694,14 @@ function park(blocks, solids, views, seats, lamps, streets, water) {
       const [a, b] = [at(k / n), at((k + 1) / n)];
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       if (ways.some((w) => Math.hypot(w.x - m[0], w.z - m[1]) < 2.2)) continue;
-      pen.tone(roll.range(0.92, 1.06)).bar(a[0] - cx, a[1] - cz, b[0] - cx, b[1] - cz, 0, 0.62, 0.55, '#4f8a40').tone(1);
+      const tone = roll.range(0.92, 1.06);
+      if (blocks.grove) {
+        pen.tone(tone * 0.6).bar(a[0] - cx, a[1] - cz, b[0] - cx, b[1] - cz, 0, 0.5, 0.36, '#566b3c').tone(1);
+        const along = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        blocks.grove.plant('hedge', m, { h: along * 1.04, yaw: -Math.atan2(b[1] - a[1], b[0] - a[0]), seed: i * 31 + k });
+      } else pen.tone(tone).bar(a[0] - cx, a[1] - cz, b[0] - cx, b[1] - cz, 0, 0.62, 0.55, '#4f8a40').tone(1);
       solids.wall(...a, ...b, 0.55, 0.62, 'hedge');
+      hedge.push(m);
     }
   });
   /* The fountain: a wide basin, a smaller one above it, and its water. */
@@ -759,6 +768,8 @@ function park(blocks, solids, views, seats, lamps, streets, water) {
   }
   for (let i = 0; i < 5; i += 1) {
     const p = place(1.0);
+    // In a little, if the hedge comes in there to be clear of the road.
+    for (let k = 0; p && k < 20 && hedge.some((m) => Math.hypot(m[0] - cx - p[0], m[1] - cz - p[1]) < 1.75); k += 1) { p[0] *= 0.98; p[1] *= 0.98; }
     if (p) { flowerbed(pen, near, p[0], p[1], 0.95, roll); solids.post(cx + p[0], cz + p[1], 0.95, 0.4, 'bed'); }
   }
   for (let i = 0; i < 12; i += 1) {

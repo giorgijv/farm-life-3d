@@ -41,6 +41,8 @@ import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } f
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
+import { buildSprigs } from './sprigs.js';
+import { buildGrove, sprigPaint } from './trees.js';
 import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, roofRack, stores, yardWorks } from './farmyard.js';
 import { bouncedLight, buildLook } from './townlook.js';
 import { buildSurfaces } from './surfaces.js';
@@ -728,10 +730,12 @@ function startScene(bridge) {
      first green and then ripe, and what has gone off no longer needs to say
      which crop it was. See crops.js, which draws them all: a plot's length of
      each, sown in rows along the bed. */
-  const cropPaint = windify(new THREE.MeshLambertMaterial({ name: 'crops', vertexColors: true, side: THREE.DoubleSide }));
+  const cropPaint = windify(rich?.plants
+    ? sprigPaint({ name: 'crops', map: buildSprigs(rich.plants), vertexColors: true })
+    : new THREE.MeshLambertMaterial({ name: 'crops', vertexColors: true, side: THREE.DoubleSide }));
   cropPaint.toneMapped = false;
   const cropMeshes = {}; // stage -> InstancedMesh, room in it for every plot at once
-  for (const [id, geometry] of Object.entries(buildCrops())) {
+  for (const [id, geometry] of Object.entries(buildCrops({ sprigs: Boolean(rich?.plants) }))) {
     const mesh = new THREE.InstancedMesh(geometry, cropPaint, PLOT_COUNT);
     mesh.name = id;
     mesh.boundingSphere = overTheField();
@@ -3013,7 +3017,32 @@ ${shader.fragmentShader.replace(
   let pictureIsUp = null;
   const firstPicture = new Promise((done) => { pictureIsUp = done; });
 
+  /* What the kits have for plants, and what is grown instead of each on a
+     machine that can draw it (trees.js): in the same places, to the same
+     height, and as much in the way. */
+  const wild = rich?.plants ? buildGrove({ look: paints, surfaces: paints.surfaces, ...rich.plants }) : null;
+  const TURF = [1.02, 1.32, 0.52];
+  const WILD = {
+    'nature/tree_default': ['round', 4.5], 'nature/tree_detailed': ['fruit', 4.5], 'nature/tree_pineDefaultA': ['pine', 5.6],
+    'nature/plant_bush': ['bush', 0.85], 'nature/flower_redA': ['pinks', 0.7], 'nature/flower_yellowA': ['golds', 0.7],
+    'nature/grass': ['tussock', 0.3, TURF], 'nature/grass_large': ['tussock', 0.45, TURF],
+  };
+  let sown = 0;
+  function growWild(id, x, y, z, h, yaw = 0) {
+    const [kind, usual, tone = null] = WILD[id];
+    sown += 1;
+    wild.plant(kind, [x, y, z], { h: h ?? usual, yaw: yaw + sown, seed: 60 + sown, tone: tone && tone.map((v) => v * (0.85 + 0.3 * ((sown * 0.618) % 1))) });
+    return h ?? usual;
+  }
+
   function dress(props) {
+    if (wild) {
+      for (const prop of props.filter((p) => WILD[p.id])) {
+        const height = growWild(prop.id, prop.x, 0, prop.z, prop.h, prop.ry);
+        if (prop.blocks === 'trunk') SOLIDS.posts.push({ id: prop.id, x: prop.x, z: prop.z, r: height * TRUNK_FRACTION, height });
+      }
+      props = props.filter((p) => !WILD[p.id]);
+    }
     return Promise.allSettled(props.map((prop) =>
       loadModel(prop.id, prop.h).then(({ object }) => {
         object.position.set(prop.x, 0, prop.z);
@@ -3484,6 +3513,13 @@ ${shader.fragmentShader.replace(
     if (civicBuilt) civicBuilt.materials.atlas.emissiveIntensity = 0.5 + lit * 1.0;
   }
 
+  /* Out here nobody else keeps the leaves' clock, nor asks which trees are in
+     the picture. */
+  function syncWild(cam) {
+    if (!wild) return;
+    paints.update({ hour: bridge.daySkyState().hour, night: skyNight, season: bridge.currentSeason(), now: performance.now(), wind: reducedMotion() ? 0 : 1 + bridge.stormProximity() * 2 });
+    wild.sort(cam, 160);
+  }
   function syncTownDetail(from = camera.position) {
     for (const d of TOWN_DETAIL) d.object.visible = d.box.distanceToPoint(from) < TOWN_DETAIL_RANGE;
   }
@@ -3879,7 +3915,7 @@ ${shader.fragmentShader.replace(
   yard.add(casts(hay));
   const HAY_LEFT = { summer: 1, autumn: 0.92, winter: 0.62, spring: 0.34 };
   {
-    const works = yardWorks(yardPaint);
+    const works = yardWorks(yardPaint, { vines: !rich?.plants });
     works.customDepthMaterial = paints.shade; // a vine in winter has no shadow of leaves
     yard.add(casts(works));
   }
@@ -4059,7 +4095,8 @@ ${shader.fragmentShader.replace(
   ) {
     const n = Math.round(count * FOLIAGE_SCALE);
     if (n <= 0) return [];
-    const { meshes, height: authoredHeight } = await loadMeshes(id);
+    const grown = wild && WILD[id];
+    const { meshes, height: authoredHeight } = grown ? { meshes: [null], height: 1 } : await loadMeshes(id);
     if (!authoredHeight || meshes.length === 0) return [];
 
     const rng = makeRng(seed);
@@ -4088,7 +4125,8 @@ ${shader.fragmentShader.replace(
     });
 
     const instances = [];
-    for (const { geometry, material } of meshes) {
+    if (grown) for (const { position, scale } of transforms) growWild(id, position.x, position.y, position.z, scale);
+    for (const { geometry, material } of grown ? [] : meshes) {
       // Arrives after the scene-wide tone-mapping opt-out pass below, so —
       // like every other prop loaded after the scene stands — it opts out
       // for itself. See that pass for why only the sky wants ACES.
@@ -4334,6 +4372,7 @@ ${shader.fragmentShader.replace(
        already on this list and both kinds are the same thing to everything
        downstream. */
     SOLIDS.posts.push(...scatteredTrunks);
+    if (wild) { scene.add(wild.build()); wild.group.traverse((o) => { if (o.material) o.material.toneMapped = false; }); }
     return meshes;
   }));
 
@@ -7710,6 +7749,7 @@ ${lit}`;
     khoni = buildKhoni({
       look: paints,
       air: daylight,
+      plants: rich?.plants && { renderer, ...rich.plants },
       hours: bridge.opening,
       season: bridge.currentSeason(),
       anisotropy: textureAnisotropy(),
@@ -7728,6 +7768,8 @@ ${lit}`;
       const solid = khoni.solids.box(x, z, w.maxX - w.minX, w.maxZ - w.minZ, LOT.yaw, w.maxY, w.id);
       if (STANDS_ALONE.includes(w.id)) yardThings.push(solid);
     }
+    khoni.turf?.keepOff(...yardToTown(0, 0), BEDS.x * 2 + 0.16, BEDS.z * 2 + 0.16, LOT.yaw);
+    for (const [p, w, d] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH]]) khoni.turf?.keepOff(...yardToTown(p.x, p.z), w, d, LOT.yaw);
     // And the two of them whole, for a camera to keep out of.
     for (const [p, w, d, h, id] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT, 'barn'], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH, STABLE_HEIGHT, 'stable']]) {
       khoni.views.box(...yardToTown(p.x, p.z), w + 0.4, d + 0.4, LOT.yaw, h, id);
@@ -8271,6 +8313,7 @@ ${lit}`;
     lastTownAt = now;
     sky.position.copy(camera.position);
     rainMesh.position.set(who.x - VIEW_CX, 0, who.z);
+    if (inCar) town.her.set(1e6, 0, 1e6); else town.her.set(at.x, 0, at.z);
     town.update({
       season: bridge.currentSeason(),
       hour: bridge.daySkyState().hour,
@@ -8567,6 +8610,11 @@ ${lit}`;
        keeping up with: its level, who chose it, and the size it is drawn at. */
     graphics: () => ({ level: level.level, asked: level.asked, card: level.card, sheets: surfaces?.drawn ?? 0, sheetsTook: surfaces?.took, sheetsBytes: surfaces?.bytes, ...picture?.state() }),
     surfacesReady: () => surfaces?.ready ?? Promise.resolve(),
+    grove: () => khoniBuilt().grove?.planted.map((t) => ({ name: t.form.name, x: t.x, z: t.z, tall: t.tall, much: t.much })) ?? [],
+    groveState: () => khoniBuilt().grove?.state() ?? null,
+    khoniSolids: () => khoniBuilt().solids.all.map(({ id, x, z }) => ({ id, x, z })),
+    turfState: () => khoniBuilt().turf?.state() ?? null,
+    turfAt: (x, z) => khoniBuilt().turf?.at(x, z) ?? null,
     frameIntervalMs: () => intervalEma,
     /* Which authored clip is driving the farmer, or null before her model has
        arrived — the honest question to ask of the animation, in the same way
@@ -8746,7 +8794,7 @@ ${lit}`;
       cam.lookAt(...target);
       cam.updateMatrixWorld();
       const from = camera.position.clone();
-      town.look(cam.position, thin);
+      town.look(cam.position, thin, cam);
       townLook(cam);
       sky.position.copy(cam.position);
       if (picture) {
@@ -8801,11 +8849,11 @@ ${lit}`;
          autoReset is turned off), so this render is measured from a reset
          of its own and the frame's figures are put back after it. */
       const frame = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) { town.look(cam.position, thin); townLook(cam); } else syncTownDetail(cam.position);
+      if (town) { town.look(cam.position, thin, cam); townLook(cam); } else { syncTownDetail(cam.position); syncWild(cam); }
       renderer.info.reset();
       renderer.render(town ? town.scene : scene, cam);
       const cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) { town.look(camera.position); townLook(camera); } else syncTownDetail();
+      if (town) { town.look(camera.position, undefined, camera); townLook(camera); } else { syncTownDetail(); syncWild(camera); }
       renderer.info.render.calls = frame.calls;
       renderer.info.render.triangles = frame.triangles;
       return cost;
@@ -9591,6 +9639,7 @@ ${lit}`;
     surfaces?.draw();
     daylight?.again();
     picture?.again();
+    khoni?.turf?.again();
   });
 
   let lastInteriorDraw = 0;
@@ -9610,6 +9659,7 @@ ${lit}`;
     civicBuilt?.update(bridge.daySkyState().hour, now / 1000);
     syncTownNight(now);
     syncTownDetail();
+    if (!town && !inside) syncWild(camera);
 
     /* Nothing drawn while the context is gone, and none of the per-frame
        sync work that only exists to feed a draw. three.js's render() is

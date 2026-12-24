@@ -7577,6 +7577,87 @@ the tests that let them past were rewritten.
 What it does not do yet: the trees are still boulders, now with leaves printed on them.
 That is step three.
 
+## 75. The picture, step three: what grows
+
+A tree was a boulder on a post. It has boughs now, and twigs on those, and leaves on
+those, and one can see the sky through it.
+
+### Twigs, not leaves
+
+A walnut has some tens of thousands of leaves, and there are several hundred trees. So
+what is drawn is a twig with its leaves on, printed on a card and cut out round the
+edge: between one and a few hundred to a tree. `sprigs.js` draws the twigs, 24 kinds
+of them, leaf by leaf as the game starts: walnut, vine, hazel, fir, mulberry, a fan of
+palm, a bare one for winter, one in blossom, an ear of wheat, a daisy.
+
+`trees.js` grows a tree to hang them on. It is given a crown, which is where the leaves
+are to be, and works back: a trunk, boughs towards each part of the crown, twigs facing
+outwards all over it. Each kind has two or three forms, turned and sized and coloured
+differently each time one is planted. All the leaves in town are one drawing and all
+the wood is another, whatever they belong to: one bunch of 32 twigs, drawn as many
+times as there are bunches in the picture.
+
+### Fewer, not smaller
+
+A tree at the end of the street has a twentieth of its twigs, each much bigger. Which
+ones go was settled when it was grown, evenly all over, so the crown keeps its shape and
+only loses its detail. They come and go singly as she walks, never the whole tree at
+once.
+
+### What a leaf does
+
+Light comes through one: it is brighter and yellower with the sun behind it than with
+the sun on it. It turns, falls, or comes out after the flowers. That goes by kind:
+cypresses and the hedge do none of it. The town has never had a year like it. In
+April the plums at number 7 are white, in October her walnut is yellow, in January
+there is a persimmon with nothing on it but persimmons.
+
+### Turf
+
+`turf.js` takes one photograph of the town, from straight above, when the game starts,
+with everything that stands in it painted out. Grass grows where the photograph is of
+grass, in the colour that it has there: not on a road, or in a house, or in her beds;
+short where people mow and walk, long against walls where they don't. It is in single
+blades near her and in fewer, wider ones further off, and lies down where she stands.
+
+### Her beds
+
+The eight crops have leaves of the same kind. Fruit is round, where it had corners.
+Looking at that turned up a fault in the pictures themselves: every one taken for steps
+one and two had been of a garden sown that second, because the age of a plant is kept
+in seconds and the tool that takes the pictures had been counting in thousandths.
+
+### Out of town
+
+The country had the kit's trees, which are blue. The same are grown there now, in the
+same places, to the same height, and as much in the way as they were.
+
+### What it costs
+
+| Walking down the street, medium | Step two | Step three |
+| --- | --- | --- |
+| Triangles in a picture, middle | 36,000 | 127,000 |
+| Most | 123,000 | 275,000 |
+| Calls | 125 | 132 |
+
+This is the dear one. The first try had 161,000 and 361,000, and a third of that was
+trees behind her, drawn whole for the sake of a shadow nobody would look at; those have
+a third of their twigs now. In software a picture takes 651 ms where it took 414, and
+the start 15 s where it took 11, most of it the card being told how to draw five new
+things. A phone with a card does both a great deal faster, but how much faster cannot be
+known from here. If a machine falls behind, §73's rule still makes the picture coarser
+until it does not. One with no card at all has none of this: it keeps the old trees.
+
+The tests cover the twigs (each is something to see through, has a foot to hang it by
+and no dark rim), the thinning, what turf grows on, and the four seasons of a cherry.
+One compares the town with the town on a machine that cannot draw any of this, and found
+it was not the same town. What came after a vine in the making of it had moved, because
+a vine that is grown throws fewer dice than one that is built; nine things stood
+somewhere else. Both throw the same number now.
+
+What it does not do yet: the people walking under the trees are still dolls, and at
+night the lamps light the ground and nothing on it. The second is step four.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

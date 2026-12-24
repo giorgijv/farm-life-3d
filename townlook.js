@@ -181,6 +181,7 @@ export function buildLook({ rich = false, surfaces = null } = {}) {
   return {
     matte,
     spread,
+    surfaces,
     materials: { ground, solid, near: solid },
     /** For what casts a shadow and is not there all the year round. */
     shade,

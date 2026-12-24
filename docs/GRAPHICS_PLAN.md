@@ -109,7 +109,7 @@ What everything is made of.
 - Weather on it: damp at the foot of a wall, streaks under a sill, rust, moss,
   tyre tracks, mended road.
 
-### 3. What grows
+### 3. What grows — done (§75)
 - Trees with trunks, boughs and leaves, by kind: walnut, plum, persimmon,
   poplar, cypress, fir; hedges, vines on their frames.
 - Grass in blades near her, thinning into the sheet further off. Weeds along

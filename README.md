@@ -610,6 +610,9 @@ offline once loaded.
   drawn
 - `surfaces.js` — what everything is made of: plaster, brick, sheet iron, tarmac,
   turf and eighteen more, drawn by the graphics card as the game starts
+- `sprigs.js` — twigs with their leaves on: two dozen kinds, drawn as the game starts
+- `trees.js` — trees, hedges, vines and flowers, grown from those
+- `turf.js` — grass in blades, where there is ground for it
 - `ambience.js` — what there is to hear out of doors, and when
 - `scene.js` — the 3D farm scene (three.js), talking to `script.js` through
   `window.Farm3DBridge`

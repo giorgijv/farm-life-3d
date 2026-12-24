@@ -160,7 +160,16 @@ function teach(uniforms, spec) {
       directLight.color = directionalLights[ 0 ].color;
       directLight.direction = directionalLights[ 0 ].direction;
       directLight.visible = true;
+      #ifdef THROUGH
+        // A leaf has light on it whichever way it is turned, and lets some by:
+        // most of it straight on, which is why a tree is brightest against the sun.
+        directLight.color *= airShadow( true );
+        float by = 0.16 + 0.5 * pow( clamp( - dot( geometryViewDir, directLight.direction ), 0.0, 1.0 ), 5.0 );
+        by *= 1.0 - 0.6 * clamp( dot( geometryNormal, directLight.direction ), 0.0, 1.0 );
+        reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.25, 1.2, 0.5 ) * by;
+      #else
       if ( receiveShadow ) directLight.color *= airShadow( dot( geometryNormal, directLight.direction ) > 0.0 );
+      #endif
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
     #endif

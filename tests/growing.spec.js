@@ -1,0 +1,170 @@
+import { test, expect } from '@playwright/test';
+
+/* What grows (sprigs.js, trees.js, turf.js, docs/GRAPHICS_PLAN.md step 3): the
+   sprigs, the trees hung with them, and the turf that is only where there is
+   ground for it. */
+
+const SAVE_KEY = 'farmLife3dSave_v1';
+const save = {
+  coins: 100, day: 9, hour: 12, clock: 'quick', clockAsked: true, selectedSeed: null, unlockedPlots: 8,
+  plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null })),
+  pasture: true, cows: [], chickens: [], sheep: [], nextAnimalId: 1,
+  inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+  stats: { totalHarvested: 0, totalCoinsEarned: 0 }, unlockedAchievements: [],
+  upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 },
+  muted: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: Date.now() + 9e8, lastSeenAt: Date.now(),
+};
+async function load(page, address, more = {}) {
+  await page.addInitScript(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [SAVE_KEY, { ...save, ...more, lastSeenAt: Date.now() }]);
+  await page.goto(address);
+  await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
+}
+async function bare(page) {
+  await page.route('**/bare.html', async (r) => {
+    const index = await (await page.request.get('/index.html')).text();
+    r.fulfill({ contentType: 'text/html', body: `<!doctype html>${/<script type="importmap">[\s\S]*?<\/script>/.exec(index)[0]}` });
+  });
+  await page.goto('/bare.html');
+}
+
+test('every sprig is something to look through as well as at, and has no rim of another colour', async ({ page }) => {
+  await bare(page);
+  const got = await page.evaluate(async () => {
+    const { SPRIGS, sprigAt, buildSprigs } = await import('/sprigs.js');
+    const { image: { data, width, height } } = buildSprigs({ size: 128 });
+    return {
+      again: buildSprigs({ size: 128 }) === buildSprigs({ size: 128 }),
+      sprigs: SPRIGS.map((name) => {
+        const [l, b, w, h] = sprigAt(name);
+        const [x0, y0] = [Math.round(l * width), Math.round(b * height)];
+        let [leaf, foot, rim, edge] = [0, 0, 0, 0];
+        for (let y = 0; y < h * height; y += 1) for (let x = 0; x < w * width; x += 1) {
+          const i = ((y0 + y) * width + x0 + x) * 4;
+          const a = data[i + 3];
+          if (a > 127) { leaf += 1; if (y < 5) foot += 1; }
+          // What is just outside a leaf: is it anything like the leaves?
+          if (a > 8 && a < 100) { edge += 1; if (Math.max(data[i], data[i + 1], data[i + 2]) < 24) rim += 1; }
+        }
+        return { name, cover: leaf / (w * width * h * height), foot, rim: edge ? rim / edge : 0 };
+      }),
+    };
+  });
+  expect(got.again).toBe(true); // drawn once, however many ask
+  expect(got.sprigs.length).toBeGreaterThan(20);
+  for (const { name, cover, foot, rim } of got.sprigs) {
+    if (name === 'plain') { expect(cover).toBe(1); continue; }
+    expect(cover, name).toBeGreaterThan(name === 'twig' ? 0.02 : 0.08);
+    expect(cover, name).toBeLessThan(0.75);
+    expect(foot, `${name} has a foot to hang it by`).toBeGreaterThan(0);
+    expect(rim, `${name} has a dark rim`).toBeLessThan(0.05);
+  }
+});
+
+test('a tree is where it was for a machine that cannot draw one, and as much in the way', async ({ page }) => {
+  test.setTimeout(150_000);
+  const town = () => page.evaluate(() => {
+    const s = window.Farm3DScene;
+    return { ...s.khoni(), grove: s.groveState(), standing: s.grove(), things: s.khoniSolids().map((q) => `${q.id} ${q.x.toFixed(2)} ${q.z.toFixed(2)}`) };
+  });
+  await load(page, '/?graphics=simple');
+  const plain = await town();
+  await load(page, '/?graphics=medium');
+  const rich = await town();
+  expect(plain.grove).toBe(null);
+  for (const k of ['trees', 'tea', 'homes', 'solids']) expect(rich[k], k).toBe(plain[k]);
+  // Nor is a house anywhere else for there being vines on the one before it.
+  expect(rich.things).toEqual(plain.things);
+  expect(rich.grove.trees).toBeGreaterThan(500);
+  expect(rich.grove.forms).toBeGreaterThan(20);
+  // Some hundreds of twigs to a tree, and none that is only a few.
+  expect(rich.grove.twigs / rich.grove.forms).toBeGreaterThan(100);
+  const kinds = new Set(rich.standing.map((t) => t.name.split(':')[0]));
+  for (const k of ['round', 'fruit', 'cypress', 'poplar', 'pine', 'magnolia', 'palm', 'oak', 'greatpalm', 'hazel', 'vines', 'hedge', 'tea', 'persimmon']) expect([...kinds]).toContain(k);
+});
+
+test('all of a tree is there close to, and less and less of it going off', async ({ page }) => {
+  test.setTimeout(120_000);
+  await load(page, '/?graphics=medium');
+  const got = await page.evaluate(() => {
+    const s = window.Farm3DScene;
+    const oak = s.grove().find((t) => t.name.startsWith('oak'));
+    const from = (d) => { s.khoniPicture([oak.x + d, 2, oak.z], [oak.x, 4, oak.z], 45); return s.grove().find((t) => t.name.startsWith('oak')).much; };
+    return { much: [6, 25, 50, 90].map(from), drawn: s.groveState().drawn };
+  });
+  expect(got.much[0]).toBe(1);
+  for (let i = 1; i < 4; i += 1) expect(got.much[i]).toBeLessThan(got.much[i - 1]);
+  expect(got.much[3]).toBeGreaterThan(0.04); // but never none
+});
+
+test('turf grows on grass and nowhere else, and highest where nobody mows', async ({ page }) => {
+  test.setTimeout(120_000);
+  await load(page, '/?graphics=medium');
+  const got = await page.evaluate(async () => {
+    const s = window.Farm3DScene;
+    await s.surfacesReady();
+    await new Promise((r) => { let i = 0; const t = () => { i += 1; if (i > 3) r(); else requestAnimationFrame(t); }; t(); });
+    const high = (x, z) => s.turfAt(x, z)[3];
+    const [cx, cz] = s.nino7At(0, 0);
+    const around = Array.from({ length: 1500 }, (_, i) => [cx + Math.cos(i * 2.4) * i * 0.04, cz + Math.sin(i * 2.4) * i * 0.04]);
+    const road = around.filter(([x, z]) => [0, 1, 2, 3].every((k) => s.khoniOnRoad(x + Math.cos(k * 1.571), z + Math.sin(k * 1.571), 0)));
+    const home = s.khoniHomes().map((h) => h.house);
+    const [bx, bz] = s.yardPoint(0, 0);
+    return {
+      road: road.map(([x, z]) => high(x, z)),
+      homes: home.map((h) => high(h.x, h.z)),
+      bed: high(bx, bz),
+      all: around.map(([x, z]) => high(x, z)),
+      state: s.turfState(),
+    };
+  });
+  expect(got.road.length).toBeGreaterThan(30);
+  // But for the strip down the middle of a lane, where no wheel goes.
+  expect(got.road.filter((v) => v > 0).length / got.road.length).toBeLessThan(0.1);
+  expect(got.homes.length).toBeGreaterThan(30);
+  expect(Math.max(...got.homes)).toBe(0);
+  expect(got.bed).toBe(0);
+  const mown = got.all.filter((v) => v > 0.45 && v < 0.55).length;
+  const rank = got.all.filter((v) => v > 0.8).length;
+  expect(mown).toBeGreaterThan(150);
+  expect(rank).toBeGreaterThan(60);
+  expect(mown + rank).toBeLessThan(1200);
+  expect(got.state.handfuls).toBeGreaterThan(1000);
+  expect(got.state.handfuls).toBeLessThan(20_000);
+});
+
+test('leaves turn, fall, and come after the flowers', async ({ page }) => {
+  test.setTimeout(150_000);
+  // Day by day through the year, the same tree against the same sky.
+  const seen = {};
+  for (const [season, day] of [['spring', 2], ['summer', 9], ['autumn', 16], ['winter', 23]]) {
+    await load(page, '/?graphics=medium', { day });
+    seen[season] = await page.evaluate(async () => {
+      Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => 12, set() {}, configurable: true });
+      const s = window.Farm3DScene;
+      await s.surfacesReady();
+      await new Promise((r) => { let i = 0; const t = () => { i += 1; if (i > 4) r(); else requestAnimationFrame(t); }; t(); });
+      const tree = s.grove().find((t) => t.name.startsWith('cherry'));
+      const img = new Image();
+      // Up into the crown of it, from underneath, which is leaves and sky.
+      img.src = s.khoniPicture([tree.x + 2.6, 1.2, tree.z], [tree.x, 3.1, tree.z], 40);
+      await img.decode();
+      const o = new OffscreenCanvas(80, 60);
+      const g = o.getContext('2d');
+      g.drawImage(img, 0, 0, 80, 60);
+      const { data } = g.getImageData(0, 0, 80, 60);
+      const n = { green: 0, gold: 0, pale: 0, season: window.Farm3DBridge.currentSeason() };
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, v, b] = [data[i], data[i + 1], data[i + 2]];
+        if (v > r * 1.04 && v > b * 1.15) n.green += 1;
+        if (r > v * 1.08 && v > b * 1.25) n.gold += 1;
+        if (r > 105 && r > v * 1.01 && b > v * 0.88 && b < r * 1.02) n.pale += 1;
+      }
+      return n;
+    });
+    expect(seen[season].season).toBe(season);
+  }
+  expect(seen.summer.green).toBeGreaterThan(seen.autumn.green * 2);
+  expect(seen.summer.green).toBeGreaterThan(seen.winter.green * 3);
+  expect(seen.autumn.gold).toBeGreaterThan(seen.summer.gold * 2);
+  expect(seen.spring.pale).toBeGreaterThan(seen.summer.pale + 100);
+});

@@ -357,7 +357,8 @@ function bulbs(pen) {
   pen.of(1);
 }
 
-function arbour(pen, roll) {
+/* Its vines are somebody else's to grow where they can be (nino7.js). */
+function arbour(pen, roll, leaves) {
   const { minX, maxX, minZ, maxZ, h, posts } = ARBOUR;
   for (let i = 0; i < posts; i += 1) {
     const x = minX + ((maxX - minX) * i) / (posts - 1);
@@ -388,7 +389,7 @@ function arbour(pen, roll) {
   }
   // The leaves: a rough roof of them, thin enough to see the sky through.
   const greens = ['#6f9f45', '#7dad4e', '#5f8f3c', '#8aba58'];
-  for (let i = 0; i < 330; i += 1) {
+  for (let i = 0; i < (leaves ? 330 : 0); i += 1) {
     const over = i % 5 !== 0;
     const x = roll.range(minX - 0.35, maxX + 0.35);
     const z = over ? roll.range(minZ - 0.35, maxZ + 0.35) : (i % 2 ? minZ - 0.25 : maxZ + 0.25);
@@ -433,12 +434,12 @@ function arbour(pen, roll) {
 /* -------------------------------------------------------------------- */
 
 /** Everything there that never changes but by the season, in one mesh. */
-export function yardWorks(material) {
+export function yardWorks(material, { vines = true } = {}) {
   return made('yard-works', material, 971, (pen, roll) => {
     henRun(pen, roll);
     maizeCrib(pen, roll);
     for (const { x, z, h } of STACKS) pen.drum(x, 0, z, 0.05, 0.035, h + 0.45, '#7b6a50', 5, true);
-    arbour(pen, roll);
+    arbour(pen, roll, vines);
     bulbs(pen);
   });
 }

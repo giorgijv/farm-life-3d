@@ -32,6 +32,8 @@ import { layWalks } from './walks.js';
 import { buildPeople } from './people.js';
 import { parkCars, buildTraffic } from './traffic.js';
 import { buildStrays } from './strays.js';
+import { buildGrove } from './trees.js';
+import { buildTurf } from './turf.js';
 import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
@@ -628,7 +630,7 @@ function buildBoards(places, solids, anisotropy) {
     haze and the hills are lit by that, and one sees as far as it says.
     `groundColour(target, x, z, season)` is the farm's own grass,
     so it is the same season in both places. */
-export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: townLook = buildLook(), air = null }) {
+export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: townLook = buildLook(), air = null, plants = null }) {
   const far = air?.sight ?? HAZE.far;
   const streets = buildStreets();
   const { bounds } = streets;
@@ -639,6 +641,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   // What a camera cannot see through, which is not what she cannot walk through.
   const views = new Solids();
   const blocks = new Blocks();
+  // Real trees, where there is a card to draw them: see tree() in khonihomes.js.
+  const grove = plants && buildGrove({ look: townLook, surfaces: townLook.surfaces, ...plants });
+  blocks.grove = grove;
 
   /* The grass. Its colour is repainted when the season turns, so it is a mesh
      of its own rather than part of the blocks. */
@@ -759,6 +764,13 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     mesh.customDepthMaterial = townLook.shade;
   }));
 
+  if (grove) scene.add(grove.build());
+  const turf = plants && buildTurf({
+    look: townLook, surfaces: townLook.surfaces, bounds, solids: solids.all, ...plants, ...plants.turf,
+    ground: [...scene.children.filter((m) => m.name === 'grass'), ...blocks.meshes.filter((m) => m.userData.layer === 'ground')],
+  });
+  if (turf) scene.add(turf.mesh);
+
   const horizon = buildHorizon(air);
   scene.add(horizon);
   scene.traverse((o) => { if (o.material) o.material.toneMapped = false; });
@@ -790,7 +802,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     out.z = z;
   }
 
-  function look(from, thin = THIN) {
+  const her = new THREE.Vector3(1e6, 0, 1e6); // where she stands, if she is on foot
+  function look(from, thin = THIN, camera = null) {
+    if (camera) { grove?.sort(camera, far); turf?.sort(camera, paintedFor, her); }
     blocks.cull(from, far + 2, { near: far * 0.48 }, thin);
     horizon.position.set(from.x, from.y * (1 - 99 / far), from.z);
   }
@@ -817,6 +831,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     id: 'khoni',
     name: 'Khoni',
     scene,
+    grove,
+    turf,
+    her,
     streets,
     solids,
     views,
@@ -851,7 +868,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       if (!air) hazeAt(sunAlt, moonlight, scene.fog.color);
       horizon.material.uniforms.haze.value.copy(scene.fog.color);
       horizon.material.uniforms.light.value = 0.95 - 0.88 * Math.min(1, night * 1.35);
-      look(camera.position);
+      look(camera.position, undefined, camera);
     },
     report: () => ({
       junctions: Object.keys(streets.nodes).filter((k) => !k.endsWith('+')).length,

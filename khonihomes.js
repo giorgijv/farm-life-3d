@@ -409,9 +409,16 @@ export function standing(solids, views, x, z, r, type, h) {
   if (CROWN[type]) views.post(x, z, CROWN[type][0] * h, h, 'crown').y0 = CROWN[type][1] * h;
 }
 
-/** A tree, on the pen's own spot. Returns how thick its trunk is. */
+const KINDS_GROWN = new Set(['cypress', 'palm', 'pine', 'magnolia', 'poplar']);
+/** A tree, on the pen's own spot. Returns how thick its trunk is. Where there
+    is a grove (trees.js) that has the growing of it, and this is only for a
+    machine that could not draw one. */
 export function tree(pen, kind, h, seed) {
   const r = dice(seed + 1);
+  if (pen.blocks.grove) {
+    pen.blocks.grove.plant(kind === 'fruit' || KINDS_GROWN.has(kind) ? kind : 'round', pen.world(0, 0), { h, yaw: pen.yaw, seed });
+    return { cypress: 0.16, palm: 0.2, pine: 0.2, magnolia: 0.19, poplar: 0.2, fruit: 0.15 }[kind] ?? 0.24;
+  }
   const bark = r.pick(BARK);
   if (kind === 'cypress') {
     const g = r.pick(EVERGREEN);
@@ -475,6 +482,24 @@ export function tree(pen, kind, h, seed) {
   return trunk + 0.04;
 }
 
+/** Throws so many dice and does not look at them. What is planted one way here
+    and another way on another machine is to take the same number of throws in
+    both, or whatever comes after it in the town would stand somewhere else. */
+export function thrown(roll, n) { for (let i = 0; i < n; i += 1) roll(); }
+
+/** Vines over whatever there is between two corners, `h` up (trees.js). */
+export function vines(pen, x0, z0, x1, z1, h, seed = 1) {
+  const SQUARE = 1.7;
+  const [nx, nz] = [Math.max(1, Math.round((x1 - x0) / SQUARE)), Math.max(1, Math.round((z1 - z0) / SQUARE))];
+  const k = Math.max((x1 - x0) / nx, (z1 - z0) / nz);
+  for (let i = 0; i < nx; i += 1) {
+    for (let j = 0; j < nz; j += 1) {
+      const [x, z] = pen.world(x0 + ((x1 - x0) * (i + 0.5)) / nx, z0 + ((z1 - z0) * (j + 0.5)) / nz);
+      pen.blocks.grove.plant('vines', [x, h, z], { h: k, yaw: pen.yaw + (((i + j * 2) % 4) * Math.PI) / 2, seed: seed + i * 5 + j });
+    }
+  }
+}
+
 /* Grapes over the path: posts, a frame, and the leaves on top of it. */
 function pergola(pen, solids, views, yaw, x, z0, z1, w, roll) {
   const h = 2.15;
@@ -489,6 +514,12 @@ function pergola(pen, solids, views, yaw, x, z0, z1, w, roll) {
   views.box(...pen.world(x, (z0 + z1) / 2), w + 0.6, z1 - z0 + 0.7, yaw, h + 0.5, 'arbour').y0 = h - 0.1;
   const v = roll();
   const g = roll.pick(LEAF);
+  if (pen.blocks.grove) {
+    for (const s of [-1, 0, 1]) pen.box(x + (s * w) / 2, h, (z0 + z1) / 2, 0.05, 0.05, z1 - z0 + 0.5, '#8b8f8c', 'B');
+    vines(pen, x - w / 2 - 0.25, z0 - 0.25, x + w / 2 + 0.25, z1 + 0.25, h + 0.04, Math.floor(v * 900));
+    thrown(roll, (n + 1) * 2);
+    return;
+  }
   pen.of(KIND.leaf(v)).box(x, h, (z0 + z1) / 2, w + 0.5, 0.22, z1 - z0 + 0.5, g, 'B');
   for (let i = 0; i < n + 1; i += 1) {
     pen.tone(roll.range(0.9, 1.1)).ball(x + roll.range(-0.4, 0.4) * w, h + 0.16, z0 + ((z1 - z0) * (i + 0.2)) / (n + 0.4), 0.8, 0.3, 0.75, g, 0.25, i + v * 90);
@@ -669,6 +700,11 @@ export function buildPlot(blocks, solids, views, plot) {
         const z = at[1] - 1.2 + i * 0.8;
         blocks.flat('ground', ...[[at[0] - 1.5, z - 0.24], [at[0] + 1.5, z - 0.24], [at[0] + 1.5, z + 0.24], [at[0] - 1.5, z + 0.24]].map(([a, b]) => pen.world(a, b)), 0.022, '#8c6a48');
         const g = roll.pick(LEAF);
+        if (blocks.grove) {
+          blocks.grove.plant(maize ? 'maize' : 'greens', pen.world(at[0], z), { h: maize ? roll.range(1.2, 1.65) : roll.range(0.3, 0.44), yaw: pen.yaw, seed: Math.floor(roll() * 1e4) });
+          thrown(roll, 6);
+          continue;
+        }
         near.of(KIND.leaf(roll()));
         for (let k = 0; k < 7; k += 1) {
           const x = at[0] - 1.3 + k * 0.43;
@@ -775,7 +811,11 @@ export function plantGaps(blocks, solids, views, streets, plots, signs = [], sho
       const pen = blocks.at(cx, cz, yaw).on('solid');
       const g = roll.pick(['#5f9147', '#6b9c4c', '#578843']);
       for (let i = -2; i <= 2; i += 1) {
-        pen.tone(roll.range(0.93, 1.07)).box(0, 0, i * 1.45, 7.2, 0.62, 0.8, g);
+        const tone = roll.range(0.93, 1.07);
+        if (blocks.grove) {
+          pen.tone(tone * 0.55).box(0, 0, i * 1.45, 7, 0.5, 0.58, g);
+          for (let k = 0; k < 4; k += 1) blocks.grove.plant('tea', pen.world(k * 1.8 - 2.7, i * 1.45), { h: 1.84, yaw: pen.yaw + (k % 2) * Math.PI, seed: tea * 20 + i * 4 + k + 9 });
+        } else pen.tone(tone).box(0, 0, i * 1.45, 7.2, 0.62, 0.8, g);
         solids.box(...pen.world(0, i * 1.45), 7.2, 0.8, yaw, 0.62, 'tea');
       }
       boxes.push({ c: corners({ x: cx, z: cz, w: 7.6, d: 7.2, yaw }), x: cx, z: cz, r: 5.4 });

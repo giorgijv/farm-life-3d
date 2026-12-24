@@ -344,6 +344,8 @@ export class Pen {
     this.one = false;
   }
 
+  get yaw() { return Math.atan2(this.s, this.c); }
+
   /** What the next shapes are made of, whatever their colour; or, with no
       name, what that colour usually is. */
   made(name = null) { this.stuff = name === null ? null : STUFF_NAMES.indexOf(name); return this; }
@@ -531,6 +533,37 @@ export class Pen {
       return [x + a * rx * k, y + b * ry * k, z + c * rz * k];
     });
     for (const [a, b, c] of BALL.faces) this.tri(pts[a], pts[b], pts[c], hex);
+    return this;
+  }
+
+  /** One that is really round: a tomato, seen from as near as one gets to a
+      tomato. `ribs` of them go in and out by a twelfth, as a pumpkin does, and
+      `taper` is how much narrower it is at the top. */
+  globe(x, y, z, rx, ry, rz, hex, { sides = 9, rings = 6, ribs = 0, taper = 0 } = {}) {
+    const at = (i, j) => {
+      const [a, b] = [(i / sides) * Math.PI * 2, (j / rings) * Math.PI];
+      const k = Math.sin(b) * (ribs && i % (sides / ribs) === 0 ? 0.86 : 1) * (1 + taper * Math.cos(b));
+      return [Math.sin(a) * k, -Math.cos(b), Math.cos(a) * k];
+    };
+    const face = (...ps) => {
+      this.tri(...ps.map(([a, b, c]) => [x + a * rx, y + b * ry, z + c * rz]), hex);
+      const part = this.part();
+      ps.forEach(([a, b, c], i) => {
+        const n = [a / rx, b / ry, c / rz];
+        const l = 127 / Math.hypot(...n);
+        part.nor.set([Math.round((n[0] * this.c + n[2] * this.s) * l), Math.round(n[1] * l), Math.round((n[2] * this.c - n[0] * this.s) * l)], (part.n - 1) * 12 + i * 4);
+      });
+    };
+    this.shapes += 1;
+    this.one = true;
+    for (let i = 0; i < sides; i += 1) {
+      for (let j = 0; j < rings; j += 1) {
+        const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+        if (j) face(a, b, c);
+        if (j < rings - 1) face(a, c, d);
+      }
+    }
+    this.one = false;
     return this;
   }
 }
