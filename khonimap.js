@@ -194,7 +194,7 @@ function rounded(pts, times = 2) {
 
 /* A polyline as evenly spaced samples, each with the road's own sideways
    direction there: (nx, nz) points to the right of the way it is drawn. */
-function sampled(pts, step) {
+export function sampled(pts, step) {
   const legs = [];
   let length = 0;
   for (let i = 0; i < pts.length - 1; i += 1) {
@@ -221,65 +221,9 @@ function sampled(pts, step) {
   return { samples: out, length };
 }
 
-/* The town's streets in world units, as a network.
-
-   nodes: id -> { id, x, z, edges } — every junction and road end;
-   edges: { id, a, b, cls, name, half, pave, samples, length, guess, beyond }
-   exits: { id, x, z, dx, dz, half } — where a road leaves town, and which way;
-   greens: name -> polygon;
-   nearest(x, z, reach): the closest road, how far off its middle that is,
-   and how far along it. */
-export function buildStreets() {
-  const nodes = {};
-  for (const [id, p] of Object.entries(N)) {
-    const [x, z] = toWorld(p);
-    nodes[id] = { id, x, z, edges: [] };
-  }
-  const edges = [];
-  const addEdge = (a, b, cls, name, pts, more = {}) => {
-    const id = `${a}-${b}`;
-    // Out of town nobody is near enough to see how smooth a road is.
-    const { samples, length } = sampled(rounded(pts), more.beyond ? 7 : 1.6);
-    const edge = {
-      id, a, b, cls, name, half: ROADS[cls].half,
-      pave: PAVED.has(id) ? STREET_PAVE : ROADS[cls].pave,
-      samples, length, guess: false, beyond: false, ...more,
-    };
-    edges.push(edge);
-    nodes[a].edges.push(edge);
-    nodes[b].edges.push(edge);
-    return edge;
-  };
-  for (const [a, b, cls, name, via, guess = false] of E) {
-    addEdge(a, b, cls, name, [N[a], ...via, N[b]].map(toWorld), { guess });
-  }
-
-  const half = { x: mid.x * MAP.scale, z: mid.y * MAP.scale };
-  const bounds = { minX: -half.x, maxX: half.x, minZ: -half.z, maxZ: half.z };
-
-  /* The way each of them was heading as it left, carried on. */
-  const exits = EXITS.map((id) => {
-    const n = nodes[id];
-    const e = n.edges[0];
-    const s = e.samples;
-    const [p, q] = e.b === id ? [s[Math.max(0, s.length - 4)], s[s.length - 1]] : [s[Math.min(s.length - 1, 3)], s[0]];
-    let dx = q.x - p.x;
-    let dz = q.z - p.z;
-    /* More nearly straight out over the edge it is at: some of the roads
-       leave the picture at a slant that would run on beside the town. */
-    let d = Math.hypot(dx, dz) || 1;
-    dx /= d; dz /= d;
-    if (Math.abs(Math.abs(n.x) - half.x) < 2) dx += Math.sign(n.x) * 0.8;
-    else dz += Math.sign(n.z) * 0.8;
-    d = Math.hypot(dx, dz) || 1;
-    dx /= d; dz /= d;
-    nodes[`${id}+`] = { id: `${id}+`, x: n.x + dx * BEYOND, z: n.z + dz * BEYOND, edges: [] };
-    addEdge(id, `${id}+`, e.cls, e.name, [[n.x, n.z], [n.x + dx * BEYOND, n.z + dz * BEYOND]], { beyond: true, pave: 0 });
-    return { id, x: n.x, z: n.z, dx, dz, half: e.half };
-  });
-
-  const greens = Object.fromEntries(Object.entries(GREENS).map(([k, poly]) => [k, poly.map(toWorld)]));
-
+/** What road is this? For any roads at all: `edges` is what buildStreets makes
+    them, each with its `samples` and `half` how wide it is. */
+export function askRoads(edges) {
   /* Every leg of every road, filed by the ten-unit squares it passes
      through, so "what road is this?" looks at a few dozen legs, not two
      thousand. Asked several times a frame, by her car and by everyone
@@ -361,6 +305,69 @@ export function buildStreets() {
     }
     return false;
   }
+  return { nearest, onRoad };
+}
+
+/* The town's streets in world units, as a network.
+
+   nodes: id -> { id, x, z, edges } — every junction and road end;
+   edges: { id, a, b, cls, name, half, pave, samples, length, guess, beyond }
+   exits: { id, x, z, dx, dz, half } — where a road leaves town, and which way;
+   greens: name -> polygon;
+   nearest(x, z, reach): the closest road, how far off its middle that is,
+   and how far along it. */
+export function buildStreets() {
+  const nodes = {};
+  for (const [id, p] of Object.entries(N)) {
+    const [x, z] = toWorld(p);
+    nodes[id] = { id, x, z, edges: [] };
+  }
+  const edges = [];
+  const addEdge = (a, b, cls, name, pts, more = {}) => {
+    const id = `${a}-${b}`;
+    // Out of town nobody is near enough to see how smooth a road is.
+    const { samples, length } = sampled(rounded(pts), more.beyond ? 7 : 1.6);
+    const edge = {
+      id, a, b, cls, name, half: ROADS[cls].half,
+      pave: PAVED.has(id) ? STREET_PAVE : ROADS[cls].pave,
+      samples, length, guess: false, beyond: false, ...more,
+    };
+    edges.push(edge);
+    nodes[a].edges.push(edge);
+    nodes[b].edges.push(edge);
+    return edge;
+  };
+  for (const [a, b, cls, name, via, guess = false] of E) {
+    addEdge(a, b, cls, name, [N[a], ...via, N[b]].map(toWorld), { guess });
+  }
+
+  const half = { x: mid.x * MAP.scale, z: mid.y * MAP.scale };
+  const bounds = { minX: -half.x, maxX: half.x, minZ: -half.z, maxZ: half.z };
+
+  /* The way each of them was heading as it left, carried on. */
+  const exits = EXITS.map((id) => {
+    const n = nodes[id];
+    const e = n.edges[0];
+    const s = e.samples;
+    const [p, q] = e.b === id ? [s[Math.max(0, s.length - 4)], s[s.length - 1]] : [s[Math.min(s.length - 1, 3)], s[0]];
+    let dx = q.x - p.x;
+    let dz = q.z - p.z;
+    /* More nearly straight out over the edge it is at: some of the roads
+       leave the picture at a slant that would run on beside the town. */
+    let d = Math.hypot(dx, dz) || 1;
+    dx /= d; dz /= d;
+    if (Math.abs(Math.abs(n.x) - half.x) < 2) dx += Math.sign(n.x) * 0.8;
+    else dz += Math.sign(n.z) * 0.8;
+    d = Math.hypot(dx, dz) || 1;
+    dx /= d; dz /= d;
+    nodes[`${id}+`] = { id: `${id}+`, x: n.x + dx * BEYOND, z: n.z + dz * BEYOND, edges: [] };
+    addEdge(id, `${id}+`, e.cls, e.name, [[n.x, n.z], [n.x + dx * BEYOND, n.z + dz * BEYOND]], { beyond: true, pave: 0 });
+    return { id, x: n.x, z: n.z, dx, dz, half: e.half };
+  });
+
+  const greens = Object.fromEntries(Object.entries(GREENS).map(([k, poly]) => [k, poly.map(toWorld)]));
+
+  const { nearest, onRoad } = askRoads(edges);
 
   /* How far (x, z) is from the outer edge of the nearest road, pavement and
      all; less than nothing on it, and never more than GAP_REACH.

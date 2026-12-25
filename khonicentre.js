@@ -141,7 +141,7 @@ class SignPainter {
 /* -------------------------------------------------------------------- */
 
 /** A bench, its back to -z, and the place on it. */
-function bench(pen, solids, list, x, z, yaw) {
+export function bench(pen, solids, list, x, z, yaw) {
   const b = pen.from(x, z, yaw);
   b.box(0, 0.4, 0.02, 1.7, 0.07, 0.42, WOOD, 'B');
   b.box(0, 0.62, -0.22, 1.7, 0.3, 0.06, WOOD, 'B');

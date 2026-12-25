@@ -129,6 +129,8 @@ test.describe('A day in town: what is open', () => {
     const { outside, out } = doors.find((d) => d.id === 'bakery');
     await page.evaluate(([x, z]) => window.Farm3DScene.putFarmerAt(x, z), [outside.x + out.x * 5, outside.z + out.z * 5]);
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.shopWindows().filter((w) => ['grocer', 'cafe'].includes(w.id) && w.ready).length), { timeout: 40_000 }).toBe(2);
+    // Whoever walked by in front of a window was a good part of the light in it.
+    await page.evaluate(() => window.Farm3DScene.citizensOut(true));
     const bright = async (id, hour) => {
       await at(page, hour);
       await frames(page, 4);

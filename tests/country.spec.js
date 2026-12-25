@@ -36,7 +36,7 @@ test('all that is still sent for out here is what grows, and her car', async ({ 
   // And every house, stall and barrel is there all the same.
   const { boxes } = await page.evaluate(() => window.Farm3DScene.solids());
   const count = (id) => boxes.filter((b) => b.id === id).length;
-  expect([count('terrace'), count('pharmacy'), count('house'), count('stall'), count('police-car')]).toEqual([4, 1, 5, 3, 2]);
+  expect([count('terrace'), count('pharmacy'), count('house'), count('stall'), count('police-car')]).toEqual([4, 1, 5, 4, 2]);
 });
 
 test('the houses stand on the ground, and not over it', async ({ page }) => {
@@ -55,6 +55,17 @@ test('the houses stand on the ground, and not over it', async ({ page }) => {
     expect(h.foot, `${h.what}: daylight under it`).toBeLessThan(h.lo + 0.13);
     expect(h.top, `${h.what}: under the ground`).toBeGreaterThan(h.hi + 0.3);
   }
+});
+
+test('nothing of a building stands out on the pavement in front of it', async ({ page }) => {
+  await load(page);
+  // The terrace's own course of stone once ran down the middle, knee high, as far from the wall as the terrace is deep.
+  const found = await page.evaluate(() => {
+    const out = [];
+    for (let x = 5.13; x < 26; x += 0.5) for (let z = -32.2; z < -31; z += 0.05) for (const h of window.Farm3DScene.countryGround(x, z, true)) if (h.y < 2) out.push([+x.toFixed(2), +z.toFixed(2), +h.y.toFixed(2)]);
+    return [out.length, ...out.slice(0, 5)];
+  });
+  expect(found).toEqual([0]);
 });
 
 test('the roads lie on the ground, wide and whole, and are painted nowhere that two meet', async ({ page }) => {

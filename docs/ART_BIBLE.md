@@ -8441,9 +8441,76 @@ and till the door. It can be copied, and it can be kept in a line at the foot of
 (`pace.js`).
 
 *What was found on the way:* the front door's own test gave it five seconds, and it is allowed twelve; on GitHub it once took
-more than five.
+more than five. Two more went by luck on a machine with too much to do: her footsteps were counted against the metres she went,
+though there is only one to be heard in a picture, however long it took; and what is put by was to wait for the door, which it does for half a minute.
 
 *What has not been done:* it has still not been seen on a telephone. But now whoever has one can say.
+
+## 87. A second look, step seven: somebody in Farm City
+
+When Farm City was built again in Khoni's hand (§85) it looked like a town, and there was nobody
+in it: tables outside the café, and nobody sitting at them.
+
+**They are the same people.** `people.js` was written for Khoni, and what it asks of a place is
+only this: roads, and where they meet; what is in the way; doors; seats; stalls. `citizens.js` puts
+the country in those words. The six lanes become a network by being cut wherever another one ends on them; the
+walls are the ones she walks round herself; a house has no door marked on it out here, so it is wherever the front of
+it comes to. What Khoni had not got, and has now if it wants it, is
+
+- *crossings*: a street may say where it is crossed, and then it is crossed there and nowhere else, not
+  even to get to a door on the other side;
+- *how much of a town it is*, from nothing to one, at any point. On High Street it is one, at the market a little over a half
+  and between two fields a tenth, and by that goes how many are out, and whether anybody stands about to talk;
+- *a table*, which two sit down to, and are more likely to if one has.
+
+There are never more than 40 (Khoni has 68). By the hour, within thirty units of the café: 1 or 2 at three
+in the morning, 14 at seven, 30 from nine till six, 20 at nine in the evening and 1 at eleven.
+
+**One crowd.** The bodies are the graphics card's, and she is in one place at a time: so there is
+one lot of them, and it goes through the sign with her. Out here it has the lamps of High Street to stand under.
+
+**A stall in the old square.** It was the west end that was empty after all that: a tree, a house, two
+crates. There is a stall under the tree now with somebody behind it, and two benches, one of them looking down the whole of High Street.
+
+*How often there is somebody in the picture, at nine, eleven, one, four and six o'clock, looking eight ways from each place: 1,280 looks
+from each. Somebody means nearer than 45 units with nothing in front of their face:*
+
+| | telephone on its side | held upright |
+|---|---|---|
+| the old square | 98 % | 77 % |
+| High Street | 100 % | 86 % |
+| the plaza | 90 % | 84 % |
+| the market | 79 % | 39 % |
+
+It was to be always. From the square it is all but always with the telephone on its side, and three times in four with it upright,
+where the picture is 28 degrees across. What fails is looking straight at the police station or the shop behind
+her; from the plaza, looking out of town; and at the market, which is two stalls on a lane, looking at the fields.
+
+*What it costs.* With no graphics card, two or three calls and at most 6,700 triangles; at a telephone's level, up to
+16 calls and 45,000 triangles, shadows and all; the most in the five places it was measured from is 171,000, and Khoni
+is 300,000. To work out where everybody may walk takes 44 ms, once, and is done in three goes with a picture between them.
+
+*What was found on the way:*
+
+- **A wall in the café.** A course of stone knee high ran along the pavement in front of the tables for ten units. It was the
+  terrace's own, put as far from the middle of the building as the building is wide and not as it is deep. It
+  has been there since §85, and nobody saw it until somebody walked through it.
+- **She stood in the road.** The tarmac and the paving are laid six centimetres up from the grass, and her feet were on the grass.
+  Beside people whose feet were not, one could see it. She steps up now.
+- **A car that could not leave the market.** At the market the Market tab opens; and with any other tab open she and her car go on,
+  and nobody else does. So the car stopped for somebody in the lane who was not going to move again until the tab was shut. Whoever is
+  not being drawn is not in the way.
+- **Standing for somebody who stood talking.** People got out of the way of a car only if it was moving, and one that is stopped
+  because of them is not. They let by a car now that is standing only for them, here and in Khoni.
+- **Inside a parked car.** Between a car in the road and a parked one, they were pushed out of the first and so into the second. It was
+  once in some hundreds of thousands of looks, in Khoni, and GitHub's machine had found it. What does not move has the last word now.
+- The tests of a shop's lamps, and of the glass over its window, measured whoever was walking by in front of it: along the glass
+  64 % of it is the street with nobody there, and with somebody it was from 42 to 98. They are asked to stand aside for those.
+- The way to the café's door was straight over the road, since the nearest point with nothing in between was on the
+  other pavement.
+
+*What has not been done:* she cannot sit down on a bench out here, as she can in Khoni. Nobody out here asks
+for anything. And no car comes by but hers.
 
 ## Verified, not assumed
 

@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { Blocks } from './blocks.js';
 import { ROOM } from './behind.js';
 import { cottage, dice, doorway, glazing, oda, railFence, twoStorey } from './khonihomes.js';
-import { stall } from './khonicentre.js';
+import { bench, stall } from './khonicentre.js';
 import { downpipe, fitOut, ridged, tube } from './fittings.js';
 import { buildWares, slatted } from './wares.js';
 import { madeOf } from './surfaces.js';
@@ -66,15 +66,16 @@ function townHouse(pen, near, roll, o) {
   const mid = -d / 2;
   const body = { w, d, x: 0, z: mid };
   const faces = ['f', 'k', ...open];
-  const face = (side) => near.from(0, mid, TURN[side]).from(0, (side === 'f' || side === 'k' ? d : w) / 2);
+  const face = (side) => near.from(0, mid, TURN[side]).from(0, half(side));
   const long = (side) => (side === 'f' || side === 'k' ? w : d);
+  const half = (side) => (side === 'f' || side === 'k' ? d : w) / 2; // its middle
   pen.made(stuff).box(0, 0, mid, w, h, d, wall, 't').made();
   /* A course of stone along every side there is to see. */
   const course = (y, tall, out, hex) => {
     for (const side of faces) {
       const q = pen.from(0, mid, TURN[side]);
       const turn = open ? out * 2 : 0; // round the corner, where there is one to go round
-      q.box(0, y, long(side) / 2 + out / 2, long(side) + turn, tall, out, hex, 'kB');
+      q.box(0, y, half(side) + out / 2, long(side) + turn, tall, out, hex, 'kB');
     }
   };
   course(0, 0.38, 0.06, PLINTH);
@@ -314,6 +315,7 @@ function lampBar(near) {
 /* -------------------------------------------------------------------- */
 
 const SMALL = {
+  bench(pen) { bench(pen, { box() {} }, [], 0, 0, 0); },
   /** Staves, fatter in the middle, and four hoops. */
   barrel(pen, near, { h }) {
     const r = h * 0.36;

@@ -283,6 +283,11 @@ civic square, with a fountain, benches, flower beds and the town's flag.
 On the old square's north-west corner is the red-brick **Police Station**,
 with its blue lamp over the door and two police cars on its forecourt.
 
+**There is somebody in it.** They come out of the shops and go into them, sit
+at the tables outside the café and on the benches by the fountain, sell from a
+stall in the old square and from both at the market, cross at the zebras, and
+stop to talk if the farmer does. By eleven at night there is hardly one.
+
 The streets have stone pavements and kerbs, Victorian street lamps with
 hanging baskets, bunting along the shops, and two zebra crossings with
 blinking amber beacons. **At dusk the lamps come on**, each throwing a pool
@@ -692,6 +697,8 @@ offline once loaded.
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
 - `country.js` — everything built between Khoni and Farm City: the houses, the
   High Street's upper storeys, the market, the barrels and signposts
+- `citizens.js` — who there is in Farm City, at the market and on the lanes: the
+  place, put the way `people.js` asks for one
 - `land.js` — what it stands on: the roads as they are laid, the fields beyond
   the last of them, and the hedgerows
 - `townmap.js` — the map in the corner, and the name of the street
@@ -941,6 +948,14 @@ the evening and by the quick clock, and that the farm is as much older in the
 morning and nothing has died; and that the cock, the crickets and the bell keep
 to their hours.
 
+`tests/citizens.spec.js` covers who there is in Farm City: that from the square, by day,
+there is somebody in the picture whichever way the farmer looks, and nobody comes or goes in plain sight;
+that every stall has somebody behind it while there is a market and hardly anybody
+is about at night; that they keep out of the walls and the road and cross where it is
+painted; that they can be talked to; that her car stops for them, that they let it by
+if it is only standing for them, and that it is held up by nobody while the farm is not
+being drawn; and that they are the same crowd as Khoni's.
+
 `tests/khoni.spec.js` covers the second town: that it is the size of the map it
 was traced from and shows only the names the map prints, that every street can
 be reached from the road in and none crosses another without a junction, that
@@ -968,7 +983,8 @@ every gate and door and none of it goes through anything, that the bazaar is
 busy by day and empty at night, that they sit on seats and stand behind stalls
 and keep off the main road, that none of them appears or vanishes where she
 could see, that they look at her and let her by, that a car driven at them flat
-out touches nobody, and that all of them together are three draws. Of the
+out touches nobody, that between a car and a wall none of them is put into the wall,
+and that all of them together are three draws. Of the
 traffic: that it keeps right at a town's pace with nothing touching
 anything, that nobody waits in one junction for the next and nobody waits all day,
 that nothing comes into the town on top of what is there,

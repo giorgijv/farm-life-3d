@@ -57,6 +57,7 @@ export const FRONT = {
    1.3 leaves the width of a person behind it and keeps its chairs, which
    are what a car would hit, three units from the middle of the road. */
 export const TERRACE_OUT = 1.3;
+const CHAIR_OUT = 0.58; // from the middle of its table
 /* And the A-boards, which stand further out than the tables but not on
    the kerb: at the street's west end High Street bends towards the square
    and the pavement narrows, and the bakery's board at 1.75 stood 2.38 from
@@ -757,7 +758,7 @@ function terraceTable(u, A) {
   parts.push(at(paint(new THREE.CylinderGeometry(0.22, 0.24, 0.03, 8), iron), 0, 0.015, 0));
 
   for (const s of [-1, 1]) {
-    const cx = s * 0.58;
+    const cx = s * CHAIR_OUT;
     parts.push(at(paint(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 8), A.swatch(u.colours.chair ?? PAINT.chair)), cx, 0.46, 0));
     // Two crossed frames for legs rather than four posts: the same
     // silhouette under a seat, half the triangles.
@@ -912,6 +913,7 @@ export function buildHighStreet({ units, anisotropy = 1 }) {
   const solids = [];
   const report = { units: [], atlas: { width: A.width, height: A.height } };
 
+  const chairs = []; // where there is a seat at a table, and which way it faces
   /* Each shop's pavement furniture — tables, chairs, parasols, boards,
      stands, planters — is its own mesh, so the scene can stop drawing a
      shop's chairs when the shop is too far off for them to be seen, without
@@ -942,6 +944,11 @@ export function buildHighStreet({ units, anisotropy = 1 }) {
       /* The table and its two chairs as one box: what stops her is the
          furniture, and the parasol above it is overhead. */
       out.push(worldBox(u, tx - 0.82, tx + 0.82, TERRACE_OUT - 0.4, TERRACE_OUT + 0.4, 0.95, `terrace:${u.id}`));
+      for (const s of [-1, 1]) {
+        const [c, k] = [Math.cos(u.yaw), Math.sin(u.yaw)];
+        const cx = tx + s * CHAIR_OUT;
+        chairs.push({ x: u.x + cx * c + TERRACE_OUT * k, z: u.z - cx * k + TERRACE_OUT * c, yaw: u.yaw - s * (Math.PI / 2), seats: 1, high: 0.48, table: `${u.id}:${tx.toFixed(2)}` });
+      }
     }
     /* The board stands out by the kerb in line with the door, which is the
        one stretch of pavement no table is in front of — unless there are
@@ -1030,5 +1037,5 @@ export function buildHighStreet({ units, anisotropy = 1 }) {
     return m;
   });
   report.triangles = triangles;
-  return { object: group, solids, report, material, detail };
+  return { object: group, solids, chairs, report, material, detail };
 }

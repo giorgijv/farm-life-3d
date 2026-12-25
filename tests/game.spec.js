@@ -9962,6 +9962,10 @@ test.describe('Farm City: through the shop windows', () => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
     await toOldFarm(page);
+    /* It is the glass that is looked at here, and not whoever is walking by in
+       front of it: 64% of it was the street from along it, with nobody there, and
+       from 42 to 98 with. */
+    await page.evaluate(() => window.Farm3DScene.citizensOut(true));
   };
   const grocer = (page) => page.evaluate(() => window.Farm3DScene.shopWindows().find((w) => w.id === 'grocer'));
   const frames = (page, n) => page.evaluate((k) => new Promise((r) => {

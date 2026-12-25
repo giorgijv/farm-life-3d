@@ -129,8 +129,10 @@ export function layWalks({ streets, solids, homes, centre }) {
       const line = [];
       const steps = Math.max(1, Math.round(e.length / PACE));
       let k = 0;
-      for (let i = 0; i <= steps; i += 1) {
-        const want = (e.length * i) / steps;
+      /* Every few steps; and right at a crossing, where it is known where one is. */
+      const wants = Array.from({ length: steps + 1 }, (_, i) => (e.length * i) / steps);
+      for (const over of e.over ?? []) wants[wants.reduce((a, w, i) => (Math.abs(w - over) < Math.abs(wants[a] - over) ? i : a), 0)] = over;
+      for (const want of wants) {
         while (k < s.length - 2 && s[k + 1].s < want) k += 1;
         const [p, q] = [s[k], s[k + 1]];
         const f = Math.max(0, Math.min(1, (want - p.s) / (q.s - p.s || 1)));
@@ -155,10 +157,10 @@ export function layWalks({ streets, solids, homes, centre }) {
       }
     }
     /* Over the road in the middle of a long street: anywhere on a small one,
-       now and then on the main road. */
+       now and then on the main road; and where there are crossings, on them. */
     const every = e.cls === 'main' || e.cls === 'highway' ? 7 : 3;
     sides[1].forEach((n, i) => {
-      if (i % every !== 1) return;
+      if (e.over ? !e.over.includes(n.s) : i % every !== 1) return;
       const m = sides[-1].reduce((a, b) => (Math.abs(b.s - n.s) < Math.abs((a?.s ?? 1e9) - n.s) ? b : a), null);
       if (m && Math.abs(m.s - n.s) < 2 && clear(n, m)) link(n, m, true);
     });
@@ -202,16 +204,19 @@ export function layWalks({ streets, solids, homes, centre }) {
   /* ---- A thread to everywhere worth going ---------------------------- */
 
   const lost = [];
+  /* Where there are crossings the way to a door is not straight over the road. */
+  const painted = streets.edges.some((e) => e.over);
+  const over = (n, m) => painted && [0.25, 0.5, 0.75].some((f) => streets.onRoad(n.x + (m.x - n.x) * f, n.z + (m.z - n.z) * f, -0.3));
   /* A place to go, tied to the web by the nearest points that can be got to. */
   function reach(x, z, more) {
     const n = add(x, z, more);
     let tied = 0;
     for (const m of near(x, z, 9, (k) => k !== n && (k.edge || k.open))) {
-      if (clear(n, m)) { link(n, m); tied += 1; }
+      if (clear(n, m) && !over(n, m)) { link(n, m); tied += 1; }
       if (tied > 1) return n;
     }
     if (!tied) {
-      for (const m of near(x, z, 14, (k) => k !== n && (k.edge || k.open)).slice(0, 6)) {
+      for (const m of near(x, z, 14, (k) => k !== n && (k.edge || k.open)).filter((m) => !over(n, m)).slice(0, 6)) {
         if (tie(n, m)) return n;
       }
       lost.push(more);
@@ -222,7 +227,7 @@ export function layWalks({ streets, solids, homes, centre }) {
     const g = reach(h.gate.x, h.gate.z, { gate: h.id });
     const door = add(h.door.x, h.door.z, { door: h.id });
     if (!tie(g, door)) lost.push({ door: h.id });
-    return { id: h.id, gate: g, door, yaw: h.house.yaw };
+    return { id: h.id, gate: g, door, yaw: h.house.yaw, often: h.often };
   });
   const doors = [...centre.shops.map((s) => ({ ...s, shop: true })), ...centre.places.filter((p) => p.id !== 'market')]
     .map((p) => ({ id: p.id, shop: !!p.shop, yaw: p.door.yaw, node: reach(p.door.x, p.door.z, { place: p.id }) }));

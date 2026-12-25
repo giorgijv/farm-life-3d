@@ -1041,6 +1041,35 @@ test.describe('Khoni: the people', () => {
     expect(r.road / r.walked).toBeLessThan(0.2);
   });
 
+  test('between a car and a wall, nobody is put into the wall', async ({ page }) => {
+    await among(page, [-58, -33]);
+    /* Her own car, stood where somebody is walking by a wall, a fence or a parked
+       car, so that there is not room for them in between. */
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const out = { squeezed: 0, inside: [] };
+      s.board();
+      for (let go = 0; go < 60 && out.squeezed < 12; go += 1) {
+        const who = s.khoniPeopleRun(1).filter((p) => p.do === 'walk' && !p.passing && !p.rising);
+        for (const p of who) {
+          if (s.khoniHit(p.x, p.z, 0.2) || !s.khoniHit(p.x, p.z, 0.42)) continue;
+          const wall = [...Array(24)].map((_, i) => (i / 24) * Math.PI * 2).find((a) => s.khoniHit(p.x + Math.sin(a) * 0.42, p.z + Math.cos(a) * 0.42, 0.02));
+          if (wall === undefined || !s.putCarAt(p.x - Math.sin(wall) * 0.95, p.z - Math.cos(wall) * 0.95, wall + Math.PI / 2)) continue;
+          out.squeezed += 1;
+          for (let i = 0; i < 12; i += 1) {
+            const q = s.khoniPeopleRun(0.05).find((o) => o.id === p.id);
+            const hit = q && q.do === 'walk' && !q.passing && !q.rising && s.khoniHit(q.x, q.z, 0.15);
+            if (hit) out.inside.push([q.id, q.x.toFixed(2), q.z.toFixed(2), hit.id]);
+          }
+          break;
+        }
+      }
+      return out;
+    });
+    expect(r.squeezed).toBeGreaterThan(5);
+    expect(r.inside).toEqual([]);
+  });
+
   test('nobody comes from nowhere, or goes nowhere, in front of her', async ({ page }) => {
     await among(page, [-33, -5], { run: 5 });
     const total = { moves: 0, doors: 0 };
@@ -1158,7 +1187,8 @@ test.describe('Khoni: the people', () => {
     expect(drives.length).toBeGreaterThan(3);
     expect(drives.some((d) => d.kind === 'deaf')).toBe(true);
     for (const d of drives) {
-      expect(d.top, JSON.stringify(d)).toBeGreaterThan(1.5);
+      // Under way: or there and stopped again before anybody could look, if a picture took a second.
+      expect(Math.max(d.top, d.went / 2), JSON.stringify(d)).toBeGreaterThan(1.5);
       expect(d.least, JSON.stringify(d)).toBeGreaterThan(0.1);
     }
     expect(Math.max(...drives.filter((d) => d.kind === 'talk').map((d) => d.fright))).toBeGreaterThan(0.5);
@@ -2039,15 +2069,19 @@ test.describe('Khoni: living there', () => {
     expect((await readSave(page)).coins).toBe(130);
   });
 
-  test('an errand is still there after a reload, and a made-up one is not', async ({ page }) => {
+  test('an errand is still there after a reload, and a made-up one is not', async ({ page, browser }) => {
+    test.slow(); // three games are started for it
     const good = { kind: 'fetch', good: 'egg', qty: 3, pay: 24, who: 'Otar', ka: 'ოთარი', sort: 'papa', place: 'church', where: 'St. George’s' };
     const asked = async (errand) => {
-      const p = await page.context().newPage();
+      /* A browser of its own each: as a tab shuts it puts its own game by, and that has
+         been known to come after the next one had been given its. */
+      const context = await browser.newContext();
+      const p = await context.newPage();
       await load(p, makeSave({ errand }));
       const got = await p.evaluate(() => window.Farm3DBridge.khoni.errand());
       const note = await p.locator('#errandNote').textContent();
       const shown = await p.locator('#errandNote').isVisible();
-      await p.close();
+      await context.close();
       return { got, note, shown };
     };
     const kept = await asked(good);

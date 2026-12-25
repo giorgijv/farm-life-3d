@@ -115,7 +115,10 @@ const lot = (id, salt) => {
 /** An errand in as few words as will do. */
 export const brief = (e) => (e.kind === 'fetch' ? `${e.qty} ${WANTED[e.good]}` : e.thing.replace(/^an? /, '').replace(' I borrowed', ''));
 
-export function buildTalk({ town, random = Math.random }) {
+/** `says` is what they say somewhere else in place of what they say in Khoni
+    (citizens.js). */
+export function buildTalk({ town, random = Math.random, says = {} }) {
+  const SAID = { ...SAYS, ...says };
   const pick = (list) => list[Math.floor(random() * list.length)];
   const between = (a, b) => Math.round(a + (b - a) * random());
 
@@ -153,7 +156,7 @@ export function buildTalk({ town, random = Math.random }) {
 
   function remark(p, now) {
     const child = p.who.child ? 'child' : null;
-    const own = SAYS[child ?? p.do] ?? SAYS.anyone;
+    const own = SAID[child ?? p.do] ?? SAID.anyone;
     const lines = [...own, ...own];
     if (now.wish && !child && p.do !== 'priest' && p.do !== 'game') {
       const today = `Everyone at the bazaar is after ${WANTED[now.wish.key]} today. They’ll pay three quarters more.`;
@@ -161,10 +164,10 @@ export function buildTalk({ town, random = Math.random }) {
       if (p.do === 'sell') lines.push(today, today);
     }
     if (!child && p.do !== 'game' && p.do !== 'priest') {
-      if (own !== SAYS.anyone) lines.push(...SAYS.anyone.slice(0, 3));
-      lines.push(...SAYS[now.season]);
-      if (now.hour > 20.5 || now.hour < 5) lines.push(...SAYS.night, ...SAYS.night);
-      if (now.rain > 0.4) return pick(SAYS.rain);
+      if (own !== SAID.anyone) lines.push(...SAID.anyone.slice(0, 3));
+      lines.push(...SAID[now.season]);
+      if (now.hour > 20.5 || now.hour < 5) lines.push(...SAID.night, ...SAID.night);
+      if (now.rain > 0.4) return pick(SAID.rain);
     }
     // Not the last thing anybody said.
     let line = pick(lines);

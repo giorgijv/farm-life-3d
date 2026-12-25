@@ -1,4 +1,5 @@
-/* people.js — the people of Khoni, and what they do all day.
+/* people.js — the people of Khoni, and what they do all day; and Farm City's,
+ * who do much the same (citizens.js).
  *
  * There are never more of them than there is room for near her: some five
  * dozen, out of a town of a few hundred, who come out of doors and gates and
@@ -158,6 +159,7 @@ const SPOTS = {
   game: { from: 9, to: 21, full: 0.85, stay: [120, 260], who: { papa: 5, man: 2 } },
   wait: { from: 6.5, to: 21, full: 0.55, stay: [30, 80], who: { woman: 3, man: 3, bebia: 2, girl: 1, boy: 1 } },
   talk: { from: 7.5, to: 22.5, full: 0.4, stay: [30, 90], who: { woman: 4, man: 4, bebia: 2, papa: 3, girl: 1, boy: 1 } },
+  cafe: { from: 8, to: 22, full: 0.7, stay: [70, 200], who: { woman: 4, man: 4, bebia: 1, papa: 2 } },
   keep: { from: 8, to: 20, full: 0.35, stay: [30, 90], who: { woman: 3, man: 3, papa: 1 } },
   priest: { from: 8, to: 20, full: 0.9, stay: [90, 200], who: { man: 1 } },
   // Waiting for something she has been asked to bring, at any hour.
@@ -192,12 +194,18 @@ const smooth = (v) => v * v * (3 - 2 * v);
 
 /* -------------------------------------------------------------------- */
 
-export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
+/** `ground` is how high it is under somebody, where it is not all one height;
+    `busy` how much of a town it is at a point, from 0 to 1; and `room` how many
+    people there may be, and what share of OUT are walking. */
+export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = null, busy = null, room = { all: MOST, posted: POSTED, drawn: DRAWN, out: 1 } }) {
   /* The sellers keep the bazaar's hours, which are the game's to say. */
   const POSTS = { ...SPOTS, sell: { ...SPOTS.sell, ...hours.bazaar } };
   const { streets, solids, walks, homes, centre } = town;
   const roll = rolling(seed);
-  const folk = buildFolk(DRAWN, uniforms);
+  const folk = buildFolk(room.drawn, uniforms);
+  const under = (x, z) => ground?.(x, z) ?? GROUND;
+  /* Would anybody be there, as likely as not? */
+  const likely = (n) => !busy || roll.chance(busy(n.x, n.z));
   const people = [];
   let nextId = 1;
 
@@ -228,7 +236,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       spot(kind, x + s * 0.06, z + c * 0.06, b.yaw, { stand: standBy(x, z, s, c), bench: b, high: b.high ?? (kind === 'gate' ? 0.43 : b.game ? 0.42 : 0.47) });
     }
   };
-  for (const b of centre.seats) bench(b, b.game ? 'game' : b.stop ? 'wait' : 'sit');
+  for (const b of centre.seats) bench(b, b.game ? 'game' : b.stop ? 'wait' : b.table !== undefined ? 'cafe' : 'sit');
   for (const h of homes) if (h.bench) bench(h.bench, 'gate');
   const fronts = [];
   for (const s of centre.stalls) {
@@ -251,6 +259,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     for (const n of walks.nodes) {
       if (!n.on || (!n.open && !n.edge)) continue;
       if (!n.open && !n.edge.pave && !roll.chance(0.25)) continue;
+      if (busy && busy(n.x, n.z) < 0.7) continue;
       if (!roll.chance(0.3) || chosen.some((k) => Math.hypot(k.x - n.x, k.z - n.z) < 13)) continue;
       const many = roll.chance(0.4) ? 3 : 2;
       const a = roll() * TAU;
@@ -268,6 +277,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
   /* The ends of a table, or of a talk, are filled together. */
   const games = spots.filter((s) => s.kind === 'game');
   for (const s of games) s.group = games.filter((k) => Math.hypot(k.x - s.x, k.z - s.z) < 2);
+  const chairs = spots.filter((s) => s.kind === 'cafe');
+  for (const s of chairs) s.group = chairs.filter((k) => k.bench.table === s.bench.table);
 
   /* One more, that moves: wherever somebody is waiting for her. */
   const meeting = { id: spots.length, kind: 'meet', off: true, x: 0, z: 0, yaw: 0, stand: null, by: null, coming: null, next: 0, node: null };
@@ -282,7 +293,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
   }
   const goals = [
     ...walks.doors.filter((d) => d.deep < 3).map((d) => ({ node: d.node, yaw: d.yaw, deep: d.deep, enter: true, weight: d.shop ? 3 : 1.5, id: d.id })),
-    ...walks.gates.map((g) => ({ node: g.door, gate: g.gate, yaw: g.yaw, home: true, weight: 0.6, id: g.id })),
+    ...walks.gates.map((g) => ({ node: g.door, gate: g.gate, yaw: g.yaw, home: true, weight: g.often ?? 0.6, id: g.id })),
     ...fronts.filter((s) => s.node).map((s) => ({ node: s.node, spot: s, weight: 1.6, id: 'stall' })),
   ].filter((g) => g.node.on);
 
@@ -326,13 +337,13 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
   const her = { id: 'her', x: 0, z: 0, foot: true, spot: null };
 
   function person(x, z, sort, door = false) {
-    if (people.length >= MOST) return null;
+    if (people.length >= room.all) return null;
     const who = somebody(roll, sort ?? roll.from(SORTS.filter(([k]) => !(k === 'girl' || k === 'boy') || (hour > 7 && hour < 21))), cold);
     const p = {
       id: nextId, who, inks: folk.inks(who), x, z, yaw: roll() * TAU, vx: 0, vz: 0, speed: 0,
       do: 'walk', way: null, leg: 0, spot: null, then: null, t: 0, until: 0, phase: roll() * TAU, stride: 0,
       pose: new Float32Array(POSE), want: new Float32Array(POSE), look: 0, tip: 0, lit: 0,
-      side: roll.range(0.18, 0.4), stuck: 0, hello: 0, greeted: -1e9, fright: 0, y: GROUND,
+      side: roll.range(0.18, 0.4), stuck: 0, hello: 0, greeted: -1e9, fright: 0, y: under(x, z),
     };
     nextId += 1;
     people.push(p);
@@ -446,7 +457,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     for (let k = 0; k < 14; k += 1) {
       const n = roll.pick(walks.nodes);
       const d = Math.hypot(n.x - x, n.z - z);
-      if (!n.on || d < least || d > most) continue;
+      if (!n.on || d < least || d > most || !likely(n)) continue;
       if (Math.hypot(n.x - her.x, n.z - her.z) > FAR - 6 || seen(n.x, n.z)) continue;
       return n;
     }
@@ -515,17 +526,17 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       const rule = POSTS[s.kind];
       const joined = (s.group ?? []).some((k) => k.by);
       if (!roll.chance(joined ? 0.95 : rule.full * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
-      if (posted + party.length > POSTED && !makeRoom(s)) break;
+      if (posted + party.length > room.posted && !makeRoom(s)) break;
       for (const k of party) if (fill(k, filling)) { sent += 1; posted += 1; } else k.next = clock + 3;
     }
 
     /* The walkers. */
     const walking = people.filter((p) => p.do === 'walk' && !p.spot).length;
-    const want = byHour(OUT, hour) * (1 - 0.5 * rain) * (1 - 0.45 * dark);
-    for (let k = walking; k < want && k < walking + (filling ? 40 : 2) && people.length < MOST; k += 1) setOut(filling);
+    const want = byHour(OUT, hour) * (1 - 0.5 * rain) * (1 - 0.45 * dark) * room.out * (busy?.(her.x, her.z) ?? 1);
+    for (let k = walking; k < want && k < walking + (filling ? 40 : 2) && people.length < room.all; k += 1) setOut(filling);
   }
   function setOut(filling) {
-    if (people.length >= MOST) return;
+    if (people.length >= room.all) return;
     /* Out of a door, if there is one near enough to be worth it; or from
        round a corner. */
     let start = null;
@@ -538,7 +549,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     }
     if (!start) {
       if (filling) {
-        const list = walks.nodes.filter((n) => n.on && n.door === undefined && Math.hypot(n.x - her.x, n.z - her.z) < 50 && Math.hypot(n.x - her.x, n.z - her.z) > 4);
+        const list = walks.nodes.filter((n) => n.on && n.door === undefined && Math.hypot(n.x - her.x, n.z - her.z) < 50 && Math.hypot(n.x - her.x, n.z - her.z) > 4 && likely(n));
         start = list.length ? roll.pick(list) : null;
       } else start = hiding(her.x, her.z, 9, 46);
     }
@@ -700,11 +711,15 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     if (!p.exit && !p.enter && !p.ghost) {
       solids.push(p.x, p.z, BODY - 0.03, spare);
       p.x = spare.x; p.z = spare.z;
+      let shoved = false;
       for (const c of cars) {
         if (Math.abs(c.x - p.x) > 4 || Math.abs(c.z - p.z) > 4) continue;
         spare.x = p.x; spare.z = p.z;
-        if (pushOut(c.solid, BODY + 0.05, spare)) { p.x = spare.x; p.z = spare.z; }
+        if (pushOut(c.solid, BODY + 0.05, spare)) { p.x = spare.x; p.z = spare.z; shoved = true; }
       }
+      /* What does not move has the last word. Between a car in the road and a
+         parked one they were pushed out of the first and into the second. */
+      if (shoved) { solids.push(p.x, p.z, BODY - 0.03, spare); p.x = spare.x; p.z = spare.z; }
     }
     const gone1 = Math.hypot(p.x - ox, p.z - oz);
     const speed = gone1 / dt;
@@ -815,7 +830,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
       const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)];
       const along = dx * s + dz * k;
       const across = dx * k - dz * s; // + is the car's left
-      const quick = c.speed;
+      const quick = c.wants ? Math.max(1.2, c.speed) : c.speed;
       // Someone driving with care is trusted to stop, until it is nearly too late.
       const warn = c.careful ? 0.35 : 1.5;
       if (quick < 0.8 || along < -c.long || along > c.long + quick * warn + 0.6 || Math.abs(across) > c.wide + (c.careful ? 0.2 : 0.75)) continue;
@@ -865,7 +880,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     const spotted = p.spot?.by === p ? p.spot : null;
     let sat = 0;
     switch (p.do) {
-      case 'sit': case 'gate': case 'wait': case 'game': {
+      case 'sit': case 'gate': case 'wait': case 'game': case 'cafe': {
         if (!spotted?.high) break;
         sat = 1;
         w[P.lean] = p.do === 'game' ? 0.34 : 0.05 + (who.stoop ?? 0) * 0.4;
@@ -1144,7 +1159,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     /** She has just come: the town is already going about its day. */
     arrive() { filled = false; her.spot = null; people.length = 0; for (const s of spots) { s.by = s.coming = null; s.next = 0; } },
     /** One frame. `cars` is everything on wheels: { x, z, heading, speed,
-        long, wide, solid }, half its length and half its width. */
+        long, wide, solid, wants }, half its length and half its width, and
+        whether it is waiting for whoever is in front of it. */
     update(dt, now) {
       hour = now.hour;
       rain = now.rain ?? 0;
@@ -1167,7 +1183,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
           }
           tend();
         }
-        for (const p of people) if (!p.gone) { step(p, d); if (!p.gone) pose(p, d, clock); }
+        for (const p of people) if (!p.gone) { step(p, d); if (ground) p.y = under(p.x, p.z); if (!p.gone) pose(p, d, clock); }
         for (let i = people.length - 1; i >= 0; i -= 1) if (people[i].gone) people.splice(i, 1);
       }
       light();
@@ -1193,7 +1209,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
         if (d < 78 && inPicture(p.x, p.z, 0.1)) list.push([d, p]);
       }
       list.sort((a, b) => a[0] - b[0]);
-      if (her.foot) folk.shade(her.x, GROUND, her.z);
+      if (her.foot) folk.shade(her.x, under(her.x, her.z), her.z);
       if (crowd) {
         crowd.begin();
         for (const [far, p] of list) if (p.out) { bodied(p); crowd.add(p.as, p.b, far); folk.shade(p.x, p.y, p.z, p.who.height); }
@@ -1227,7 +1243,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     /** Spoken to: they stop for her, and talk for a while. */
     hold(p, seconds) { p.held = clock + seconds + 1.5; p.saying = clock + seconds; },
     /** Where the head of somebody is, and going on being. */
-    headOf: (p) => () => ({ x: p.x, y: GROUND + 1.72 * p.who.height + (p.out?.[P.up] ?? 0), z: p.z }),
+    headOf: (p) => () => ({ x: p.x, y: p.y + 1.72 * p.who.height + (p.out?.[P.up] ?? 0), z: p.z }),
     /** She takes a seat, or gives it up. */
     sit(s) { her.spot = s; s.by = her; },
     rise() { const s = her.spot; her.spot = null; if (s?.by === her) { s.by = null; s.next = clock + 6; } return s; },
@@ -1259,7 +1275,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {} }) {
     greetings() { const g = greetings; greetings = []; return g; },
     people, spots,
     state: () => people.map((p) => ({
-      id: p.id, sort: p.who.sort, do: p.do, x: p.x, z: p.z, yaw: p.yaw, speed: p.speed, height: p.who.height, style: p.who.style,
+      id: p.id, sort: p.who.sort, do: p.do, x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.speed, height: p.who.height, style: p.who.style,
       spot: p.spot?.id ?? null, seated: p.sat > 0.9, waiting: !!p.waiting, hello: p.hello > 0, fright: p.fright, look: p.look, lit: p.lit,
       passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null,
       onRoad: streets.onRoad(p.x, p.z, -0.4), crossing: streets.onRoad(p.x, p.z, -0.1),

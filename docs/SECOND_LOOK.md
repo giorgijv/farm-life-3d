@@ -1,6 +1,6 @@
 # A second look
 
-*Working, step by step. What each step found and measured is in
+*All seven steps are done. What each step found and measured is in
 [ART_BIBLE.md](ART_BIBLE.md), §81 on.*
 
 ## What was asked for
@@ -58,6 +58,6 @@ The farm's sums. That it runs from a page with no build and nothing to install.
 | 4 ✓ | **Something to hear.** Steps by what she walks on, the engine by how fast, the traffic by where it is, rain on a roof, wind. | With the eyes shut one can tell the street from the yard. *Eleven floors, told apart by one footstep; leaves are 10 dB down or more anywhere in the town, and there are 8 more of voices at the bazaar. Measured, and not listened to.* |
 | 5 ✓ | **One game.** The road out, the market and Farm City in the same hand as Khoni. | The same twelve measures as the town. *All twelve are inside them; and it is 1.38 MB less to send.* |
 | 6 ✓ | **How fast it is.** Something the player can open that says how the machine is doing; and the picture sooner. | The first picture comes with half as much sent. *Not quite: 957 KB, where it was 1,649, which is 42 % less. The front door opens after 1.5 MB and not 3.8, and a third sooner.* |
-| 7 | **Somebody in Farm City.** Found while doing the fifth: it looks like Khoni now, and there is nobody in it. People on the High Street and in the square, somebody behind each stall. | From the square, by day, there is always somebody in the picture |
+| 7 ✓ | **Somebody in Farm City.** Found while doing the fifth: it looks like Khoni now, and there is nobody in it. People on the High Street and in the square, somebody behind each stall. | From the square, by day, there is always somebody in the picture. *98 looks in a hundred with the telephone on its side, and 77 with it upright.* |
 
 Each is finished, tested and put up before the next is begun.

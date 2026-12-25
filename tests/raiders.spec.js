@@ -111,6 +111,8 @@ test('a dog runs out at the wolf and a cat at the crows, and they go home after'
   });
   await load(page, { plots: field(3), sheep, dogs: on(21), cats: on(22) }, '/?graphics=medium');
   expect(await page.evaluate(() => window.Farm3DScene.herded())).toBe(true);
+  // The traffic comes after the animals, and what draws that is not to be taken for something of theirs.
+  await page.evaluate(() => window.Farm3DScene.peopled());
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene; window.put(3.4, 10); const o = {};
     // What draws a crow, a wolf and a storm is ready before there is one: nobody waits for it.

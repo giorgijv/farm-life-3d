@@ -628,7 +628,7 @@ function startScene(bridge) {
     if (inside) return () => {};
     const who = from ? from.position : inCar ? carAt : at;
     const yaw = from ? new THREE.Euler().setFromQuaternion(from.quaternion, 'YXZ').y : cameraYaw();
-    const movers = town ? [...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes, farmer, carObject] : [farmer, carObject];
+    const movers = town ? [...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes, farmer, carObject] : [...citizens?.people.meshes ?? [], farmer, carObject];
     return daylight.aim(activeScene, toSun, who.x, who.z, yaw, movers);
   }
 
@@ -2669,6 +2669,7 @@ ${shader.fragmentShader.replace(
       { id: 'stall', x: 3.2, z: 4.7, yaw: 0, seed: 4 }, // by the road at the old farm
       { id: 'stall', x: 1.0, z: 32.7, yaw: 0.12, seed: 9 },
       { id: 'stall', x: 2.7, z: 42.2, yaw: Math.PI - 0.16, seed: 14 },
+      { id: 'stall', x: -1.5, z: -25.5, yaw: Math.PI / 2, seed: 17 }, // under the tree in Farm City's old square
     ],
     police: [-2.3, 0.15].map((dx) => ({ x: CIVIC.police.x + dx, z: CIVIC.police.z + POLICE_FRONT + 2.6, yaw: 0 })),
     things: [
@@ -2700,13 +2701,17 @@ ${shader.fragmentShader.replace(
       { id: 'crate', x: 0.7, z: 42.3, yaw: 1.1, h: 0.5 },
       { id: 'signpost', x: 4.7, z: 43.1, yaw: -0.6, h: 1.6 },
       /* On Hardware & Feed's pavement, east of its door, which is where a feed
-         merchant keeps that sort of thing; and two crates in the square. */
+         merchant keeps that sort of thing. */
       { id: 'barrel', x: FEED + 2.15, z: HIGH_STREET_FACE + 0.5, yaw: 0.4, h: 0.75 },
       { id: 'barrel', x: FEED + 2.75, z: HIGH_STREET_FACE + 0.6, yaw: -0.8, h: 0.75 },
       { id: 'barrel', x: FEED + 2.45, z: HIGH_STREET_FACE + 1.12, yaw: 1.1, h: 0.62 },
       { id: 'chest', x: FEED + 1.35, z: HIGH_STREET_FACE + 0.5, yaw: 0.1, h: 0.42 },
-      { id: 'crate', x: -2.6, z: -27.2, yaw: 0.2, h: 0.42 },
-      { id: 'crate', x: -2.0, z: -26.6, yaw: 1.1, h: 0.42 },
+      /* The old square: two crates by the stall, and somewhere to sit at that end
+         of the street, under the tree and round the corner from the police. */
+      { id: 'crate', x: -1.9, z: -23.5, yaw: 0.2, h: 0.42 },
+      { id: 'crate', x: -1.3, z: -23.6, yaw: 1.1, h: 0.42 },
+      { id: 'bench', x: -3.8, z: -27.15, yaw: Math.PI / 2 },
+      { id: 'bench', x: -2.5, z: -34.8, yaw: 0 },
       // The cottage and the villa.
       { id: 'rock', x: -24.6, z: -22.8, yaw: 0.5, h: 0.4 },
       { id: 'signpost', x: -21.8, z: -21.4, yaw: 0.8, h: 1.6 },
@@ -3364,6 +3369,8 @@ ${shader.fragmentShader.replace(
      corners, which is the order that matters. */
   let streetReport = null;
   let civicBuilt = null;
+  const seatsOut = []; // out here, for whoever is about (citizens.js); and what lights them
+  const lampsOut = [];
   let streetMaterial = null;
   let streetscape = null;
   let countryLights = null; // what its lamps light, where that is worked out (lamps.js)
@@ -3422,6 +3429,7 @@ ${shader.fragmentShader.replace(
       SOLIDS.boxes.push(...built.solids);
       streetReport = built.report;
       streetMaterial = built.material;
+      seatsOut.push(...built.chairs);
       built.detail.forEach(addTownDetail);
     },
     () => {
@@ -3432,11 +3440,13 @@ ${shader.fragmentShader.replace(
       SOLIDS.boxes.push(...civic.solids);
       SOLIDS.posts.push(...civic.posts);
       civic.detail.forEach(addTownDetail);
+      seatsOut.push(...civic.benches.map((b) => ({ ...b, seats: 2, high: 0.49 })));
       civicBuilt = civic;
     },
     () => {
       const layout = streetscapeLayout();
       const street = outThere.buildStreetscape({ ...layout, anisotropy: textureAnisotropy() });
+      lampsOut.push(...layout.lamps.map(({ x, z }) => ({ x, z, r: 4.4 })));
       countryLights = daylight?.lamps.plan(layout.lamps.map((l) => lampOf({ x: l.x, y: 3.1, z: l.z, globe: true }))) ?? null;
       if (countryLights) street.poolsOff();
       street.object.traverse((o) => { if (o.material) o.material.toneMapped = false; });
@@ -5223,6 +5233,7 @@ ${lit}`;
      nobody else. Until they come, or if they never do, it is the figure above. */
   let herStock = null; // hers and his
   let folkStock = null; // everybody's
+  let everybody = null; // the crowd of them, which is wherever she is
   /* Sent for at once, while the first picture is being made, one lot after another
      in the order they are wanted in. */
   const sentFor = rich?.people ? fetchBodies(rich.people) : Promise.resolve(null);
@@ -5268,7 +5279,9 @@ ${lit}`;
     await breath();
     await madeReady(crowd.group, place.scene);
     place.people.embody(crowd);
-    place.scene.add(crowd.group);
+    citizens?.people.embody(crowd);
+    everybody = crowd;
+    (town ? place.scene : scene).add(crowd.group);
     folkStock = stock;
     const riders = outThere.buildRiders(stock, { cold: () => ['autumn', 'winter'].includes(bridge.currentSeason()) });
     place.traffic.seat(riders);
@@ -5524,6 +5537,15 @@ ${lit}`;
     lift += (want - lift) * (1 - Math.exp(-16 * dt));
     if (Math.abs(want - lift) < 0.002) lift = want;
     return lift;
+  }
+  /* And on to the tarmac and the pavements in the country, as whoever else is
+     on them is. */
+  let kerbed = 0;
+  function kerb(dt) {
+    const want = inside || !citizens ? 0 : citizens.ground(at.x, at.z) - groundAt(at.x, at.z);
+    kerbed += (want - kerbed) * (1 - Math.exp(-16 * dt));
+    if (Math.abs(want - kerbed) < 0.002) kerbed = want;
+    return kerbed;
   }
 
   /* The straight line the job queue walks, with the solid props taken out of
@@ -6246,7 +6268,7 @@ ${lit}`;
        while she is at the wheel, and started once she is in at the gate. */
     if (!atHome()) {
       stance = 'idle';
-      if (town) turnStep(dt);
+      if (around()) turnStep(dt);
       return;
     }
 
@@ -6310,6 +6332,10 @@ ${lit}`;
      picture of what she set off with, not a second copy of it. */
   let inCar = false;
   let carSpeed = 0;
+  let hemmed = { at: -1e9, back: false }; // when somebody last stood in its way, and at which end
+  /* Whether the farm is being drawn. While it is not, she and her car go on, and
+     nobody else does: and whoever cannot step aside is not in the way. */
+  let onShow = false;
   let carHeading = 0;
   const carAt = { x: 4.2, z: 8.4 };
   let arrived = false;
@@ -6575,12 +6601,13 @@ ${lit}`;
        is down, it goes no faster than it could stop from before the nearest
        person in its way. They are getting out of the way as well, so it is
        seldom felt as more than a lift of the foot. */
-    if (town && Math.abs(carSpeed) > 0.05) {
+    if (onShow && around() && Math.abs(carSpeed) > 0.05) {
       const back = carSpeed < 0;
       const from = [carAt.x, carAt.z, carHeading + (back ? Math.PI : 0), CAR_SOLID.hz, CAR_SOLID.hx];
-      const room = Math.min(town.people.ahead(...from), town.strays.ahead(...from));
+      const room = Math.min(around().people.ahead(...from), town?.strays.ahead(...from) ?? Infinity);
       // And, however long a frame has taken, not past them within it.
       const safe = Math.min(Math.sqrt(2 * CAR_BRAKE * 0.8 * Math.max(0, room - 0.4)), Math.max(0, room - 0.15) / Math.max(dt, 0.016));
+      if (safe < 1.2 && Math.abs(throttle) > 0.3) hemmed = { at: performance.now(), back };
       carSpeed = back ? Math.max(carSpeed, -safe) : Math.min(carSpeed, safe);
     }
 
@@ -7076,6 +7103,12 @@ ${lit}`;
        is walking up to a vehicle, and the sedan is a metre and a half wide
        before she gets to the door handle. */
     considerCar();
+    /* And somebody to talk to, if they are nearer than the car; but whoever is
+       standing by a door is not in the way of it. */
+    if (citizens && best?.type !== 'enter') {
+      const somebody = whoIsBy(citizens.people);
+      if (somebody && somebody.score < (best?.distance ?? Infinity)) return inTown('talk', `💬 Talk to ${citizens.talk.nameOf(somebody.p)[0]}`, { p: somebody.p });
+    }
     return best;
   }
 
@@ -8087,14 +8120,14 @@ ${lit}`;
   function travelTo(place, { x, z, heading }) {
     town?.people.rise();
     seat = null;
-    offer = null;
+    offer = lastNear = null;
     speech?.quiet();
     const to = place ? place.scene : scene;
     /* What she is leaving is kept, so that going back is quick, but not on the
        graphics card, which a phone has none too much of. Whatever is drawn
        again is sent there again. */
     if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
-    for (const o of [hemi, sun, sun.target, daylight?.probe, daylight?.wide, daylight?.wide.target, sky, heavens.group, rainMesh, rains?.group, farmer, carObject]) if (o) to.add(o);
+    for (const o of [hemi, sun, sun.target, daylight?.probe, daylight?.wide, daylight?.wide.target, sky, heavens.group, rainMesh, rains?.group, farmer, carObject, everybody?.group]) if (o) to.add(o);
     if (rains) { if (place) rains.look(renderer, place.stands, place.bounds); else rains.open(); }
     // The mountains are one lot of mountains, wherever they are looked at from.
     if (khoni) { to.add(khoni.beyond.mesh); khoni.beyond.face(place ? KHONI_NORTH : FARM_NORTHWARD); }
@@ -8112,6 +8145,7 @@ ${lit}`;
     }
     placeCar();
     if (!town) {
+      citizens?.people.arrive();
       lampOnHer(0);
       sky.position.set(0, 0, 0);
       rainMesh.position.set(0, 0, 0);
@@ -8175,6 +8209,7 @@ ${lit}`;
      which until it is there is not there at all, and what is in her pens; and then
      the traffic and the town, which have others standing in for them. */
   const orElse = (what, instead) => (err) => { console.warn(`farm: ${what}`, err); instead?.(); return false; };
+  const outAndAbout = Promise.all([foliageReady, streetBuilt, allShown]).then(populate).catch(orElse('nobody in Farm City'));
   const hers = rich?.people ? allShown.then(herself).catch(orElse('she stays as she was')) : Promise.resolve(false);
   const shod = rich ? Promise.all([hers, dressed]).then(reshapeCar).then(() => { if (herStock) seatHer(herStock); return true; }).catch(orElse('her car could not be made', kitCar)) : Promise.resolve(false);
   const herded = rich ? shod.then(beasts).then((there) => { if (!there) oldAnimals(); return there; }).catch(orElse('the old animals stay', oldAnimals)) : Promise.resolve(false);
@@ -8193,6 +8228,36 @@ ${lit}`;
     for (const some of heldBack.splice(0, kinds)) some.forEach((o) => o.layers.set(0));
     if (!heldBack.length) everythingIsIn();
   }
+  /* Everybody there is out here: see citizens.js. */
+  let citizens = null;
+  async function populate() {
+    if (!outThere || !streetscape) return false;
+    await breath();
+    const points = (id) => ROUTES.find((q) => q.id === id).samples.map((q) => [q.x, q.z]);
+    citizens = await outThere.buildCitizens({
+      routes: ROUTES.map(({ id }) => ({
+        id, points: points(id), half: ROAD_WIDTH / 2,
+        ...(id === 'high-street' ? { pave: 1.8, over: ZEBRAS.map((x) => [x, -28.4]) } : {}),
+      })),
+      boxes: SOLIDS.boxes.filter((b) => b.id !== HER_CAR), posts: SOLIDS.posts, stalls: COUNTRY.stalls, lamps: lampsOut,
+      seats: [...seatsOut, ...COUNTRY.things.filter((t) => t.id === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw, seats: 2 }))],
+      doors: Object.keys(ENTERABLE).map((id) => ({ id, d: doorOf(id) })).filter(({ d }) => d).map(({ id, d }) => ({ id, ...d.outside, yaw: Math.atan2(d.out.x, d.out.z) })),
+      houses: [
+        ...COUNTRY.houses.map((h, i) => ({ id: `house-${i}`, x: h.x, z: h.z, yaw: h.yaw, often: Math.abs(h.x) < 14 && h.z < -20 ? 2.5 : 0.6 })),
+        { id: 'city-hall', ...CIVIC.hall, often: 2.5 }, { id: 'police', x: CIVIC.police.x + 2.6, z: CIVIC.police.z, yaw: CIVIC.police.yaw, often: 2.5 },
+      ],
+      squares: [[[CIVIC.plaza.minX, CIVIC.plaza.minZ], [CIVIC.plaza.maxX, CIVIC.plaza.minZ], [CIVIC.plaza.maxX, CIVIC.plaza.maxZ], [CIVIC.plaza.minX, CIVIC.plaza.maxZ]]],
+      uniforms: paints.uniforms, hours: { bazaar: bridge.opening?.bazaar }, heightAt: terrainGridHeight, lift: ROAD_LIFT, breath,
+    });
+    if (countryLights) citizens.people.realLamps();
+    if (rich) for (const m of citizens.people.meshes) if (m.name === 'underfoot') m.material.visible = false;
+    scene.add(...citizens.people.meshes);
+    if (everybody) citizens.people.embody(everybody);
+    return true;
+  }
+  /* Whoever there is where she is. In a shop there is only its keeper. */
+  const around = () => (inside ? null : town ?? citizens);
+
   /* What she is first seen from: over the beds from the bottom of the garden,
      with the house she lives in behind them. */
   const HOME_VIEW = { x: 5.5, y: 6.4, z: -9 };
@@ -8310,6 +8375,18 @@ ${lit}`;
   const awayFrom = (q) => Math.hypot(q.x - at.x, q.z - at.z);
   const inTown = (what, label, more) => ({ type: 'town', town: true, what, label, ...more });
 
+  /** Who there is to talk to. Somebody walking past is in reach for about as long
+      as it takes to press the button, so whoever it last named stays in reach a
+      little longer, until they are really gone. */
+  function whoIsBy(people) {
+    const somebody = people.nearby(at.x, at.z, facing, seat?.spot);
+    if (somebody) lastNear = { p: somebody.p, at: performance.now() };
+    else if (lastNear && !lastNear.p.gone && performance.now() - lastNear.at < 1500 && awayFrom(lastNear.p) < 3.4) {
+      return { p: lastNear.p, d: awayFrom(lastNear.p), score: 0.8 };
+    }
+    return somebody;
+  }
+
   /** What she could do from here in Khoni, or null. */
   function townTarget() {
     const { people, traffic, centre } = town;
@@ -8334,14 +8411,7 @@ ${lit}`;
 
     const found = [];
     const add = (score, target) => found.push([score - (lastWhat === target.what ? 0.25 : 0), target]);
-    /* Somebody walking past is in reach for about as long as it takes to
-       press the button, so whoever it last named stays in reach a little
-       longer, until they are really gone. */
-    let somebody = people.nearby(at.x, at.z, facing, seat?.spot);
-    if (somebody) lastNear = { p: somebody.p, at: performance.now() };
-    else if (lastNear && !lastNear.p.gone && performance.now() - lastNear.at < 1500 && awayFrom(lastNear.p) < 3.4) {
-      somebody = { p: lastNear.p, d: awayFrom(lastNear.p), score: 0.8 };
-    }
+    const somebody = whoIsBy(people);
     if (seat) {
       if (seat.leaving) return null;
       // A neighbour on the bench, once; and then it is for getting up.
@@ -8381,9 +8451,10 @@ ${lit}`;
 
   function says(p, words) {
     const seconds = 2.4 + words.en.length * 0.055;
-    town.people.hold(p, seconds);
+    const { people } = around();
+    people.hold(p, seconds);
     turnTo = Math.atan2(p.x - at.x, p.z - at.z);
-    speech?.say({ name: talk.nameOf(p)[0], ...words, at: town.people.headOf(p), now: performance.now(), seconds });
+    speech?.say({ name: talk.nameOf(p)[0], ...words, at: people.headOf(p), now: performance.now(), seconds });
     return seconds;
   }
 
@@ -8404,12 +8475,13 @@ ${lit}`;
 
   /** What the button does. */
   function townAct(target) {
-    if (!town || inCar) return false;
-    const { people, traffic } = town;
+    if (inCar || !around()) return false;
+    const { people, traffic } = around();
     if (target.what === 'talk') {
       const { p } = target;
       if (p.gone) return false;
-      const words = talk.speak(p, townNow());
+      // Nobody out here asks for anything: what is wanted, and where, is in Khoni.
+      const words = town ? talk.speak(p, townNow()) : citizens.talk.speak(p, { ...townNow(), errand: null, busy: true });
       const seconds = says(p, words);
       p.spokenAt = performance.now();
       if (words.errand) offer = { errand: words.errand, p, until: performance.now() + Math.max(9000, seconds * 1000 + 3000) };
@@ -8550,13 +8622,14 @@ ${lit}`;
      frame is drawn from, so that a bubble stays over its own head. */
   function syncSpeech(now) {
     if (!speech) return;
+    const { people } = around();
     const errand = bridge.khoni.errand();
-    for (const p of town.people.greetings()) {
+    for (const p of people.greetings()) {
       const [ka, en] = talk.hello(townHour());
-      if (!inCar && !(p.held > 0)) speech.pass({ ka, en, at: town.people.headOf(p), now });
+      if (!inCar && !(p.held > 0)) speech.pass({ ka, en, at: people.headOf(p), now });
     }
-    const w = errand && town.people.waiting();
-    speech.waiting(w && awayFrom(w) < 26 ? errand.emoji : null, w && town.people.headOf(w));
+    const w = errand && people.waiting();
+    speech.waiting(w && awayFrom(w) < 26 ? errand.emoji : null, w && people.headOf(w));
     camera.updateMatrixWorld();
     speech.draw(camera, now);
   }
@@ -8587,6 +8660,11 @@ ${lit}`;
     storesFor(cam);
     syncLamps(cam);
   }
+  function countryLook(cam, thin) {
+    syncTownDetail(cam.position, cam, thin);
+    syncWild(cam);
+    citizens?.people.look(cam);
+  }
   /* After dark: which lamps there are, who is standing in their light, and whose
      headlamps are on (lamps.js). */
   function syncLamps(cam) {
@@ -8599,7 +8677,7 @@ ${lit}`;
     const { folk, beams } = lamps.spec;
     const people = inCar ? [] : [{ x: at.x, y: farmer?.position.y ?? 0, z: at.z, high: 1.72, wide: 0.2 }];
     const [x, z] = [cam.position.x * 0.5 + controls.target.x * 0.5, cam.position.z * 0.5 + controls.target.z * 0.5];
-    if (town) people.push(...town.people.about(x, z, folk - people.length));
+    people.push(...around()?.people.about(x, z, folk - people.length) ?? []);
     const cars = inCar ? [{ x: carAt.x, z: carAt.z, yaw: carHeading, long: CAR_SOLID.hz, bright: 40 }] : [];
     if (town) { town.traffic.beam(beams - cars.length); cars.push(...town.traffic.beams()); }
     lamps.set({ street: dark.uLamp, windows: dark.uLit, glow: dark.uGlow, people, cars });
@@ -8657,9 +8735,9 @@ ${lit}`;
     if (hearing.ctx !== ctx) { hearing.ctx = ctx; hearing.sounds = buildSounds(ctx); }
     const who = inCar ? carAt : at; camera.getWorldDirection(looksTo);
     const rain = bridge.currentSeason() === 'winter' ? 0 : Math.max(sky2.rain, Math.min(1, stormNear()));
-    if (town && now - hearing.crowdAt > 900) {
-      hearing.crowdAt = now; const { x, z } = town.centre.stop; let [n, sx, sz] = [0, 0, 0];
-      for (const p of town.people.people) if (Math.hypot(p.x - x, p.z - z) < 24) { n += 1; sx += p.x; sz += p.z; }
+    if (around() && now - hearing.crowdAt > 900) {
+      hearing.crowdAt = now; const { x, z } = town ? town.centre.stop : who; let [n, sx, sz] = [0, 0, 0];
+      for (const p of around().people.people) if (Math.hypot(p.x - x, p.z - z) < (town ? 24 : 16)) { n += 1; sx += p.x; sz += p.z; }
       hearing.crowd = n > 2 ? { many: n, x: sx / n, z: sz / n } : null;
     }
     const under = inCar ? 'car' : inside ? 'shop' : underRoof() ? 'tin' : null;
@@ -8674,7 +8752,7 @@ ${lit}`;
       wind: 1 + Math.min(1, stormNear()) * 1.6 + gale.strength() * 2.4, leaves: hearing.leaves, among: hearing.built, behind: town && atHome(who) ? 1 : 0,
       cars: town ? town.traffic.list().map((c) => ({ key: c.solid, x: c.x, z: c.z, v: Math.abs(c.speed), kind: c.kind })) : [],
       own: inCar ? { v: Math.abs(carSpeed), push: Math.abs(drive.z), kind: 'jeep', loose: carOnRoad() && !(town && town.underfoot(carAt.x, carAt.z) === 'gravel') ? 0 : 1 } : null,
-      crowd: town ? hearing.crowd : null,
+      crowd: around() ? hearing.crowd : null,
     });
     beastsSay(now); dogSays(now);
     /* Her feet: as each comes down in the picture, where it is her figure that is
@@ -8694,12 +8772,15 @@ ${lit}`;
 
   let lastTownAt = 0;
   const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true };
-  /* Everything on wheels, for whoever has to look out for it. */
+  /* Everything on wheels, for whoever has to look out for it. A car that is only
+     not moving because of who is in front of it is a car that wants to be let by
+     (`wants`): or they stroll down the lane and it is behind them all the way. */
   function townCars() {
     carSolid();
-    const back = carSpeed < 0;
-    Object.assign(herCar, { x: carAt.x, z: carAt.z, heading: carHeading + (back ? Math.PI : 0), speed: inCar ? Math.abs(carSpeed) : 0 });
-    return [herCar, ...town.traffic.list()];
+    const wants = inCar && performance.now() - hemmed.at < 500;
+    const back = wants ? hemmed.back : carSpeed < 0;
+    Object.assign(herCar, { x: carAt.x, z: carAt.z, heading: carHeading + (back ? Math.PI : 0), speed: inCar ? Math.abs(carSpeed) : 0, wants });
+    return [herCar, ...town?.traffic.list() ?? []];
   }
   /* One step of everybody and everything in Khoni that has a will of its own. */
   function errandMark() {
@@ -8711,9 +8792,9 @@ ${lit}`;
     const { x, z } = town.centre.stop;
     return [...marks, { x, z, ink: BAZAAR_INK }];
   }
-  function townLife(dt) {
+  const lifeNow = () => {
     const { hour, heaven } = bridge.daySkyState();
-    const now = {
+    return {
       hour,
       sunAlt: heaven.sun.alt,
       season: bridge.currentSeason(),
@@ -8723,11 +8804,22 @@ ${lit}`;
       herCar,
       camera,
     };
+  };
+  function townLife(dt) {
+    const now = lifeNow();
     town.nino7.update(dt, now.her, herCar);
     town.people.update(dt, now);
     town.traffic.update(dt, now);
     now.cars = townCars();
     town.strays.update(dt, now);
+  }
+  /* And in Farm City; or not, while she is in one of its shops. */
+  function syncCitizens(now) {
+    if (!around()) { if (lastTownAt) speech?.quiet(); lastTownAt = 0; return; }
+    lampOnHer(inCar ? 0 : citizens.people.lampAt(at.x, at.z));
+    citizens.people.update(lastTownAt ? (now - lastTownAt) / 1000 : 0.016, lifeNow());
+    lastTownAt = now;
+    syncSpeech(now);
   }
   function syncTown(now) {
     const who = inCar ? carAt : at;
@@ -8868,7 +8960,7 @@ ${lit}`;
     if (figure) poseFigure(poseDt, moving); else body.mixer.update(poseDt);
     /* Khoni's streets are laid a few centimetres up from the flat it stands
        on, and so are the feet of everybody in it. */
-    const feet = (town ? GROUND : groundAt(at.x, at.z)) + stepUp(poseDt);
+    const feet = (town ? GROUND : groundAt(at.x, at.z) + kerb(poseDt)) + stepUp(poseDt);
     farmer.position.set(at.x, seat && !figure ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
     // Sat down, her crates are on the ground by her knee.
     if (seat) armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
@@ -9181,6 +9273,15 @@ ${lit}`;
       return khoniBuilt().people.state();
     },
     khoniFolkOut: (out, beasts = true) => { for (const top of [...khoniBuilt().people.meshes, ...(beasts ? khoniBuilt().strays.meshes : [])]) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
+    /* And of Farm City, the same. */
+    citizens: async () => { if (!(await outAndAbout)) return null; return { ...citizens.people.report(), walks: citizens.walks.report(), who: citizens.people.state(), lost: citizens.walks.lost.map((l) => ({ ...l, edge: undefined })) }; },
+    citizensOut: async (out) => { if (await outAndAbout) for (const top of citizens.people.meshes) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
+    citizensNow: () => citizens && { ...citizens.people.report(), who: citizens.people.state() },
+    citizensRun: (seconds, dt = 0.05) => { for (let t = 0; t < seconds; t += dt) citizens.people.update(dt, lifeNow()); return citizens.people.state(); },
+    citizensAnew: () => citizens.people.arrive(),
+    /** Which place it is that the bodies are in. */
+    bodiesAre: () => (everybody?.group.parent === scene ? 'country' : everybody?.group.parent === khoni?.scene ? 'khoni' : null),
+    citizenSpots: () => citizens.people.spots.map(({ id, kind, x, z, yaw, by, coming }) => ({ id, kind, x, z, yaw, by: by?.id ?? null, coming: !!coming })),
     khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })) }),
     khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
@@ -9193,7 +9294,7 @@ ${lit}`;
        is being said, what she has been asked, and whether she is sitting. */
     townAct,
     khoniLife: () => {
-      const t = town ? nearestTarget() : null;
+      const t = around() ? nearestTarget() : null;
       return {
         target: t && { type: t.type, what: t.what ?? null, label: t.label ?? null, person: t.p?.id ?? null, spot: t.spot?.id ?? null },
         offer: offer && { ...offer.errand }, seated: !!seat && !seat.leaving && seat.share > 0.99, spot: seat?.spot.id ?? null,
@@ -9202,7 +9303,7 @@ ${lit}`;
       };
     },
     khoniPlaces: () => { khoniBuilt(); return talk.places.map((p) => ({ ...p })); },
-    khoniDeaf: (so) => khoniBuilt().people.ignoreCars(so),
+    khoniDeaf: (so) => { khoniBuilt().people.ignoreCars(so); citizens?.people.ignoreCars(so); },
     khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by, coming }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null, coming: !!coming })),
     /* The web of ways to walk: its points, and which of them join. */
     khoniWalks: () => {
@@ -9311,14 +9412,17 @@ ${lit}`;
     /* And the same of the country, where the ground is not flat: `position` and
        `target` have their heights from the ground under each. */
     /** What there is at a place in the country, from the top down: what it is
-        called, and how high it is drawn. The grass itself is not in it. */
+        called, and how high it is drawn. The grass itself is not in it. And,
+        if it is asked for, what has been built there instead. */
     countryGround: (() => {
       let lie = null;
+      let stands = null;
       const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
-      return (x, z) => {
+      return (x, z, above = false) => {
+        stands ??= built.blocks.meshes.filter((m) => m.userData.layer !== 'ground');
         lie ??= [...scene.children.filter((m) => m.name === 'terrain' || m.name === 'fields'), ...built.blocks.meshes.filter((m) => m.userData.layer === 'ground')];
         ray.ray.origin.set(x, 20, z);
-        return lie.flatMap((m) => {
+        return (above ? stands : lie).flatMap((m) => {
           m.updateMatrixWorld();
           const [was, some] = [m.visible, m.geometry.drawRange.count];
           m.visible = true; m.geometry.setDrawRange(0, Infinity);
@@ -9337,9 +9441,9 @@ ${lit}`;
       const cam = camera.clone(); cam.fov = fov; cam.updateProjectionMatrix();
       cam.position.set(position[0], terrainGridHeight(position[0], position[2]) + position[1], position[2]);
       cam.lookAt(target[0], terrainGridHeight(target[0], target[2]) + target[1], target[2]); cam.updateMatrixWorld();
-      const from = sky.position.clone(); sky.position.copy(cam.position); syncTownDetail(cam.position, cam); syncWild(cam);
+      const from = sky.position.clone(); sky.position.copy(cam.position); countryLook(cam);
       if (picture) { renderer.shadowMap.needsUpdate = true; const putBack = aimDaylight(cam); picture.render(scene, cam); putBack(); } else renderer.render(scene, cam);
-      const url = canvas.toDataURL('image/png'); sky.position.copy(from); syncTownDetail(); syncWild(camera); return url;
+      const url = canvas.toDataURL('image/png'); sky.position.copy(from); countryLook(camera); return url;
     },
     /* Puts her somewhere in Khoni on foot, if she could stand there. */
     putHerAt: (x, z, yaw = null) => {
@@ -9380,11 +9484,11 @@ ${lit}`;
          autoReset is turned off), so this render is measured from a reset
          of its own and the frame's figures are put back after it. */
       const frame = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) { town.look(cam.position, thin, cam); townLook(cam); } else { syncTownDetail(cam.position, cam, thin); syncWild(cam); }
+      if (town) { town.look(cam.position, thin, cam); townLook(cam); } else countryLook(cam, thin);
       renderer.info.reset();
       renderer.render(town ? town.scene : scene, cam);
       const cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-      if (town) { town.look(camera.position, undefined, camera); townLook(camera); } else { syncTownDetail(); syncWild(camera); }
+      if (town) { town.look(camera.position, undefined, camera); townLook(camera); } else countryLook(camera);
       renderer.info.render.calls = frame.calls;
       renderer.info.render.triangles = frame.triangles;
       return cost;
@@ -9504,9 +9608,10 @@ ${lit}`;
     },
     /* Puts her down somewhere, as a test's starting point. Not a feature:
        nothing in the game moves her but her own legs and the car. */
-    putFarmerAt: (x, z) => {
+    putFarmerAt: (x, z, yaw = facing) => {
       at.x = x;
       at.z = z;
+      facing = yaw;
       jobQueue.length = 0;
       activeJob = null;
       stance = 'idle';
@@ -10230,6 +10335,7 @@ ${lit}`;
       pictureIsUp();
       letIn(Infinity);
       lastDrawAt = 0;
+      onShow = false;
       renderer.info.reset();
       /* The one piece of the draw pass that is not drawing. syncPrompt only
          writes to a DOM button, and that button is the sole way a player
@@ -10266,6 +10372,7 @@ ${lit}`;
       pictureIsUp();
       letIn(Infinity);
       lastDrawAt = 0;
+      onShow = false;
       /* Zeroed on the way past, so drawCost() reports what this frame cost
          — nothing — rather than holding up the last frame drawn before the
          player switched tabs. Without this the instrument reads as though
@@ -10279,6 +10386,7 @@ ${lit}`;
     easings = lastDrawAt ? Math.min(10, Math.max(1, (now - lastDrawAt) / FRAME_INTERVAL_MS)) : 1;
     controls.dampingFactor = shareNow(DRAG_EASE);
     lastDrawAt = now;
+    onShow = true;
     syncSeason();
     syncSky(now);
     syncWeather(now);
@@ -10327,7 +10435,10 @@ ${lit}`;
        budget: it is a one-off, like the frames that compile the shaders,
        and the budget's average would carry it for the next dozen draws. */
     if (town) syncTown(now);
-    else if (syncShopWindows()) lastDrawAt = 0;
+    else {
+      syncCitizens(now);
+      if (syncShopWindows()) lastDrawAt = 0;
+    }
 
     // Zeroed here rather than by the renderer itself, so what drawCost()
     // reports is this whole frame across every pass — see renderer.info

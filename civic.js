@@ -1208,7 +1208,7 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
     triangles: Object.values(meshes).reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0),
   };
   return {
-    object: group, solids, posts, report, update, clock: () => shown,
+    object: group, solids, posts, benches: Q.benches, report, update, clock: () => shown,
     materials: { atlas: atlasMat }, detail: [furniture],
   };
 }
