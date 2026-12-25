@@ -173,23 +173,23 @@ test('a browser that will not have it goes on without, and draws as it did', asy
 
 test('her feet are heard on what they are on, and as often as they come down', async ({ page }) => {
   await load(page); await touch(page);
-  const under = await page.evaluate(() => { const s = window.Farm3DScene; const at = (x, z) => s.groundUnder(...s.yardPoint(x, z)); return { bed: at(0, -1), barn: at(11, 0), byre: at(-8, 1), path: at(2.3, 8), grass: at(-3, -5), street: at(3, 26) }; });
-  expect(under).toEqual({ bed: 'soil', barn: 'wood', byre: 'straw', path: 'earth', grass: 'grass', street: 'asphalt' });
+  const under = await page.evaluate(() => { const s = window.Farm3DScene; const at = (x, z) => s.groundUnder(...s.nino7At(x, z)); return { bed: at(-9.8, -12), garage: at(-0.1, -4.75), byre: at(8.5, 0), path: at(-5.3, -4.6), grass: at(3.4, 4.6), street: at(-6.8, 15 + 4) }; });
+  expect(under).toEqual({ bed: 'soil', garage: 'paving', byre: 'straw', path: 'earth', grass: 'grass', street: 'asphalt' });
   // Along the street, and it is the street all the way.
-  const got = await page.evaluate(async () => { window.put(3, 26); await window.after(300); return window.walk(1, 0, 6); });
+  const got = await page.evaluate(async () => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-6.8, 19)); await window.after(300); return window.walk(1, 0, 6); });
   expect(got.went).toBeGreaterThan(5.5);
-  // About three quarters of a metre to a step, at any pace she has.
-  expect(got.told / got.steps).toBeGreaterThan(0.45); expect(got.told / got.steps).toBeLessThan(1.5);
+  // As long as a step is, at any pace she has: and there may be all but one more than was heard, for it is only four or five of them.
+  expect(got.told / got.steps).toBeGreaterThan(0.45); expect(got.told / (got.steps + 1)).toBeLessThan(1.5);
   // Winter lies on the grass, and not on what is driven over.
-  const winter = await page.evaluate(() => { const s = window.Farm3DScene; const of = (x, z) => s.groundUnder(...s.yardPoint(x, z)); const days = []; for (let d = 1; d < 40; d += 1) { state.day = d; if (window.Farm3DBridge.currentSeason() === 'winter') { days.push(of(-3, -5), of(3, 26), of(11, 0)); break; } } return days; });
-  expect(winter).toEqual(['snow', 'asphalt', 'wood']);
+  const winter = await page.evaluate(() => { const s = window.Farm3DScene; const of = (x, z) => s.groundUnder(...s.nino7At(x, z)); const days = []; for (let d = 1; d < 40; d += 1) { state.day = d; if (window.Farm3DBridge.currentSeason() === 'winter') { days.push(of(3.4, 4.6), of(-6.8, 19), of(-0.1, -4.75)); break; } } return days; });
+  expect(winter).toEqual(['snow', 'asphalt', 'paving']);
 });
 
 test('with the eyes shut, one can tell the town from the yard', async ({ page }) => {
   // Where she is and what is about is the game's; and it is heard in the booth.
   await load(page); await touch(page);
   const kept = await page.evaluate(async () => {
-    const s = window.Farm3DScene; const o = {}; for (const [name, x, z] of [['beds', ...s.yardPoint(0, -1)], ['path', ...s.yardPoint(2.3, 9)], ['bazaar', -66, -33], ['square', -58, -66], ['verge', -30, -45]]) { s.putHerAt(x, z, 0); await window.after(1400); const is = s.ears(); o[name] = { ...is, ears: { ...is.ears }, own: null, cars: is.cars.map((c, i) => ({ ...c, key: i })) }; }
+    const s = window.Farm3DScene; const o = {}; for (const [name, x, z] of [['beds', ...s.yardPoint(0, -1)], ['path', ...s.nino7At(2.8, 7)], ['bazaar', -66, -33], ['square', -58, -66], ['verge', -30, -45]]) { s.putHerAt(x, z, 0); await window.after(1400); const is = s.ears(); o[name] = { ...is, ears: { ...is.ears }, own: null, cars: is.cars.map((c, i) => ({ ...c, key: i })) }; }
     return o;
   });
   await page.unrouteAll({ behavior: 'ignoreErrors' }); await booth(page);
@@ -203,7 +203,7 @@ test('with the eyes shut, one can tell the town from the yard', async ({ page })
 test('she hears her own engine while she is in the car, and the street from where it is', async ({ page }) => {
   await load(page); await touch(page);
   const got = await page.evaluate(async () => {
-    const s = window.Farm3DScene; const o = {}; window.put(3, 24.5); await window.after(600); o.before = s.heard().own; o.cars = [];
+    const s = window.Farm3DScene; const o = {}; s.putHerAt(...s.nino7At(-6.8, 17.5)); await window.after(600); o.before = s.heard().own; o.cars = [];
     for (let i = 0; i < 12; i += 1) { await window.after(120); const [h, at, list] = [s.heard(), s.farmerAt(), s.khoniTraffic().cars]; o.cars.push({ heard: h.cars.map((c) => c.d), really: list.map((c) => Math.hypot(c.x - at.x, c.z - at.z)).filter((d) => d < 55).sort((a, b) => a - b) }); }
     s.board(); await window.after(500); o.idle = s.heard().own; s.drive(0, 1); await window.after(1200); o.going = s.heard().own; s.drive(0, 0); await window.after(2500); s.alight(); await window.after(400); o.after = s.heard().own; return o;
   });
@@ -221,7 +221,7 @@ test('a shop has a floor of its own, and shuts the wind out', async ({ page }) =
 test('crows are heard from where they are, and the dog when it is after the wolf', async ({ page }) => {
   await load(page, { sheep: some(1), dogs: [{ id: 40, state: 'producing', feedAt: Date.now() }] }); await touch(page);
   const got = await page.evaluate(async () => {
-    const s = window.Farm3DScene; window.put(2.4, 9); await window.after(400);
+    const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-5.3, -8.6)); await window.after(400);
     const raid = (key, luck) => { state[key] = Date.now(); const dice = Math.random; Math.random = () => luck; try { updateRaids(); } finally { Math.random = dice; } };
     const watch = async () => { let near = 99; for (let i = 0; i < 40 && (i < 12 || s.raidState()); i += 1) { s.raidAhead(1); await window.after(40); const c = s.heard().lastCall; if (c?.what === 'caw') near = Math.min(near, c.d); } return { ...s.heard(), near }; };
     raid('nextPestRaidAt', 0.999); const crows = await watch(); raid('nextWolfRaidAt', 0); return { crows, wolf: await watch() };

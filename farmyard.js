@@ -1,7 +1,8 @@
-/* farmyard.js — what is built in the yard behind number 7, besides the two
- * buildings one can walk into (barn.js and stable.js): the boards round the
- * beds, the hen run, the crib the maize is kept in, the haystacks, the arbour
- * with the vines on it, and the hoops that go over the beds in winter.
+/* farmyard.js — what is built behind and beside the house at number 7, besides
+ * the two buildings one can walk into (garage.js and longhouse.js): the boards
+ * round the beds and the hoops that go over them in winter, the fence of the
+ * farm and the gates in it, the sheep's fold, the crib the maize is kept in, the
+ * haystacks, the arbour with the vines on it, and the dog's kennel.
  *
  * It is a yard of the west of Georgia. The ground is wet there, so what has to
  * keep dry stands on legs: the maize crib is a room of slats on four posts,
@@ -9,15 +10,16 @@
  * under. Hay is built up round a pole into a cone, and eaten from the bottom.
  *
  * All of it is drawn with the pen the rest of the town is (blocks.js), in the
- * yard's own ground plan (see `yard` in scene.js: the middle of the beds is
- * nought, the house is towards +z), and is one mesh for each thing that ever
- * changes by itself.
+ * yard's own ground plan (plot.js, which has where everything goes: the middle of
+ * the beds is nought, the house is towards +z), and is one mesh for each thing
+ * that ever changes by itself.
  */
 import * as THREE from 'three';
 import { Blocks, KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { dice } from './khonihomes.js';
 import { PLOT_LONG, PLOT_WIDE } from './crops.js';
+import { LEAVES, PLAN, areaInYard, inYard } from './plot.js';
 
 export const BOARDS = ['#9c8463', '#8b7555', '#a89070', '#7f6b4f', '#94795a'];
 const RUST = ['#9d4b36', '#a8563d', '#8c4130', '#b0634a', '#94513f'];
@@ -106,6 +108,15 @@ export function footing(pen, roll, x0, x1, h, t) {
   pen.tone(1);
 }
 
+/** Wire netting along the pen's own x, which can be seen through. */
+export function netting(pen, x0, x1, y0, y1) {
+  const quad = (a, b, c, d) => both(pen, [a, c, 0], [b, c, 0], [b, d, 0], [a, d, 0], '#a9adae');
+  const rows = Math.max(1, Math.round((y1 - y0) / 0.3));
+  for (let i = 0; i <= rows; i += 1) { const y = y0 + ((y1 - y0) * i) / rows; quad(x0, x1, y - 0.006, y + 0.006); }
+  const n = Math.max(1, Math.round((x1 - x0) / 0.2));
+  for (let i = 1; i < n; i += 1) { const x = x0 + ((x1 - x0) * i) / n; quad(x - 0.007, x + 0.007, y0, y1); }
+}
+
 /* -------------------------------------------------------------------- */
 /* The beds                                                              */
 /* -------------------------------------------------------------------- */
@@ -158,72 +169,164 @@ export function bedCover(material) {
 }
 
 /* -------------------------------------------------------------------- */
-/* The hens                                                              */
+/* The fence of the farm, the fold, and the gates                         */
 /* -------------------------------------------------------------------- */
 
-/** Where the hen run is. The way in is on the side of the beds. */
-export const RUN = { minX: 3.95, maxX: 6.75, minZ: -5.3, maxZ: -1.1, door: { z0: -2.5, z1: -1.4 }, coop: 1.15 };
-/** Where in it a hen may walk. */
-export const HENS = { minX: RUN.minX + 0.4, maxX: RUN.maxX - 0.35, minZ: RUN.minZ + RUN.coop + 0.45, maxZ: RUN.maxZ - 0.35 };
+const FARM = { ...inYard({ x: 0, z: PLAN.farm.z }), west: inYard({ x: -PLAN.lotHalf.w, z: 0 }).x };
+const IN = { x0: inYard({ x: PLAN.farm.in.x0, z: 0 }).x, x1: inYard({ x: PLAN.farm.in.x1, z: 0 }).x };
+const FOLD = (() => { const { gate, ...f } = PLAN.fold; const g = areaInYard({ minX: 0, maxX: 0, minZ: gate.z0, maxZ: gate.z1 }); return { ...areaInYard(f), gate: { z0: g.minZ, z1: g.maxZ } }; })();
+/** The pieces of fence there are, from here to there: [xa, za, xb, zb]. */
+const FENCES = (() => {
+  const g = PLAN.garage; const l = PLAN.long;
+  const [left, right, long] = [g.x - g.w / 2, g.x + g.w / 2, l.x - l.w / 2].map((x) => inYard({ x, z: 0 }).x);
+  return [
+    [FARM.west, FARM.z, IN.x0, FARM.z], [IN.x1, FARM.z, left, FARM.z], [right, FARM.z, long, FARM.z],
+    [FOLD.minX, FOLD.minZ, FOLD.minX, FOLD.gate.z0], [FOLD.minX, FOLD.gate.z1, FOLD.minX, FARM.z],
+  ];
+})();
+const PICKET = 1.05;
 
-function henRun(pen, roll) {
-  const { minX, maxX, minZ, maxZ, door, coop } = RUN;
-  const h = 1.05;
-  const wire = (xa, za, xb, zb) => {
-    const l = Math.hypot(xb - xa, zb - za);
-    const n = Math.max(1, Math.round(l / 1.1));
-    for (let i = 0; i <= n; i += 1) {
-      pen.tone(roll.range(0.85, 1.1)).box(xa + ((xb - xa) * i) / n, 0, za + ((zb - za) * i) / n, 0.07, h + roll.range(0.02, 0.12), 0.07, '#8d7a5e');
-    }
-    const m = Math.round(l / 0.2);
-    pen.tone(1);
-    const quad = (p, q, y0, y1) => both(pen, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], '#a9adae');
-    for (const y of [0.12, 0.42, 0.72, 1.02]) quad([xa, za], [xb, zb], y, y + 0.012);
-    const [dx, dz] = [((xb - xa) / l) * 0.008, ((zb - za) / l) * 0.008];
-    for (let i = 1; i < m; i += 1) {
-      const [x, z] = [xa + ((xb - xa) * i) / m, za + ((zb - za) * i) / m];
-      quad([x - dx, z - dz], [x + dx, z + dz], 0.05, 1.03);
-    }
-  };
-  wire(minX, minZ, minX, door.z0);
-  wire(minX, door.z1, minX, maxZ);
-  wire(minX, maxZ, maxX, maxZ);
-  wire(maxX, maxZ, maxX, minZ);
-  wire(maxX, minZ, minX, minZ);
-  // Its gate, left open against the wire.
-  const gate = pen.from(minX - 0.05, door.z0, -Math.PI / 2 - 0.25);
-  for (const y of [0.1, 0.55, 0.95]) gate.box(-0.52, y, 0, 1.02, 0.05, 0.04, '#97835f', 'B');
-  for (const x of [-0.02, -1.02]) gate.box(x, 0.06, 0, 0.05, 1, 0.045, '#97835f', 'B');
-  // Scratched bare, with a dish of water and some straw about.
-  pen.on('solid').quad([minX, 0.03, maxZ], [maxX, 0.03, maxZ], [maxX, 0.03, minZ], [minX, 0.03, minZ], '#a4926a');
-  pen.drum(5.9, 0.03, -1.7, 0.17, 0.2, 0.08, '#8f9498', 8, true);
-  for (let i = 0; i < 16; i += 1) {
-    const [x, z, a] = [roll.range(minX + 0.2, maxX - 0.2), roll.range(minZ + 1.3, maxZ - 0.2), roll() * 6.28];
-    const [c, s] = [Math.cos(a) * 0.16, Math.sin(a) * 0.16];
-    pen.tri([x - c, 0.036, z - s], [x + s * 0.12, 0.036, z - c * 0.12], [x + c, 0.036, z + s], '#d6bd72');
-    pen.tri([x - c, 0.036, z - s], [x + c, 0.036, z + s], [x + s * 0.12, 0.036, z - c * 0.12], '#d6bd72');
-  }
-  // The hen house, on legs, with its board to walk up.
-  const w = maxX - minX - 0.5;
-  const house = pen.from((minX + maxX) / 2, minZ + coop / 2 + 0.08);
-  for (const x of [-w / 2 + 0.08, w / 2 - 0.08]) for (const z of [-coop / 2 + 0.1, coop / 2 - 0.1]) house.box(x, 0, z, 0.09, 0.5, 0.09, '#7b6a50');
-  house.box(0, 0.42, 0, w, 0.06, coop, '#7b6a50', 'B');
-  const slope = (z) => 1.52 - ((z + coop / 2) / coop) * 0.3;
-  planks(house.from(0, coop / 2), roll, -w / 2, w / 2, 0.48, slope(coop / 2), 0.05, 0.26);
-  planks(house.from(0, -coop / 2, Math.PI), roll, -w / 2, w / 2, 0.48, slope(-coop / 2), 0.05, 0.26);
-  planks(house.from(w / 2, 0, Math.PI / 2), roll, -coop / 2, coop / 2, 0.48, (u) => slope(-u), 0.05, 0.26);
-  planks(house.from(-w / 2, 0, -Math.PI / 2), roll, -coop / 2, coop / 2, 0.48, (u) => slope(u), 0.05, 0.26);
-  house.box(-w * 0.22, 0.5, coop / 2 + 0.03, 0.34, 0.42, 0.02, '#2c241c');
-  for (const x of [w * 0.12, w * 0.3]) house.box(x, 0.78, coop / 2 + 0.03, 0.26, 0.24, 0.02, '#3b3229');
-  const ramp = [[-w * 0.22 - 0.14, 0.5, coop / 2], [-w * 0.22 + 0.14, 0.5, coop / 2], [-w * 0.22 + 0.14, 0.04, coop / 2 + 0.95], [-w * 0.22 - 0.14, 0.04, coop / 2 + 0.95]];
-  both(house, ...ramp, '#a08a66');
-  for (let i = 1; i < 6; i += 1) house.box(-w * 0.22, 0.5 - (i / 6) * 0.46, coop / 2 + (i / 6) * 0.95, 0.28, 0.03, 0.03, '#7b6a50');
-  const n = 4;
+/** Split palings on two rails, sharpened, no two the same height. */
+function palings(pen, roll, x0, x1, high = PICKET) {
+  const n = Math.max(1, Math.round((x1 - x0) / 0.155));
   for (let i = 0; i < n; i += 1) {
-    const [a, b] = [-w / 2 - 0.12 + ((w + 0.24) * i) / n, -w / 2 - 0.12 + ((w + 0.24) * (i + 1)) / n];
-    house.tone(roll.range(0.88, 1.08));
-    both(house, [a, 1.28, coop / 2 + 0.2], [b, 1.28, coop / 2 + 0.2], [b, 1.6, -coop / 2 - 0.12], [a, 1.6, -coop / 2 - 0.12], roll.pick(RUST));
+    const [x, w] = [x0 + ((x1 - x0) * (i + 0.5)) / n, 0.1 * roll.range(0.85, 1.1)];
+    const h = high * roll.range(0.93, 1.05); const hex = roll.pick(BOARDS);
+    pen.tone(roll.range(0.85, 1.12)).box(x, 0.06, 0.035, w, h - 0.14, 0.025, hex, 't');
+    both(pen, [x - w / 2, h - 0.08, 0.035], [x + w / 2, h - 0.08, 0.035], [x + 0.01, h, 0.035], [x - 0.01, h, 0.035], hex);
   }
+  pen.tone(0.92);
+  for (const y of [0.3, high - 0.3]) pen.box((x0 + x1) / 2, y, 0, x1 - x0, 0.08, 0.05, '#7b6a50', 'B');
+  pen.tone(1);
+}
+
+function fences(pen, roll) {
+  for (const [xa, za, xb, zb] of FENCES) {
+    const l = Math.hypot(xb - xa, zb - za);
+    const p = pen.from((xa + xb) / 2, (za + zb) / 2, Math.atan2(-(zb - za), xb - xa));
+    palings(p, roll, -l / 2, l / 2);
+    const n = Math.max(1, Math.round(l / 1.9));
+    for (let i = 0; i <= n; i += 1) p.box(-l / 2 + (l * i) / n, 0, -0.05, 0.11, PICKET + 0.1, 0.11, '#6b5a48');
+  }
+  // Two taller posts either side of the way in, for the vines to go over.
+  for (const x of [IN.x0, IN.x1]) pen.box(x, 0, FARM.z, 0.13, 1.5, 0.13, '#6b5a48');
+}
+
+const [HUT_W, HUT_D] = [2.5, 2];
+export const HUT = {
+  x: FOLD.maxX - HUT_W / 2 - 0.1, z: FOLD.minZ + HUT_D / 2 + 0.1, w: HUT_W, d: HUT_D, low: 2, high: 2.4,
+  posts: [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => [x * (HUT_W / 2 - 0.08), z * (HUT_D / 2 - 0.08)]),
+};
+/* The fold: a rack of hay along the one side, a trough, and a bit of roof over
+   the corner for when it rains. */
+function fold(pen, roll) {
+  const { minX, maxX, minZ, maxZ } = FOLD;
+  pen.tone(1).made('earth').quad([minX, 0.026, maxZ], [maxX, 0.026, maxZ], [maxX, 0.026, minZ], [minX, 0.026, minZ], '#a4926a').made();
+  const rack = pen.from(maxX - 0.24, (minZ + maxZ) / 2 - 0.5, -Math.PI / 2);
+  const l = 2.7;
+  for (const x of [-l / 2, 0, l / 2]) rack.box(x, 0, 0, 0.08, 0.95, 0.08, '#7b6a50');
+  rack.box(0, 0.3, 0.06, l, 0.05, 0.36, '#8a6d47', 'B');
+  for (let i = 0; i < 16; i += 1) {
+    const x = -l / 2 + (l * (i + 0.5)) / 16;
+    both(rack, [x - 0.015, 0.35, 0.12], [x + 0.015, 0.35, 0.12], [x + 0.015, 0.86, 0.3], [x - 0.015, 0.86, 0.3], '#9a7a50');
+  }
+  rack.box(0, 0.84, 0.3, l, 0.05, 0.05, '#8a6d47', 'B');
+  for (let i = 0; i < 9; i += 1) rack.ball(-l / 2 + (l * (i + 0.5)) / 9, 0.6, 0.13, 0.19, 0.24, 0.12, roll.pick(['#b7a75c', '#9fa355', '#c4b266']), 0.3, i);
+  // The roof, on four posts, leaning to the back; and she can get in under it.
+  const { w, d, low, high } = HUT;
+  const hut = pen.from(HUT.x, HUT.z);
+  for (const [x, z] of HUT.posts) hut.box(x, 0, z, 0.1, z < 0 ? low : high - 0.05, 0.1, '#7b6a50', 't');
+  planks(hut.from(0, -d / 2 + 0.05), roll, -w / 2, w / 2, 0.15, low, 0.05, 0.3);
+  const n = 3;
+  for (let i = 0; i < n; i += 1) {
+    const [a, b] = [-w / 2 - 0.15 + ((w + 0.3) * i) / n, -w / 2 - 0.15 + ((w + 0.3) * (i + 1)) / n];
+    hut.tone(roll.range(0.88, 1.08));
+    both(hut, [a, high, d / 2 + 0.2], [b, high, d / 2 + 0.2], [b, low, -d / 2 - 0.15], [a, low, -d / 2 - 0.15], roll.pick(RUST));
+  }
+  hut.tone(1);
+  const t = pen.from(minX + 1.5, maxZ - 0.42);
+  t.box(0, 0.03, 0, 1.2, 0.26, 0.4, '#8f9498', 't').quad([-0.55, 0.24, 0.16], [0.55, 0.24, 0.16], [0.55, 0.24, -0.16], [-0.55, 0.24, -0.16], '#5d7480');
+}
+
+const KENNEL = inYard(PLAN.kennel);
+/** The dog's house, by the gate, and its bowl. */
+function kennel(pen, roll) {
+  const k = pen.from(KENNEL.x, KENNEL.z, -Math.PI / 2 - 0.35);
+  const [w, d, h, top] = [0.86, 1.05, 0.62, 0.98];
+  const gable = (x) => h + (top - h) * (1 - Math.abs(x) / (w / 2)) - 0.02;
+  for (const s of [0, Math.PI]) planks(k.from(0, s ? -d / 2 : d / 2, s), roll, -w / 2, w / 2, 0.08, gable, 0.04, 0.17);
+  for (const s of [-1, 1]) planks(k.from((s * w) / 2, 0, (s * Math.PI) / 2), roll, -d / 2, d / 2, 0.08, h, 0.04, 0.2);
+  k.box(0, 0.05, 0, w, 0.05, d, '#7b6a50', 'B');
+  k.box(0, 0.12, d / 2 + 0.022, 0.4, 0.4, 0.012, '#241d16').drum(0, 0.52, d / 2 + 0.016, 0.2, 0.2, 0.013, '#241d16', 10, true);
+  sheetRoof(k, roll, { left: -w / 2 - 0.14, right: w / 2 + 0.14, eaves: h - 0.08, top, z0: -d / 2 - 0.1, z1: d / 2 + 0.2, wide: 0.5 });
+  k.drum(0.62, 0.012, d / 2 + 0.35, 0.13, 0.16, 0.07, '#8f9498', 10, true);
+}
+
+/** The gates that open by themselves, away from whoever comes, and shut again
+    behind them. One mesh for each kind of them there is. */
+export function yardGates(material) {
+  const group = new THREE.Group();
+  group.name = 'yard-gates';
+  const drawn = {
+    pickets: (pen, roll) => {
+      palings(pen, roll, 0.03, 1.02, 1.02);
+      both(pen, [0.05, 0.3, -0.03], [0.14, 0.3, -0.03], [1, 0.72, -0.03], [0.91, 0.72, -0.03], '#7b6a50');
+    },
+    boards: (pen, roll) => {
+      for (const y of [0.1, 0.38, 0.66]) pen.tone(roll.range(0.9, 1.08)).box(0.52, y, 0, 0.98, 0.22, 0.05, roll.pick(BOARDS), 'B');
+      pen.tone(1);
+      for (const x of [0.12, 0.92]) pen.box(x, 0.08, 0.035, 0.09, 0.84, 0.03, '#7b6a50');
+    },
+    wire: (pen) => {
+      for (const y of [0.12, 0.86, 1.62]) pen.box(0.52, y, 0, 1, 0.08, 0.045, '#97835f', 'B');
+      for (const x of [0.05, 0.99]) pen.box(x, 0.12, 0, 0.07, 1.58, 0.05, '#97835f');
+      netting(pen, 0.05, 0.99, 0.2, 1.62);
+    },
+  };
+  const leaves = LEAVES.map((l) => ({ ...inYard(l), open: 0, way: 1 }));
+  const M = new THREE.Matrix4();
+  const meshes = Object.entries(drawn).map(([kind, draw], i) => {
+    const own = leaves.filter((l) => l.kind === kind);
+    const one = made(`gate-${kind}`, material, 905 + i, draw);
+    const mesh = new THREE.InstancedMesh(one.geometry, one.material, own.length);
+    mesh.name = one.name;
+    group.add(mesh);
+    return { mesh, own };
+  });
+  const turn = (l) => l.yaw + l.way * l.open * 1.62;
+  function put() {
+    for (const { mesh, own } of meshes) {
+      own.forEach((l, i) => mesh.setMatrixAt(i, M.makeRotationY(turn(l)).setPosition(l.x, 0, l.z)));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  put();
+  for (const { mesh } of meshes) mesh.computeBoundingSphere();
+  // As far as one of them can reach, open or shut.
+  for (const { mesh } of meshes) mesh.boundingSphere.radius += 1.1;
+  return {
+    group,
+    /** `who` is everybody who might be going through, on the yard's plan. */
+    update(dt, who) {
+      let moved = false;
+      for (const l of leaves) {
+        const [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
+        let near = null;
+        for (const p of who) if (p && Math.hypot(p.x - l.x - (c * l.w) / 2, p.z - l.z + (s * l.w) / 2) < 1.5) { near = p; break; }
+        const want = near ? 1 : 0;
+        /* Which side of it they are, and so which way it goes: turned by more
+           than its own yaw, a leaf goes towards -z of its own. */
+        if (near && l.open < 0.02) l.way = (near.x - l.x) * s + (near.z - l.z) * c > 0 ? 1 : -1;
+        if (l.open === want) continue;
+        l.open += (want - l.open) * (1 - Math.exp(-(want ? 9 : 3.2) * dt));
+        if (Math.abs(want - l.open) < 0.004) l.open = want;
+        moved = true;
+      }
+      if (moved) put();
+      return moved;
+    },
+    state: () => leaves.map(({ id, open, way }) => ({ id, open, way })),
+  };
 }
 
 /* -------------------------------------------------------------------- */
@@ -231,7 +334,7 @@ function henRun(pen, roll) {
 /* -------------------------------------------------------------------- */
 
 /** Where it stands: its middle, and how big it is on the ground. */
-export const CRIB = { x: 5.35, z: 1.5, w: 1.35, d: 2.5 };
+export const CRIB = { ...inYard(PLAN.crib), w: 1.35, d: 2.5 };
 const CRIB_FLOOR = 0.75;
 const CRIB_HIGH = 1.35;
 
@@ -295,7 +398,7 @@ export function maizeCobs(material) {
 /* Hay                                                                    */
 /* -------------------------------------------------------------------- */
 
-export const STACKS = [{ x: -10.9, z: -4.35, r: 1.02, h: 2.9 }, { x: -8.35, z: -4.45, r: 0.92, h: 2.5 }];
+export const STACKS = PLAN.stacks.map(inYard);
 
 /** The haystacks: thrown up round a pole and combed down, so the rain runs off
     them. They stand on their feet, to be made lower as they are eaten; the
@@ -377,17 +480,24 @@ function combed(pen, roll, r, h, seed) {
 /* The arbour                                                             */
 /* -------------------------------------------------------------------- */
 
-/** Vines over the way from the byre to the house, and a table under them. */
-export const ARBOUR = { minX: -4.4, maxX: 0.7, minZ: 3.75, maxZ: 5.65, h: 2.35, posts: 3 };
-export const TABLE = { x: -3.05, z: 4.95, w: 1.3, d: 0.62 };
+/** Vines over the whole of the yard behind the house, and a table under them.
+    `xs` and `zs` are where the posts are; the way into the farm is between the
+    last two of the first. */
+export const ARBOUR = (() => {
+  const a = areaInYard(PLAN.grapes); const n = 3;
+  const inner = inYard({ x: PLAN.farm.in.x0 - 0.1, z: 0 }).x;
+  return { ...a, xs: [...Array.from({ length: n }, (_, i) => a.minX + ((inner - a.minX) * i) / (n - 1)), a.maxX], zs: [a.minZ + 0.1, (a.minZ + a.maxZ) / 2, a.maxZ] };
+})();
+export const TABLE = { ...inYard(PLAN.table), w: 1.3, d: 0.62 };
 
-/** What there is to see by after dark: a bulb over the table, and one under the
-    eaves of the byre and of the storehouse. The light they throw is thrown
-    with the street lamps' (khonicentre.js). */
+/** What there is to see by after dark: a bulb over the table, one over the
+    garage door, one in front of the cows and one at the way into the farm. The
+    light they throw is thrown with the street lamps' (khonicentre.js). */
 export const BULBS = [
-  { x: -1.85, y: 2.12, z: 4.7, r: 4 },
-  { x: -5.3, y: 2.15, z: 1.4, r: 3.8 },
-  { x: 8.85, y: 2.3, z: 3.25, r: 3.2 },
+  { ...inYard({ x: PLAN.table.x + 0.2, z: PLAN.table.z }), y: 2.12, r: 3.8 },
+  { ...inYard({ x: PLAN.garage.x, z: PLAN.garage.z + PLAN.garage.d / 2 + 0.3 }), y: 2.42, r: 4 },
+  { ...inYard({ x: PLAN.long.x - PLAN.long.w / 2 - 0.25, z: (PLAN.long.ends.pig + PLAN.long.ends.cow) / 2 }), y: 2.15, r: 4 },
+  { ...inYard({ x: (PLAN.farm.in.x0 + PLAN.farm.in.x1) / 2, z: PLAN.farm.z + 0.35 }), y: 2.12, r: 3.6 },
 ];
 
 function bulbs(pen) {
@@ -401,10 +511,9 @@ function bulbs(pen) {
 
 /* Its vines are somebody else's to grow where they can be (nino7.js). */
 function arbour(pen, roll, leaves) {
-  const { minX, maxX, minZ, maxZ, h, posts } = ARBOUR;
-  for (let i = 0; i < posts; i += 1) {
-    const x = minX + ((maxX - minX) * i) / (posts - 1);
-    for (const z of [minZ, maxZ]) {
+  const { minX, maxX, minZ, maxZ, h, xs, zs } = ARBOUR;
+  xs.forEach((x, i) => {
+    for (const z of zs) {
       pen.of(1).tone(1).box(x, 0, z, 0.09, h, 0.09, IRON);
       // The vine itself, as thick as an arm at the foot and never straight.
       let [px, pz] = [x + 0.12, z];
@@ -420,10 +529,10 @@ function arbour(pen, roll, leaves) {
       }
     }
     pen.box(x, h, (minZ + maxZ) / 2, 0.06, 0.07, maxZ - minZ + 0.3, IRON, 'B');
-  }
-  for (const z of [minZ, (minZ + maxZ) / 2, maxZ]) pen.box((minX + maxX) / 2, h + 0.06, z, maxX - minX + 0.3, 0.05, 0.05, IRON, 'B');
+  });
+  for (const z of [zs[0], (zs[0] + zs[1]) / 2, zs[1], (zs[1] + zs[2]) / 2, zs[2]]) pen.box((minX + maxX) / 2, h + 0.06, z, maxX - minX + 0.3, 0.05, 0.05, IRON, 'B');
   // Rods along the wires, which are all there is to see in winter.
-  for (let i = 0; i < 15; i += 1) {
+  for (let i = 0; i < 46; i += 1) {
     const z = roll.range(minZ - 0.1, maxZ + 0.1);
     const x = roll.range(minX, maxX - 1.2);
     const [b, w] = [roll.range(-0.3, 0.3), roll.range(1, 1.9)];
@@ -431,7 +540,7 @@ function arbour(pen, roll, leaves) {
   }
   // The leaves: a rough roof of them, thin enough to see the sky through.
   const greens = ['#6f9f45', '#7dad4e', '#5f8f3c', '#8aba58'];
-  for (let i = 0; i < (leaves ? 330 : 0); i += 1) {
+  for (let i = 0; i < (leaves ? 1150 : 0); i += 1) {
     const over = i % 5 !== 0;
     const x = roll.range(minX - 0.35, maxX + 0.35);
     const z = over ? roll.range(minZ - 0.35, maxZ + 0.35) : (i % 2 ? minZ - 0.25 : maxZ + 0.25);
@@ -446,7 +555,7 @@ function arbour(pen, roll, leaves) {
     pen.tri(l, tip, r, hex).tri(r, tip, l, hex);
   }
   // And in autumn, what they are for: black, and some white.
-  for (let i = 0; i < (pen.blocks.grained ? 0 : 26); i += 1) { // where the vines are grown, so are these (khonihomes.js)
+  for (let i = 0; i < (pen.blocks.grained ? 0 : 84); i += 1) { // where the vines are grown, so are these (khonihomes.js)
     const x = roll.range(minX + 0.1, maxX - 0.1);
     const z = roll.range(minZ + 0.1, maxZ - 0.1);
     const white = i % 4 === 0;
@@ -478,32 +587,33 @@ function arbour(pen, roll, leaves) {
 /** Everything there that never changes but by the season, in one mesh. */
 export function yardWorks(material, { vines = true } = {}) {
   return made('yard-works', material, 971, (pen, roll) => {
-    henRun(pen, roll);
+    fences(pen, roll);
+    fold(pen, roll);
     maizeCrib(pen, roll);
     for (const { x, z, h } of STACKS) pen.drum(x, 0, z, 0.05, 0.035, h + 0.45, '#7b6a50', 5, true);
     arbour(pen, roll, vines);
+    kennel(pen, roll);
     bulbs(pen);
   });
 }
 
 /** What of it is in her way, as rectangles on the yard's plan. */
 export const WORKS = (() => {
-  const t = 0.05;
+  const t = 0.06;
   const box = (id, minX, maxX, minZ, maxZ, maxY) => ({ id, minX, maxX, minZ, maxZ, minY: 0, maxY });
   const round = (id, x, z, rx, rz, h) => box(id, x - rx, x + rx, z - rz, z + rz, h);
-  const list = [
-    box('hen run', RUN.minX - t, RUN.minX + t, RUN.minZ, RUN.door.z0, 1.1),
-    box('hen run', RUN.minX - t, RUN.minX + t, RUN.door.z1, RUN.maxZ, 1.1),
-    box('hen run', RUN.minX, RUN.maxX, RUN.maxZ - t, RUN.maxZ + t, 1.1),
-    box('hen run', RUN.maxX - t, RUN.maxX + t, RUN.minZ, RUN.maxZ, 1.1),
-    box('hen house', RUN.minX, RUN.maxX, RUN.minZ - t, RUN.minZ + RUN.coop + 0.1, 1.6),
+  const { maxX } = FOLD;
+  return [
+    ...FENCES.map(([xa, za, xb, zb]) => box('farm fence', Math.min(xa, xb) - (xa === xb ? t : 0), Math.max(xa, xb) + (xa === xb ? t : 0), Math.min(za, zb) - (za === zb ? t : 0), Math.max(za, zb) + (za === zb ? t : 0), PICKET)),
+    box('hay rack', maxX - 0.6, maxX, (FOLD.minZ + FOLD.maxZ) / 2 - 1.9, (FOLD.minZ + FOLD.maxZ) / 2 + 0.9, 0.95),
+    ...HUT.posts.map(([x, z]) => round('fold post', HUT.x + x, HUT.z + z, 0.06, 0.06, z < 0 ? HUT.low : HUT.high)),
+    box('fold hut', HUT.x - HUT.w / 2, HUT.x + HUT.w / 2, HUT.z - HUT.d / 2, HUT.z - HUT.d / 2 + 0.1, HUT.low),
     round('crib', CRIB.x, CRIB.z, CRIB.w / 2, CRIB.d / 2, 2.1),
     ...STACKS.map((s) => round('haystack', s.x, s.z, s.r * 0.86, s.r * 0.86, s.h)),
     round('table', TABLE.x, TABLE.z + 0.2, TABLE.w / 2, TABLE.d / 2 + 0.24, 0.75),
+    round('kennel', KENNEL.x, KENNEL.z, 0.55, 0.55, 0.95),
+    ...ARBOUR.xs.flatMap((x) => ARBOUR.zs.map((z) => round('arbour', x, z, 0.07, 0.07, ARBOUR.h))),
   ];
-  const { minX, maxX, minZ, maxZ, h, posts } = ARBOUR;
-  for (let i = 0; i < posts; i += 1) for (const z of [minZ, maxZ]) list.push(round('arbour', minX + ((maxX - minX) * i) / (posts - 1), z, 0.07, 0.07, h));
-  return list;
 })();
 
 /* -------------------------------------------------------------------- */
@@ -532,7 +642,7 @@ export function plotGround(material) {
 }
 
 /* -------------------------------------------------------------------- */
-/* What is in the storehouse                                              */
+/* What is in the garage                                                  */
 /* -------------------------------------------------------------------- */
 
 /** The rack on the roof of her car, at nought: two bars across on their feet,
@@ -552,7 +662,7 @@ const CRATE = { w: 0.6, d: 0.44, h: 0.24 };
 
 /** One container of each thing there is to sell, standing on nought, and where
     in the storehouse the first, second and third of them go, on its own plan
-    (barn.js) with its floor for nought. */
+    (garage.js) with its floor for nought. */
 export function stores(material, { width, depth }, most = 6) {
   const crate = (pen, roll) => {
     const { w, d, h } = CRATE;
@@ -632,9 +742,9 @@ export function stores(material, { width, depth }, most = 6) {
   const crops = ['wheat', 'greens', 'corn', 'cucumber', 'carrot', 'tomato', 'pumpkin', 'aubergine'];
   const pile = (x, z, up) => Array.from({ length: most }, (_, i) => ({ x, y: up * i, z }));
   const spots = {
-    milk: Array.from({ length: most }, (_, i) => ({ x: side - (i % 2) * 0.4, y: 0, z: -2.85 + Math.floor(i / 2) * 0.42 })),
-    egg: pile(side + 0.05, -1.3, 0.17),
-    wool: pile(side, -0.5, 0.25),
+    milk: Array.from({ length: most }, (_, i) => ({ x: side - (i % 2) * 0.4, y: 0, z: -depth / 2 + 1.4 + Math.floor(i / 2) * 0.42 })),
+    egg: pile(side + 0.05, -depth / 2 + 2.85, 0.17),
+    wool: pile(side, -depth / 2 + 3.6, 0.25),
   };
   crops.forEach((key, i) => { spots[key] = pile((i - (crops.length - 1) / 2) * 0.67, back, CRATE.h + 0.02); });
   return Object.entries(what).map(([key, draw], i) => ({ key, mesh: made(`store-${key}`, material, 991 + i, (pen, roll) => draw(pen.of(KIND.dry()), roll)), spots: spots[key] }));

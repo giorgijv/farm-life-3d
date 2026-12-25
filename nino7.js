@@ -9,9 +9,10 @@
  * rusted red tin roof, a stair up the outside of it between curling white
  * railings, and a small carved gable of its own over a pair of pink doors.
  *
- * What is behind the house in the photograph nobody can see. Here it is the
- * working yard, which is where one is kept in this part of the country: grass
- * and fruit trees in front, vegetables and animals at the back.
+ * What is behind and beside the house in the photograph nobody can see. That was
+ * drawn by hand, and plot.js has it: a yard of trees and roses in front, grapes
+ * behind the house and the garage beside them, the animals down the right, and
+ * the farm across the whole of the back.
  *
  * Everything is in the plot's own frame: x along the street, to the right as
  * the house is looked at, and z towards the street. It is written into the
@@ -22,36 +23,14 @@ import * as THREE from 'three';
 import { Blocks, KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { dice, standing, glazing, vines, LEAF } from './khonihomes.js';
-import { ARBOUR, BULBS } from './farmyard.js';
+import { BULBS } from './farmyard.js';
+import { LOT, PLAN, lotToTown, townToLot } from './plot.js';
 import { crown } from './trees.js';
 
-/** Where it is, on the town's map, and which way it looks. */
-export const LOT = { x: 32.6, z: 113.1, w: 26, d: 28, yaw: 1.307 };
+export { LOT, PLAN, lotToTown, townToLot };
 
 const HW = LOT.w / 2;
 const HD = LOT.d / 2;
-const [COS, SIN] = [Math.cos(LOT.yaw), Math.sin(LOT.yaw)];
-/** From the plot's own ground plan to the town's, and back. */
-export const lotToTown = (x, z) => [LOT.x + x * COS + z * SIN, LOT.z - x * SIN + z * COS];
-export const townToLot = (x, z) => [(x - LOT.x) * COS - (z - LOT.z) * SIN, (x - LOT.x) * SIN + (z - LOT.z) * COS];
-
-/** Where things stand in it. */
-export const PLAN = {
-  wall: HD - 0.35, // the line of the wall on the street
-  gate: { z: HD - 1.9, x0: -7.9, x1: -4.5 }, // set back, as the photograph has it
-  wicket: { x0: -9.35, x1: -7.9 },
-  house: { x: -4.4, z: 1.9, w: 8.8, d: 6.6, low: 1.75, high: 2.85 },
-  door: 1.75, // along the front of the house, from its middle
-  oak: { x: -10.8, z: 7.9, h: 9.4 },
-  palm: { x: 6.4, z: 10.9, h: 8.6 },
-  /* The working yard's own nought, which is the middle of the beds: scene.js
-     lays the beds, the stable and the barn out round that. */
-  yard: { x: -0.8, z: -8.2 },
-  // Kept clear, for walking from the front to the back: past the house's right.
-  lane: { x0: 0.5, x1: 2.6 },
-  // Where the car stands, and where she comes out in the morning.
-  drive: { x: -6.2, z: 7.8 },
-};
 
 const PLASTER = '#d6cdbb';
 const PLASTER_LOW = '#b3aa99';
@@ -612,25 +591,46 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   };
   const oblong = (x0, z0, x1, z1, y, hex, snow) => flat([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y, hex, snow);
 
-  /* The ground: the lawn in front, the working yard behind, the path between,
-     and the drive, which is asphalt from the road to the gate and grass with
-     two wheel tracks in it after that. */
+  /* The ground: the lawn in front, the farm behind, and what is worn bare
+     between them. The drive is asphalt from the road to the gate and grass with
+     two wheel tracks in it after that, as far as the garage. */
+  const { house: H, door, garage: G, grapes: V, long: L, farm: F, track } = PLAN;
   oblong(-HW, -HD, HW, HD, 0.012, '#83b356');
-  oblong(-HW + 0.3, -HD + 0.3, HW - 0.3, -2.6, 0.018, '#93a75a', 0.8);
-  // Worn bare where she goes: along behind the house, from the stable to the barn.
-  oblong(-6.6, -4.3, 7.6, -3.2, 0.023, '#a39c74', 0.75);
-  oblong(-5.9, -11.2, -4.6, -3.2, 0.0225, '#a39c74', 0.75);
+  oblong(-HW + 0.3, -HD + 0.3, HW - 0.3, F.z, 0.018, '#93a75a', 0.8);
+  const BARE = '#a39c74';
+  // Round the beds, and from the way in along behind the garage to the fold.
+  oblong(-HW + 0.4, F.z - 0.95, PLAN.fold.minX - 0.1, F.z - 0.1, 0.0225, BARE, 0.75);
+  oblong(F.in.x0 - 0.3, -HD + 0.6, F.in.x1 + 0.1, F.z - 0.8, 0.0222, BARE, 0.75);
+  // Under the grapes, where the grass gets no sun, and most of all where one walks.
+  oblong(V.minX, V.minZ - 0.3, V.maxX, V.maxZ + 0.4, 0.0175, '#8f9a5c', 0.6);
+  oblong(F.in.x0 + 0.2, F.z - 0.3, F.in.x1 - 0.2, V.maxZ + 0.9, 0.0235, BARE, 0.7);
+  // Behind the house, and across in front of the garage to the animals.
+  const back = H.z - H.d / 2;
+  oblong(F.in.x0 - 0.4, V.maxZ + 0.35, G.x + G.w / 2 + 0.4, back - 0.25, 0.0232, BARE, 0.72);
+  flat([[G.x + G.w / 2 - 1, back - 0.3], [L.x - L.w / 2 + 0.2, back + 1.3], [L.x - L.w / 2 + 0.2, back - 1.2], [G.x + G.w / 2 - 1, V.maxZ + 0.3]], 0.0228, BARE, 0.72);
+  oblong(G.x + G.w / 2 + 0.6, F.z + 0.4, L.x - L.w / 2 - 0.1, L.z + L.d / 2 - 0.3, 0.0215, '#a0a06a', 0.75);
   const edge = HD + (road ?? 2.2);
   flat([[wicket.x0 - 0.9, edge], [gate.x1 + 1.5, edge], [gate.x1 + 0.1, gate.z - 0.4], [wicket.x0 - 0.1, gate.z - 0.4]], 0.03, '#62605e', 0.55);
-  for (const x of [gate.x0 + 0.85, gate.x1 - 0.85]) oblong(x - 0.22, 6.6, x + 0.22, gate.z - 0.4, 0.026, '#a49a78', 0.7);
-  const { house: H, door } = PLAN;
+  /* The two wheel tracks, from the gate round to the garage door. */
+  for (const s of [-1, 1]) {
+    const side = track.map(([x, z], i) => {
+      const [p, q] = [track[Math.max(0, i - 1)], track[Math.min(track.length - 1, i + 1)]];
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      return { x: x + (s * 0.62 * (q[1] - p[1])) / l, z: z - (s * 0.62 * (q[0] - p[0])) / l, nx: (q[1] - p[1]) / l, nz: -(q[0] - p[0]) / l };
+    });
+    for (let i = 1; i < side.length; i += 1) {
+      const [p, q] = [side[i - 1], side[i]]; const w = 0.21;
+      const [ex, ez] = [(q.x - p.x) * 0.03, (q.z - p.z) * 0.03]; // over the join
+      flat([[p.x - p.nx * w - ex, p.z - p.nz * w - ez], [q.x - q.nx * w + ex, q.z - q.nz * w + ez], [q.x + q.nx * w + ex, q.z + q.nz * w + ez], [p.x + p.nx * w - ex, p.z + p.nz * w - ez]].reverse(), 0.026, '#a49a78', 0.7, 0.1);
+    }
+  }
   const foot = H.z + H.d / 2 + 3.4;
   oblong(H.x + door - 0.6, foot - 0.4, H.x + door + 0.6, foot + 0.9, 0.026, '#b7ad92', 0.6);
-  flat([[H.x + door - 0.6, foot + 0.3], [H.x + door + 0.6, foot + 0.9], [gate.x1 - 0.6, gate.z - 0.3], [gate.x1 - 1.8, gate.z - 0.3]], 0.025, '#b0a688', 0.65);
-  // Round the right of the house to the back.
-  const side = H.x + H.w / 2 + 1.25;
-  flat([[H.x + door + 0.5, foot - 0.3], [H.x + door + 0.5, foot + 0.6], [side + 0.55, 2.4], [side - 0.55, 2.4]], 0.024, '#a39c74', 0.75);
-  oblong(side - 0.55, -3.4, side + 0.55, 2.5, 0.024, '#a39c74', 0.75);
+  flat([[H.x + door - 0.6, foot + 0.3], [H.x + door + 0.6, foot + 0.9], [gate.x1 - 0.9, gate.z - 0.3], [wicket.x0 + 0.3, gate.z - 0.3]], 0.025, '#b0a688', 0.65);
+  // From the stair round the right of the house to the back.
+  const beside = H.x + H.w / 2 + 0.95;
+  flat([[H.x + door + 0.5, foot - 0.3], [H.x + door + 0.5, foot + 0.6], [beside + 0.5, H.z + H.d / 2 - 0.4], [beside - 0.45, H.z + H.d / 2 - 0.9]], 0.024, BARE, 0.75);
+  oblong(beside - 0.45, back - 0.4, beside + 0.5, H.z + H.d / 2 - 0.3, 0.024, BARE, 0.75);
 
   /* The wall on the street, both sides of the gate, each turning in to its
      post; to the left a low kerb of concrete goes on out to the road. */
@@ -674,23 +674,21 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   plant((p, n, k) => greatPalm(p, n, k), PLAN.palm.x, PLAN.palm.z, PLAN.palm.h, 0.34, 'palm');
   // The front garden: what fruits, on the lawn, in no particular rows.
   const FRUIT = [
-    ['apple', 3.7, 9.2, 3.9], ['cherry', 4.7, 5.9, 4.5], ['plum', 8.6, 8.1, 4.1],
-    ['pear', 5.4, 1.4, 3.9], ['persimmon', 10.4, 4.9, 4.3], ['quince', 3.2, 11.9, 3.5],
+    ['apple', 2.6, 8.4, 3.9], ['cherry', 9.6, 7.1, 4.5], ['plum', 11.3, 10.3, 4.1],
+    ['pear', 4.6, 5.9, 3.9], ['persimmon', 6.6, 7.9, 4.3], ['quince', 0.4, 11.9, 3.5],
   ];
   FRUIT.forEach(([sort, x, z, k], i) => {
     fruitTree(pen.from(x, z, i * 1.7), near.from(x, z, i * 1.7), k, sort, 710 + i);
     standing(solids, views, ...pen.world(x, z), 0.16, 'fruit', k);
   });
   const HAZEL = [
-    [11.7, 11.6, 3.5], [9.3, 12, 2.9], [11.9, 8.6, 3.7], [12, 1.8, 3.4], [9.2, 0.4, 3.1],
-    [-12.1, 5.4, 3.1], [-12.1, 2.2, 3.2], [-12.1, 12.1, 2.3],
+    [11.9, 12.5, 3.5], [9.3, 12.4, 2.9], [12.1, 6, 3.3], [12, 8.3, 3.7],
+    [-12.4, 5.1, 3.1], [-12.4, 1.2, 3.2], [-12.2, 12.2, 2.3],
   ];
   HAZEL.forEach(([x, z, k], i) => { hazel(pen.from(x, z), near.from(x, z), k, 720 + i); solids.post(...pen.world(x, z), 0.35, k, 'tree'); });
 
-  if (blocks.grove) {
-    const [x, z] = [PLAN.yard.x, PLAN.yard.z];
-    vines(pen, x + ARBOUR.minX - 0.3, z + ARBOUR.minZ - 0.3, x + ARBOUR.maxX + 0.3, z + ARBOUR.maxZ + 0.3, ARBOUR.h + 0.1, 31);
-  }
+  views.box(...pen.world((V.minX + V.maxX) / 2, (V.minZ + V.maxZ) / 2), V.maxX - V.minX + 0.6, V.maxZ - V.minZ + 0.6, LOT.yaw, V.h + 0.5, 'arbour').y0 = V.h - 0.1;
+  if (blocks.grove) vines(pen, V.minX - 0.3, V.minZ - 0.3, V.maxX + 0.3, V.maxZ + 0.3, V.h + 0.1, 31);
 
   /* Grass that has not been cut lately, along the foot of the wall and round
      the trees, outside it as well as in. */
@@ -700,6 +698,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     const x = tuft.range(-HW + 0.3, HW - 0.3);
     const z = out ? tuft.range(HD, HD + 1.1) : tuft.range(3, HD - 0.8);
     if (x > wicket.x0 - 1.4 && x < gate.x1 + 1.7 && z > 5.6) continue;
+    if (Math.abs(x - G.x) < 2 && z < 8) continue;
     if (Math.abs(x - hx) < H.w / 2 + 0.4 && z < foot + 1) continue;
     const k = tuft.range(0.1, 0.26);
     const a = tuft() * 6.28;

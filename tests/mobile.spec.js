@@ -337,7 +337,8 @@ test.describe('phone portrait', () => {
     // Feed the cow by tap: eats 2 corn, leaving 2.
     await page.locator('button[data-tab="animals"]').tap();
     await page.locator('#cowList .animal-btn').tap();
-    await expect(page.locator('#cowList .animal-state.producing')).toHaveCount(1);
+    // Seen to when she gets there: out of the beds, under the grapes and across the yard, which is some 25 m.
+    await expect(page.locator('#cowList .animal-state.producing')).toHaveCount(1, { timeout: 40_000 });
     await expect.poll(async () => (await readSave(page)).inventory.corn).toBe(2);
 
     // Sell the wheat by tap: 8 x 3 coins.
@@ -471,15 +472,22 @@ test.describe('landscape', () => {
        window entirely. This is the shape driveOnto in this file already uses,
        for the same reason. */
     await page.evaluate(async () => {
+      const s = window.Farm3DScene;
       const deadline = performance.now() + 14_000;
-      window.Farm3DScene.drive(0, 1); // the beds are between her and the camera
+      // To the first of the beds, whichever way that is on the stick from where the camera stands.
+      const bed = s.plotAt(0);
+      const [x, z] = s.yardPoint(bed.x, bed.z);
       await new Promise((resolve) => {
         const tick = () => {
-          if (window.Farm3DScene.reachable() !== null || performance.now() > deadline) {
-            window.Farm3DScene.drive(0, 0);
+          if (s.reachable() !== null || performance.now() > deadline) {
+            s.drive(0, 0);
             resolve();
             return;
           }
+          const [her, cam] = [s.farmerAt(), s.cameraAt()];
+          const [ax, az, dx, dz] = [her.x - cam.x, her.z - cam.z, x - her.x, z - her.z];
+          const l = Math.hypot(ax, az) * Math.hypot(dx, dz);
+          s.drive((dz * ax - dx * az) / l, -(dx * ax + dz * az) / l);
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);

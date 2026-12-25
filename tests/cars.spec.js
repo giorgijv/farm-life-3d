@@ -77,8 +77,13 @@ test('they come when the town is up, hers among them, and she can still get into
   await page.route(/\/(people|beasts)\//, (r) => r.abort());
   await page.goto('/?graphics=medium');
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
+  // Until hers has come there is no shade lying where it is going to stand.
+  const bare = () => page.evaluate(() => { const s = window.Farm3DScene; const t = s.khoniTraffic(); return [s.car().coach, t.shades - t.shown.near - t.shown.far]; });
+  await page.waitForFunction(() => window.Farm3DScene.khoniTraffic().shades > 0, null, { timeout: 60_000 });
+  expect(await bare()).toEqual([false, 0]);
   await page.evaluate(() => window.Farm3DScene.giveWay(5));
   expect(await page.evaluate(() => window.Farm3DScene.coached())).toBe(true);
+  await expect.poll(bare).toEqual([true, 1]);
   const got = await page.evaluate(async () => {
     window.pictures = (n) => new Promise((done) => { let i = 0; const next = () => { i += 1; if (i > n) done(); else requestAnimationFrame(next); }; next(); });
     const s = window.Farm3DScene; await window.pictures(3);

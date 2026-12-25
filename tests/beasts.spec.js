@@ -132,14 +132,13 @@ test('no two need look alike, and the same one always looks the same', async ({ 
   for (const [kind, g] of Object.entries(got)) { expect(g.again, kind).toBe(true); expect(g.marks, kind).toBeGreaterThanOrEqual(kind === 'sheep' ? 1 : 3); expect(g.sorts, kind).toBeGreaterThan(1); expect(g.bright, kind).toBeLessThan(0.95); }
 });
 
-/* The byre and the run as scene.js has them, and a day in them at ten times the speed. */
+/* The floors as plot.js has them, and a day on them at ten times the speed. */
 test('each kind keeps to its bay and out of the others\' way, and a hungry one waits', async ({ page }) => {
   await bare(page);
   const got = await page.evaluate(async () => {
-    const { buildPens } = await import('/pens.js');
-    const rows = { cow: -1.13, sheep: 0.8, dog: 2.73, cat: 4.66 }; const hens = { minX: 4.35, maxX: 6.4, minZ: -3.7, maxZ: -1.45 };
+    const { buildPens } = await import('/pens.js'); const { BAYS } = await import('/plot.js');
     const herd = { figure: (k) => window.stock.figures.get(k), begin() {}, add() {}, end() {} };
-    const pens = buildPens(herd, { rows, half: 0.8, x0: -10.5, x1: -6.3, floor: 0.135, manger: { x: -11.11, high: 0.54 }, hens });
+    const pens = buildPens(herd, { bays: BAYS, high: { cow: 0.54, sheep: 0.66 }, floor: () => 0.1 });
     const make = (n, id, hungry) => Array.from({ length: n }, (_, i) => ({ id: id + i, state: hungry === i ? 'hungry' : 'producing' }));
     const herds = { cow: make(6, 1, 3), sheep: make(5, 20, 2), dog: make(1, 40), cat: make(2, 50, 1), chicken: make(6, 60, 4) };
     let night = false; const of = (kind) => ({ down: night && kind !== 'dog' && kind !== 'cat', held: false }); const her = { x: 0, z: 0 };
@@ -147,7 +146,7 @@ test('each kind keeps to its bay and out of the others\' way, and a hungry one w
     for (let t = 0; t < 6000; t += 1) {
       pens.step(0.1, herds, of, her);
       for (const [kind, list] of Object.entries(pens.pens)) {
-        const r = kind === 'chicken' ? hens : { minX: -11.3, maxX: -5.6, minZ: rows[kind] - 0.965, maxZ: rows[kind] + 0.965 };
+        const r = BAYS[kind];
         list.forEach((o, i) => {
           const { b } = o; const id = `${kind}${i}`;
           if (b.x < r.minX - 1e-6 || b.x > r.maxX + 1e-6 || b.z < r.minZ - 1e-6 || b.z > r.maxZ + 1e-6 || !Number.isFinite(b.x + b.z + b.yaw)) out.out.push(id);
@@ -166,7 +165,7 @@ test('each kind keeps to its bay and out of the others\' way, and a hungry one w
     // And two of them: she can get beside either.
     herds.cow = make(2, 1); night = false; for (let t = 0; t < 400; t += 1) pens.step(0.1, herds, of, her);
     out.beside = [0, 1].map((i) => { const { stand } = pens.slot('cow', i); return Math.min(...pens.solids().map((o) => Math.hypot(o.x - stand.x, o.z - stand.z) - o.r)); });
-    const near = pens.slot('cow', 0, { x: -9.2, z: -1.5 }); out.reach = Math.hypot(near.x + 9.2, near.z + 1.5);
+    const { b: c0 } = pens.pens.cow[0]; const by = { x: c0.x - 0.85, z: c0.z - 0.4 }; const near = pens.slot('cow', 0, by); out.reach = Math.hypot(near.x - by.x, near.z - by.z);
     out.gone = pens.slot('cow', 5).x === pens.slot('cow', 1).x; out.none = pens.slot('sheep', 9) !== null;
     return out;
   });
@@ -177,7 +176,8 @@ test('each kind keeps to its bay and out of the others\' way, and a hungry one w
   for (const id of ['cow3', 'sheep2', 'cat1', 'chicken4']) expect(got.went[id], id).toBeLessThan(1.6);
   for (const id of ['sheep0', 'sheep1', 'dog0', 'cat0', 'chicken0', 'chicken1']) expect(got.went[id], id).toBeGreaterThan(8);
   expect(Math.min(got.feeds, got.grazes, got.walks)).toBeGreaterThan(500);
-  for (const [i, a] of got.cows.entries()) { expect(Math.abs(Math.sin(a[2]) + 1)).toBeLessThan(0.02); for (const b of got.cows.slice(i + 1)) expect(Math.abs(a[0] - b[0]) > 1.9 || Math.abs(a[1] - b[1]) > 0.5).toBe(true); }
+  // At the manger, and with room for her between any two.
+  for (const [i, a] of got.cows.entries()) { expect(Math.abs(Math.sin(a[2]) - 1)).toBeLessThan(0.02); for (const b of got.cows.slice(i + 1)) expect(Math.abs(a[0] - b[0]) > 1.9 || Math.abs(a[1] - b[1]) > 1.3).toBe(true); }
   expect(got.lying).toEqual({ cow: [1, 1, 1, 0, 1, 1], sheep: [1, 1, 0, 1, 1], dog: [0], cat: [expect.any(Number), 1], chicken: [1, 1, 1, 1, 0, 1] });
   expect(Math.min(...got.beside)).toBeGreaterThan(0.12);
   expect(got.reach).toBeLessThan(0.5);
@@ -196,7 +196,7 @@ test('they come when the town is up, she goes to one and feeds it, and they are 
   expect(first.herds.home.beasts).toBe(10);
   expect(first.herds.old).toBe(0);
   expect(Object.values(first.pens).map((l) => l.length)).toEqual([2, 2, 1, 1, 4]);
-  expect(Object.values(first.pens).flat().every((a) => a.indoors)).toBe(true);
+  expect(Object.values(first.pens).flat().every((a) => a.home)).toBe(true);
   expect(first.herds.home.triangles).toBeLessThan(70_000);
 
   // The second cow has had nothing to eat. She is sent to it, stands beside it, and it is fed.
@@ -204,7 +204,7 @@ test('they come when the town is up, she goes to one and feeds it, and they are 
     const s = window.Farm3DScene; const cow = () => window.Farm3DBridge.getState().cows.find((c) => c.id === 2);
     document.querySelector('button[data-tab="animals"]').click(); await window.pictures(1);
     document.querySelectorAll('#cowList .animal-btn')[1].click(); let near = 9;
-    for (let i = 0; i < 400 && cow().state === 'hungry'; i += 1) { await window.pictures(1); const [at, it] = [s.yardAt(), s.penAnimals().cow[1]]; near = Math.hypot(at.x - it.x, at.z - it.z); }
+    for (let i = 0; i < 900 && cow().state === 'hungry'; i += 1) { await window.pictures(1); const [at, it] = [s.yardAt(), s.penAnimals().cow[1]]; near = Math.hypot(at.x - it.x, at.z - it.z); }
     return { state: cow().state, near };
   });
   expect(fed.state).toBe('producing');

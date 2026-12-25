@@ -10,7 +10,7 @@ Play it at **https://giorgijv.github.io/farm-life-3d/**
 
 This started as a copy of [Farm Life](https://giorgijv.github.io/farm-game/)
 ([source](https://github.com/giorgijv/farm-game)) and was rebuilt around a 3D
-farm: a farmer you steer to the work, animals in a stable she crosses the yard to
+farm: a farmer you steer to the work, animals in a long house she crosses the yard to
 milk, seasons and weather over the top, and the day/night cycle driving real
 light.
 
@@ -20,8 +20,10 @@ the save format are shared with the original.
 
 **Where it is:** number 7, St. Nino Street, in Khoni, in the west of Georgia. The
 house with the rusted red roof stands behind a low stone wall with a great tree
-on one side of it and a palm on the other; the farm is what is behind the house,
-between it and the back fence. The town is all round, and it is a real one (see
+on one side of it and a palm on the other. In front of it and beside it is the yard, with
+the fruit trees; up the drive a garage, which is the storehouse; behind the house a yard of
+hanging grapes, and through under them, across the whole of the back, the farm. One long
+building goes down the right-hand side, in four parts. The town is all round, and it is a real one (see
 below): the game opens in the yard, and the gate is open.
 
 **What's 3D:** the yard is, and you walk the farmer around it —
@@ -34,20 +36,20 @@ something and the game offers what it is for ("Plant 🌾 Wheat", "Harvest",
 a ripe field is a round she walks rather than four instant taps.
 
 It is a kitchen garden, as they are there: four long raised beds, with film over
-them in the winter; a byre on one side and a storehouse on the other; a run for
-the hens, a crib for the maize, two haystacks, an arbour of vines with a table
-under it, and an orchard that is in blossom in spring, in fruit in summer, in
-colour in autumn and bare in winter. Each of the eight crops comes up as itself:
-tomatoes tied to stakes, cucumbers on a frame, pumpkins between their leaves. The
+them in the winter, a crib for the maize, two haystacks and a fold for the sheep; an
+arbour of vines with a table under it; and an orchard that is in blossom in spring, in
+fruit in summer, in colour in autumn and bare in winter. Each of the eight crops comes up as
+itself: tomatoes tied to stakes, cucumbers on a frame, pumpkins between their leaves. The
 crib is as full as you have maize, and the hay goes down as the winter does. After
-dark there is a bulb over the table to work by.
+dark there is a bulb over the table, one before the garage, one before the cows and one at the
+gate to the farm to work by.
 
-The byre is bedded down once you have bought that, with the
-herd standing in its stalls — animated cows,
-sheep, a dog and a cat, each wandering its own lane, a guardian on
-duty trotting the length of the building while a hungry one waits it out. The
-whole of the side towards the beds is open, so you can see who is in there from
-across them. Out of town,
+The long house has hens at the end by the street, then the cows, then a sty, which stands empty
+as yet, and a toilet by the farm. The animals keep to their own places: the cows stand side
+by side at the manger, the hens go about their run, the sheep graze the fold, the dog has its
+kennel by the gate and the cat the shade of the grapes, and a guardian on duty goes the rounds. The
+whole of the long house's side towards the yard is open, so you can see who is in there from
+across it. Out of town,
 by the road, where the farm was before it moved, there is
 a pond that shallows into a muddy bank rather than stopping on a line, with
 its own breeze crossing it in patches, an orchard that turns to autumn colour
@@ -62,7 +64,7 @@ and the moon are where they stand over Khoni on that date at that minute
 (`almanac.js`), so June evenings are long and in December it is light at half
 past eight; dusk goes from gold through red to blue, the bright stars are the
 real ones and come out first, and the moon has the face it should. On a machine with a GPU
-both cast shadows: the stable lays a long one across the beds,
+both cast shadows: the long house lays one across the yard,
 the trees dapple the ground they stand on, and the farmer has a shadow of
 her own. A steady wind leans the grass and bends the trees, and picks up in
 the days before a hurricane. The ground is grass in patches rather than one
@@ -88,30 +90,34 @@ collar, cuffs at the sleeve, soles under her boots and brows over her eyes.
 She runs with her arms swinging at the stride she is actually covering ground
 at, bends at the knees to pick a crop, and carries a load in front of her.
 
-**The storehouse has an inside.** The building on the other side of the beds, of
-planks gone grey under a tin roof, has a doorway that is a gap you walk
+**The garage has an inside.** It is what is kept that is in it, more than a car: a big plain
+building with brick at its corners and a pair of green doors, and the doorway is a gap you walk
 through rather than a painting on a wall. Go in and the roof and whichever
 walls are between you and the camera step aside, so you can see the room; the
 walls still stop you, so you leave the way you came. What is in there is your
 stores, as things rather than numbers: wheat in sacks, tomatoes in crates, eggs in
 a basket and milk in cans, growing as you harvest and emptying the week you sell up.
 
-**The byre is stocked; the beds are not.** The beds come with the
-house. The byre is swept and empty until you pay to bed it down, and until
+**The long house has to be stocked; the beds do not.** The beds come with the
+house. The long house is swept and empty until you pay to bed it down, and until
 you do there is nowhere to keep an animal — so the first herd is a decision
 you save for rather than something the Animals tab hands you on the first
 morning. Stock it once and it is yours for good. (A farm from before this
 change keeps the herd it already had.)
 
-**And the byre has an inside too, without asking.** The storehouse makes you walk
-in; the byre does not, because the point of buying a cow is watching it be
+**And it has an inside too, without asking.** The garage makes you walk
+in; the long house does not, because the point of buying a cow is watching it be
 there. One side of it is a row of posts under the eave rather than a wall, so
-from the beds you are looking straight down four open stalls — straw on the
-floor, a trough at the back of each one, and whoever you have bought standing
-in them. Walk in and the roof steps aside the same way the storehouse's does.
+from the drive you are looking straight in: straw on the floor, a manger along the
+back, and whoever you have bought standing at it. Walk in and the roof steps aside the
+same way the garage's does. The hens are behind wire, with a gate in it that opens for you.
+
+**She finds her own way.** From the cows to the beds is round the garage, in under the grapes
+and through the gate of the farm. Ask for something from anywhere on the plot and she works out the
+way there (`ways.js`), opens what is shut, and shuts it behind her.
 
 **And there is somewhere to take that load: the bazaar in Khoni,** up the street
-and round the corner, open from seven to six. In the storehouse she loads up two
+and round the corner, open from seven to six. In the garage she loads up two
 crates, twenty-four things, the dearest first and whatever somebody has asked for
 before that, and carries them out of the gate and along the pavement; it is a
 little over a minute's walk. Or she takes the car, and everything there is goes
@@ -343,20 +349,19 @@ which means the car and the road. Everything else on the Market tab —
 difficulty, farmer, sound, save data — is a setting rather than a purchase and
 is reachable wherever she is.
 
-It is a farm at human scale. The stable stands three times her
-height and the barn nearly four, the orchard is grown trees rather than
-saplings, and the ground is about twenty-five metres square — big enough
+It is a farm at human scale. The long house and the garage are buildings she walks in at the door of, the orchard is grown trees rather than
+saplings, and the ground is about twenty-six metres by twenty-eight — big enough
 that the buildings standing on it can be building-sized. She cannot walk
-through any of them: the stall, the car, every tree on the map, all five of
-the barn's walls and the stable's three stop her and slide her along
+through any of them: the car, every tree on the map, and every wall, post,
+partition and fence of the garage, the long house and the fold stop her and slide her along
 themselves. So does anything standing at knee height or above — the
 signposts, the barrels, the crates and the chests. What stays passable is
 measured rather than guessed: grass, flowers, bushes, stumps, logs and the
 flat rocks are all under a third of a unit, and an invisible kerb at every
 tuft of grass would be worse than walking through one. The canopies do not
 stop her either, so standing under an apple tree is still allowed — and
-neither do the two gaps that are meant to be walked through: the barn's
-doorway, and the whole open face of the stable.
+neither do the gaps that are meant to be walked through: the garage's
+doorway, and the open front of the cows' part.
 
 The same goes for the car, with its own wider body: a trunk stops it dead
 rather than sliding it along, so the trees along the roads are kept back far
@@ -651,7 +656,7 @@ offline once loaded.
 - `riders.js` — who is in them, and both the driver's hands on the wheel
 - `beasts.js` — cows, sheep, hens, dogs and cats, and the coats on them, out of `beasts/`
 - `paces.js` — how those stand, walk, trot, graze, sit and lie down, feet first
-- `pens.js` — what they do all day in the byre and the run
+- `pens.js` — what they do all day in the long house, the fold and about the yard
 - `raiders.js` — the crows and the wolf: how a crow is made, how it flies, and what each does
 - `gale.js` — what a hurricane has in the air with it
 - `sounds.js` — what there is to hear of where she is: steps, engines, wind, rain, the bazaar, and what the animals say
@@ -680,7 +685,12 @@ offline once loaded.
 - `khoni.js` — Khoni itself: the ground, the streets, what is solid in it
   and what is on the horizon
 - `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
-- `nino7.js` — number 7, St. Nino Street: its wall, gates, house and trees
+- `nino7.js` — number 7, St. Nino Street: its wall, gates, house, grapes and trees
+- `plot.js` — the ground plan of it: where everything stands, in one place
+- `garage.js` — the garage, which is the storehouse
+- `longhouse.js` — the long house: toilet, sty, cows and hens
+- `farmyard.js` — the beds, the crib, the hay, the fold and its hut, the fences and the lamps
+- `ways.js` — how she finds her way round all that
 - `khonisites.js` — where its public buildings stand
 - `khonicentre.js` — those buildings, the park, the bazaar, the shops and
   their signs, and the street lamps
@@ -767,14 +777,14 @@ the car is stopped by a building rather than driven through it, that the Market
 tab still sells from the farm while upgrades and barns refuse until she has
 driven there — below the button as well as on it — that parking at the market
 and getting out leaves her standing in the square rather than back at the farm,
-that the barn is five walls with a gap in one of them rather than one solid
+that the garage is walls with a gap in one of them rather than one solid
 block — she walks in through the door, the roof and the near walls get out of
 the camera's way, and the walls she can no longer see still stop her — that
 what is stacked inside it follows what is actually in the save, that no grass
-grows on its floor, that the stable is three walls and an opening rather than
-four and a door — she walks straight in off the field, no gap to thread — that
-every animal the save holds is standing inside it and stays inside it while it
-roams, that a new farm has a field and an empty stable while buying one beds it
+grows on its floor, that the long house is four parts in a row and open towards
+the yard, that every animal the save holds is in its own place and stays in it while it
+roams, that the gates open for her and shut behind her, that she finds a way to every job from
+anywhere on the plot and through nothing solid, that a new farm has a field and an empty long house while buying it beds it
 down and opens the herd, that the refusal holds when the disabled button is
 gone round, and that a save from before that purchase existed keeps the herd it
 already had while one with no animals does not get a free one, that there
@@ -871,8 +881,8 @@ that the reload offered when it never is keeps the player's coins — and that
 shadows stay switched off on a machine with no GPU, which is the whole point
 of gating them. **Scale and collision** are tested
 the same way, as
-numbers rather than as screenshots: that the stable and the barn really are
-several times the farmer's measured height, that trunks stop her while
+numbers rather than as screenshots: that the long house and the garage are
+buildings beside the farmer's measured height, that trunks stop her while
 canopies do not, that every tree the scatter plants carries a collider and
 none of them stands close enough to a road to end a drive, that a knee-high
 prop stops her while ankle-high clutter does not, that nothing is left standing in the pond, that driving
@@ -893,7 +903,7 @@ opens for somebody on foot and the wide one for the car and not on to it, that s
 can walk all round the house and through no part of it, that it has the red roof,
 the pink doors and the tall trees of the photograph, and what it costs to draw.
 And that the farm is there: that a game begins in the yard with everything a save
-from before the move had in it, that the beds, the stable and the barn are inside
+from before the move had in it, that the beds, the long house and the garage are inside
 the wall and clear of the house and each other, that the first picture has her and
 the beds in it, that the car is loaded there and nowhere else, and that where the
 farm was is a meadow with nothing left of it to walk into. Of the kitchen garden:

@@ -20,8 +20,8 @@
  *   - the farmer, and the queue that walks her to a plot before the rules
  *     for that plot run at all. That is the one part of this file the rest
  *     of the game can feel, and it has a long comment of its own below;
- *   - a stable west of the field with the herd standing in its stalls,
- *     on the same walk queue;
+ *   - the long house, the fold and the garage, and what lives and is kept in
+ *     them, on the same walk queue;
  *   - the sun and a real atmospheric sky, on the same clock the 2D sky
  *     reads, and a camera the player can orbit and pan by hand.
  *
@@ -46,11 +46,11 @@ import { buildGale } from './gale.js';
 import { buildSounds, footOn } from './sounds.js';
 import { strideOf } from './gait.js';
 import { buildCrows, buildRaiders } from './raiders.js';
-import { buildBarn, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT } from './barn.js';
+import { buildGarage } from './garage.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
 import { HER, buildGrove, sprigPaint } from './trees.js';
-import { BED_HIGH, HENS, RUN, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, roofRack, stores, yardWorks } from './farmyard.js';
+import { BED_HIGH, HUT, STACKS, WORKS, bedBoards, bedCover, haystacks, maizeCobs, plotGround, roofRack, stores, yardGates, yardWorks } from './farmyard.js';
 import { bouncedLight, buildLook, streetLamps } from './townlook.js';
 import { lampOf } from './lamps.js';
 import { CLOUD_HIDES } from './clouds.js';
@@ -64,7 +64,8 @@ import { meadow } from './meadow.js';
 import { inSquares } from './squares.js';
 import { mapLabels, MAP } from './khonimap.js';
 import { SITES } from './khonisites.js';
-import { LOT, PLAN, lotToTown, townToLot } from './nino7.js';
+import { BAYS, LOT, PLAN, WAYS_IN, inYard, lotToTown, townToLot } from './plot.js';
+import { buildWays } from './ways.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -72,11 +73,7 @@ import { buildFields, hedgerows } from './land.js';
 import { buildPace } from './pace.js';
 import { buildTurf } from './turf.js';
 import { buildVehicles } from './vehicles.js';
-import {
-  buildStable, STABLE_WIDTH, STABLE_DEPTH, STABLE_HEIGHT,
-  STABLE_INSIDE as STABLE_INSIDE_LOCAL,
-  STABLE_STALLS as STABLE_STALLS_LOCAL,
-} from './stable.js';
+import { LONG_INSIDE, buildLongHouse } from './longhouse.js';
 
 const bridge = window.Farm3DBridge;
 
@@ -128,10 +125,10 @@ function startScene(bridge) {
     };
   }
 
-  /* The yard: the beds, the stable and the animals in it, the barn and what is
-     in that. It stands behind the house at number 7, St. Nino Street
-     (nino7.js), and it is laid out square to itself, with the beds in the
-     middle at nought and the house to the south of it, which is +z. So
+  /* The yard: the beds, the long house and the animals in it, the garage and
+     what is in that. It is the plot at number 7, St. Nino Street (nino7.js),
+     laid out as plot.js has it and square to itself, with the beds in the
+     middle at nought and the street to the south of them, which is +z. So
      everything about it is in the yard's own numbers, here and below, and the
      group it all hangs from is what puts it in its place in the town.
 
@@ -281,7 +278,7 @@ function startScene(bridge) {
      the farmer. `catches` is the ground and the things that are ground —
      the terrain, the worn paths, the pond's bank — which receive a shadow
      but have nothing above them to cast one. Everything standing does both,
-     because a barn should shade its own north wall.
+     because a garage should shade its own north wall.
 
      What is deliberately absent: the water (a custom ShaderMaterial, which
      would need the shadow chunks threaded through it by hand for a surface
@@ -929,89 +926,33 @@ function startScene(bridge) {
   /* The stalls — where the livestock stands                           */
   /* -------------------------------------------------------------- */
 
-  /* The livestock is indoors, because the building is a place and a fenced
+  /* The livestock is in a building, because that is a place and a fenced
      rectangle never was: walking in and seeing eighteen wheat stacked against
      the back wall is a different kind of knowing from reading "18" on a tab, and
      the animals had no equivalent.
 
-     Each kind has a row, oldest animal in the leftmost column, so buying and
-     selling shuffles the row rather than making the animal you were looking at
-     jump somewhere new. The rows are stalls, with a roof over them and three
-     walls round them, except the hens': those are out in their run (farmyard.js).
-     Four rows share the byre's depth, so a cow has 1.6 of it to turn round in.
-
-     The gable walls are solid, where a fence was not. The job queue stops her
-     STAND_OFF short of whatever she was sent to, and the southernmost row plus
-     that stand-off has to land on floor she can stand on. That is what
-     PEN_ROW_MARGIN below is sized against. */
-  const STABLE_AT = { x: -8.6, z: 1.4 };
-
-  /* The interior in world space, from the building's own exported rectangle
-     rather than a second copy of its wall arithmetic. Needed here, a long
-     way above where the stable is actually added to the scene, because
-     everything from the animals' grid to the foliage scatter is laid out in
-     this part of the file. */
-  const STABLE_INSIDE = {
-    minX: STABLE_INSIDE_LOCAL.minX + STABLE_AT.x, maxX: STABLE_INSIDE_LOCAL.maxX + STABLE_AT.x,
-    minZ: STABLE_INSIDE_LOCAL.minZ + STABLE_AT.z, maxZ: STABLE_INSIDE_LOCAL.maxZ + STABLE_AT.z,
+     Each kind has its own floor and keeps to it (BAYS in plot.js): the cows and
+     the hens each a part of the long house, the sheep the fold at the end of the
+     farm, the dog the yard inside the gate, and the cat the shade under the
+     grapes. The oldest animal comes first in each, so buying and selling
+     shuffles them up rather than making the one you were looking at jump
+     somewhere new. */
+  const LONG_AT = inYard(PLAN.long);
+  const GARAGE_AT = inYard(PLAN.garage);
+  const LONG_IN = {
+    minX: LONG_INSIDE.minX + LONG_AT.x, maxX: LONG_INSIDE.maxX + LONG_AT.x,
+    minZ: LONG_INSIDE.minZ + LONG_AT.z, maxZ: LONG_INSIDE.maxZ + LONG_AT.z,
   };
+  const insideLong = (x, z) => x > LONG_IN.minX && x < LONG_IN.maxX && z > LONG_IN.minZ && z < LONG_IN.maxZ;
+  const inBay = (kind, x, z, by = 0) => { const b = BAYS[kind]; return x > b.minX - by && x < b.maxX + by && z > b.minZ - by && z < b.maxZ + by; };
+  const midBay = (kind) => ({ x: (BAYS[kind].minX + BAYS[kind].maxX) / 2, z: (BAYS[kind].minZ + BAYS[kind].maxZ) / 2 });
 
-  function insideStable(x, z) {
-    return x > STABLE_INSIDE.minX && x < STABLE_INSIDE.maxX
-      && z > STABLE_INSIDE.minZ && z < STABLE_INSIDE.maxZ;
-  }
-
-  /* The floor the animals get: the stalls, not the whole room, held back
-     from the walls by a margin. An animal flush against a wall is half
-     inside it from this camera's shallow angle, and a third of a unit is
-     what it takes to stop that.
-
-     Three sides, not four. The stalls' east edge already stops short of the
-     open face by the walkway's width, and insetting it a second time was
-     the first build's mistake: 0.45 there, on top of a walkway that was
-     itself too wide, left the animals in a band 3.0 across — which is
-     exactly the width of the pen this replaced, and makes the whole move
-     pointless on the one measure that prompted it. The walkway is the inset
-     on that side. */
-  const PEN_INSET = 0.35;
-  const STALLS = {
-    minX: STABLE_STALLS_LOCAL.minX + STABLE_AT.x + PEN_INSET,
-    maxX: STABLE_STALLS_LOCAL.maxX + STABLE_AT.x,
-    minZ: STABLE_STALLS_LOCAL.minZ + STABLE_AT.z + PEN_INSET,
-    maxZ: STABLE_STALLS_LOCAL.maxZ + STABLE_AT.z - PEN_INSET,
-  };
-  const PEN_CX = (STALLS.minX + STALLS.maxX) / 2;
-  const PEN_CZ = (STALLS.minZ + STALLS.maxZ) / 2;
-  const PEN_HALF_X = (STALLS.maxX - STALLS.minX) / 2;
-  const PEN_HALF_Z = (STALLS.maxZ - STALLS.minZ) / 2;
-
-  /* Shown per kind; a bigger herd just crowds the last column. Each visible
-     animal is its own model with its own AnimationMixer now, not one shared
-     instance draw the way the tile grid and the old boxes were — see the
-     pool below — so this is also the software rasteriser's usual say in how
-     much it has to keep up with, same as FOLIAGE_SCALE and the
-     post-processing tier read the same rendererIsSoftware() signal for the
-     same reason. */
+  /* Shown per kind; a bigger herd is no more to look at. Each visible animal of
+     the old sort is its own model with its own AnimationMixer, not one shared
+     instance draw the way the plots are — see the pool below — so this is also
+     the software rasteriser's usual say in how much it has to keep up with. */
   const PEN_CAP = rendererIsSoftware() ? 3 : 6;
-
   const PEN_ROWS = ['cow', 'sheep', 'dog', 'cat', 'chicken'];
-  const STALL_ROWS = PEN_ROWS.filter((kind) => kind !== 'chicken');
-  /* The floor kept clear at each gable end, and the one number in this
-     block that is a measurement rather than a preference. The job queue
-     walks her to STAND_OFF (0.66) south of whatever she was sent to, and
-     her body radius is 0.35, so the last row needs 1.01 of floor behind it
-     or she finishes the errand pressed against the south wall. 1.1 is that
-     with a handspan to spare. It costs the rows about a tenth of a unit of
-     spacing each against a naive split — a trade the pen's old 0.45 never
-     had to make, because a fence is not a wall and she simply stood outside
-     it. */
-  const PEN_ROW_MARGIN = 1.1;
-  const PEN_ROW_STEP = (PEN_HALF_Z * 2 - PEN_ROW_MARGIN * 2) / (STALL_ROWS.length - 1);
-  const PEN_ROW_Z = {};
-  STALL_ROWS.forEach((kind, i) => {
-    PEN_ROW_Z[kind] = PEN_CZ - PEN_HALF_Z + PEN_ROW_MARGIN + i * PEN_ROW_STEP;
-  });
-  const PEN_COL_STEP = (PEN_HALF_X * 2 - 0.3) / (PEN_CAP - 1);
 
   /* -------------------------------------------------------------- */
   /* The ground — flat under the yard, rolling into hills beyond it     */
@@ -2067,7 +2008,7 @@ ${shader.fragmentShader.replace(
      set dressing read as procedural. The rules for where things went: the
      dooryard faces the path she comes out onto, the orchard thins toward the
      hills so the edge of the flat ground is never a visible line, and nothing
-     stands where she has to walk between the field and the stable.
+     stands where she has to walk between the field and the animals.
 
      What collides is marked `blocks` below and collected into SOLIDS; see
      keepOutOfSolids. Where that line falls used to be "ankle-high clutter
@@ -2904,7 +2845,7 @@ ${shader.fragmentShader.replace(
   const kitCar = () => loadModel(HER_CAR).then(({ object }) => {
     object.traverse((o) => { for (const mat of [o.material ?? []].flat()) bouncedLight(mat, uInTown, !!rich).toneMapped = false; });
     for (const o of [roofLoad.parent, ...roofLoad.parent.children]) o.traverse((q) => q.layers.set(0));
-    carObject.add(casts(object));
+    carObject.add(casts(object)); herCar.shows = true;
   }).catch((err) => console.warn('farm: there is no car', err));
 
   function dress(props) {
@@ -3364,7 +3305,7 @@ ${shader.fragmentShader.replace(
      task in the middle of play: a tenth of a second here, more on CI's
      machine, which the walk credits in full as one frame, so a farmer
      tapped off to a far plot could arrive between two looks at her. Built
-     with the barn, it is part of loading, before there is anything to
+     with the garage, it is part of loading, before there is anything to
      interact with. Its solids are in SOLIDS before the signs go looking for
      corners, which is the order that matters. */
   let streetReport = null;
@@ -3589,7 +3530,7 @@ ${shader.fragmentShader.replace(
   }
 
   /* -------------------------------------------------------------- */
-  /* The barn — the one building with an inside                        */
+  /* The garage — where the stores are, and she can walk in            */
   /* -------------------------------------------------------------- */
 
   /* Placed here rather than in PROPS because it is not a prop: it arrives
@@ -3599,36 +3540,37 @@ ${shader.fragmentShader.replace(
      needs to be positioned is a constant, so it is standing before the
      foliage scatter runs and takes its footprint into account like any
      other solid. */
-  const BARN_AT = { x: 10.25, z: -1.2 };
-  const barn = buildBarn(yardPaint);
-  barn.object.position.set(BARN_AT.x, 0, BARN_AT.z);
-  yard.add(casts(barn.object));
+  const garage = buildGarage(yardPaint);
+  garage.object.position.set(GARAGE_AT.x, 0, GARAGE_AT.z);
+  yard.add(casts(garage.object));
 
   /* Its walls, on the yard's ground plan. Khoni files them with its own when
      it is built (khoniBuilt below), so everything there that has to get round
-     a wall sees a barn made of five of them. */
+     a wall sees a garage made of five of them. */
   const YARD_WALLS = [...WORKS];
-  for (const w of barn.walls) {
-    YARD_WALLS.push({
-      id: 'barn',
-      minX: w.minX + BARN_AT.x, maxX: w.maxX + BARN_AT.x,
-      minZ: w.minZ + BARN_AT.z, maxZ: w.maxZ + BARN_AT.z,
-      minY: 0, maxY: barn.wallTop,
-    });
-  }
-
-  /* World-space versions of the two rectangles the rest of the file asks
-     about: where she is standing when she is indoors, and where the door is
-     when she wants to be. */
-  const BARN_INSIDE = {
-    minX: barn.inside.minX + BARN_AT.x, maxX: barn.inside.maxX + BARN_AT.x,
-    minZ: barn.inside.minZ + BARN_AT.z, maxZ: barn.inside.maxZ + BARN_AT.z,
+  const wallsOf = (id, building, from) => {
+    for (const w of building.walls) {
+      YARD_WALLS.push({
+        id,
+        minX: w.minX + from.x, maxX: w.maxX + from.x,
+        minZ: w.minZ + from.z, maxZ: w.maxZ + from.z,
+        minY: 0, maxY: w.h ?? building.wallTop,
+      });
+    }
   };
-  const BARN_DOOR = { x: barn.doorway.x + BARN_AT.x, z: barn.doorway.z + BARN_AT.z };
+  wallsOf('garage', garage, GARAGE_AT);
 
-  function insideBarn(x, z) {
-    return x > BARN_INSIDE.minX && x < BARN_INSIDE.maxX
-      && z > BARN_INSIDE.minZ && z < BARN_INSIDE.maxZ;
+  /* The two rectangles the rest of the file asks about: where she is standing
+     when she is indoors, and where the door is when she wants to be. */
+  const GARAGE_IN = {
+    minX: garage.inside.minX + GARAGE_AT.x, maxX: garage.inside.maxX + GARAGE_AT.x,
+    minZ: garage.inside.minZ + GARAGE_AT.z, maxZ: garage.inside.maxZ + GARAGE_AT.z,
+  };
+  const GARAGE_DOOR = { x: garage.doorway.x + GARAGE_AT.x, z: garage.doorway.z + GARAGE_AT.z };
+
+  function insideGarage(x, z) {
+    return x > GARAGE_IN.minX && x < GARAGE_IN.maxX
+      && z > GARAGE_IN.minZ && z < GARAGE_IN.maxZ;
   }
 
   /* The roof and the near walls, hidden while she is under them.
@@ -3647,11 +3589,11 @@ ${shader.fragmentShader.replace(
      Only ever visibility. The walls stay in SOLIDS the whole time, so a
      hidden wall still stops her — being able to walk out through a wall you
      cannot see would be a worse bug than not being able to see in. */
-  /* Written against any building with a shell rather than against the barn,
-     because the stable below wants exactly the same treatment and a second
+  /* Written against any building with a shell rather than against the garage,
+     because the long house below wants exactly the same treatment and a second
      copy of the dot product would be a second place for the sign to be
-     wrong. `at` is the building's origin; `building` is whatever buildBarn
-     or buildStable returned. */
+     wrong. `at` is the building's origin; `building` is whatever buildGarage
+     or buildLongHouse returned. */
   /* From behind her shoulder the camera is indoors when she is. */
   const fromAbove = () => !(hands.near > 0.5);
   function revealInterior(building, origin, showInside) {
@@ -3671,78 +3613,59 @@ ${shader.fragmentShader.replace(
   }
 
   /* -------------------------------------------------------------- */
-  /* The stable — the building the livestock lives in                  */
+  /* The long house — the building the livestock lives in              */
   /* -------------------------------------------------------------- */
 
-  /* Placed here for the same reasons the barn is: it arrives synchronously,
-     it contributes three collision rectangles rather than one bounding box,
-     and the scene keeps hold of its walls and roof so they can get out of
-     the camera's way.
+  /* The toilet, the pig, the cow and the chickens, in one row down the right of
+     the yard (longhouse.js), and put here for the same reasons the garage is: it
+     is there at once, it is a dozen rectangles rather than one, and the scene
+     keeps hold of its walls and roof so they can get out of the camera's way. */
+  const longHouse = buildLongHouse(yardPaint);
+  longHouse.object.position.set(LONG_AT.x, 0, LONG_AT.z);
+  yard.add(casts(longHouse.object));
+  wallsOf('longhouse', longHouse, LONG_AT);
 
-     Where it stands is not a free choice. This is the farmhouse's site,
-     down to the wall line — the farm's flat ground was drawn around that
-     building, FARM_LEFT exists to hold its west wall, and the one path
-     branch on this side of the farm was laid to its door. Replacing it in
-     place meant none of that had to move. STABLE_AT itself is declared a
-     long way up, beside the stall layout, because the animals' grid is
-     derived from this building's interior and is needed early. */
-  const stable = buildStable({
-    material: yardPaint,
-    rowZ: STALL_ROWS.map((kind) => PEN_ROW_Z[kind] - STABLE_AT.z),
-    /* The partitions go between the rows, in the building's own frame.
-       Derived from the rows rather than spaced evenly on their own, so a
-       change to PEN_ROW_MARGIN moves both together and no animal can end up
-       standing astride a partition. */
-    dividerZ: STALL_ROWS.slice(1).map((kind, i) => (
-      (PEN_ROW_Z[kind] + PEN_ROW_Z[STALL_ROWS[i]]) / 2 - STABLE_AT.z
-    )),
-  });
-  stable.object.position.set(STABLE_AT.x, 0, STABLE_AT.z);
-  yard.add(casts(stable.object));
-
-  for (const w of stable.walls) {
-    YARD_WALLS.push({
-      id: 'stable',
-      minX: w.minX + STABLE_AT.x, maxX: w.maxX + STABLE_AT.x,
-      minZ: w.minZ + STABLE_AT.z, maxZ: w.maxZ + STABLE_AT.z,
-      minY: 0, maxY: stable.wallTop,
-    });
+  /* The gates between one part of the place and the next, which open by
+     themselves for whoever comes. So they are in nobody's way, and not among
+     what is. */
+  const gates = yardGates(yardPaint);
+  yard.add(casts(gates.group));
+  let gatesAt = 0;
+  function syncGates(now) {
+    const dt = gatesAt ? Math.min((now - gatesAt) / 1000, 0.2) : 0; gatesAt = now;
+    if (!town) return;
+    gates.update(dt, [inCar || inside ? null : me(), ...(pens ? [...pens.pens.dog, ...pens.pens.cat].filter((o) => o.out).map((o) => o.b) : []), ...raiders.guests]);
   }
 
-  const STABLE_DOOR = {
-    x: stable.opening.x + STABLE_AT.x,
-    z: stable.opening.z + STABLE_AT.z,
-  };
-
-  /* What the purchase buys, in the world rather than on a panel: bedding down
-     and a manger in every stall. The building itself is there before that, swept
-     and empty. Touched only when ownership actually changes. */
-  let stableStocked = null;
-  function syncStable() {
+  /* What the purchase buys, in the world rather than on a panel: straw, and hay
+     in the manger. The building itself is there before that, swept and empty.
+     Touched only when ownership actually changes. */
+  let beddedDown = null;
+  function syncLongHouse() {
     const owned = Boolean(bridge.getState().pasture);
-    if (owned !== stableStocked) {
-      stableStocked = owned;
-      stable.bedding.visible = owned;
+    if (owned !== beddedDown) {
+      beddedDown = owned;
+      longHouse.bedding.visible = owned;
     }
     const { x, z } = me();
-    revealInterior(stable, STABLE_AT, insideStable(x, z) && fromAbove());
+    revealInterior(longHouse, LONG_AT, insideLong(x, z) && fromAbove());
   }
 
   /* -------------------------------------------------------------- */
-  /* What is in the barn                                               */
+  /* What is in the garage                                              */
   /* -------------------------------------------------------------- */
 
   /* The stores, as objects on the floor rather than as a number on a panel.
      This is the whole reason the building is enterable: the Market tab can
      already tell you that you have eleven wheat, and a tab that tells you
-     that is not a barn. Walking in and seeing the crop stacked against the
+     that is not a storehouse. Walking in and seeing the crop stacked against the
      back wall — and seeing the stacks shrink the week you sell up — is a
      different kind of knowing, and it is the one a farm game is for.
 
      How many go in a container, and how many containers a commodity may
      stack to, are presentation rather than simulation — the save's
      number is the truth and nothing here rounds it — but the ratio is what
-     decides whether the barn reads as full or as empty at the point in the
+     decides whether the garage reads as full or as empty at the point in the
      game where most players are standing. Three to a crate and six crates
      means a bay fills at eighteen, which a decent wheat run reaches and a
      first harvest does not. */
@@ -3751,10 +3674,10 @@ ${shader.fragmentShader.replace(
   const storeroom = new THREE.Group();
   storeroom.name = 'stores';
   yard.add(storeroom);
-  const bays = stores(yardPaint, { width: BARN_WIDTH, depth: BARN_DEPTH }, STOCK_STACK).map(({ key, mesh, spots }) => {
+  const bays = stores(yardPaint, { width: garage.width, depth: garage.depth }, STOCK_STACK).map(({ key, mesh, spots }) => {
     const m = new THREE.InstancedMesh(mesh.geometry, mesh.material, STOCK_STACK);
     m.name = mesh.name;
-    spots.forEach(({ x, y, z }, i) => m.setMatrixAt(i, tmpMatrix.makeTranslation(BARN_AT.x + x, barn.floorY + y, BARN_AT.z + z)));
+    spots.forEach(({ x, y, z }, i) => m.setMatrixAt(i, tmpMatrix.makeTranslation(GARAGE_AT.x + x, garage.floorY + y, GARAGE_AT.z + z)));
     m.computeBoundingSphere(); // with all of them there
     m.count = 0;
     storeroom.add(m); // no shadows: there is a roof over it all
@@ -3782,8 +3705,8 @@ ${shader.fragmentShader.replace(
   function storesFor(cam) {
     const { x, z } = me();
     const { x: u, z: v } = townToYard(cam.position.x, cam.position.z);
-    storeroom.visible = insideBarn(x, z)
-      || (v > BARN_DOOR.z - 0.5 && Math.hypot(u - BARN_DOOR.x, v - BARN_DOOR.z) < SEES_IN);
+    storeroom.visible = insideGarage(x, z)
+      || (v > GARAGE_DOOR.z - 0.5 && Math.hypot(u - GARAGE_DOOR.x, v - GARAGE_DOOR.z) < SEES_IN);
   }
 
   function syncStock() {
@@ -3795,9 +3718,9 @@ ${shader.fragmentShader.replace(
     hay.scale.y = HAY_LEFT[bridge.currentSeason()];
   }
 
-  function syncBarn() {
+  function syncGarage() {
     const { x, z } = me();
-    revealInterior(barn, BARN_AT, insideBarn(x, z) && fromAbove());
+    revealInterior(garage, GARAGE_AT, insideGarage(x, z) && fromAbove());
     syncStock();
     storesFor(camera);
   }
@@ -4687,10 +4610,6 @@ ${lit}`;
   controls.screenSpacePanning = true;
   controls.update();
 
-  /* The rows themselves are laid out up with the rest of the stable's
-     geometry — the stable has to be built around them, so they cannot wait
-     until here to exist. */
-
   /* Real, animated Kenney models rather than a box or an icosahedron — the
      same Cube Pets kit assets.js already has a target height for. Sheep
      stands in for cube-pets/animal-polar: the kit ships no sheep, and a
@@ -4711,31 +4630,18 @@ ${lit}`;
      as everyone's first frame, so buying a fresh cow still has it appear
      where the pen's own layout would put it rather than at the origin. */
   function penGridSlot(kind, index) {
-    if (kind === 'chicken') {
-      return {
-        x: HENS.minX + ((HENS.maxX - HENS.minX) * (0.5 + (index % 3))) / 3,
-        z: HENS.minZ + (HENS.maxZ - HENS.minZ) * (index % 2 ? 0.75 : 0.25),
-      };
-    }
+    const b = BAYS[kind];
     return {
-      x: PEN_CX - PEN_HALF_X + 0.15 + Math.min(index, PEN_CAP - 1) * PEN_COL_STEP,
-      z: PEN_ROW_Z[kind],
+      x: b.minX + ((b.maxX - b.minX) * (0.5 + (index % 3))) / 3,
+      z: b.minZ + (b.maxZ - b.minZ) * (index % 2 ? 0.75 : 0.25),
     };
   }
 
-  /* Each kind keeps to a band of the pen's depth rather than the whole of
-     it, so four different herds sharing one byre never have to walk
-     through each other — the "simple" in simple steering is exactly this:
-     no collision avoidance between kinds, just lanes that cannot overlap.
-     Within its own lane an animal is free to use the pen's whole width. */
-  const PEN_LANE_HALF_Z = PEN_ROW_STEP / 2 - 0.16;
-  const PEN_ROAM_MARGIN_X = 0.16;
-  const roamXMin = PEN_CX - PEN_HALF_X + PEN_ROAM_MARGIN_X;
-  const roamXMax = PEN_CX + PEN_HALF_X - PEN_ROAM_MARGIN_X;
+  /* Each kind keeps to its own floor, so herds never have to walk through each
+     other: that is all there is of steering, and on its own floor an animal is
+     free to go where it likes. */
   /** Somewhere for one of them to go next. */
-  const somewhere = (kind) => (kind === 'chicken'
-    ? { x: randomBetween(HENS.minX, HENS.maxX), z: randomBetween(HENS.minZ, HENS.maxZ) }
-    : { x: randomBetween(roamXMin, roamXMax), z: PEN_ROW_Z[kind] + randomBetween(-PEN_LANE_HALF_Z, PEN_LANE_HALF_Z) });
+  const somewhere = (kind) => ({ x: randomBetween(BAYS[kind].minX, BAYS[kind].maxX), z: randomBetween(BAYS[kind].minZ, BAYS[kind].maxZ) });
 
   // Ground covered per second while wandering or on patrol. Cube Pets are
   // small, and these are well under the farmer's own WALK_SPEED — tuned to
@@ -4892,28 +4798,30 @@ ${lit}`;
      because the squash was standing in for a resting pose no model existed
      to give it yet. */
   function stepGuardian(slot, kind, animal, dt, now) {
+    // Of its own size, which is not one: it was made to be as high as a dog.
+    const own = slot.object.scale.x;
     if (animal.state !== 'producing') {
       slot.mode = 'idle';
       playAnimalClip(slot, 'idle');
-      slot.object.scale.y = 0.55; // still resting, low to the ground
+      slot.object.scale.y = own * 0.55; // still resting, low to the ground
       return;
     }
-    slot.object.scale.y = 1;
+    slot.object.scale.y = own;
 
     if (slot.mode === 'walk') {
       playAnimalClip(slot, 'walk');
-      if (stepSlotToward(slot, slot.targetX, PEN_ROW_Z[kind], ANIMAL_SPEED[kind], dt)) {
+      if (stepSlotToward(slot, slot.targetX, midBay(kind).z, ANIMAL_SPEED[kind], dt)) {
         slot.mode = 'turn';
         slot.until = now + randomBetween(250, 500);
       }
     } else if (slot.mode === 'turn') {
       playAnimalClip(slot, 'idle');
       if (now >= slot.until) {
-        slot.targetX = slot.targetX <= PEN_CX ? roamXMax : roamXMin;
+        slot.targetX = slot.targetX <= midBay(kind).x ? BAYS[kind].maxX : BAYS[kind].minX;
         slot.mode = 'walk';
       }
     } else {
-      slot.targetX = roamXMax;
+      slot.targetX = BAYS[kind].maxX;
       slot.mode = 'walk';
     }
   }
@@ -4948,7 +4856,7 @@ ${lit}`;
 
   /* Crows and a wolf (raiders.js). By the time it is asked for here it has been
      settled; and where there is nobody to see it there is nothing to be seen. */
-  const yardRise = (x, z) => (onBed(x, z) ? BED_HIGH + 0.03 : 0.05);
+  const yardRise = (x, z) => (onBed(x, z) ? BED_HIGH + 0.03 : insideLong(x, z) ? 0.13 : 0.05);
   const raiders = buildRaiders({ crows: buildCrows({ soft: !rich }), rise: yardRise, lamp: (x, z) => (town ? town.people.lampAt(...yardToTown(x, z)) : 0), say: (what, p) => cry(what, ...yardToTown(p.x, p.z)) });
   yard.add(raiders.crows.mesh);
   const penned = (kind, id) => { const one = pens?.pens[kind]?.find((o) => o.id === id); return one ? { x: one.b.x, z: one.b.z, yaw: one.b.yaw, as: one.as } : null; };
@@ -4956,7 +4864,7 @@ ${lit}`;
   function whereabout(kind, id, index) {
     const old = pens ? null : animalPool[kind]?.[index]?.object;
     if (old?.visible) return { x: old.position.x, z: old.position.z, yaw: old.rotation.y };
-    return penned(kind, id) ?? (kind === 'chicken' ? { x: HENS.maxX - 1, z: (HENS.minZ + HENS.maxZ) / 2 } : { x: roamXMax, z: PEN_ROW_Z[kind] });
+    return penned(kind, id) ?? midBay(kind);
   }
   function showRaid({ attacker, defender = null, target = {} }) {
     if (!town || inside || reducedMotion() || raiders.on) return false;
@@ -4976,7 +4884,7 @@ ${lit}`;
     const taken = defender || index < 0 ? null : { kind, id, index, as: penned(kind, id)?.as };
     const at = whereabout(kind, id, index);
     if (defender) pens?.send('dog', () => { const w = raiders.on?.wolf; return w && w.z > FENCE_IN ? w : null; }, onDuty('dogs'));
-    return raiders.wolfAt({ at, defended: !!defender, taken, penned: !!pens });
+    return raiders.wolfAt({ at, kind, defended: !!defender, taken, penned: !!pens });
   }
   /* A hurricane, going by: what it has in the air (gale.js), wherever she is out
      of doors, and the trees and the rain with it for as long as it lasts. */
@@ -4990,7 +4898,7 @@ ${lit}`;
     const dt = galeAt ? Math.min((now - galeAt) / 1000, 0.2) : 0; galeAt = now;
     if (gale.strength() > 0 || gale.mesh.visible || gale.state().blowing) gale.step(inside ? 99 : dt, inCar ? carAt : at);
   }
-  const FENCE_IN = -5.2; // and no further: it is her yard the dog minds, not the field
+  const FENCE_IN = -LOT.d / 2 - PLAN.yard.z + 0.6; // and no further: it is her yard the dog minds, not the field
   function syncRaid(dt) {
     if (!raiders.on) return;
     raiders.step(dt, { her: me(), cat: pens?.pens.cat.find((o) => o.out)?.b ?? null, dog: pens?.pens.dog.find((o) => o.out)?.b ?? null, find: penned });
@@ -5018,8 +4926,8 @@ ${lit}`;
     place.strays.embody(inTown);
     yard.add(atNino.group);
     pens = outThere.buildPens(atNino, {
-      rows: PEN_ROW_Z, half: PEN_LANE_HALF_Z, x0: roamXMin + 0.35, x1: roamXMax, floor: 0.135, rise: yardRise,
-      manger: { x: STABLE_INSIDE.minX + 0.19, high: 0.54 }, hens: HENS,
+      bays: BAYS, high: { cow: 0.54, sheep: 0.66 }, floor: (kind) => (kind === 'cow' ? 0.135 : kind === 'chicken' ? 0.1 : 0.05), rise: yardRise,
+      ways: (from, to) => waysAbout().find(from, to),
     });
     return true;
   }
@@ -5167,9 +5075,9 @@ ${lit}`;
      if a future model turns out to have been authored facing the other way,
      and a wrong guess here reads as a farmer who moonwalks to work. */
   const MODEL_FACING_OFFSET = 0;
-  /* Where she waits: between the beds and the vines, off to one side so she is
-     not standing in front of what is growing. */
-  const HOME = { x: -1.45, z: BEDS.z + 0.3 };
+  /* Where she waits of a morning: between the beds and the vines, off to one side
+     so she is not standing in front of what is growing. */
+  const HOME = inYard(PLAN.morning);
 
   /* Which clip stands in for each thing she can be doing. The names are
      farmer.js's, which kept the authored kit's names on purpose so that
@@ -5387,144 +5295,70 @@ ${lit}`;
     return animalSlot(kind, idx === -1 ? 0 : idx);
   }
 
-  /* How far east of the opening she musters before going in, and how far
-     back from the gable ends that muster point is held. The first keeps her
-     clear of the building; the second keeps the leg from the muster point
-     to the stall between the two gable walls, which is what makes that leg
-     a straight line through thin air. */
-  const STABLE_MUSTER = 1.2;
-  const STABLE_JAMB = 0.6;
+  /* How she gets there. The farm is behind the garage, the way into it is under
+     the grapes, and the animals are each behind a gate of their own: a straight
+     line from one job to the next is a wall as often as not. So the way is looked
+     for (ways.js), over what the town has filed as being in the way inside her
+     wall. The gates are not in that, because they open.
 
-  /* The one detour the walk-to-work queue makes, and the building that
-     made it necessary.
-
-     The queue walks a straight line and finishes when it has covered the
-     distance — that is the whole of it, and it worked because the field and
-     the pasture were open ground with nothing solid between them. The
-     livestock is inside a building now. A straight line from the dooryard
-     to a stall crosses the stable's south gable, and what she would do is
-     grind along the outside of it until the distance was spent and then
-     crouch down to milk a cow through a wall.
-
-     So an animal job inside the stable is walked in two legs: out to a
-     muster point east of the opening, then west through it. The rule is
-     stateless — recomputed from where she is standing every frame, not
-     latched when the job was queued — because the player can take the stick
-     mid-errand and put her somewhere the first leg no longer makes sense
-     from.
-
-     One case it does not cover, stated rather than hidden: if she is
-     already *west* of the building when the job lands, the walk to the
-     muster point crosses the stable from behind. That strip is 0.3 of a
-     unit between the west wall and the farm's edge, there is nothing out
-     there to walk to, and the cost of being wrong in it is the same shuffle
-     the detour exists to avoid — not worth a third leg. */
-  /* The other two places with a way in that is not a whole side: the storehouse,
-     which she may be standing in when she is asked, and the hen run, which has
-     hens in it. `out` and `into` are either side of the way in, on a line
-     straight through it. */
-  const ROOMS = [
-    {
-      holds: insideBarn,
-      out: { x: BARN_DOOR.x, z: BARN_DOOR.z + 0.7 },
-      into: { x: BARN_DOOR.x, z: BARN_DOOR.z - 0.9 },
-    },
-    {
-      holds: (x, z) => x > RUN.minX && x < RUN.maxX && z > RUN.minZ && z < RUN.maxZ,
-      out: { x: RUN.minX - 0.8, z: (RUN.door.z0 + RUN.door.z1) / 2 },
-      into: { x: RUN.minX + 0.62, z: (RUN.door.z0 + RUN.door.z1) / 2 },
-    },
-  ];
-  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.06;
-  // And what can be gone round on any side, which is filled in when it is built.
-  const STANDS_ALONE = ['crib', 'haystack', 'table', 'arbour'];
-  const yardThings = [];
-  /** Where to make for first, to come out of the one she is in, or into the one
-      that holds what she is going to; or null, if she can go straight there. */
-  function throughDoors(who, target) {
-    for (const { holds, out, into } of ROOMS) {
-      const along = Math.abs(out.x - into.x) > Math.abs(out.z - into.z) ? 'x' : 'z';
-      const across = along === 'x' ? 'z' : 'x';
-      // Between the two already, in the doorway: straight on through.
-      const passing = Math.abs(who[across] - out[across]) < 0.12
-        && Math.abs(who[along] - out[along]) + Math.abs(who[along] - into[along]) < Math.abs(out[along] - into[along]) + 0.02;
-      if (holds(target.x, target.z)) {
-        if (passing ? near(who, into) : holds(who.x, who.z)) continue;
-        return { ...(passing || near(who, out) ? into : out), via: true };
-      }
-      if (passing ? Math.abs(who[along] - out[along]) < 0.15 : !holds(who.x, who.z)) continue;
-      return { ...(passing || near(who, into) ? out : into), via: true };
-    }
-    return null;
-  }
-
-  /* Out of the hen run is out through its gate, all the way, before anything
-     else is thought of: what she is going to may be on the other side of it, and
-     from the gateway the straight line there leads back in. */
-  let throughGate = false; // begun, and to be gone through with
-  function outOfTheRun(who, target) {
-    const { holds, out, into } = ROOMS[1];
-    const off = Math.abs(who.z - out.z);
-    const inside = holds(who.x, who.z);
-    if (holds(target.x, target.z)) throughGate = false;
-    else if (inside || (who.x > RUN.minX - 0.35 && who.x <= RUN.minX && off < 0.4)) throughGate = true;
-    else if (who.x < out.x + 0.12 || who.x > RUN.maxX || off > 0.7) throughGate = false;
-    if (!throughGate) return null;
-    return { ...(!inside || off < 0.2 || who.x < RUN.minX + 0.3 ? out : into), via: true };
-  }
-
-  function jobTarget(job) {
-    const who = me();
-    /* She is asked from wherever in the garden she happens to be, and the yard
-       is behind the house: round it first, by the way that is kept clear on
-       the right of it, or behind it if she is already on the far side. */
-    const [u, v] = [who.x + PLAN.yard.x, who.z + PLAN.yard.z];
-    const { house, lane } = PLAN;
-    const back = house.z - house.d / 2; // the line of the back of the house
-    if (v > back - 0.3) {
-      const way = (x, z) => ({ x: x - PLAN.yard.x, z: z - PLAN.yard.z, via: true });
-      const middle = (lane.x0 + lane.x1) / 2;
-      const beside = house.x + house.w / 2;
-      if (u > beside + 0.25) return way(middle, back - 0.75);
-      if (u < house.x - house.w / 2 - 0.2 && v < house.z + house.d / 2) return way(u, back - 0.55);
-      return way(middle, house.z + house.d / 2 + 4.1); // past the foot of the stair
-    }
-    const spot = job.type === 'plot' ? tileWorldPos(job.plot)
-      : job.type === 'store' ? { x: BARN_DOOR.x, z: BARN_DOOR.z - 1.5 - STAND_OFF }
-        : animalWorldPos(job.kind, job.id);
-    const target = spot.stand ? { ...spot.stand } : { x: spot.x, z: spot.z + STAND_OFF };
-    if (job.type === 'animal' && job.kind === 'chicken') target.z = Math.min(target.z, RUN.maxZ - 0.45);
-    const leaving = outOfTheRun(who, target);
-    if (leaving) return leaving;
-    /* Out of the storehouse, and everything else is round the corner of it. A
-       straight line from the door cuts that corner and takes her in again. */
-    const corner = BARN_AT.x - BARN_WIDTH / 2;
-    const inDoorway = Math.abs(who.x - BARN_DOOR.x) < 0.12 && who.z < BARN_DOOR.z + 0.55;
-    const goingIn = insideBarn(target.x, target.z);
-    if (!goingIn && !insideBarn(who.x, who.z) && !inDoorway && who.x > corner - 0.45 && who.z > BARN_DOOR.z - 0.1) return { x: corner - 0.6, z: BARN_DOOR.z + 0.6, via: true };
-    const door = throughDoors(who, target);
-    if (door) return door;
-    if (!insideStable(target.x, target.z)) return target;
-
-    /* Already through the opening, or lined up square with it: the rest is
-       a straight line and needs no help. "Lined up" is both tests, not just
-       the x one — east of the opening but level with a gable end is exactly
-       the corner the detour is for. */
-    const squareOn = who.x >= STABLE_DOOR.x
-      && who.z > STABLE_INSIDE.minZ + STABLE_JAMB
-      && who.z < STABLE_INSIDE.maxZ - STABLE_JAMB;
-    if (insideStable(who.x, who.z) || squareOn) return target;
-
-    return {
-      x: STABLE_DOOR.x + STABLE_MUSTER,
-      z: Math.min(
-        Math.max(target.z, STABLE_INSIDE.minZ + STABLE_JAMB),
-        STABLE_INSIDE.maxZ - STABLE_JAMB,
-      ),
-      // A leg of the walk, not the destination — advanceFarmer must not let
-      // her crouch down and do the job here.
-      via: true,
+     That is all there is of what used to be one rule for each building with a
+     door in it: how to come out of the storehouse, how to go into the hen run,
+     which side of the house to go round. */
+  let known = null;
+  const waysAbout = () => {
+    const [w, d] = [LOT.w / 2, LOT.d / 2];
+    const { x, z } = PLAN.yard;
+    known ??= buildWays({
+      area: { minX: -w - x, maxX: w - x, minZ: -d - z, maxZ: d - z },
+      blocked: (u, v, room) => { const hit = khoni.solids.hit(...yardToTown(u, v), BODY_RADIUS + 0.03 + room); return hit !== null && hit.id !== 'gate'; },
+    });
+    return known;
+  };
+  /** What is in the way today and may not be tomorrow: her car, and the cows. */
+  function standsAbout() {
+    const cows = pens ? pens.solids() : [];
+    const c = carStands() ? carSolid() : null;
+    const from = c && townToYard(c.x, c.z);
+    const [cos, sin] = c ? [Math.cos(carHeading - LOT.yaw), Math.sin(carHeading - LOT.yaw)] : [1, 0];
+    const room = BODY_RADIUS + 0.03;
+    return (x, z) => {
+      for (const o of cows) if (Math.hypot(o.x - x, o.z - z) < o.r + room - 0.03) return true;
+      if (!c) return false;
+      const [dx, dz] = [x - from.x, z - from.z];
+      return Math.abs(dx * cos - dz * sin) < c.hx + room && Math.abs(dx * sin + dz * cos) < c.hz + room;
     };
+  }
+  /** The way she is on: what for, where it ends, and the corners still to come. */
+  let route = null;
+  /** Where to make for next, for a job: `via` when that is a corner of the way
+      and not the end of it. */
+  function jobTarget(job) {
+    const spot = job.type === 'plot' ? tileWorldPos(job.plot)
+      : job.type === 'store' ? { x: GARAGE_DOOR.x, z: GARAGE_DOOR.z - 1.3 - STAND_OFF }
+        : animalWorldPos(job.kind, job.id);
+    const to = spot.stand ? { ...spot.stand } : { x: spot.x, z: spot.z + STAND_OFF };
+    const same = route?.job === job;
+    if (!same || Math.hypot(route.to.x - to.x, route.to.z - to.z) > 0.3 || route.stuck > 0.5) {
+      const way = waysAbout().find(me(), to, standsAbout()) ?? [to];
+      route = { job, to, way, stuck: 0, tries: same && route.stuck > 0.5 ? route.tries + 1 : 0 };
+    }
+    return { ...route.way[0], via: route.way.length > 1 };
+  }
+  /** `dt` seconds of the way to a job. True when she is there. */
+  function walkToJob(job, dt) {
+    let left = walkSpeed() * dt;
+    for (;;) {
+      const next = jobTarget(job);
+      const [from, far] = [{ ...at }, left];
+      left = stepToward(...yardToTown(next.x, next.z), far);
+      const went = Math.hypot(at.x - from.x, at.z - from.z);
+      // Up against somebody, or something put there since: look again.
+      route.stuck = left < 0 && went < far * 0.3 ? route.stuck + dt : 0;
+      if (route.tries > 4) return true;
+      if (left < 0) return false;
+      if (!next.via) return true;
+      route.way.shift();
+    }
   }
 
   /* What she is standing on at home that is higher than the ground: the soil of
@@ -5533,7 +5367,7 @@ ${lit}`;
   let lift = 0;
   function stepUp(dt) {
     const { x, z } = me();
-    const want = onBed(x, z) ? BED_HIGH : insideBarn(x, z) || insideStable(x, z) ? Math.max(0, barn.floorY - GROUND) : 0;
+    const want = onBed(x, z) ? BED_HIGH : insideGarage(x, z) || insideLong(x, z) ? Math.max(0, garage.floorY - GROUND) : 0;
     lift += (want - lift) * (1 - Math.exp(-16 * dt));
     if (Math.abs(want - lift) < 0.002) lift = want;
     return lift;
@@ -5548,36 +5382,25 @@ ${lit}`;
     return kerbed;
   }
 
-  /* The straight line the job queue walks, with the solid props taken out of
-     it — see keepOutOfSolids, which is declared below and hoists. Not the
-     pond, deliberately, for the reason recorded there.
+  /* One straight piece of the way, with what is solid taken out of it — see
+     keepOutOfSolids, which is declared below and hoists. Not the pond,
+     deliberately, for the reason recorded there. It goes `far`, and what comes
+     back is how much of that is left over at the end of the piece, or less than
+     nothing if it is not the end of it yet.
 
-     The arrival test is deliberately computed from the step she asked for
+     Whether she is there is deliberately computed from the step she asked for
      rather than the one she got: a job must finish when she has walked far
      enough to be at the target, not when collision agrees she is. Those are
-     the same thing here, because nothing solid stands within reach of any
-     plot, gate or animal, and a test holds that true — but if one ever did,
-     this way she finishes the errand rather than standing against a wall
-     forever, which is the failure that matters. */
-  function stepToward(tx, tz, dt) {
-    // Somewhere the car is standing: as near to it as there is room to be.
-    if (insideCar(tx, tz)) ({ x: tx, z: tz } = midCar);
-    let left = walkSpeed() * dt;
-    for (;;) {
-      const [dx, dz] = [tx - at.x, tz - at.z];
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.02) return true;
-      const round = roundWhatIsInTheWay(dx / dist, dz / dist, tx, tz);
-      const [ux, uz] = round ?? [dx / dist, dz / dist];
-      // Round something, a little at a time, however long the frame was.
-      const step = Math.min(left, dist, round ? 0.2 : Infinity);
-      const [fromX, fromZ] = [at.x, at.z];
-      moveWithCollision(fromX, fromZ, fromX + ux * step, fromZ + uz * step, at, false);
-      facing = Math.atan2(ux, uz);
-      if (!round && step >= dist) return true;
-      left -= step;
-      if (left < 1e-4 || !round) return false;
-    }
+     the same thing here, because the way was looked for where nothing stands. */
+  function stepToward(tx, tz, far) {
+    const [dx, dz] = [tx - at.x, tz - at.z];
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.02) return far;
+    const step = Math.min(far, dist);
+    const [ux, uz] = [dx / dist, dz / dist];
+    moveWithCollision(at.x, at.z, at.x + ux * step, at.z + uz * step, at, false);
+    facing = Math.atan2(ux, uz);
+    return step >= dist ? far - step : -1;
   }
 
   function finishJob() {
@@ -5831,36 +5654,6 @@ ${lit}`;
     midCar.z = z;
     return pushOut(carSolid(), BODY_RADIUS - 0.01, midCar);
   }
-  /* And the way round it, and round what stands about in the yard, for the walks
-     she takes by herself: along whichever side of it she has come up against, towards the end of it that is nearer
-     to where she is going. */
-  function roundWhatIsInTheWay(dx, dz, tx, tz) {
-    const round = carStands() ? roundOne(carSolid(), dx, dz, tx, tz) : null;
-    if (round || !atHome()) return round;
-    for (const thing of yardThings) {
-      const way = roundOne(thing, dx, dz, tx, tz);
-      if (way) return way;
-    }
-    return null;
-  }
-  function roundOne(c, dx, dz, tx, tz) {
-    const local = (x, z) => [x * c.c - z * c.s, x * c.s + z * c.c]; // across, along
-    const [across, along] = local(at.x - c.x, at.z - c.z);
-    const [wide, long] = [c.hx + BODY_RADIUS + 0.06, c.hz + BODY_RADIUS + 0.06];
-    let [da, dl] = local(dx, dz);
-    if (Math.abs(across + da * 0.3) > wide || Math.abs(along + dl * 0.3) > long) return null;
-    const [ta, tl] = local(tx - c.x, tz - c.z);
-    if (Math.abs(across) > c.hx) {
-      if (da * across >= 0) return null;
-      [da, dl] = [Math.sign(across) * 0.12, Math.sign(tl) || 1];
-    } else {
-      if (dl * along >= 0) return null;
-      [da, dl] = [Math.sign(ta) || 1, Math.sign(along) * 0.12];
-    }
-    const l = Math.hypot(da, dl);
-    return [(da * c.c + dl * c.s) / l, (dl * c.c - da * c.s) / l];
-  }
-
   /* The longest piece of a step any collision test is ever shown. Comfortably
      under the smallest thing in SOLIDS — the narrowest trunk holds her off
      at 0.61, so 1.22 through — so nothing can be jumped over, and well
@@ -5883,7 +5676,7 @@ ${lit}`;
      what makes a wall slide rather than a wall deflect: she keeps being
      pushed back against the same face while the along-the-wall part of her
      movement accumulates, which is the behaviour a player expects from
-     walking into the side of a barn. */
+     walking into the side of a building. */
   const midStep = { x: 0, z: 0 };
   /* Is this point inside something it should not be? Used only by the
      safety net below, which is why it answers about the *place* rather than
@@ -6236,6 +6029,8 @@ ${lit}`;
     facing += Math.max(-cap, Math.min(cap, eased));
   }
 
+  /** Is that behind the garage, where things grow? */
+  const inTheFarm = ({ x, z }) => atHome() && z < inYard(PLAN.farm).z && x < inYard({ x: PLAN.fold.minX, z: 0 }).x;
   let trod = 0; // metres, with somebody's hand on the stick
   function advanceFarmer(dt) {
     // She is in the car; the stick is steering, not walking.
@@ -6283,14 +6078,7 @@ ${lit}`;
         if (crouchLeft <= 0) finishJob();
         return;
       }
-      const target = jobTarget(activeJob);
-      const [tx, tz] = yardToTown(target.x, target.z);
-      /* Reaching a waypoint is not arriving. Without this she crouches down
-         at the stable's threshold and milks the cow from the doorway —
-         which is what the first build did, because the arrival test cannot
-         tell one target from another and the detour's muster point is, by
-         construction, somewhere she can reach. */
-      if (stepToward(tx, tz, dt) && !target.via) {
+      if (walkToJob(activeJob, dt)) {
         stance = 'crouching';
         crouchLeft = CROUCH_MS;
       } else {
@@ -6321,7 +6109,7 @@ ${lit}`;
   /* -------------------------------------------------------------- */
 
   /* The car was set dressing for three steps and is now the second half of
-     the game's economy. Walk to it with something sellable in the barn, load
+     the game's economy. Walk to it with something sellable in the garage, load
      it, and drive the road out of the yard to the market at the other end.
 
      Nothing about the Market tab changed. It sells at the same prices over
@@ -6392,7 +6180,7 @@ ${lit}`;
   /* Hers as well, if she is walking of her own accord. Sent to see to one, she is
      let past the others: there is no other way in to them. */
   function cowsInTheWay() {
-    if (!pens || activeJob || !atHome() || !insideStable(me().x, me().z)) return [];
+    if (!pens || activeJob || !atHome() || !insideLong(me().x, me().z)) return [];
     return pens.solids().map((o) => { const [x, z] = yardToTown(o.x, o.z); return { ...o, x, z }; });
   }
   /* Would hers be touching somebody else's, there? Only if it is getting
@@ -6483,7 +6271,7 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), trod, wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), farm: inTheFarm(me()), trod, wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
     bridge.setWhereabouts?.({ home: false, trod, place: inside ? 'shop' : 'road', bell: 0.12 });
@@ -6723,7 +6511,7 @@ ${lit}`;
     own.add(cars.group, sprung);
     carObject.add(own);
     Object.assign(CAR_SOLID, { hx: 0.77, hz: 1.76, h: 1.45 });
-    herCar.long = CAR_SOLID.hz; herCar.wide = CAR_SOLID.hx;
+    herCar.long = CAR_SOLID.hz; herCar.wide = CAR_SOLID.hx; herCar.shows = true;
     carReach = 0.7;
     coach = { cars, sprung, own, riders: null };
   }
@@ -6922,7 +6710,7 @@ ${lit}`;
 
   function boardCar() {
     if (inCar || !carObject || seat) return false;
-    /* Loaded from the barn, so only at home. Anywhere else she gets back into
+    /* Loaded from the garage, so only at home. Anywhere else she gets back into
        the car with whatever it already had in it. */
     const home = atHome();
     const cargo = bridge.load.stow(home);
@@ -7116,7 +6904,7 @@ ${lit}`;
   const PLOT_REACH = PLOT_LONG / 2 - 0.35;
   function yardTarget(world, consider) {
     const act = armsFull() ? 'back' : bridge.load.home().length ? 'take' : null;
-    if (act) consider({ type: 'store', act }, insideBarn(me().x, me().z) ? me() : BARN_DOOR);
+    if (act) consider({ type: 'store', act }, insideGarage(me().x, me().z) ? me() : GARAGE_DOOR);
     for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
       const intent = bridge.plotIntent(i);
       // plotIntent is null for a tile there is nothing useful to do to.
@@ -7201,7 +6989,8 @@ ${lit}`;
      across the end of the beds, looking at the house. Held upright a picture
      is all sky and question, so there it looks lower. The seconds are for a
      test, and for the picture that stands in for this one (door/). */
-  const DOOR = { from: [-4, 1.6, -7], to: [-6.1, 2.35, -8.3], look: [0, 2.3, 8], round: 48, in: { x: -3.4, z: -1.6 }, takes: 2400 };
+  const inPlan = (x, y, z) => { const q = inYard({ x, z }); return [q.x, y, q.z]; };
+  const DOOR = { from: inPlan(-1.4, 1.75, 11.2), to: inPlan(-0.7, 2.2, 9.6), look: inPlan(0.3, 2.0, -2), round: 48, in: inYard({ x: -3.2, z: 9.4 }), takes: 2400 };
   const door = { is: false, since: 0, stand: new THREE.Vector3(), look: new THREE.Vector3(), held: null };
   /* Then whoever it is comes in along the path, in front of whoever is looking,
      and from there on they are followed: a few steps in behind them. */
@@ -8085,19 +7874,16 @@ ${lit}`;
     khoni.scene.background = scene.background;
     if (rich) daylight.adopt(khoni.scene);
     khoni.scene.add(yard);
-    for (const w of YARD_WALLS) {
-      const [x, z] = yardToTown((w.minX + w.maxX) / 2, (w.minZ + w.maxZ) / 2);
-      const solid = khoni.solids.box(x, z, w.maxX - w.minX, w.maxZ - w.minZ, LOT.yaw, w.maxY, w.id);
-      if (STANDS_ALONE.includes(w.id)) yardThings.push(solid);
-    }
+    for (const w of YARD_WALLS) khoni.solids.box(...yardToTown((w.minX + w.maxX) / 2, (w.minZ + w.maxZ) / 2), w.maxX - w.minX, w.maxZ - w.minZ, LOT.yaw, w.maxY, w.id);
+    khoni.views.box(...yardToTown(HUT.x, HUT.z), HUT.w + 0.3, HUT.d + 0.4, LOT.yaw, HUT.high, 'fold hut').y0 = HUT.low - 0.05;
     khoni.turf?.keepOff(...yardToTown(0, 0), BEDS.x * 2 + 0.16, BEDS.z * 2 + 0.16, LOT.yaw);
-    for (const [p, w, d] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH], [STABLE_AT, STABLE_WIDTH, STABLE_DEPTH]]) khoni.turf?.keepOff(...yardToTown(p.x, p.z), w, d, LOT.yaw);
-    // And their roofs, for a camera to keep under or out of.
-    for (const [p, w, d, h, low, id] of [[BARN_AT, BARN_WIDTH, BARN_DEPTH, BARN_HEIGHT, barn.wallTop, 'barn'], [STABLE_AT, STABLE_WIDTH + 0.4, STABLE_DEPTH, STABLE_HEIGHT, stable.wallTop, 'stable']]) {
-      khoni.views.box(...yardToTown(p.x, p.z), w + 0.5, d + 0.5, LOT.yaw, h, id).y0 = low - 0.15;
+    for (const [p, made, id] of [[GARAGE_AT, garage, 'garage'], [LONG_AT, longHouse, 'longhouse']]) {
+      khoni.turf?.keepOff(...yardToTown(p.x, p.z), made.width, made.depth, LOT.yaw);
+      // And their roofs, for a camera to keep under or out of.
+      khoni.views.box(...yardToTown(p.x, p.z), made.width + 0.7, made.depth + 0.5, LOT.yaw, made.height, id).y0 = made.wallTop - 0.15;
+      // What holds them up is to see past, and not to go round.
+      for (const [x, z] of made.posts) khoni.views.post(...yardToTown(p.x + x, p.z + z), 0.12, 2.4, 'post').slim = true;
     }
-    // What holds them up is to see past, and not to go round.
-    for (const [p, made] of [[BARN_AT, barn], [STABLE_AT, stable]]) for (const [x, z] of made.posts) khoni.views.post(...yardToTown(p.x + x, p.z + z), 0.12, 2.4, 'post').slim = true;
     talk = buildTalk({ town: khoni });
     if (canvas.parentElement) {
       townMap = buildTownMap({
@@ -8260,7 +8046,7 @@ ${lit}`;
 
   /* What she is first seen from: over the beds from the bottom of the garden,
      with the house she lives in behind them. */
-  const HOME_VIEW = { x: 5.5, y: 6.4, z: -9 };
+  const HOME_VIEW = { ...inYard({ x: -1.2, z: -20 }), y: 6.4 };
 
   function settleIn(place) {
     place.people.arrive();
@@ -8634,8 +8420,8 @@ ${lit}`;
     speech.draw(camera, now);
   }
 
-  /* What a drawn frame does in Khoni in place of the farm's plots, barn and
-     animals. */
+  /* What a drawn frame does in Khoni in place of the farm's plots, garage
+     and animals. */
   /* The street lamps are not lights (see khonicentre.js), so she is lit by
      them the way everyone else in town is: by glowing a little. */
   let lampedBy = 0;
@@ -8690,13 +8476,13 @@ ${lit}`;
      is, and to whichever side of the picture they are on. */
   const hearing = { sounds: null, ctx: null, is: null, phase: 0, x: 0, z: 0, crowd: null, crowdAt: 0, roundAt: 0, built: 0, leaves: 0, next: {}, on: '' };
   const looksTo = new THREE.Vector3();
-  const underRoof = () => { const who = me(); return !!town && atHome(at) && (insideBarn(who.x, who.z) || insideStable(who.x, who.z)); };
+  const underRoof = () => { const who = me(); return !!town && atHome(at) && (insideGarage(who.x, who.z) || insideLong(who.x, who.z)); };
   /** What her foot is on, as a foot knows it. */
   function underfoot(x = at.x, z = at.z) {
     if (inside) return inside.toLocal(x, z).z > 0 ? 'paving' : inside.report.underfoot;
     if (!town) return nearestOnAnyRoad(x, z).distance <= ROAD_WIDTH / 2 ? 'asphalt' : onPaving(x, z) ? 'paving' : 'grass';
     const who = townToYard(x, z); let on = null;
-    if (atHome({ x, z })) on = onBed(who.x, who.z) ? 'soil' : insideBarn(who.x, who.z) ? 'wood' : insideStable(who.x, who.z) ? 'straw' : null;
+    if (atHome({ x, z })) on = onBed(who.x, who.z) ? 'soil' : insideGarage(who.x, who.z) ? 'paving' : insideLong(who.x, who.z) ? 'straw' : null;
     if (on) return on;
     on = footOn(town.underfoot(x, z));
     // Snow lies on whatever nobody drives over.
@@ -8771,7 +8557,7 @@ ${lit}`;
   document.addEventListener('visibilitychange', () => { if (document.hidden) hearing.sounds?.hush(); });
 
   let lastTownAt = 0;
-  const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true };
+  const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true, shows: !rich }; // `shows`: is there anything there yet to have a shade under it
   /* Everything on wheels, for whoever has to look out for it. A car that is only
      not moving because of who is in front of it is a car that wants to be let by
      (`wants`): or they stroll down the lane and it is behind them all the way. */
@@ -9226,14 +9012,14 @@ ${lit}`;
       carSpeed = 0;
       placeCar();
       if (inCar) return;
-      Object.assign(at, HOME);
+      Object.assign(at, { x: -1.45, z: 3.05 });
       facing = 0;
       controls.target.set(VIEW_CX, CAM_LOOK_Y, 0);
       camera.position.set(VIEW_CX, CAM_HEIGHT, CAM_BACK);
       controls.update();
     },
-    /* The yard's own ground plan, which plotAt, animalAt, barn and stable are
-       on: where she is in it, putting her in it, and where a point of it is
+    /* The yard's own ground plan, which plotAt, animalAt, garage and longHouse
+       are on: where she is in it, putting her in it, and where a point of it is
        in the town. */
     yardAt: () => me(),
     putInYard: (x, z) => {
@@ -9694,72 +9480,55 @@ ${lit}`;
        which is a question about the camera and cannot be asked of anything
        else the scene reports. */
     cameraAt: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
-    /* The barn, as the numbers a test can hold it to. A screenshot is the
-       only thing that can say it looks like a barn; these say it is a place
+    /* The garage, as the numbers a test can hold it to. A screenshot is the
+       only thing that can say it looks like one; these say it is a place
        — a door in a known spot, a room with walls round it, and a roof that
        gets out of the way when she is under it. */
-    barn: () => ({
-      door: { x: BARN_DOOR.x, z: BARN_DOOR.z },
-      inside: { ...BARN_INSIDE },
-      walls: YARD_WALLS.filter((b) => b.id === 'barn').length,
-      indoors: insideBarn(me().x, me().z),
-      roofVisible: barn.roof.visible,
+    garage: () => ({
+      door: { ...GARAGE_DOOR },
+      inside: { ...GARAGE_IN },
+      walls: YARD_WALLS.filter((b) => b.id === 'garage').length,
+      indoors: insideGarage(me().x, me().z),
+      roofVisible: garage.roof.visible,
       /* How many of the shell's walls are currently drawn. Outdoors this is
          all of them; indoors the ones between the camera and the room are
          not, which is the whole trick and the thing most likely to break
          quietly. */
-      wallsDrawn: barn.shell.filter((piece) => piece.mesh.visible).length,
+      wallsDrawn: garage.shell.filter((piece) => piece.mesh.visible).length,
     }),
     /* How many containers are standing in the stock bay. Not what is in the
        save — the save is script.js's business — but how much of it has been
        put on the floor, which is the only claim this side makes. */
-    barnStock: () => bays.reduce((n, { mesh }) => n + mesh.count, 0),
+    inStore: () => bays.reduce((n, { mesh }) => n + mesh.count, 0),
     stockReady: () => Promise.resolve(true),
     /** How much light from a lamp falls there, in the town. */
     lampAt: (x, z) => town.people.lampAt(x, z),
     /** How much of the crib is maize, and of the stacks is left, of what they hold. */
     keeping: () => ({ maize: cobs.visible ? cobs.scale.y : 0, hay: hay.scale.y, storesDrawn: storeroom.visible }),
-    /** The hens' run, with its way in; and the beds as they are laid. */
-    henRun: () => ({ ...RUN, hens: { ...HENS } }),
+    /** The floor each kind has, where the way in to it is, and the gates. */
+    bays: () => Object.fromEntries(Object.entries(BAYS).map(([k, b]) => [k, { ...b }])),
+    waysIn: () => Object.fromEntries(Object.entries(WAYS_IN).map(([k, p]) => [k, inYard(p)])),
+    yardGates: () => gates.state(),
+    /** A place on number 7's own plan, on the yard's. */
+    planAt: (x, z) => inYard({ x, z }),
+    /** The way she would go from one place at home to another, corner by corner. */
+    wayThere: (from, to) => (khoniBuilt(), waysAbout().find(from, to, standsAbout())),
     beds: () => ({ dug: soilMesh.count, rough: turfMesh.count, boards: sideMesh.count, ends: endMesh.count, covered: filmMesh.visible, stepX: STEP_X, stepZ: STEP_Z, high: BED_HIGH, on: onBed(me().x, me().z), feet: farmer.position.y }),
     stacks: () => STACKS.map((k) => ({ ...k })),
-    /* The stable, in the same shape as the barn above and for the same
-       reason. `stalls` is what the stall count really is — the partitions
-       drawn inside — rather than what PEN_ROWS claims it should be, so a
-       row layout that stopped agreeing with the building around it would be
-       caught here. Note `walls`: three, not the barn's five, because the
-       east face is an opening rather than a piercing in a wall. */
-    stable: () => ({
-      opening: { x: STABLE_DOOR.x, z: STABLE_DOOR.z },
-      inside: { ...STABLE_INSIDE },
-      walls: YARD_WALLS.filter((b) => b.id === 'stable').length,
-      stalls: stable.stallCount,
-      height: stable.height,
-      indoors: insideStable(me().x, me().z),
-      roofVisible: stable.roof.visible,
-      wallsDrawn: stable.shell.filter((piece) => piece.mesh.visible).length,
+    /* The long house, in the same shape as the garage above and for the same
+       reason. */
+    longHouse: () => ({
+      inside: { ...LONG_IN },
+      parts: [...longHouse.parts],
+      walls: YARD_WALLS.filter((b) => b.id === 'longhouse').length,
+      height: longHouse.height,
+      indoors: insideLong(me().x, me().z),
+      roofVisible: longHouse.roof.visible,
+      wallsDrawn: longHouse.shell.filter((piece) => piece.mesh.visible).length,
     }),
-    /* Whether the stable is bedded down in the world, as opposed to whether
-       the save says the pasture was bought — the two being the same thing is
-       the claim. This is the fence's old `pastureFenced` under a name that
-       describes what the purchase actually puts on screen now. */
-    stableBedded: () => stableStocked === true,
-    /* Every point the job queue can send her to inside the stable, as one
-       rectangle: the stalls' own extent across, and the rows plus the
-       stand-off along.
-
-       Exposed because the obvious thing to sweep instead — the whole
-       interior — asks a question nothing in the game asks. The walls are
-       within a body radius of the room's own edge by construction, so a
-       sweep of the interior reports the strip against each wall as blocked
-       and is right to; it is simply not ground anything ever aims her at.
-       This is. */
-    jobReach: () => ({
-      minX: STALLS.minX,
-      maxX: STALLS.maxX,
-      minZ: PEN_ROW_Z[STALL_ROWS[0]],
-      maxZ: PEN_ROW_Z[STALL_ROWS[STALL_ROWS.length - 1]] + STAND_OFF,
-    }),
+    /* Whether it is bedded down in the world, as opposed to whether the save
+       says the pasture was bought — the two being the same thing is the claim. */
+    beddedDown: () => beddedDown === true,
     /* Where each kind's livestock is standing, so a test can ask the one
        question the whole feature turns on: is the herd you bought inside the
        building it is meant to be inside? Positions are live — roaming moves
@@ -9767,20 +9536,10 @@ ${lit}`;
        first frame would not be worth much. */
     penAnimals: () => {
       const out = {};
-      if (pens) {
-        const inRun = (x, z) => x >= HENS.minX && x <= HENS.maxX && z >= HENS.minZ && z <= HENS.maxZ;
-        for (const kind of PEN_ROWS) out[kind] = pens.pens[kind].map(({ b, mode, as }) => ({ x: b.x, z: b.z, yaw: b.yaw, lie: b.lie, sit: b.sit, nod: b.nod, mode, marks: as.marks, indoors: kind === 'chicken' ? inRun(b.x, b.z) : insideStable(b.x, b.z) }));
-        return out;
-      }
       for (const kind of PEN_ROWS) {
-        out[kind] = animalPool[kind]
-          .filter((slot) => slot.object && slot.object.visible)
-          .map((slot) => ({
-            x: slot.x, z: slot.z, lie: slot.lie ?? 0,
-            indoors: kind === 'chicken'
-              ? slot.x > HENS.minX && slot.x < HENS.maxX && slot.z > HENS.minZ && slot.z < HENS.maxZ
-              : insideStable(slot.x, slot.z),
-          }));
+        out[kind] = pens
+          ? pens.pens[kind].map(({ b, mode, as }) => ({ x: b.x, z: b.z, yaw: b.yaw, lie: b.lie, sit: b.sit, nod: b.nod, mode, marks: as.marks, home: inBay(kind, b.x, b.z, 0.01) }))
+          : animalPool[kind].filter((slot) => slot.object && slot.object.visible).map((slot) => ({ x: slot.x, z: slot.z, lie: slot.lie ?? 0, home: inBay(kind, slot.x, slot.z, 0.01) }));
       }
       return out;
     },
@@ -9852,6 +9611,8 @@ ${lit}`;
        that roams, in the same way farmerAt is the honest question for her.
        A test drives on this rather than waiting out a wander on a stopwatch. */
     animalAt: (kind, index) => animalSlot(kind, index),
+    /** How much taller it is than it was made to be: 1, unless it is resting. */
+    animalStretch: (kind, index) => { const o = animalPool[kind][index]?.object; return o ? o.scale.y / o.scale.x : null; },
     /* A way to wait for every crop growth stage to have arrived, same
        reason foliageReady exists — and the honest question of which one,
        if any, a plot is actually showing right now, read back off the mesh
@@ -10404,8 +10165,9 @@ ${lit}`;
     poseFarmer(now);
     hear(now);
     if (yardSeen) {
-      syncBarn();
-      syncStable();
+      syncGarage();
+      syncLongHouse();
+      syncGates(now);
     }
     syncPrompt();
     /* One camera or the other, never both. followFarmer slides the orbit

@@ -50,7 +50,7 @@ test('a stranger sees the garden, is asked one thing, and is standing in it', as
   await page.locator('.farmer-option').first().click();
   await expect(page.locator('#farmerPicker')).toBeHidden({ timeout: 30_000 }); // it waits for whoever it is to be ready, a while
   await expect.poll(() => page.evaluate(() => { const d = window.Farm3DScene.doorAt(null); return d.is || d.coming; }), { timeout: 40_000 }).toBe(false);
-  const got = await page.evaluate(() => { const s = window.Farm3DScene, her = s.farmerAt(), [x, z] = s.yardPoint(-3.4, -1.6); return { off: Math.hypot(her.x - x, her.z - z), held: s.handheld() }; });
+  const got = await page.evaluate(() => { const s = window.Farm3DScene, her = s.farmerAt(), [x, z] = s.nino7At(-3.2, 9.4); return { off: Math.hypot(her.x - x, her.z - z), held: s.handheld() }; });
   expect(got.off).toBeLessThan(0.6);
   expect(got.held.on).toBe(true); expect(got.held.away).toBeGreaterThan(2.5); expect(got.held.away).toBeLessThan(6.2);
   // What to do first, and it is said until it is done.
@@ -90,13 +90,16 @@ test('the first things to do, in turn, and only for somebody who has not', async
   await page.evaluate(() => window.Farm3DBridge.pictureUp('medium'));
   await expect(say).toContainText(/arrow keys/);
   // Put somewhere is not walked there.
-  await page.evaluate(() => { const [x, z] = window.Farm3DScene.yardPoint(-3.4, -4); window.Farm3DScene.putHerAt(x, z, 0); });
+  await page.evaluate(() => { const [x, z] = window.Farm3DScene.nino7At(-3.2, 9.4); window.Farm3DScene.putHerAt(x, z, 0); });
   await page.waitForTimeout(1000);
   await expect(say).toContainText(/arrow keys/);
   await page.evaluate(() => window.Farm3DScene.drive(0, 1));
   await expect(say).toContainText('Pick a seed', { timeout: 20_000 });
   await page.evaluate(() => window.Farm3DScene.drive(0, 0));
   await page.locator('#seedBar .seed-btn').first().click();
+  // Which are out of sight from there: so it is said where they are, until she is among them.
+  await expect(say).toContainText('through under the grapes');
+  await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-5.3, -9)); });
   await expect(say).toContainText('empty bed');
   await page.evaluate(() => { const s = window.Farm3DBridge.getState(); s.plots[0].crop = 'wheat'; s.plots[0].plantedAt = Date.now() / 1000; });
   await expect(say).toContainText('wheat in the ground');

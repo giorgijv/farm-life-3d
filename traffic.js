@@ -876,7 +876,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         .filter(([d, c]) => d < 60 && people.inPicture(c.x + Math.sin(c.yaw) * 8, c.z + Math.cos(c.yaw) * 8, 0.3, 12))
         .sort((a, b) => a[0] - b[0]).slice(0, beaming).map(([, c]) => c) : [];
       beams = lamps.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, long: c.k.long }));
-      if (hers) look.shade(hers.x, hers.z, hers.heading, hers.wide, hers.long);
+      if (hers?.shows ?? hers) look.shade(hers.x, hers.z, hers.heading, hers.wide, hers.long);
       for (const c of parked) show(c, {});
       for (const c of cars) show(c, { roll: c.roll, steer: c.steer, lights: c.lights, beams: !lamps.includes(c), brake: c.brake, blink: flash * c.blink, pitch: c.pitch });
       look.end(); coaches?.end(); crowd?.end();

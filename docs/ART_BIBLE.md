@@ -8512,6 +8512,59 @@ is 300,000. To work out where everybody may walk takes 44 ms, once, and is done 
 *What has not been done:* she cannot sit down on a bench out here, as she can in Khoni. Nobody out here asks
 for anything. And no car comes by but hers.
 
+## 88. The yard as it was drawn, step one: the ground plan
+
+There is a drawing of the place now, in ballpoint: the farm across the whole of the back, a yard of hanging
+grapes behind the house and a large garage beside it, a building in four parts down the right-hand side, the house, and the
+yard in front. `docs/HOME_PLAN.md` has it measured. This step puts everything where the drawing has it.
+
+**One place for the numbers.** `plot.js` has the ground plan and nothing else, in the plot's own numbers, with the street at the
+bottom as on the drawing. The house, the fences, the lamps, the animals, the wolf, the car and the tests ask it. Before, each
+of them had its own.
+
+- *The grapes* are the way in, as drawn: under them, and through a gate at their right-hand end into the farm. There is no other.
+- *The garage* (`garage.js`) is the storehouse. Plaster, brick at the corners, a pair of green doors standing open, and what she has
+  is stacked in it.
+- *The long house* (`longhouse.js`) has the toilet by the farm, then the pig, the cows and the hens, as drawn. The toilet's door is
+  shut and the sty is empty until the next step.
+- *What is not on the drawing:* the sheep have a fold with a hut in the far corner of the farm, the dog a kennel by the gate, and the cat
+  the shade of the grapes.
+
+**She finds her own way.** She used to be told how to get into each building, one rule to a building. There are now two gates, a
+doorway and a corner between the cows and the beds, so `ways.js` looks for the way instead: over a grid of the plot, round
+whatever is solid, a little off the walls where there is room for it, and pulled straight afterwards. The dog and the cat use it as well.
+
+*What it measures to:*
+
+| | |
+|---|---|
+| finding a way, between any two of 13 places in the yard | 3 ms |
+| the longest walk to any job, from anywhere tried | 34 units, 8½ seconds |
+| how near she stands to what she has come for | 0.66 |
+| she cannot be seen for something in front of her, standing | 12 looks of 10,384, or one in 860 (it was one in 359) |
+
+*What was found on the way:*
+
+- **Hidden by posts.** It was one in 64 at first. She was in the sheep's hut, which was too low to see into, or behind the posts of the low
+  partitions, which the camera had not been told of. The hut is higher now, and it has been.
+- **The wolf went through a parked car.** It had a list of places to run to that somebody had written down for the old yard. It goes by the
+  gates now, in and out, and waits for whatever it is after to be out of its door first.
+- **Brushing the walls.** The shortest way round a corner is along it, and she went with her shoulder in the plaster.
+- **A shade with no car.** Her car is the last thing to come, and the dark patch it stands on lay on the drive from the first picture. It was
+  so before, where nobody was looking; the opening view looks straight at it now.
+- **"Walk up to an empty bed"** is no use to somebody who cannot see one. A new game says where the beds are until she is among them.
+- **A dog as tall as a person.** On a machine with no card, a dog or a cat on duty was set to a height of one instead of its own, which is
+  less than half of that: it looked like something standing on its tail. It has been so for as long as they have been that model, and it
+  took a photograph of something else to see it.
+- **A test that had never tested anything.** That no grass grows on the storehouse's floor was asked of the wrong place, and there was
+  none there either. It asks in the garage now, and in the long house, of the grass itself.
+
+**The opening view** is up the drive from the gate now, house on the left, garage before one, the long house on the right; and so are the two
+stills that stand in for it until it is there.
+
+*What has not been done:* the yard is not yet full of trees and roses, the pig has not come, and the garage's doors do not shut. Those
+are the next three steps.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

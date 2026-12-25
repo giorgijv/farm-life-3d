@@ -32,7 +32,7 @@ const cutOuts = (page) => page.locator('#fxLayer .raid-actor, #stormLayer .debri
 test('crows come down to the bed itself, and what they ate is there until they have', async ({ page }) => {
   await load(page, { plots: field(1) });
   const got = await page.evaluate(() => {
-    const s = window.Farm3DScene; window.put(2.4, 9); const bed = s.plotAt(0); const o = { bed, first: window.raid('crow'), planted: state.plots[0].crop };
+    const s = window.Farm3DScene; window.put(12.8, 17); const bed = s.plotAt(0); const o = { bed, first: window.raid('crow'), planted: state.plots[0].crop };
     o.down = s.raidAhead(5.6); o.second = window.raid('crow'); o.standing = s.raidState().crows.length;
     o.gone = s.raidAhead(6); o.after = s.raidAhead(14); return o;
   });
@@ -52,7 +52,7 @@ test('the wheat is drawn while they are at it, and not once they have gone', asy
   await load(page, { plots: field(1) });
   const stage = () => page.evaluate(() => window.Farm3DScene.cropStageAt(0));
   await expect.poll(stage, { timeout: 30_000 }).not.toBeNull();
-  await page.evaluate(() => { window.put(2.4, 9); window.raid('crow'); window.Farm3DScene.raidAhead(4.6); });
+  await page.evaluate(() => { window.put(12.8, 17); window.raid('crow'); window.Farm3DScene.raidAhead(4.6); });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   expect(await page.evaluate(() => [state.plots[0].crop, window.Farm3DScene.raidState()?.eaten])).toEqual([null, false]);
   expect(await stage()).not.toBeNull();
@@ -63,37 +63,42 @@ test('the wheat is drawn while they are at it, and not once they have gone', asy
 test('they are off as soon as she comes near', async ({ page }) => {
   await load(page, { plots: field(1) });
   const got = await page.evaluate(() => {
-    const s = window.Farm3DScene; window.put(2.4, 9); window.raid('crow'); s.raidAhead(5.4); const before = s.raidState().crows.map((c) => c.mode);
-    const bed = s.plotAt(0); window.put(bed.x - 1.4, bed.z); return { before, after: s.raidAhead(0.6).crows.map((c) => c.mode) };
+    const s = window.Farm3DScene; window.put(12.8, 17); window.raid('crow'); s.raidAhead(5.4); const before = s.raidState().crows.map((c) => c.mode);
+    const bed = s.plotAt(0); window.put(bed.x, bed.z + 0.75); return { before, after: s.raidAhead(0.6).crows.map((c) => c.mode) };
   });
   expect(new Set(got.before)).toEqual(new Set(['on']));
   expect(new Set(got.after)).toEqual(new Set(['go']));
 });
 
 for (const [kind, key] of [['cow', 'cows'], ['sheep', 'sheep'], ['chicken', 'chickens']]) {
-  test(`a wolf comes over the back fence, and the ${kind} is off up the lane before it`, async ({ page }) => {
+  test(`a wolf comes over the back fence, and the ${kind} is off down the drive before it`, async ({ page }) => {
     await load(page, { [key]: sheep });
     const got = await page.evaluate((key) => {
-      const s = window.Farm3DScene; window.put(3.4, 10); const first = window.raid('wolf'); const steps = [];
-      for (let i = 0; i < 700; i += 1) { const r = s.raidAhead(0.05); if (!r) break; steps.push({ part: r.part, beasts: r.beasts }); }
-      return { left: state[key].length, first, steps, over: s.raidState() };
+      const s = window.Farm3DScene; window.put(12.8, 17); const first = window.raid('wolf'); const steps = []; const into = new Set();
+      const o = s.planAt(0, 0); const plan = (b) => ({ ...b, x: b.x - o.x, z: b.z - o.z });
+      for (let i = 0; i < 700; i += 1) {
+        const r = s.raidAhead(0.05); if (!r) break; steps.push({ part: r.part, beasts: r.beasts.map(plan) });
+        for (const b of r.beasts) { const hit = b.y < 0.45 && s.khoniHit(...s.yardPoint(b.x, b.z), 0.1); if (hit && hit.id !== 'gate') into.add(`${b.kind} into ${hit.id} at ${(b.x - o.x).toFixed(1)}, ${(b.z - o.z).toFixed(1)}`); }
+      }
+      const { lot, gate } = s.nino7(); const [c, k] = [Math.cos(lot.yaw), Math.sin(lot.yaw)]; const g = [gate.x - lot.x, gate.z - lot.z];
+      return { left: state[key].length, first: first.beasts.map(plan), steps, into: [...into], over: s.raidState(), d: lot.d / 2, gate: g[0] * c - g[1] * k, way: plan(s.waysIn()[{ cows: 'cow', chickens: 'chicken' }[key] ?? key]), long: plan({ x: s.longHouse().inside.minX, z: 0 }).x };
     }, key);
     expect(got.left).toBe(1); expect(got.over).toBeNull(); expect(got.steps.length).toBeLessThan(500);
-    expect(got.first.beasts[0]).toMatchObject({ kind: 'wolf' }); expect(got.first.beasts[0].z).toBeLessThan(-9); // out in the field
+    expect(got.first[0]).toMatchObject({ kind: 'wolf' }); expect(got.first[0].z).toBeLessThan(-got.d - 3); // out in the field
     const wolf = got.steps.map((s) => s.beasts.find((b) => b.kind === 'wolf')); const prey = got.steps.filter((s) => s.part === 'after').map((s) => s.beasts.find((b) => b.kind === kind));
-    const atFence = wolf.filter((w) => Math.abs(w.z + 5.8) < 0.12); expect(atFence.length).toBeGreaterThan(0); for (const w of atFence) expect(w.y).toBeGreaterThan(0.55);
-    // To the open side of the byre, or the door of the hens' run.
-    expect(wolf.some((w) => (kind === 'chicken' ? w.x > 3 && w.z > -5 : w.x < -3.6 && w.z > -3.6) && w.y < 0.3)).toBe(true);
+    const atFence = wolf.filter((w) => Math.abs(w.z + got.d) < 0.12); expect(atFence.length).toBeGreaterThan(0); for (const w of atFence) expect(w.y).toBeGreaterThan(0.55);
+    // To the open side of the long house, or no further than the fold.
+    if (kind === 'sheep') expect(Math.max(...got.steps.filter((s) => s.part === 'comes').map((s) => s.beasts[0].z))).toBeLessThan(-8);
+    else expect(wolf.some((w) => Math.hypot(w.x - got.long, w.z - got.way.z) < 3.4 && w.y < 0.3)).toBe(true);
     // It is never caught: no nearer than a length, all the way out of the gate.
     const chase = got.steps.filter((s) => s.part === 'after').map((s) => Math.hypot(s.beasts[0].x - s.beasts[1].x, s.beasts[0].z - s.beasts[1].z));
-    expect(chase.length).toBeGreaterThan(40); expect(Math.min(...chase)).toBeGreaterThan(kind === 'chicken' ? 0.65 : 1.4); // there is netting between it and a hen
-    expect(prey.at(-1).z).toBeGreaterThan(20);
-    expect(prey.some((p) => Math.abs(p.x - 2.1) < 0.5 && p.z > 6 && p.z < 13)).toBe(true); // by the side of the house
-    for (const b of [...wolf, ...prey]) {
-      const at = `${b.kind} at ${b.x.toFixed(2)}, ${b.z.toFixed(2)}`;
-      expect(Math.abs(b.x) < 2.8 && Math.abs(b.z) < 2.7, `on the beds: ${at}`).toBe(false);
-      expect(b.x > -9.3 && b.x < 1.4 && b.z > 7.1 && b.z < 14, `in the house: ${at}`).toBe(false);
-    }
+    expect(chase.length).toBeGreaterThan(40); expect(Math.min(...chase)).toBeGreaterThan(1.2);
+    expect(prey.at(-1).z).toBeGreaterThan(got.d + 3);
+    expect(prey.some((p) => Math.abs(p.x - got.gate) < 0.6 && Math.abs(p.z - 12.1) < 0.5)).toBe(true); // by the gate, and not over the wall
+    // The wolf does not go in after it, to come out again by the way it went: it takes up the run from where the door is.
+    if (kind !== 'sheep') expect(Math.max(...got.steps.filter((s) => s.part === 'after').map((s) => s.beasts.find((b) => b.kind === 'wolf').x))).toBeLessThan(got.long + 0.1);
+    // And neither of them goes through anything on the way.
+    expect(got.into).toEqual([]);
     await expect(cutOuts(page)).toHaveCount(0);
   });
 }
@@ -114,17 +119,17 @@ test('a dog runs out at the wolf and a cat at the crows, and they go home after'
   // The traffic comes after the animals, and what draws that is not to be taken for something of theirs.
   await page.evaluate(() => window.Farm3DScene.peopled());
   const got = await page.evaluate(async () => {
-    const s = window.Farm3DScene; window.put(3.4, 10); const o = {};
+    const s = window.Farm3DScene; window.put(12.8, 17); const o = {};
     // What draws a crow, a wolf and a storm is ready before there is one: nobody waits for it.
     const drawn = () => new Promise((r) => { let i = 0; const f = () => { i += 1; if (i > 3) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
     await drawn(); const ready = window.made.length;
     window.raid('crow', 0); s.raidAhead(4); await drawn(); s.raidAhead(40); window.raid('wolf', 0); s.raidAhead(3); await drawn(); s.raidAhead(40); s.storm(4); s.galeAhead(1.5); await drawn(); s.galeAhead(5);
     o.late = window.made.slice(ready);
     for (const [what, kind] of [['wolf', 'dog'], ['crow', 'cat']]) {
-      const place = () => { const { x, z } = s.penAnimals()[kind][0]; return { x, z }; };
-      const from = place(); window.raid(what, 0); let [out, near, t] = [-99, 99, 0]; let raided = null;
-      for (; s.raidState() && t < 40; t += 0.05) { const r = s.raidAhead(0.05); raided ??= r && { defended: r.defended }; const p = place(); out = Math.max(out, p.x); for (const b of r ? [...r.beasts, ...r.crows.filter((c) => c.mode !== 'come')] : []) near = Math.min(near, Math.hypot(b.x - p.x, b.z - p.z)); }
-      s.raidAhead(14); o[kind] = { raided, from, out, near, t, after: place() };
+      const place = () => { const { x, z, home } = s.penAnimals()[kind][0]; return { x, z, home }; };
+      const from = place(); window.raid(what, 0); let [out, near, t] = [0, 99, 0]; let raided = null;
+      for (; s.raidState() && t < 40; t += 0.05) { const r = s.raidAhead(0.05); raided ??= r && { defended: r.defended }; const p = place(); out = Math.max(out, Math.hypot(p.x - from.x, p.z - from.z)); for (const b of r ? [...r.beasts, ...r.crows.filter((c) => c.mode !== 'come')] : []) near = Math.min(near, Math.hypot(b.x - p.x, b.z - p.z)); }
+      s.raidAhead(28); o[kind] = { raided, from, out, near, t, after: place() }; // the dog has the length of the drive to walk
     }
     return { ...o, sheep: state.sheep.length, wheat: state.plots.filter((p) => p.crop).length };
   });
@@ -132,9 +137,9 @@ test('a dog runs out at the wolf and a cat at the crows, and they go home after'
   expect(got.sheep).toBe(2); expect(got.wheat).toBe(3);
   for (const kind of ['dog', 'cat']) {
     const g = got[kind]; expect(g.raided, kind).toEqual({ defended: true });
-    expect(g.from.x, kind).toBeLessThan(-5); expect(g.out, kind).toBeGreaterThan(-4.6); // out of the byre
+    expect(g.from.home, kind).toBe(true); expect(g.out, kind).toBeGreaterThan(kind === 'dog' ? 12 : 3); // off its own ground
     expect(g.near, kind).toBeLessThan(3.4); expect(g.t, kind).toBeLessThan(30);
-    expect(g.after.x, kind).toBeLessThan(-5); // and in it
+    expect(g.after.home, kind).toBe(true); // and back on it
   }
   await expect(cutOuts(page)).toHaveCount(0);
 });
@@ -146,7 +151,7 @@ test('nothing is shown where there is nobody to see it, or by whoever asked for 
   await expect(cutOuts(page)).toHaveCount(0);
   const context = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block' }); const quiet = await context.newPage();
   await load(quiet, { plots: field(2) });
-  expect(await quiet.evaluate(() => { window.put(2.4, 9); return { raid: window.raid('crow'), storm: window.Farm3DScene.storm(), left: state.plots.filter((p) => p.crop).length }; })).toEqual({ raid: null, storm: false, left: 1 });
+  expect(await quiet.evaluate(() => { window.put(12.8, 17); return { raid: window.raid('crow'), storm: window.Farm3DScene.storm(), left: state.plots.filter((p) => p.crop).length }; })).toEqual({ raid: null, storm: false, left: 1 });
   await expect(quiet.locator('#toast')).toContainText('Crows ate');
   await context.close();
 });

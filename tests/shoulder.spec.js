@@ -144,7 +144,7 @@ test('it comes down when she walks, and stays where it is put', async ({ page })
   await page.evaluate(() => window.Farm3DScene.drive(0, 0));
   await expect.poll(async () => { const h = await held(); return h.want.away === 4.2 && h.near > 0.95 && h.focus[1] > 0; }, { timeout: 60_000 }).toBe(true);
   // A little further off and higher among her own beds.
-  await page.evaluate(() => window.Farm3DScene.putHerAt(...window.Farm3DScene.nino7At(0.5, -4), 0));
+  await page.evaluate(() => window.Farm3DScene.putHerAt(...window.Farm3DScene.nino7At(-5.3, -8.8), 0));
   await expect.poll(async () => (await held()).want.away, { timeout: 20_000 }).toBe(5.6);
   await page.evaluate(() => window.Farm3DScene.putHerAt(-33, -5, 0.5));
   await expect.poll(async () => (await held()).want.away, { timeout: 20_000 }).toBe(4.2);
@@ -339,8 +339,8 @@ const lookedAt = (page, at, going = false, ways = 8) => page.evaluate(async ([pl
   return out;
 }, [at, going, ways]);
 
-/* Behind the byre, in her own yard, the whole of the screen was a tin roof: one
-   look in eight at home, and one in thirty in the town. */
+/* Behind the byre, as the yard was then, the whole of the screen was a tin roof:
+   one look in eight at home, and one in thirty in the town. */
 test('wherever she stands she is to be seen, at home and in the town', async ({ page }) => {
   test.slow();
   await coarse(page);
@@ -348,10 +348,16 @@ test('wherever she stands she is to be seen, at home and in the town', async ({ 
   const home = await page.evaluate(() => {
     const s = window.Farm3DScene;
     if (s.place() === 'country') s.travel('khoni');
-    return s.yardPoint(0, 5);
+    return s.nino7At(0, 0);
   });
-  const yard = [];
-  for (let x = -15; x <= 15; x += 1.5) for (let z = -15; z <= 17; z += 1.5) yard.push([home[0] + x, home[1] + z]);
+  const grid = [];
+  for (let x = -15; x <= 15; x += 1.5) for (let z = -15; z <= 17; z += 1.5) grid.push([home[0] + x, home[1] + z]);
+  // Behind a door that is shut she cannot be, nor where the car stands.
+  const yard = await page.evaluate((all) => {
+    const s = window.Farm3DScene; const from = s.planAt(-8.3, -7.95);
+    return all.filter(([x, z]) => { if (!s.putHerAt(x, z)) return false; if (!s.atHome()) return true; const to = s.yardAt(); const end = s.wayThere(from, to)?.at(-1); return !!end && Math.hypot(end.x - to.x, end.z - to.z) < 0.1; });
+  }, grid);
+  expect(grid.length - yard.length).toBeLessThan(200); // but in nearly all of the rest she can
   const town = [];
   for (let x = -94; x <= 60; x += 5) for (let z = -118; z <= 80; z += 5) town.push([x, z]);
   const [inYard, inTown] = [await lookedAt(page, yard), await lookedAt(page, town)];
@@ -369,12 +375,12 @@ test('wherever she stands she is to be seen, at home and in the town', async ({ 
 test('with her back to a wall it comes in close, and then round to where there is room', async ({ page }) => {
   await coarse(page);
   await load(page, '/?graphics=medium');
-  // In the storehouse, with a post between her and the only way back from her.
+  // In the garage, in the corner by the stores.
   const r = await page.evaluate(async () => {
     const s = window.Farm3DScene;
     if (s.place() === 'country') s.travel('khoni');
-    const [x, z] = [22.1, 102.6];
-    const yaw = (3 * Math.PI) / 4;
+    const [x, z] = s.nino7At(-2.6, -6.4);
+    const yaw = (5 * Math.PI) / 4;
     const put = s.putHerAt(x, z, yaw);
     s.khoniStandBehind(x, z, yaw);
     const picture = () => new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q)));

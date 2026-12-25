@@ -441,7 +441,7 @@ test.describe('Khoni: on foot', () => {
     expect(Math.hypot(now.at.x - at.x, now.at.z - at.z)).toBeLessThan(0.01);
     await expect(page.locator('#toast')).toHaveText('📝 Noted, for when you are home.');
     // In at the gate of number 7, and she goes and does it.
-    await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-8.6, 11)); });
+    await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-6.7, 11)); });
     await expect.poll(async () => (await readSave(page)).plots[0].crop, { timeout: 25_000 }).toBe('wheat');
   });
 });
@@ -2240,7 +2240,7 @@ test.describe('Khoni: living there', () => {
     expect(await page.evaluate(() => [window.Farm3DScene.place(), window.Farm3DScene.atHome()])).toEqual(['khoni', true]);
     const home = await page.evaluate(() => ({ her: window.Farm3DScene.farmerAt(), car: window.Farm3DScene.car() }));
     // The car is home too, and she is beside it and not in it.
-    const drive = await page.evaluate(() => window.Farm3DScene.nino7At(-6.2, 7.8));
+    const drive = await page.evaluate(() => window.Farm3DScene.nino7At(0.1, 2.4));
     expect(Math.hypot(home.car.x - drive[0], home.car.z - drive[1])).toBeLessThan(0.1);
     expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeGreaterThan(1.2);
     expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeLessThan(3);

@@ -189,7 +189,7 @@ test.describe('Number 7, St. Nino Street', () => {
     const way = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const hits = [];
-      for (let z = 12.9; z < 18; z += 0.3) for (const x of [-7.2, -6.2, -5.2]) { const h = s.khoniHit(...s.nino7At(x, z)); if (h) hits.push([x, z, h.id]); }
+      for (let z = 12.9; z < 18; z += 0.3) for (const x of [-5.3, -4.3, -3.3]) { const h = s.khoniHit(...s.nino7At(x, z)); if (h) hits.push([x, z, h.id]); }
       return hits;
     });
     expect(way).toEqual([]);
@@ -208,9 +208,9 @@ test.describe('Number 7, St. Nino Street', () => {
 
   test('the narrow gate opens for somebody on foot and shuts behind them; the wide one is not for them', async ({ page }) => {
     test.slow(); // half a minute of it on CI, and more if she has to be waited for
-    await atNumberSeven(page, -8.6, 18.5);
+    await atNumberSeven(page, -6.7, 18.5);
     expect(await open(page, 'narrow')).toBe(0);
-    const [[ax, az], [bx, bz], [cx, cz]] = await plan(page, [-8.6, 13.6], [-8.6, 10.8], [-6.2, 8.6]);
+    const [[ax, az], [bx, bz], [cx, cz]] = await plan(page, [-6.7, 13.6], [-6.7, 10.8], [-4.3, 8.6]);
     expect((await walkTo(page, ax, az)).left).toBeLessThan(0.4);
     await expect.poll(() => open(page, 'narrow')).toBeGreaterThan(0.9);
     expect(await open(page, 'wide')).toBe(0);
@@ -218,7 +218,7 @@ test.describe('Number 7, St. Nino Street', () => {
     expect((await walkTo(page, cx, cz)).left).toBeLessThan(0.4);
     await expect.poll(() => open(page, 'narrow')).toBe(0);
     // Out again by the wide one: it is shut, and stays shut.
-    const [[dx, dz], [ex, ez]] = await plan(page, [-6.2, 10.5], [-6.2, 15]);
+    const [[dx, dz], [ex, ez]] = await plan(page, [-4.3, 10.5], [-4.3, 15]);
     await walkTo(page, dx, dz);
     const p = await onPlan(page, await walkTo(page, ex, ez));
     expect(p.z).toBeLessThan(12.1);
@@ -228,7 +228,7 @@ test.describe('Number 7, St. Nino Street', () => {
   test('the wide gate opens for the car, stays open while it is in the way, and shuts behind it', async ({ page }) => {
     await load(page);
     await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); });
-    const [[x, z], [u, v], [k, l]] = await plan(page, [-6.2, 19], [-6.2, 12.6], [-6.2, 7.8]);
+    const [[x, z], [u, v], [k, l]] = await plan(page, [-4.3, 19], [-4.3, 12.6], [-3.6, 8.6]);
     const heading = Math.atan2(u - x, v - z);
     await page.evaluate(([a, b, h]) => window.Farm3DScene.putCarAt(a, b, h), [x, z, heading]);
     await expect.poll(() => open(page, 'wide')).toBeGreaterThan(0.95);
@@ -247,19 +247,19 @@ test.describe('Number 7, St. Nino Street', () => {
     await expect.poll(() => open(page, 'wide'), { timeout: 10_000 }).toBe(0);
   });
 
-  test('she can walk all round the house, and through no wall, fence or tree of it', async ({ page }) => {
+  test('she can walk round the house to the back of it, and through no wall, fence or tree', async ({ page }) => {
     test.slow();
     await atNumberSeven(page, -2, 11);
-    // Behind it she goes between it and the vines, and then the byre.
-    const round = await plan(page, [1.6, 7.6], [1.6, -2], [-4.4, -2], [-10.6, -2], [-10.6, 3.6]);
+    // Up the drive, and between the back of the house and the grapes.
+    const round = await plan(page, [-2.4, 7.2], [-2.2, -1.3], [-7.6, -1.3], [-11.4, -1.3]);
     for (const [i, [x, z]] of round.entries()) expect((await walkTo(page, x, z)).left, `leg ${i}`).toBeLessThan(0.4);
     // The house itself; then the stone wall; then the wire at the back.
-    const [[hx, hz], [ix, iz], [wx, wz], [ox, oz], [fx, fz], [bx, bz]] = await plan(page, [-10.4, 1.4], [-4.4, 1.4], [0.2, 12.4], [0.2, 16], [2.2, -12], [2.2, -17]);
-    for (const [from, to, axis, side] of [[[hx, hz], [ix, iz], 'x', -8.8], [[wx, wz], [ox, oz], 'z', 13.7], [[fx, fz], [bx, bz], 'z', -14]]) {
+    const [[hx, hz], [ix, iz], [wx, wz], [ox, oz], [fx, fz], [bx, bz]] = await plan(page, [-2.4, 2.6], [-7.6, 2.6], [0.2, 12.4], [0.2, 16], [-5.3, -12], [-5.3, -17]);
+    for (const [from, to, axis, side] of [[[hx, hz], [ix, iz], 'x', -3.2], [[wx, wz], [ox, oz], 'z', 13.7], [[fx, fz], [bx, bz], 'z', -14]]) {
       expect(await standAt(page, ...from)).not.toBeNull();
       const p = await onPlan(page, await walkTo(page, ...to));
       expect(Math.abs(p[axis])).toBeLessThan(Math.abs(side) + (axis === 'x' ? 0.8 : 0));
-      if (axis === 'x') expect(p.x).toBeLessThan(-8.8);
+      if (axis === 'x') expect(p.x).toBeGreaterThan(-3.2);
     }
   });
 
@@ -367,29 +367,30 @@ test.describe('Number 7: the farm is here', () => {
     await frames(page, 6);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      return { place: s.place(), home: s.atHome(), yard: s.yardAt(), wheel: s.atWheel(), car: s.car(), house: s.nino7().house, barn: s.barn(), stable: s.stable(), beasts: s.penAnimals(), stock: s.barnStock(), state: JSON.parse(JSON.stringify(s && window.Farm3DBridge.getState())) };
+      return { place: s.place(), home: s.atHome(), yard: s.yardAt(), wheel: s.atWheel(), car: s.car(), house: s.nino7().house, garage: s.garage(), long: s.longHouse(), beasts: s.penAnimals(), stock: s.inStore(), state: JSON.parse(JSON.stringify(s && window.Farm3DBridge.getState())) };
     });
     expect([r.place, r.home, r.wheel]).toEqual(['khoni', true, false]);
     // Beside the beds, behind the house.
     expect(Math.abs(r.yard.x)).toBeLessThan(3);
     expect(Math.abs(r.yard.z)).toBeLessThan(3.4);
     expect((await onPlan(page, await page.evaluate(() => window.Farm3DScene.farmerAt()))).z).toBeLessThan(-2);
-    // The car is in front of it, on the drive.
-    const car = await onPlan(page, r.car);
-    expect(car.z).toBeGreaterThan(5);
-    expect(car.z).toBeLessThan(12);
-    expect(car.x).toBeLessThan(-4.5);
+    // The car is beside it, at the top of the drive, before the garage.
+    const [car, door] = [await onPlan(page, r.car), await onPlan(page, await page.evaluate((d) => { const [x, z] = window.Farm3DScene.yardPoint(d.x, d.z); return { x, z }; }, r.garage.door))];
+    expect(Math.abs(car.x - door.x)).toBeLessThan(0.6);
+    expect(car.z - door.z).toBeGreaterThan(2);
+    expect(car.z - door.z).toBeLessThan(6);
     // And not a carrot of it has been lost on the way.
     for (const key of ['barn', 'unlockedPlots', 'nextAnimalId']) expect(r.state[key], key).toEqual(had[key]);
     expect(r.state.inventory).toMatchObject(had.inventory);
     expect(r.state.cows.map((c) => c.id)).toEqual([1, 2]);
     expect(r.state.plots.filter((p) => p.crop === 'corn')).toHaveLength(5);
-    expect([r.barn.walls, r.stable.walls]).toEqual([5, 3]);
-    await expect.poll(() => page.evaluate(() => Object.values(window.Farm3DScene.penAnimals()).flat().filter((a) => a.indoors).length)).toBe(4);
-    await expect.poll(() => page.evaluate(() => window.Farm3DScene.barnStock())).toBeGreaterThan(3);
+    expect(r.garage.walls).toBe(5);
+    expect(r.long.parts).toEqual(['toilet', 'pig', 'cow', 'chicken']);
+    await expect.poll(() => page.evaluate(() => Object.values(window.Farm3DScene.penAnimals()).flat().filter((a) => a.home).length)).toBe(4);
+    await expect.poll(() => page.evaluate(() => window.Farm3DScene.inStore())).toBeGreaterThan(3);
   });
 
-  test('the beds, the stable and the barn are inside the wall, and clear of the house and each other', async ({ page }) => {
+  test('the beds, the long house and the garage are inside the wall, and clear of the house and each other', async ({ page }) => {
     await load(page);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
@@ -398,7 +399,7 @@ test.describe('Number 7: the farm is here', () => {
       const box = (id) => walls.filter((w) => w.id === id).reduce((a, w) => ({ minX: Math.min(a.minX, w.minX), maxX: Math.max(a.maxX, w.maxX), minZ: Math.min(a.minZ, w.minZ), maxZ: Math.max(a.maxZ, w.maxZ) }), { minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9 });
       const plots = Array.from({ length: 16 }, (_, i) => s.plotAt(i));
       const beds = { minX: Math.min(...plots.map((p) => p.x)) - 0.5, maxX: Math.max(...plots.map((p) => p.x)) + 0.5, minZ: Math.min(...plots.map((p) => p.z)) - 0.5, maxZ: Math.max(...plots.map((p) => p.z)) + 0.5 };
-      const parts = { beds, stable: box('stable'), barn: box('barn') };
+      const parts = { beds, longhouse: box('longhouse'), garage: box('garage') };
       const out = [];
       const solidsHit = [];
       for (const [name, b] of Object.entries(parts)) {
@@ -406,10 +407,11 @@ test.describe('Number 7: the farm is here', () => {
         // What the town has standing in it, other than itself: the house, a tree, a fence.
         for (let x = b.minX; x <= b.maxX; x += 0.3) for (let z = b.minZ; z <= b.maxZ; z += 0.3) {
           const h = s.khoniHit(...s.yardPoint(x, z), 0.05);
-          if (h && h.id !== name) solidsHit.push([name, h.id, +x.toFixed(1), +z.toFixed(1)]);
+          // The farm's fence ends on the corners of both.
+          if (h && h.id !== name && h.id !== 'farm fence') solidsHit.push([name, h.id, +x.toFixed(1), +z.toFixed(1)]);
         }
       }
-      const apart = parts.stable.maxX < beds.minX - 1 && parts.barn.minX > beds.maxX + 1;
+      const apart = parts.garage.minX > beds.maxX + 1 && parts.longhouse.minX > parts.garage.maxX + 1;
       return { out, solidsHit, apart, house: n.house };
     });
     expect(r.out).toEqual([]);
@@ -440,13 +442,13 @@ test.describe('Number 7: the farm is here', () => {
     await load(page, makeSave({ inventory: { wheat: 3, corn: 2, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
     const cargo = () => page.evaluate(() => window.Farm3DScene.car().cargo);
     // On foot beside it, the button offers to load it.
-    const [[a, b]] = await plan(page, [-4, 8.2]);
+    const [[a, b]] = await plan(page, [-1.6, 2.4]);
     expect(await standAt(page, a, b)).not.toBeNull();
     await expect(page.locator('#actionPrompt')).toHaveText(/Load up/);
     await page.locator('#actionPrompt').click();
     expect(await cargo()).toBe(2);
-    // Out in the street, with something more come into the barn meanwhile.
-    const [[k, l], ...street] = await plan(page, [-6.2, 7.8], [-6.2, 19], [-14, 19], [4, 19], [12, 19]);
+    // Out in the street, with something more come into the garage meanwhile.
+    const [[k, l], ...street] = await plan(page, [0.1, 2.4], [-4.3, 19], [-14, 19], [4, 19], [12, 19]);
     expect(await page.evaluate((spots) => {
       const s = window.Farm3DScene;
       // Wherever there is not somebody driving past just then.
@@ -461,10 +463,10 @@ test.describe('Number 7: the farm is here', () => {
     expect(await cargo()).toBe(3);
   });
 
-  test('asked from in front of the house, or from beside it, she goes round it to the beds', async ({ page }) => {
+  test('asked from in front of the house, or from the lawn, or from behind it, she finds the way to the beds', async ({ page }) => {
     test.slow();
     await load(page, makeSave({ coins: 500, selectedSeed: 'wheat', unlockedPlots: 16, farmer: 'female' }));
-    for (const [i, [x, z]] of [[-6.2, 9], [2, 4.5], [-12.4, 1]].entries()) {
+    for (const [i, [x, z]] of [[-4.3, 9], [3, 4.5], [-10, -1.3]].entries()) {
       const [[a, b]] = await plan(page, [x, z]);
       expect(await page.evaluate((p) => window.Farm3DScene.putHerAt(...p), [a, b])).toBe(true);
       await page.locator('#plotsGrid > *').nth(i + 5).evaluate((el) => el.click());
@@ -481,7 +483,7 @@ test.describe('Number 7: the farm is here', () => {
       s.travel('country');
       const { boxes } = s.solids();
       const there = (b) => b.maxX > -13 && b.minX < 14 && b.maxZ > -6 && b.minZ < 4.5;
-      return { place: s.place(), ids: boxes.filter(there).map((b) => b.id), signs: Object.values(s.signPlaces()).map((p) => p.label), walls: boxes.filter((b) => ['barn', 'stable'].includes(b.id)).length };
+      return { place: s.place(), ids: boxes.filter(there).map((b) => b.id), signs: Object.values(s.signPlaces()).map((p) => p.label), walls: boxes.filter((b) => ['garage', 'longhouse'].includes(b.id)).length };
     });
     expect(r.place).toBe('country');
     expect(r.walls).toBe(0);
@@ -518,6 +520,9 @@ const shares = (page, { from, to, fov = 56, box = [0, 0, 1, 1] }, tests) => page
 /** Puts her at a point of the yard's own plan. */
 const inYard = (page, x, z) => page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(a, b)), [x, z]);
 
+/** And in the middle of the garage. */
+const inTheGarage = async (page) => { const g = await page.evaluate(() => window.Farm3DScene.garage().inside); expect(await inYard(page, (g.minX + g.maxX) / 2, (g.minZ + g.maxZ) / 2)).toBe(true); };
+
 const KINDS = ['wheat', 'greens', 'corn', 'cucumber', 'carrot', 'tomato', 'pumpkin', 'aubergine'];
 
 test.describe('Number 7: the kitchen garden', () => {
@@ -552,7 +557,7 @@ test.describe('Number 7: the kitchen garden', () => {
       const s = window.Farm3DScene;
       const none = [];
       const got = new Set();
-      for (const z of [-2.95, -1.5, 0, 1.5, 2.95]) {
+      for (const z of [-1.5, 0, 1.5, 2.95]) { // and none behind the last, which is by the fence
         for (let x = -2.7; x <= 2.7; x += 0.18) {
           if (!s.putHerAt(...s.yardPoint(x, z))) { none.push(['cannot stand', x, z]); continue; }
           const r = s.reachable();
@@ -607,9 +612,9 @@ test.describe('Number 7: the kitchen garden', () => {
     await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().inventory.aubergine)).toBeGreaterThan(2);
   });
 
-  test('the hens keep to their run, and she gets in to them by its gate and by nowhere else', async ({ page }) => {
+  test('the hens keep to their part of the long house, and she gets in to them by its gate and by nowhere else', async ({ page }) => {
     await load(page, makeSave({ nextAnimalId: 20, chickens: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, state: 'producing', feedAt: Date.now() })), inventory: { wheat: 9, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
-    const run = await page.evaluate(() => window.Farm3DScene.henRun());
+    const [bay, way, house] = await page.evaluate(() => { const s = window.Farm3DScene; return [s.bays().chicken, s.waysIn().chicken, s.longHouse().inside]; });
     // Three of them, where there is no graphics card; all six where there is.
     await expect.poll(() => page.evaluate(() => window.Farm3DScene.penAnimals().chicken.length)).toBeGreaterThan(2);
     const out = await page.evaluate(async (r) => {
@@ -620,24 +625,22 @@ test.describe('Number 7: the kitchen garden', () => {
         strays += window.Farm3DScene.penAnimals().chicken.filter((h) => h.x < r.minX || h.x > r.maxX || h.z < r.minZ || h.z > r.maxZ).length;
       }
       return strays;
-    }, run);
+    }, bay);
     expect(out).toBe(0);
     // Nor is there anywhere outside it that they would think of going.
     const thoughts = await page.evaluate(() => Array.from({ length: 400 }, () => window.Farm3DScene.wander('chicken')));
-    expect(thoughts.filter((h) => h.x < run.minX || h.x > run.maxX || h.z < run.minZ || h.z > run.maxZ)).toEqual([]);
+    expect(thoughts.filter((h) => h.x < bay.minX || h.x > bay.maxX || h.z < bay.minZ || h.z > bay.maxZ)).toEqual([]);
     expect(Math.max(...thoughts.map((h) => h.z)) - Math.min(...thoughts.map((h) => h.z))).toBeGreaterThan(1);
     const from = async (x, z, tx, tz) => {
-      expect(await inYard(page, x, z)).toBe(true);
+      expect(await inYard(page, x, z), `at ${x}, ${z}`).toBe(true);
       const [a, b] = await page.evaluate((p) => window.Farm3DScene.yardPoint(...p), [tx, tz]);
       await walkTo(page, a, b);
       const at = await page.evaluate(() => window.Farm3DScene.yardAt());
-      return at.x > run.minX && at.x < run.maxX && at.z > run.minZ && at.z < run.maxZ;
+      return at.x > house.minX + 0.3 && at.z > bay.minZ - 0.4 && at.z < bay.maxZ + 0.4;
     };
-    const door = (run.door.z0 + run.door.z1) / 2;
-    const middle = (run.minX + run.maxX) / 2;
-    expect(await from(run.minX - 0.8, door, run.minX + 0.9, door), 'by the gate').toBe(true);
-    expect(await from(run.minX - 0.8, run.door.z0 - 0.7, run.minX + 0.9, run.door.z0 - 0.7), 'through the wire').toBe(false);
-    expect(await from(middle, run.maxZ + 0.7, middle, run.maxZ - 0.9), 'over the end of it').toBe(false);
+    expect(await from(way.x - 1, way.z, way.x + 1.2, way.z), 'by the gate').toBe(true);
+    expect(await from(way.x - 1, way.z - 1.3, way.x + 1.2, way.z - 1.3), 'through the wire').toBe(false);
+    expect(await from(way.x + 1.4, bay.minZ - 1.1, way.x + 1.4, bay.minZ + 0.8), 'over from the cows').toBe(false);
   });
 
   test('she gets to every job from wherever she is, through gates and doorways', async ({ page }) => {
@@ -653,19 +656,19 @@ test.describe('Number 7: the kitchen garden', () => {
       await page.locator(`#${list} .animal-btn`).nth(i).click();
       await page.locator('button[data-tab="farm"]').click();
     };
-    // Out of the storehouse by its door and into the hens' run by its gate.
-    expect(await inYard(page, 10.25, -3)).toBe(true);
+    // Out of the garage by its door and in to the hens by their gate.
+    await inTheGarage(page);
     await feed('chickenList', 0);
     await expect.poll(() => fed('chickens', 2), { timeout: 25_000 }).toBe('producing');
-    // Out of the run, round the corner of the storehouse and in at its door for an armful.
+    // Away from them, over the yard and in at the garage door for an armful.
     await page.evaluate(() => { document.getElementById('loadUpBtn').disabled = false; document.getElementById('loadUpBtn').click(); });
     await expect.poll(() => page.evaluate(() => window.Farm3DBridge.load.arms().length), { timeout: 25_000 }).toBeGreaterThan(0);
-    // In under the byre, for which she puts it down again.
+    // In to the cow, for which she puts it down again.
     await feed('cowList', 0);
     await expect.poll(() => fed('cows', 1), { timeout: 25_000 }).toBe('producing');
     expect(await page.evaluate(() => window.Farm3DBridge.load.arms())).toEqual([]);
-    // From behind the crib to the far end of the furthest bed, and from there back into the run.
-    expect(await inYard(page, 6.4, 1.5)).toBe(true);
+    // From behind the garage to the far end of the furthest bed, and from there back to the hens.
+    { const [[a, b]] = await plan(page, [2.4, -8.6]); expect(await page.evaluate((p) => window.Farm3DScene.putHerAt(...p), [a, b])).toBe(true); }
     await page.locator('#plotsGrid > *').nth(0).evaluate((el) => el.click());
     await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().plots[0].crop), { timeout: 25_000 }).toBe('wheat');
     await feed('chickenList', 1);
@@ -700,13 +703,13 @@ test.describe('Number 7: the kitchen garden', () => {
       // With whatever hurricane there was on the way there gone by: this is not a picture of one.
       await page.evaluate((d) => { Object.assign(window.Farm3DBridge.getState(), { day: d, hurricanesSeen: Math.floor((d - 1) / 14) }); }, day);
       await frames(page, 12);
-      // The cherry and the apple by the way in, against the garden behind them.
-      const seen = await shares(page, { from: [-1, 3.2, 14], to: [7, 1.8, 5], fov: 62 }, {
+      // From the way in, over the lawn to the long house.
+      const seen = await shares(page, { from: [-2.4, 3.2, 11.4], to: [7, 1.8, 7], fov: 62 }, {
         blossom: 'r > 150 && r > g * 1.08 && b > g * 0.98 && b > 120',
         leaf: 'g > r * 1.25 && g > b * 1.25',
         turned: 'r > 90 && r > g * 1.08 && g > b * 1.9',
       });
-      const near = await shares(page, { from: [4.7, 3, 9], to: [4.7, 2.7, 5.9], fov: 40 }, { cherries: 'r > 90 && r > g * 2.2 && r > b * 1.8' });
+      const near = await shares(page, { from: [9.3, 3, 10.4], to: [9.6, 2.9, 7.1], fov: 40 }, { cherries: 'r > 90 && r > g * 2.2 && r > b * 1.8' });
       return { ...seen, ...near, covered: (await page.evaluate(() => window.Farm3DScene.beds())).covered };
     };
     const [spring, summer, autumn, winter] = [await look(3), await look(10), await look(17), await look(24)];
@@ -727,7 +730,7 @@ test.describe('Number 7: the kitchen garden', () => {
     const stock = (inv) => page.evaluate(async (more) => {
       Object.assign(window.Farm3DBridge.getState().inventory, more);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      return { put: window.Farm3DScene.barnStock(), drawn: window.Farm3DScene.keeping().storesDrawn };
+      return { put: window.Farm3DScene.inStore(), drawn: window.Farm3DScene.keeping().storesDrawn };
     }, inv);
     expect((await stock({})).put).toBe(0);
     // One crate or jar or basket each, and more as there is more.
@@ -737,7 +740,7 @@ test.describe('Number 7: the kitchen garden', () => {
     expect(await inYard(page, 0, 2.6)).toBe(true);
     await frames(page, 4);
     expect((await stock({})).drawn).toBe(false);
-    expect(await inYard(page, 10.25, 0.6)).toBe(true);
+    await inTheGarage(page);
     await frames(page, 4);
     expect((await stock({})).drawn).toBe(true);
   });
@@ -747,7 +750,9 @@ test.describe('Number 7: the kitchen garden', () => {
        what looked like a beard. */
     await load(page, makeSave({ day: 10 }));
     await stopClock(page, 11);
-    expect(await inYard(page, -1, -4.6)).toBe(true);
+    // At the back of it, looking away from it.
+    const [[u, v]] = await plan(page, [-8.4, -1.25]);
+    expect(await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(a, b, window.Farm3DScene.nino7().lot.yaw + Math.PI), [u, v])).toBe(true);
     await frames(page, 20);
     const chin = await page.evaluate(async () => {
       const s = window.Farm3DScene;
@@ -768,23 +773,25 @@ test.describe('Number 7: the kitchen garden', () => {
     expect(chin).toBeGreaterThan(203); // 232, and 172 as it was
   });
 
-  test('after dark there is a light to work by behind the house, and none by day', async ({ page }) => {
+  test('after dark there is a light to work by where there is work, and none by day', async ({ page }) => {
     await load(page);
     const lit = async (hour) => {
       await page.evaluate((h) => { window.Farm3DBridge.getState().hour = h; }, hour);
       await frames(page, 12);
-      return (await shares(page, { from: [-2.6, 6.2, -14], to: [-2.6, 0, -4.6], fov: 50 }, { warm: 'r > 90 && r > b * 1.5 && g > b * 1.1', bright: 'r + g + b > 210' }));
+      return (await shares(page, { from: [3, 5, 5], to: [2.6, 0, -2.4], fov: 50 }, { warm: 'r > 90 && r > b * 1.3 && g > b * 1.1', bright: 'r + g + b > 210' }));
     };
     const night = await lit(23);
     expect(night.warm).toBeGreaterThan(0.04);
-    // Not everywhere: the far end of the garden is as dark as it was.
+    // Not everywhere: the far end of the farm is as dark as it was.
     expect(night.bright).toBeLessThan(0.6);
-    const lamps = await page.evaluate(() => { const s = window.Farm3DScene; return [[-1.85, 4.7], [-5.3, 1.4], [0, -4.6]].map(([x, z]) => s.lampAt(...s.yardPoint(x, z))); });
-    expect(lamps[0]).toBeGreaterThan(0.4);
-    expect(lamps[1]).toBeGreaterThan(0.4);
-    expect(lamps[2]).toBe(0);
+    const at = (...pts) => page.evaluate((l) => { const s = window.Farm3DScene; return l.map(([x, z]) => s.lampAt(...s.nino7At(x, z))); }, pts);
+    // Before the garage, before the cows, over the table under the grapes, and at the way in to the farm.
+    const work = [[-0.1, -1.4], [5.8, -0.5], [-7.9, -3], [-5.3, -7.8]];
+    const lamps = await at(...work, [1, -13], [11, -11]);
+    for (const [i, v] of lamps.slice(0, 4).entries()) expect(v, `${work[i]}`).toBeGreaterThan(0.4);
+    expect(lamps.slice(4)).toEqual([0, 0]);
     await lit(13);
-    expect(await page.evaluate(() => { const s = window.Farm3DScene; return s.lampAt(...s.yardPoint(-1.85, 4.7)); })).toBe(0);
+    expect(await at(...work)).toEqual([0, 0, 0, 0]);
   });
 });
 
@@ -812,9 +819,9 @@ test.describe('Number 7: to market', () => {
   test('an armful is the dearest there is, in crates, off the shelves and back again', async ({ page }) => {
     await load(page, makeSave({ inventory: GOODS }));
     await stopClock(page, 11);
-    expect(await inYard(page, 10.25, 0.6)).toBe(true);
+    await inTheGarage(page);
     await frames(page, 4);
-    const shelves = () => page.evaluate(() => window.Farm3DScene.barnStock());
+    const shelves = () => page.evaluate(() => window.Farm3DScene.inStore());
     const before = await shelves();
     await expect(page.locator('#actionPrompt')).toHaveText('🧺 Load up for the bazaar');
     await press(page);
@@ -835,7 +842,7 @@ test.describe('Number 7: to market', () => {
       return [...seen];
     });
     expect(walking).toContain('lug');
-    expect(await inYard(page, 10.25, 0.6)).toBe(true);
+    await inTheGarage(page);
     await frames(page, 4);
     await expect(page.locator('#actionPrompt')).toHaveText('🧺 Put it all back');
     await press(page);
@@ -923,14 +930,14 @@ test.describe('Number 7: to market', () => {
   test('the car takes the lot on its roof, and is sold out of only where it is by', async ({ page }) => {
     await load(page, makeSave({ coins: 0, inventory: GOODS }));
     await stopClock(page, 11);
-    const [[a, b]] = await plan(page, [-4, 8.2]);
+    const [[a, b]] = await plan(page, [-1.6, 2.4]);
     expect(await standAt(page, a, b)).not.toBeNull();
     await press(page);
     expect(await has(page)).toEqual({ arms: {}, car: { wheat: 30, tomato: 10, pumpkin: 5 }, home: {} });
     const roof = await page.evaluate(() => window.Farm3DScene.car().roof);
     expect(new Set(roof)).toEqual(new Set(['pumpkin', 'tomato', 'wheat']));
     // Left in the street outside, it is a long way from the stalls.
-    const street = await plan(page, [-6.2, 19], [-14, 19], [4, 19], [12, 19]);
+    const street = await plan(page, [-4.3, 19], [-14, 19], [4, 19], [12, 19]);
     expect(await page.evaluate((spots) => { const s = window.Farm3DScene; const put = spots.some(([p, q]) => s.putCarAt(p, q, 0)); return put && s.alight(); }, street)).toBe(true);
     expect(await atStall(page)).toMatchObject({ what: 'far' });
     await press(page);

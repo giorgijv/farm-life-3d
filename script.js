@@ -8,7 +8,7 @@ const PLOT_COUNT = 16;
 const INITIAL_UNLOCKED_PLOTS = 8;
 const PLOT_UNLOCK_BASE_COST = 30;
 const PLOT_UNLOCK_INCREMENT = 25;
-/* Stocking the stable: the farm's second working space, and the one you
+/* Stocking the long house: the farm's second working space, and the one you
    have to buy.
 
    The crop field comes with the farm because a farm game that opens with
@@ -20,8 +20,8 @@ const PLOT_UNLOCK_INCREMENT = 25;
    also the point at which feeding animals stops being a gamble.
 
    The state key is still `pasture`, and it is staying that way. It named a
-   fenced rectangle east of the field; the livestock lives in the stable now
-   and the fence is gone, but every save in the wild has this field in it
+   fenced rectangle east of the field; the livestock lives in the long house
+   now and the fence is gone, but every save in the wild has this field in it
    under this name, and renaming it would mean a migration that buys nothing
    — the flag means the same thing it always did: you have somewhere to keep
    animals. What the player is sold is named in the UI, which is where names
@@ -1000,7 +1000,7 @@ function migrateSave(parsed) {
      everything else here.
 
      No amnesty for old saves, and that is a deliberate difference from the
-     stable below. That migration exists because shipping it naively
+     livestock's bedding below. That migration exists because shipping it naively
      would have *taken something away* — a herd with nowhere to live. This
      takes nothing away: the properties are still for sale at the same
      prices, and what is new is a drive that did not exist before, to a
@@ -1682,8 +1682,8 @@ function helpSections() {
         + 'lays eggs, a cow eats corn and gives milk, a sheep eats carrots and gives wool.',
         'Feed one to start it producing, then collect when the timer fills. Every '
         + 'cycle returns more than the feed cost.',
-        `Feeding and collecting send ${farmerPronouns().them} across the yard into `
-        + 'the stable, the same as tending a crop — tap here, watch there.',
+        `Feeding and collecting send ${farmerPronouns().them} across the yard to `
+        + 'the animal, the same as tending a crop — tap here, watch there.',
         'An animal you no longer want can be sold back for half its base price. '
         + 'Selling asks first, since buying a replacement costs more than the refund.',
       ],
@@ -1768,9 +1768,10 @@ function helpSections() {
       emoji: '🏡', title: 'Khoni',
       lines: [
         'Home is number 7, St. Nino Street, in Khoni: the house with the red roof. '
-        + 'The beds are behind it, with the stable on one side of them and the barn on '
-        + 'the other, and the way round is past the house on the right. The car is on '
-        + 'the drive, and the gates open for you.',
+        + 'Up the drive is the garage, where the stores are. The grapes hang on the left '
+        + 'of it, and the way to the beds is through under them. The long house on the '
+        + 'right is where the cows and the hens live; the sheep have a fold by the beds. '
+        + 'The gates open for you.',
         'Whatever you ask for on the Farm and Animals tabs is seen to in the yard, so '
         + 'if you are out it waits until you are back.',
         'The rest of the town is there to be walked round. The highway north goes out '
@@ -2271,6 +2272,7 @@ function firstSteps() {
   else if (state.onboarded) say = '';
   else if (!(whereabouts.trod >= 1.2)) say = thumbs ? 'Put your thumb on the ring and push to walk. Drag anywhere else to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
   else if (!state.selectedSeed) say = 'Pick a seed. Wheat is the quickest.';
+  else if (whereabouts.farm === false) say = 'The beds are at the back. Go up the drive, and through under the grapes on the left of the garage.';
   else say = `Walk up to an empty bed and press ${thumbs ? 'the button' : 'the button, or space'}.`;
   if (say === FIRST.told) return;
   FIRST.told = say;
@@ -3779,7 +3781,7 @@ function buyAnimalCost(kind) {
   return def.buyBaseCost + owned * def.costIncrement;
 }
 
-/* The stable gate. Every buy button on this tab reads through it, and so
+/* The long house gate. Every buy button on this tab reads through it, and so
    does buyAnimal itself — the button's disabled state is a courtesy to the
    player and the check in the action is the rule, because a keyboard, a
    queued walk or a stale render can all reach the action without going
@@ -3793,7 +3795,7 @@ function renderBuyButtons() {
       // Says what is missing rather than what it costs. A greyed-out button
       // showing a price the player can afford is a bug report waiting to be
       // filed.
-      btn.textContent = `${def.name} — needs a stable`;
+      btn.textContent = `${def.name} — needs the long house`;
       btn.disabled = true;
       btn.onclick = null;
       return;
@@ -3809,7 +3811,7 @@ function renderBuyButtons() {
   btn.hidden = Boolean(state.pasture);
   note.hidden = Boolean(state.pasture);
   if (!state.pasture) {
-    btn.textContent = `Stock the stable (${PASTURE_COST}💰)`;
+    btn.textContent = `Stock the long house (${PASTURE_COST}💰)`;
     btn.disabled = state.coins < PASTURE_COST;
     btn.onclick = buyPasture;
   }
@@ -3825,7 +3827,7 @@ function buyPasture() {
   state.coins -= PASTURE_COST;
   state.pasture = true;
   SFX.buy();
-  showToast('🌱 The stable is bedded down — the herd has somewhere to live.');
+  showToast('🌱 The long house is bedded down — the herd has somewhere to live.');
   saveState();
   render();
 }
@@ -3835,7 +3837,7 @@ function buyAnimal(kind) {
   const cost = buyAnimalCost(kind);
   if (!state.pasture) {
     SFX.error();
-    showToast('Stock the stable first — there is nowhere to keep it.');
+    showToast('Stock the long house first — there is nowhere to keep it.');
     return;
   }
   if (state.coins < cost) {

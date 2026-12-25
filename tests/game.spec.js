@@ -4345,6 +4345,13 @@ test.describe('animals that roam', () => {
     }).toBeGreaterThan(0.2);
 
     expect(await at(page, 'cat', 0)).toEqual(before.cat);
+
+    /* The dog as high as a dog and the cat down on its haunches. Both were
+       set to a height of one, whatever they had been made to be, and a dog on
+       duty was a thing the size of a person standing on its tail. */
+    const stretch = (kind) => page.evaluate((k) => window.Farm3DScene.animalStretch(k, 0), kind);
+    await expect.poll(() => stretch('dog')).toBeCloseTo(1, 3);
+    await expect.poll(() => stretch('cat')).toBeCloseTo(0.55, 3);
   });
 
   test('walking up to a roaming, ready cow offers to collect it', async ({ page }) => {
@@ -4363,12 +4370,20 @@ test.describe('animals that roam', () => {
     // page's own boot time (see secondsAgo's own doc comment above).
     await page.waitForFunction(() => !!window.Farm3DScene);
 
+    /* From the yard in front of the cows. Between there and where she stands of
+       a morning are the farm's fence and the garage: steered straight at the
+       cow from the beds she got there by sliding along both of them, and on a
+       busy machine not within the minute this test has. */
+    expect(await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const from = s.planAt(4.6, -0.5);
+      return s.putHerAt(...s.yardPoint(from.x, from.z));
+    })).toBe(true);
+
     /* Steered at the cow's own live position rather than in a fixed
-       direction, and re-aimed every tick: the pen is well off the straight
-       line from her start to any point due east of it (the cow's lane sits
-       north of where she spawns), and the cow is, by design, not staying
-       still while she crosses the yard. A player working the stick would
-       correct the same way.
+       direction, and re-aimed every tick: the cow is, by design, not staying
+       still while she walks up. A player working the stick would correct the
+       same way.
 
        The stick is pushed at less than full deflection once she is close —
        drive()'s magnitude scales her speed (see steer() in scene.js), and a
@@ -5584,16 +5599,16 @@ test.describe('the size of the place', () => {
     const height = (b) => b.maxY - b.minY;
     const tallest = (id) => boxes.filter((b) => b.id === id)
       .reduce((a, b) => (a && height(a) >= height(b) ? a : b), null);
-    const stable = tallest('stable');
-    const barn = tallest('barn');
-    expect(stable, 'the stable is placed').toBeTruthy();
-    expect(barn, 'the barn is placed').toBeTruthy();
+    const long = tallest('longhouse');
+    const garage = tallest('garage');
+    expect(long, 'the long house is placed').toBeTruthy();
+    expect(garage, 'the garage is placed').toBeTruthy();
 
     /* A byre is lower than that: she can touch the eaves of it, and could
        not touch the ridge. */
-    expect(height(stable) / her).toBeGreaterThan(1.4);
-    expect(await page.evaluate(() => window.Farm3DScene.stable().height) / her).toBeGreaterThan(2.1);
-    expect(height(barn)).toBeGreaterThan(height(stable));
+    expect(height(long) / her).toBeGreaterThan(1.4);
+    expect(await page.evaluate(() => window.Farm3DScene.longHouse().height) / her).toBeGreaterThan(2.1);
+    expect(height(garage)).toBeGreaterThan(height(long));
 
     /* And the stall, which had the opposite problem: at its authored 1.24
        it was shorter than she is, so the awning she stands under sat below
@@ -5649,29 +5664,20 @@ test.describe('the size of the place', () => {
   test('sent to a plot with the car in between, she goes round it', async ({ page }) => {
     await load(page, makeSave({ selectedSeed: 'wheat', coins: 500 }));
     await ready(page);
+    // Broadside on, in the middle of the open ground between her and the beds.
     const set = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      const plot = s.plotAt(0);
-      const [px, pz] = s.yardPoint(plot.x, plot.z);
-      // Broadside on, half way along the line she would take.
-      for (const [dx, dz] of [[-1, 0], [0, -1], [-0.7, -0.7], [-0.7, 0.7], [0.7, -0.7]]) {
-        const [cx, cz] = s.yardPoint(plot.x + dx * 2.6, plot.z + dz * 2.6);
-        if (!s.putCarAt(cx, cz, Math.atan2(cx - px, cz - pz) + Math.PI / 2)) continue;
-        if (s.blocked(...s.yardPoint(plot.x + dx * 5, plot.z + dz * 5))) continue;
-        s.putInYard(plot.x + dx * 5, plot.z + dz * 5);
-        return { cx, cz };
-      }
-      return null;
+      return s.putCarAt(...s.nino7At(-4.3, -11.2), s.nino7().lot.yaw) && s.putHerAt(...s.nino7At(1.2, -9.4));
     });
-    expect(set).not.toBeNull();
-    await tapPlot(page.locator('#plotsGrid .plot.empty').first());
-    await expect.poll(async () => (await readSave(page)).plots[0].crop, { timeout: 20_000 }).toBe('wheat');
+    expect(set).toBe(true);
+    await tapPlot(page.locator('#plotsGrid > *').nth(3));
+    await expect.poll(async () => (await readSave(page)).plots[3].crop, { timeout: 20_000 }).toBe('wheat');
     /* On her own feet: whoever is stuck for long enough has the job done for
        them from where they stand. */
     expect(await page.evaluate(() => {
-      const [at, plot] = [window.Farm3DScene.yardAt(), window.Farm3DScene.plotAt(0)];
+      const [at, plot] = [window.Farm3DScene.yardAt(), window.Farm3DScene.plotAt(3)];
       return Math.hypot(at.x - plot.x, at.z - plot.z);
-    })).toBeLessThan(1.5);
+    })).toBeLessThan(1);
   });
 
   test('the orchard is grown trees, and she can stand under them', async ({ page }) => {
@@ -6014,62 +6020,44 @@ test.describe('walls she cannot walk through', () => {
     return { at: s.yardAt(), inside: s.blocked(here.x, here.z) };
   }, [x, z, ms]);
 
-  test('walking west takes her into the stable and stops at the back wall', async ({ page }) => {
+  /** To stand at (x, z) on the yard's plan. */
+  const standInYard = (page, x, z) => page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(a, b)), [x, z]);
+
+  test('walking into the cow\'s part of the long house stops her at its back wall', async ({ page }) => {
     test.slow();
     await load(page, makeSave());
     await ready(page);
 
-    const boxes = await page.evaluate(() => window.Farm3DScene.yardWalls());
-    /* The west wall, which is the long one: the stable's other two solids
-       are its gable ends. Picked by extent rather than by index so a
-       reordering in stable.js cannot quietly change what is measured. */
-    const walls = boxes.filter((b) => b.id === 'stable');
-    expect(walls, 'the stable is placed').toHaveLength(3);
-    const back = walls.reduce((a, b) => (a.maxZ - a.minZ >= b.maxZ - b.minZ ? a : b));
+    const [boxes, way] = await page.evaluate(() => [window.Farm3DScene.yardWalls().filter((b) => b.id === 'longhouse'), window.Farm3DScene.waysIn().cow]);
+    // The longest of them, whichever that is in longhouse.js.
+    const back = boxes.reduce((a, b) => (a.maxZ - a.minZ >= b.maxZ - b.minZ ? a : b));
+    expect(await standInYard(page, way.x - 2, way.z)).toBe(true);
 
-    const end = await shoveInYard(page, -1, 0);
+    const end = await shoveInYard(page, 1, 0, 3500);
     expect(end.inside).toBe(false);
-    /* This test used to be the opposite claim. She spawns level with what
-       stood here, so driving due west walked her into the farmhouse's east
-       face and stopped her outside it. The stable has no east face — that
-       side is the opening — so the same walk now carries her *through* it
-       and all the way to the far wall, which is the whole point of an
-       open-fronted building and worth asserting rather than assuming.
-
-       Two claims, and the first is the one that would catch a regression:
-       she ends up indoors. The second is the old one, moved a building's
-       width west — stopped just outside the wall she hit, by about the
-       quarter-unit her body is taken to be, rather than short of it or
-       inside it. */
-    const inside = await page.evaluate(() => window.Farm3DScene.stable().indoors);
-    expect(inside, 'she walked in through the open face').toBe(true);
-    expect(end.at.x).toBeGreaterThan(back.maxX);
-    expect(end.at.x - back.maxX).toBeLessThan(0.4);
+    /* That side of it is open, so a walk straight at it goes in, and as far as
+       there is floor: to within the half-width of a body of the back wall. */
+    expect(await page.evaluate(() => window.Farm3DScene.longHouse().indoors), 'she walked in through the open side').toBe(true);
+    expect(end.at.x).toBeLessThan(back.minX);
+    expect(back.minX - end.at.x).toBeLessThan(1.2); // there is a manger along it
   });
 
-  test('walking east stops her at the barn wall', async ({ page }) => {
+  test('walking into the side of the garage stops her outside it', async ({ page }) => {
     test.slow();
     await load(page, makeSave());
     await ready(page);
 
-    /* The barn is five boxes now rather than one, so its west face is the
-       westmost of them rather than the building's bounding box. Looked up by
-       id: the previous version of this asked for `building-type-b`, which
-       the barn no longer is — and there is a second one of those standing in
-       the market village sixty metres south, so the query did not fail, it
-       quietly measured the wrong building. */
-    const boxes = await page.evaluate(() => window.Farm3DScene.yardWalls());
-    const walls = boxes.filter((b) => b.id === 'barn');
+    const walls = (await page.evaluate(() => window.Farm3DScene.yardWalls())).filter((b) => b.id === 'garage');
     expect(walls.length).toBe(5);
-    const westFace = Math.min(...walls.map((b) => b.minX));
+    const face = Math.max(...walls.map((b) => b.maxX));
 
-    // From between the crib and it: straight on from where she starts is past
-    // the front of it.
-    await page.evaluate(() => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(6.5, 0.9)));
-    const end = await shoveInYard(page, 1, 0);
+    // From between it and the long house, which is where the way to the back is.
+    const z = (Math.min(...walls.map((b) => b.minZ)) + Math.max(...walls.map((b) => b.maxZ))) / 2;
+    expect(await standInYard(page, face + 1.6, z)).toBe(true);
+    const end = await shoveInYard(page, -1, 0, 2500);
     expect(end.inside).toBe(false);
-    expect(end.at.x).toBeLessThan(westFace);
-    expect(westFace - end.at.x).toBeLessThan(0.4);
+    expect(end.at.x).toBeGreaterThan(face);
+    expect(end.at.x - face).toBeLessThan(0.4);
   });
 
   test('she comes out of the orchard rather than sticking to a trunk', async ({ page }) => {
@@ -6205,56 +6193,45 @@ test.describe('walls she cannot walk through', () => {
     expect(trapped).toEqual([]);
   });
 
-  test('no wall stands where a job could send her', async ({ page }) => {
+  test('there is a way to every job from every part of the plot, and nothing solid on it', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
 
-    /* The assumption the walk-to-work queue rests on, checked rather than
-       asserted in a comment: the queue walks a straight line and finishes
-       when it has covered the distance, so a solid standing on a plot, on a
-       stall, or on the ground between them would be a farmer who arrives
-       somewhere she is not.
-
-       The shape of what has to be clear changed when the livestock moved
-       indoors. It used to be one rectangle — the field and the pasture side
-       by side, nothing solid anywhere in it. It is three now: the field and
-       its surrounds, the stable's floor, and the aisle of open ground
-       between them that the muster point sits in. The stable's own walls
-       stand between the first and the second, which is exactly why
-       jobTarget walks the errand in two legs; what this test holds is that
-       each leg is itself clear. */
-    const blocked = await page.evaluate(() => {
+    /* What the walk-to-work queue rests on: that the way it is given is one she
+       can walk. Not that one can be found, which is easily true of a way through
+       a wall, but that every step of it is somewhere she could stand. */
+    const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      const inside = s.stable().inside;
-      const reach = s.jobReach();
-      const rooms = [
-        /* The beds and the ground round them. East of that there are things
-           she goes round and not through, which nino7.spec.js walks. */
-        { x0: -3.4, x1: 3.4, z0: -3.4, z1: 3.4 },
-        /* Inside the stable, the rectangle the queue can actually target —
-           not the whole floor. The first version of this swept the interior
-           inset by 0.2 and failed on 82 points against the west wall, which
-           was the sweep being wrong rather than the building: BODY_RADIUS
-           is 0.25, so the strip within a quarter of a unit of any wall is
-           blocked by construction, and nothing ever sends her there. The
-           stalls are inset 0.35 for exactly that reason. */
-        { x0: reach.minX, x1: reach.maxX, z0: reach.minZ, z1: reach.maxZ },
-        /* The aisle outside the opening, which the walk's first leg ends in,
-           as far along as there are rows for her to be sent to, and as far
-           out as the first post of the arbour, which she goes round. */
-        { x0: inside.maxX, x1: inside.maxX + 0.8, z0: reach.minZ, z1: reach.maxZ },
-      ];
-      const bad = [];
-      for (const r of rooms) {
-        for (let x = r.x0; x <= r.x1; x += 0.1) {
-          for (let z = r.z0; z <= r.z1; z += 0.1) {
-            if (s.blocked(...s.yardPoint(x, z))) bad.push([+x.toFixed(1), +z.toFixed(1)]);
+      const mid = (b) => ({ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 });
+      const at = (x, z) => s.planAt(x, z);
+      const from = { gate: at(-4.4, 11.6), lawn: at(3, 7.5), back: at(2, -9.6), corner: at(-12.4, -7.6), 'behind the long house': at(5.2, -9) };
+      const to = Object.fromEntries(Object.entries(s.bays()).map(([k, b]) => [k, mid(b)]));
+      for (const i of [0, 3, 6, 12, 15]) { const p = s.plotAt(i); to[`plot ${i}`] = { x: p.x, z: p.z + 0.66 }; }
+      const g = s.garage().inside; to.garage = mid(g);
+      const bad = []; let ways = 0; let longest = 0;
+      for (const [a, p] of Object.entries(from)) for (const [b, q] of Object.entries(to)) {
+        const way = s.wayThere(p, q);
+        if (!way) { bad.push(`${a} to ${b}: none`); continue; }
+        const end = way.at(-1);
+        if (Math.hypot(end.x - q.x, end.z - q.z) > 0.6) bad.push(`${a} to ${b}: ends ${Math.hypot(end.x - q.x, end.z - q.z).toFixed(1)} off`);
+        let [u, long] = [p, 0]; ways += 1;
+        for (const v of way) {
+          const d = Math.hypot(v.x - u.x, v.z - u.z); long += d;
+          for (let k = 0.1; k < d; k += 0.1) {
+            const [x, z] = s.yardPoint(u.x + ((v.x - u.x) * k) / d, u.z + ((v.z - u.z) * k) / d);
+            const hit = s.khoniHit(x, z, 0.3);
+            if (hit && hit.id !== 'gate') bad.push(`${a} to ${b}: into ${hit.id}`);
           }
+          u = v;
         }
+        longest = Math.max(longest, long);
       }
-      return bad.slice(0, 20);
+      return { ways, bad: [...new Set(bad)], longest };
     });
-    expect(blocked).toEqual([]);
+    expect(r.ways).toBeGreaterThan(50);
+    expect(r.bad).toEqual([]);
+    // The furthest, from the end of the farm to the hens, is half a minute at a stroll and not a tour of the plot.
+    expect(r.longest).toBeLessThan(42);
   });
 
   test('an errand asked for from anywhere in the garden still finishes', async ({ page }) => {
@@ -6262,16 +6239,14 @@ test.describe('walls she cannot walk through', () => {
     await load(page, makeSave({ coins: 500, selectedSeed: 'wheat', unlockedPlots: PLOT_COUNT }));
     await ready(page);
 
-    /* The beds are behind the house, and she may be asked from the front of
-       it: from the gate, the far corners, under the pergola, among the fruit
-       trees. She has to find the way round, past whatever is planted there,
-       and arrive. In number 7's own numbers: x along the street, z towards
-       it, the house in the middle. */
-    const from = [[-8.6, 11], [11, 12.4], [2.2, 12.6], [-11.6, 6], [-9.6, -0.4], [7.4, 4.4], [-6.4, 5.7], [0.6, 6.4]];
+    /* The beds are at the back, and she may be asked from anywhere: from the
+       gate, the far corners, under the fruit trees, behind the garage, from in
+       the garage. She has to find the way, past whatever is there, and arrive.
+       In number 7's own numbers: x along the street, z towards it. */
+    const from = [[-4.4, 11], [11, 12.2], [2.2, 12.4], [-11.6, 6.8], [-9.6, -1.4], [4.8, 0.4], [2, -9.6], [-0.1, -4]];
     for (const [k, [x, z]] of from.entries()) {
       const put = await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.nino7At(a, b)), [x, z]);
       expect(put, `${x}, ${z} is somewhere to stand`).toBeTruthy();
-      expect((await page.evaluate(() => window.Farm3DScene.yardAt())).z, `${x}, ${z}`).toBeGreaterThan(5);
       await tapPlot(page.locator('#plotsGrid > *').nth(k));
       await expect.poll(
         async () => (await readSave(page)).plots[k].crop,
@@ -7935,13 +7910,13 @@ test.describe('the two properties at the ends of the lanes', () => {
   });
 });
 
-test.describe('the barn is a place, not a prop', () => {
+test.describe('the garage is a place, not a prop', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
     await page.evaluate(() => window.Farm3DScene.stockReady());
   };
-  const barn = (page) => page.evaluate(() => window.Farm3DScene.barn());
+  const garage = (page) => page.evaluate(() => window.Farm3DScene.garage());
 
   /* Walks her to a point and stops when she gets there, rather than driving
      for a guessed number of seconds — the same shape the market errand uses,
@@ -7965,26 +7940,33 @@ test.describe('the barn is a place, not a prop', () => {
     return s.yardAt();
   }, [tx, tz, ms]);
 
+  /** In front of its door, which is a walk through half the plot from the beds. */
+  const atTheDoor = async (page) => {
+    const { door } = await garage(page);
+    expect(await page.evaluate(([x, z]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(x, z)), [door.x, door.z + 1.2])).toBe(true);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  };
+
   test('she can walk in through the door, and not through the walls',
     async ({ page }) => {
       test.slow();
       await load(page, makeSave());
       await ready(page);
+      await atTheDoor(page);
 
-      const b = await barn(page);
+      const b = await garage(page);
       // Five walls, not one bounding box — which is the difference between a
       // building and a building you can go into.
       expect(b.walls).toBe(5);
       expect(b.indoors).toBe(false);
 
-      // In through the doorway, which is the one gap in the south wall.
-      await walkTo(page, b.door.x, b.door.z + 1.5);
+      // In through the doorway, which is the one gap in the front of it.
       const inside = await walkTo(page, b.door.x, (b.inside.minZ + b.inside.maxZ) / 2);
       expect(inside.x).toBeGreaterThan(b.inside.minX);
       expect(inside.x).toBeLessThan(b.inside.maxX);
       expect(inside.z).toBeGreaterThan(b.inside.minZ);
       expect(inside.z).toBeLessThan(b.inside.maxZ);
-      expect((await barn(page)).indoors).toBe(true);
+      expect((await garage(page)).indoors).toBe(true);
 
       /* And now the half of the claim that is easy to lose: the walls still
          stop her. Hiding a wall so the camera can see in, and then finding
@@ -7994,7 +7976,7 @@ test.describe('the barn is a place, not a prop', () => {
       await walkTo(page, b.door.x, b.inside.minZ - 4, 4000);
       const after = await page.evaluate(() => window.Farm3DScene.yardAt());
       expect(after.z).toBeGreaterThan(b.inside.minZ - 0.6);
-      expect((await barn(page)).indoors).toBe(true);
+      expect((await garage(page)).indoors).toBe(true);
     });
 
   test('the roof and the near walls get out of the way once she is inside',
@@ -8002,16 +7984,16 @@ test.describe('the barn is a place, not a prop', () => {
       test.slow();
       await load(page, makeSave());
       await ready(page);
+      await atTheDoor(page);
 
-      const outside = await barn(page);
+      const outside = await garage(page);
       expect(outside.roofVisible).toBe(true);
       expect(outside.wallsDrawn).toBe(4);
 
       const b = outside;
-      await walkTo(page, b.door.x, b.door.z + 1.5);
       await walkTo(page, b.door.x, (b.inside.minZ + b.inside.maxZ) / 2);
 
-      const indoors = await barn(page);
+      const indoors = await garage(page);
       expect(indoors.indoors).toBe(true);
       expect(indoors.roofVisible).toBe(false);
       /* Some walls hidden, but not all of them: hiding the lot leaves a roof
@@ -8030,63 +8012,44 @@ test.describe('the barn is a place, not a prop', () => {
 
       /* Eighteen wheat at three to a crate is six crates, which is also the
          cap — so this is the full bay, and nothing else is in store. */
-      await expect.poll(() => page.evaluate(() => window.Farm3DScene.barnStock()),
+      await expect.poll(() => page.evaluate(() => window.Farm3DScene.inStore()),
         { timeout: 10_000 }).toBe(6);
 
       // Sell the lot and the bay empties. This is the half that makes it a
-      // barn rather than a decorated wall: it answers to the save.
+      // store rather than a decorated wall: it answers to the save.
       await page.evaluate(() => { state.inventory.wheat = 0; saveState(); });
-      await expect.poll(() => page.evaluate(() => window.Farm3DScene.barnStock()),
+      await expect.poll(() => page.evaluate(() => window.Farm3DScene.inStore()),
         { timeout: 10_000 }).toBe(0);
 
       await page.evaluate(() => { state.inventory.milk = 4; saveState(); });
-      await expect.poll(() => page.evaluate(() => window.Farm3DScene.barnStock()),
+      await expect.poll(() => page.evaluate(() => window.Farm3DScene.inStore()),
         { timeout: 10_000 }).toBe(2);
     });
-
-  test('nothing grows on the threshing floor', async ({ page }) => {
-    await load(page, makeSave());
-    await ready(page);
-    await page.evaluate(() => window.Farm3DScene.foliageReady());
-
-    /* The barn's solids are five walls, so the room between them is open
-       ground as far as the foliage scatter is concerned — it sowed grass
-       across the whole floor on the first build. */
-    const b = await barn(page);
-    const inside = await page.evaluate(([box]) => window.Farm3DScene.props()
-      .filter((p) => p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ)
-      .length, [b.inside]);
-    expect(inside).toBe(0);
-  });
 });
 
 /* ------------------------------------------------------------------ */
-/* The stable is a building the livestock lives in                      */
+/* The long house is a building the livestock lives in                  */
 /* ------------------------------------------------------------------ */
 
-/* The barn answered "where is my harvest?" with a room. This answers the
+/* The garage answered "where is my harvest?" with a room. This answers the
    same question about the herd, and has to answer it harder: you can be
-   asked to walk into a barn to see your wheat, but the whole reason to buy
-   a cow is watching it be there, so the stable's livestock has to be
-   visible without going anywhere.
-
-   That is what the open east face is for, and it is why the claims below
-   are about *where things are* rather than about how they look. A
-   screenshot is the only thing that can say the building reads as a stable.
-   These say it is a stable: three walls and an opening rather than four
-   walls and a door, four stalls that match the four rows, and every animal
-   the save holds standing on the floor between them, but for the hens, who
-   have a run of their own on the other side of the beds. */
-test.describe('the livestock lives in the stable', () => {
+   asked to walk into a building to see your wheat, but the whole reason to buy
+   a cow is watching it be there, so she has to be visible without going
+   anywhere. That is what the open side is for, and it is why the claims below
+   are about *where things are* rather than about how they look: four parts in a
+   row, the toilet, the pig, the cow and the hens, from the farm to the yard; and
+   every animal the save holds on its own floor, the sheep in their fold, the dog
+   inside the gate and the cat under the grapes. */
+test.describe('the livestock has a place each', () => {
   const ready = async (page) => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await page.evaluate(() => window.Farm3DScene.solidsReady());
   };
-  const stable = (page) => page.evaluate(() => window.Farm3DScene.stable());
+  const longHouse = (page) => page.evaluate(() => window.Farm3DScene.longHouse());
 
-  /* A save with something in every row. The dog and the cat are in here
+  /* A save with something of every kind. The dog and the cat are in here
      deliberately: they are guardians, they patrol rather than graze, and a
-     patrol that walks out of the building would be the obvious way for this
+     patrol that walks off its own ground would be the obvious way for this
      to break. */
   const fed = (id) => ({ id, state: 'producing', feedAt: secondsAgo(10) });
   const herdSave = (extra = {}) => makeSave({
@@ -8100,29 +8063,36 @@ test.describe('the livestock lives in the stable', () => {
     ...extra,
   });
 
-  test('it is three walls and an opening, where the farmhouse stood', async ({ page }) => {
+  test('it is four parts in a row down the right of the yard, as it was drawn', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
 
-    const s = await stable(page);
-    /* Three, and the number is the feature. A barn is four walls with a gap
-       cut in one of them; this is a building with a side missing, and the
-       collision list is where that difference is actually made — anything
-       else could be dressing. */
-    expect(s.walls).toBe(3);
-    expect(s.stalls).toBe(4);
-
-    /* On the farmhouse's footprint, to within the handspan the two
-       buildings' dimensions differ by. The farm's flat ground, FARM_LEFT
-       and the west path branch were all drawn around that site, so a stable
-       that drifted off it would take a quiet toll on all three. */
-    expect(s.inside.minX).toBeLessThan(-11);
-    expect(s.inside.maxX).toBeCloseTo(s.opening.x, 5);
-    expect(s.opening.x).toBeGreaterThan(-6.5);
-    expect(s.opening.x).toBeLessThan(-5);
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene; const [lot, bays, l, g] = [s.nino7().lot, s.bays(), s.longHouse(), s.garage()];
+      const plan = (b) => { const o = s.planAt(0, 0); return { minX: b.minX - o.x, maxX: b.maxX - o.x, minZ: b.minZ - o.z, maxZ: b.maxZ - o.z }; };
+      const beds = Array.from({ length: 16 }, (_, i) => s.plotAt(i)); const span = (k) => [Math.min(...beds.map((p) => p[k])), Math.max(...beds.map((p) => p[k]))];
+      return { w: lot.w, d: lot.d, parts: l.parts, long: plan(l.inside), garage: plan(g.inside), beds: plan({ minX: span('x')[0], maxX: span('x')[1], minZ: span('z')[0], maxZ: span('z')[1] }), bays: Object.fromEntries(Object.entries(bays).map(([k, b]) => [k, plan(b)])), house: s.nino7().house, door: s.garage().door };
+    });
+    // From the farm to the street.
+    expect(r.parts).toEqual(['toilet', 'pig', 'cow', 'chicken']);
+    expect(r.bays.pig.maxZ).toBeLessThan(r.bays.cow.minZ);
+    expect(r.bays.cow.maxZ).toBeLessThan(r.bays.chicken.minZ);
+    for (const kind of ['pig', 'cow', 'chicken']) {
+      const b = r.bays[kind];
+      expect(b.minX, kind).toBeGreaterThan(r.long.minX);
+      // Each with room to turn round in, and the cows with the most.
+      expect(Math.min(b.maxX - b.minX, b.maxZ - b.minZ), kind).toBeGreaterThan(kind === 'cow' ? 2 : 1.4);
+    }
+    // To the right as it is seen from the street, which is where the sheet has it.
+    expect(r.long.minX).toBeGreaterThan(5);
+    expect(r.long.maxX).toBeLessThan(r.w / 2);
+    // The farm is behind everything, and the garage between it and the yard.
+    for (const b of [r.beds, r.bays.sheep]) expect(b.maxZ).toBeLessThan(r.garage.minZ + 0.6);
+    expect(r.beds.maxX).toBeLessThan(r.garage.minX);
+    expect(r.garage.maxX).toBeLessThan(r.long.minX);
   });
 
-  test('every animal the save holds is standing inside it, and the hens in their run', async ({ page }) => {
+  test('every animal the save holds is on its own floor', async ({ page }) => {
     await load(page, herdSave());
     await ready(page);
 
@@ -8136,12 +8106,12 @@ test.describe('the livestock lives in the stable', () => {
 
     const pen = await page.evaluate(() => window.Farm3DScene.penAnimals());
     const outside = Object.entries(pen).flatMap(([kind, list]) => list
-      .filter((a) => !a.indoors)
+      .filter((a) => !a.home)
       .map((a) => `${kind} at (${a.x.toFixed(2)}, ${a.z.toFixed(2)})`));
     expect(outside).toEqual([]);
   });
 
-  test('they stay inside it while they roam', async ({ page }) => {
+  test('they stay on it while they roam', async ({ page }) => {
     test.slow();
     await load(page, herdSave());
     await ready(page);
@@ -8160,28 +8130,11 @@ test.describe('the livestock lives in the stable', () => {
       const pen = await page.evaluate(() => window.Farm3DScene.penAnimals());
       for (const [kind, list] of Object.entries(pen)) {
         for (const a of list) {
-          if (!a.indoors) escapes.push(`${kind} at (${a.x.toFixed(2)}, ${a.z.toFixed(2)})`);
+          if (!a.home) escapes.push(`${kind} at (${a.x.toFixed(2)}, ${a.z.toFixed(2)})`);
         }
       }
     }
     expect(escapes).toEqual([]);
-  });
-
-  test('nothing grows on the stable floor', async ({ page }) => {
-    await load(page, makeSave());
-    await ready(page);
-    await page.evaluate(() => window.Farm3DScene.foliageReady());
-
-    /* The same trap the barn fell into, and it bites harder here: the
-       stable's solids are three walls, so as far as the scatter is
-       concerned the room between them is open ground — and unlike the barn
-       this one has a side missing, so there is nothing at all on the east
-       to suggest otherwise. */
-    const s = await stable(page);
-    const inside = await page.evaluate(([box]) => window.Farm3DScene.props()
-      .filter((p) => p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ)
-      .length, [s.inside]);
-    expect(inside).toBe(0);
   });
 
   test('the roof comes off when she is under it, and the far walls stay up',
@@ -8190,27 +8143,27 @@ test.describe('the livestock lives in the stable', () => {
       await load(page, makeSave());
       await ready(page);
 
-      const before = await stable(page);
+      const before = await longHouse(page);
       expect(before.indoors).toBe(false);
       expect(before.roofVisible).toBe(true);
       expect(before.wallsDrawn).toBe(3);
 
-      /* Straight in through the open face. She spawns level with it, which
-         is the same walk the collision test above makes — there is no door
-         to find here, which is the point. */
+      // Straight in through the open side.
       await page.evaluate(async () => {
         const s = window.Farm3DScene;
+        const w = s.waysIn().cow;
+        s.putHerAt(...s.yardPoint(w.x - 1, w.z));
         const t0 = performance.now();
-        while (!s.stable().indoors && performance.now() - t0 < 20_000) {
-          s.driveInYard(-1, 0);
+        while (!s.longHouse().indoors && performance.now() - t0 < 20_000) {
+          s.driveInYard(1, 0);
           await new Promise((r) => requestAnimationFrame(r));
         }
         s.drive(0, 0);
       });
-      await expect.poll(async () => (await stable(page)).indoors).toBe(true);
+      await expect.poll(async () => (await longHouse(page)).indoors).toBe(true);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
-      const inside = await stable(page);
+      const inside = await longHouse(page);
       expect(inside.roofVisible).toBe(false);
       /* Not all of them. A building with every wall hidden is a floating
          roof; what comes down is whichever walls are between the camera and
@@ -8218,9 +8171,24 @@ test.describe('the livestock lives in the stable', () => {
       expect(inside.wallsDrawn).toBeGreaterThan(0);
       expect(inside.wallsDrawn).toBeLessThan(3);
     });
+
+  test('a gate opens for her, and shuts behind her', async ({ page }) => {
+    test.slow();
+    await load(page, makeSave());
+    await ready(page);
+    const open = (id) => page.evaluate((k) => window.Farm3DScene.yardGates().find((g) => g.id.startsWith(k)).open, id);
+    for (const [id, way] of [['farm', 'farm'], ['sheep', 'sheep'], ['pig', 'pig'], ['chicken', 'chicken']]) {
+      expect(await open(id), `${id}, with nobody near`).toBeLessThan(0.02);
+      const at = await page.evaluate((k) => window.Farm3DScene.waysIn()[k], way);
+      expect(await page.evaluate(([x, z]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(x, z)), [at.x, at.z]), `she can stand in the ${id} gate`).toBe(true);
+      await expect.poll(() => open(id), { message: `${id}, with her in it` }).toBeGreaterThan(0.9);
+      await page.evaluate(() => { const s = window.Farm3DScene; const p = s.planAt(4.4, 0.5); s.putHerAt(...s.yardPoint(p.x, p.z)); });
+      await expect.poll(() => open(id), { message: `${id}, with her gone` }).toBeLessThan(0.02);
+    }
+  });
 });
 
-test.describe('the stable is stocked, the crop field is not', () => {
+test.describe('the long house is stocked, the crop field is not', () => {
   const animalsTab = async (page) => {
     await page.getByRole('button', { name: /Animals/ }).click();
   };
@@ -8236,7 +8204,7 @@ test.describe('the stable is stocked, the crop field is not', () => {
        than showing a price the player can afford beside a control that will
        not work. */
     await expect(page.locator('#buyCowBtn')).toBeDisabled();
-    await expect(page.locator('#buyCowBtn')).toHaveText(/needs a stable/i);
+    await expect(page.locator('#buyCowBtn')).toHaveText(/needs the long house/i);
     await expect(page.locator('#buyPastureBtn')).toBeVisible();
   });
 
@@ -8277,13 +8245,11 @@ test.describe('the stable is stocked, the crop field is not', () => {
       await page.waitForFunction(() => !!window.Farm3DScene);
       await page.evaluate(() => window.Farm3DScene.solidsReady());
 
-      /* The building itself is always standing — it is the farm's west
-         elevation, and hiding it would mean either a hole in the skyline or
-         an invisible wall. What the purchase puts in the world is the straw
+      /* The building itself is always standing, or there would be either a hole
+         in the picture or an invisible wall. What the purchase puts in the world is the straw
          and the troughs, so that is what this asks about. */
-      await expect.poll(() => page.evaluate(() => window.Farm3DScene.stable().walls),
-        { timeout: 10_000 }).toBe(3);
-      await expect.poll(() => page.evaluate(() => window.Farm3DScene.stableBedded()),
+      expect(await page.evaluate(() => window.Farm3DScene.longHouse().walls)).toBeGreaterThan(8);
+      await expect.poll(() => page.evaluate(() => window.Farm3DScene.beddedDown()),
         { timeout: 10_000 }).toBe(false);
 
       await page.getByRole('button', { name: /Animals/ }).click();
@@ -8295,7 +8261,7 @@ test.describe('the stable is stocked, the crop field is not', () => {
          This is also the order a player does it in. */
       await page.locator('.tab-btn[data-tab="farm"]').click();
 
-      await expect.poll(() => page.evaluate(() => window.Farm3DScene.stableBedded()),
+      await expect.poll(() => page.evaluate(() => window.Farm3DScene.beddedDown()),
         { timeout: 10_000 }).toBe(true);
     });
 

@@ -121,6 +121,7 @@ test('turf grows on grass and nowhere else, and highest where nobody mows', asyn
       road: road.map(([x, z]) => high(x, z)),
       homes: home.map((h) => high(h.x, h.z)),
       bed: high(bx, bz),
+      under: [s.garage().inside, s.longHouse().inside].map((r) => high(...s.yardPoint((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2))),
       all: around.map(([x, z]) => high(x, z)),
       state: s.turfState(),
     };
@@ -131,6 +132,7 @@ test('turf grows on grass and nowhere else, and highest where nobody mows', asyn
   expect(got.homes.length).toBeGreaterThan(30);
   expect(Math.max(...got.homes)).toBe(0);
   expect(got.bed).toBe(0);
+  expect(got.under).toEqual([0, 0]); // in the garage, and in to the cow
   const mown = got.all.filter((v) => v > 0.45 && v < 0.55).length;
   const rank = got.all.filter((v) => v > 0.8).length;
   expect(mown).toBeGreaterThan(150);

@@ -4,12 +4,14 @@
  * begins: here is only what there is to see of it. The crows are the ones there
  * are in Khoni, grey with a black hood and black wings. They come in over the
  * roofs, put their feet down round what they are after and are at it until a cat
- * comes, or she does, or it is gone. The wolf comes over the back fence.
+ * comes, or she does, or it is gone. The wolf comes over the back fence, and over
+ * the next one too if it is not a sheep that it is after.
  *
  * Everything is in the yard's own metres (scene.js): the middle of the beds is
  * nought, the house is at the top and the back fence at the bottom.
  */
 import * as THREE from 'three';
+import { PLAN, WAYS_IN, inYard } from './plot.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -187,14 +189,28 @@ export function buildCrows({ soft = false } = {}) {
 /* Round what they have come for, most of them on the side it is seen from: how far
    round from there, and how far out. */
 const PERCHES = [[-0.95, 0.80], [0.30, 0.66], [1.05, 0.86], [-0.30, 0.92], [2.3, 0.70], [-2.2, 0.74]];
-/* The way of a wolf: from behind the big tree in the field, over the back fence
-   where it is lowest, and up to the open side of the byre. */
-const FENCE = -5.8;
-const FIELD = [[6.6, -12.4], [1.4, -8.4], [-2.6, -6.9], [-3.7, -4.5]];
-/* And out by the front, for whatever has it behind it: between the beds and the
-   vines, up the side of the house and through the gate. */
-const LANE = [[-3.7, 3.32], [1.5, 3.32], [2.1, 5.6], [2.1, 13], [0, 17.4], [-5.4, 19.6], [-5.4, 25]];
-const over = (z) => 0.72 * Math.max(0, 1 - ((z - FENCE) / 1.15) ** 2);
+/* The way of a wolf, on the plot's plan (plot.js): from behind the big tree in
+   the field, over the back fence between the maize crib and the fold, and either
+   no further than the sheep or over the next fence too, to the long house. */
+const P = (x, z) => { const q = inYard({ x, z }); return [q.x, q.z]; };
+const BACK = inYard({ x: 0, z: -PLAN.lotHalf.d }).z;
+const NEXT = inYard({ x: 0, z: PLAN.farm.z }).z;
+const FIELD = [P(5.8, -20.6), P(5.6, -16), P(5.6, -12)];
+const ALLEY = [P(5.2, -9.4), P(4.9, -5.6)];
+/* And out by the front, for whatever has it behind it: down the drive and
+   through the gate; from the fold first of all under the grapes. */
+const DRIVE = [P(1.9, 6.6), P(-3.3, 9.2), P(-4.3, 11), P(-4.3, 13.6), P(-4.3, 19.5)];
+const ROUND = [P(4.4, -8.6), P(-4.4, -8.6), P(-5.3, -6.6), P(-5.3, -1.9), P(-2.4, -1.2), P(-2.2, 6), ...DRIVE.slice(1)];
+/** How high it is off the ground: over a fence, in the one place there is one. */
+const hop = (z, at) => 0.95 * Math.max(0, 1 - ((z - at) / 1.25) ** 2);
+const over = (x, z) => Math.max(hop(z, BACK), x > P(3.2, 0)[0] && x < P(6.7, 0)[0] ? hop(z, NEXT) : 0);
+/** Where it stops, and the way out past it, for an animal of that kind. */
+function wayFor(kind, at) {
+  if (kind === 'sheep') { const g = P(WAYS_IN.sheep.x, WAYS_IN.sheep.z); return { way: [...FIELD.slice(1), P(5.7, -11.7)], out: [[g[0] + 0.7, g[1]], [g[0] - 0.9, g[1] + 0.3], ...ROUND] }; }
+  const door = P(WAYS_IN[kind].x, WAYS_IN[kind].z);
+  if (kind === 'cow') door[1] = at.z; // all of that side is open
+  return { way: [...FIELD.slice(1), ...ALLEY, [door[0] - 1.5, door[1] - 2.7]], out: [[door[0] + 0.6, door[1]], [door[0] - 1.3, door[1] + 0.3], P(3.9, 4.2), ...DRIVE] };
+}
 
 /** `rise(x, z)` is how high the ground is; `lamp(x, z)` how much light a lamp
     throws there. */
@@ -288,25 +304,26 @@ export function buildRaiders({ crows, rise = () => 0, lamp = () => 0, say = () =
       else if (!moving) { raid.part = 'looks'; raid.since = clock; }
     } else if (raid.part === 'looks') {
       w.towards = Math.atan2(raid.at.x - w.x, raid.at.z - w.z); w.yaw += wrap(w.towards - w.yaw) * Math.min(1, 4 * dt);
-      if (raid.defended ? clock - raid.since > 3 || (dog && Math.hypot(dog.x - w.x, dog.z - w.z) < 3.4) : clock - raid.since > 1.1) {
+      if (raid.defended ? clock - raid.since > (dog ? 6 : 3) || (dog && Math.hypot(dog.x - w.x, dog.z - w.z) < 3.4) : clock - raid.since > 1.1) {
         if (raid.defended || !t) turnTail(w);
         else { raid.part = 'after'; Object.assign(w, { way: [], leg: 0, pace: t.pace, stops: false }); Object.assign(t, find?.(t.kind, t.id)); guests = [w, t]; say({ cow: 'moo', sheep: 'baa' }[t.kind] ?? 'cluck', t); }
       }
     } else if (raid.part === 'after') {
       go(t, dt);
-      // Where it ran, and not until it is out: a wolf does not know the way to the gate.
-      const [lx, lz] = w.way.at(-1) ?? [t.x, t.z]; if (t.leg > 0 && (!w.way.length || Math.hypot(t.x - lx, t.z - lz) > 0.5)) w.way.push([t.x, t.z]);
+      // Where it ran, and not until it is outside its door: a wolf does not know the
+      // way to the gate, nor through a fence.
+      const [lx, lz] = w.way.at(-1) ?? [t.x, t.z]; if (t.leg > 1 && (!w.way.length || Math.hypot(t.x - lx, t.z - lz) > 0.5)) w.way.push([t.x, t.z]);
       if (!w.way.length) { w.towards = Math.atan2(t.x - w.x, t.z - w.z); w.yaw += wrap(w.towards - w.yaw) * Math.min(1, 5 * dt); }
       // And no nearer than that: it is a hungry animal and not a story about one.
       const gap = Math.hypot(t.x - w.x, t.z - w.z); w.pace = t.pace * Math.min(1.25, Math.max(0, (gap - 1.5) / 1.5));
       if (t.leg >= t.way.length) { guests = []; return false; }
     } else if (!moving) { guests = []; return false; }
-    for (const g of guests) g.y = rise(g.x, g.z) + over(g.z) * Math.min(1, g.v / 2);
+    for (const g of guests) g.y = rise(g.x, g.z) + over(g.x, g.z) * Math.min(1, g.v / 2);
     return true;
   }
   function turnTail(w) {
-    raid.part = 'runs'; const way = [...FIELD].reverse(); const from = way.findIndex(([, z]) => z < w.z - 0.4);
-    Object.assign(w, { way: [...way.slice(Math.max(0, from)), [11, -19]], leg: 0, pace: 7, turns: 8, stops: false });
+    raid.part = 'runs'; const way = [...FIELD, ...ALLEY].reverse(); const from = way.findIndex(([, z]) => z < w.z - 0.4);
+    Object.assign(w, { way: [...way.slice(Math.max(0, from)), P(4.6, -28)], leg: 0, pace: 7, turns: 8, stops: false });
   }
 
   return {
@@ -320,13 +337,11 @@ export function buildRaiders({ crows, rise = () => 0, lamp = () => 0, say = () =
       raid = { kind: 'crow', spot, defended, plot, eaten: false }; flock = PERCHES.map((_, i) => comeDown(i, spot, a)); return true;
     },
     /** `penned` when it can be seen in its pen until it runs (kept, below). */
-    wolfAt({ at, defended = false, taken = null, penned = false }) {
+    wolfAt({ at, kind = 'sheep', defended = false, taken = null, penned = false }) {
       if (raid) return false;
       /* It stands to one side of the way out, whichever that is, so that what runs
          has somewhere to run to. */
-      const hen = taken?.kind === 'chicken'; const [x, z] = FIELD[0];
-      const way = hen ? [FIELD[1], [2.9, -7.0], [3.5, -4.7]] : [...FIELD.slice(1), [-4.0, Math.max(-4.3, Math.min(1.6, at.z - 2.1))]];
-      const out = hen ? [[3.5, -1.95], [3.4, 3.1], ...LANE.slice(2)] : [[-4.7, at.z + 0.7], ...LANE];
+      const [x, z] = FIELD[0]; const { way, out } = wayFor(taken?.kind ?? kind, at);
       const w = beast('wolf', x, z, Math.atan2(FIELD[1][0] - x, FIELD[1][1] - z), { way, pace: 3.6, turns: 6, stops: true });
       raid = { kind: 'wolf', at, defended, part: 'comes', wolf: w, out, taken: taken && beast(taken.kind, at.x, at.z, at.yaw ?? 0, { id: taken.id, index: taken.index ?? 0, as: taken.as, way: out, pace: { cow: 4.2, sheep: 4.8, chicken: 3.4 }[taken.kind] ?? 4, turns: { cow: 2.8, sheep: 5, chicken: 8 }[taken.kind] ?? 5 }) };
       guests = raid.taken && !penned ? [w, raid.taken] : [w]; return true;
