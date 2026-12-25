@@ -129,8 +129,11 @@ Each is finished, tested and put up before the next is begun.
    and a half on foot, two parked cars walked round. Anybody asked says the way
    from where they are standing. The first day is six things, in whatever order
    they are done, and what has been done already is not asked for.*
-7. **Phones, and what it costs.** The front door shows where the game now
+7. ✓ **Phones, and what it costs.** The front door shows where the game now
    begins. Speed, memory, every screen size; a last walk from the bus to the bed.
+   *Done: the first picture takes as long as it did, and is sent for with 29 KB more.
+   The slip and the letter were measured fifty-six times, on fourteen screens, and
+   three faults were found and mended, all on a telephone held sideways.*
 
 ## What to be careful of
 

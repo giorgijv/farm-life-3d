@@ -1930,8 +1930,8 @@ function closeHelp() {
 /* ------------------------------------------------------------------ */
 
 /* Shown over everything on the very first run — the farm has to belong to
-   somebody before any of it means anything. Over the garden, that is: until it
-   can be drawn, a picture of it. */
+   somebody before any of it means anything. Over the bus station, that is, where
+   it begins: until that can be drawn, a picture of it. */
 const DOOR = { chosen: 0, ready: false };
 /* Whoever chooses before the garden is up is kept at the door until it is: the
    page behind it is not what they came for. Not for ever, should it never come. */
@@ -1944,6 +1944,11 @@ function renderFarmerPicker() {
   picker.classList.toggle('waiting', needed && !!state.farmer);
   document.body.classList.toggle('at-door', needed);
   if (!needed) return;
+  // A farm from before there was anybody to choose is where it always was.
+  if (!onStory()) {
+    document.getElementById('doorWhere').textContent = '7 St. Nino Street, Khoni';
+    document.getElementById('doorWait').textContent = 'Opening the garden…';
+  }
 
   renderDifficultyChoice('pickerDifficulty');
   renderClockChoice('pickerClock');
@@ -4472,7 +4477,7 @@ function catchTheBus() {
   BUS.at = 0;
 }
 const LETTER = { side: null, shown: false, last: null }; // `side`: got out again, to read
-const LETTER_WAITS = 2600; // the first picture is the bus station, and not a letter
+const LETTER_WAITS = 3800; // the first picture is the bus station, and not a letter
 
 function storyTo(at) {
   state.story.at = at;
@@ -5144,6 +5149,7 @@ function updateSubsidy() {
 const STORM_FX_MS = 2600;
 const STORM_DEBRIS = 16;
 
+let stormOver = null; // when the last one is to be cleared away
 function playHurricaneFx() {
   const layer = document.getElementById('stormLayer');
   if (!layer || reducedMotion()) return;
@@ -5164,7 +5170,8 @@ function playHurricaneFx() {
     layer.appendChild(bit);
   }
 
-  setTimeout(() => {
+  clearTimeout(stormOver); // or it takes this one with it
+  stormOver = setTimeout(() => {
     layer.classList.add('hidden');
     layer.innerHTML = '';
   }, STORM_FX_MS);

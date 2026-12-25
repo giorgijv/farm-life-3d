@@ -519,7 +519,7 @@ test.describe('every size of screen', () => {
 
   test('nothing that lies over the farm lies over anything else that does', async ({ page }) => {
     test.slow();
-    /* Where things lie is what is measured, 52 times, and not the farm, so
+    /* Where things lie is what is measured, 56 times, and not the farm, so
        that is not drawn meanwhile: a machine with no graphics card took a
        second over every picture. */
     await page.addInitScript(() => {
@@ -549,7 +549,7 @@ test.describe('every size of screen', () => {
       const scene = document.getElementById('farmScene');
       const box = (e) => e.getBoundingClientRect();
       const s = box(scene);
-      const on = ['.drive-stick', '.action-prompt', '.town-map', '.street-name', '.errand-note']
+      const on = ['.drive-stick', '.action-prompt', '.town-map', '.whole-btn', '.street-name', '.errand-note']
         .map((q) => [q, scene.querySelector(`${q}:not([hidden])`)]).filter(([, e]) => e && box(e).width);
       const bad = page.scrollWidth > w ? [`the page is ${page.scrollWidth} across`] : [];
       on.forEach(([q, e], i) => {
@@ -562,7 +562,7 @@ test.describe('every size of screen', () => {
       });
       return { on: on.map(([q]) => q), bad };
     }, width);
-    const sizes = [[320, 568], [360, 740], [375, 667], [393, 851], [600, 960], [768, 1024], [1024, 768], [1280, 800], [568, 320], [667, 375], [740, 360], [851, 393], [932, 430]];
+    const sizes = [[320, 568], [360, 740], [375, 667], [393, 851], [600, 960], [768, 1024], [1024, 768], [1280, 800], [568, 320], [640, 360], [667, 375], [740, 360], [851, 393], [932, 430]];
     for (const errand of [false, true]) {
       if (errand) {
         await page.evaluate(() => {
@@ -585,7 +585,7 @@ test.describe('every size of screen', () => {
           await page.setViewportSize({ width, height });
           const { on, bad } = await look(width);
           expect(bad, `${width} by ${height}${errand ? ', on an errand' : ''}${font && ', in wide letters'}`).toEqual([]);
-          expect(on).toEqual(expect.arrayContaining(['.drive-stick', '.action-prompt', '.town-map', errand ? '.errand-note' : '.street-name']));
+          expect(on, `${width} by ${height}`).toEqual(expect.arrayContaining(['.drive-stick', '.action-prompt', '.town-map', errand ? '.errand-note' : '.street-name']));
         }
       }
       await page.evaluate(() => window.holdStill(false));

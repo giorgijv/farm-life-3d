@@ -69,7 +69,7 @@ import { buildWays } from './ways.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
-import { buildBag, setDown, withTheKey } from './arrival.js';
+import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
 import { buildFields, hedgerows } from './land.js';
 import { buildPace } from './pace.js';
 import { buildTurf } from './turf.js';
@@ -7050,18 +7050,26 @@ ${lit}`;
      across the end of the beds, looking at the house. Held upright a picture
      is all sky and question, so there it looks lower. The seconds are for a
      test, and for the picture that stands in for this one (door/). */
-  const inPlan = (x, y, z) => { const q = inYard({ x, z }); return [q.x, y, q.z]; };
-  const DOOR = { from: inPlan(-1.4, 1.75, 11.2), to: inPlan(-0.7, 2.2, 9.6), look: inPlan(0.3, 2.0, -2), round: 48, in: inYard({ x: -3.2, z: 9.4 }), takes: 2400 };
+  const inPlan = (x, y, z) => { const q = inYard({ x, z }); const [a, b] = yardToTown(q.x, q.z); return [a, y, b]; };
+  const AT_THE_FARM = { from: inPlan(-1.4, 1.75, 11.2), to: inPlan(-0.7, 2.2, 9.6), look: inPlan(0.3, 2.0, -2), upright: inPlan(-0.5, -0.6, -2).map((v, i) => v - inPlan(0.3, 2.0, -2)[i]) };
+  const DOOR = { round: 48, in: inYard({ x: -3.2, z: 9.4 }), takes: 2400 };
   const door = { is: false, since: 0, stand: new THREE.Vector3(), look: new THREE.Vector3(), held: null };
+  /* A new game begins at the bus station, and a farm that was here before there was
+     anybody to choose begins where it is. */
+  const newcomer = () => bridge.story?.on() === 'letter' && !bridge.getState().farmer;
   /* Then whoever it is comes in along the path, in front of whoever is looking,
      and from there on they are followed: a few steps in behind them. */
   function comeIn(now) {
     [at.x, at.z] = yardToTown(DOOR.in.x, DOOR.in.z);
     facing = LOT.yaw;
+    inBehind(now, [camera.position, controls.target]);
+  }
+  /** From wherever that was, round behind them. */
+  function inBehind(now, [stood, looked]) {
     hands.on = true;
     hands.was = [at.x, at.z];
-    door.stand.copy(camera.position);
-    door.look.copy(controls.target);
+    door.stand.copy(stood);
+    door.look.copy(looked);
     door.since = reducedMotion() ? now - DOOR.takes : now;
   }
   function comingIn(now) {
@@ -7070,8 +7078,9 @@ ${lit}`;
     if (t >= 1) door.since = 0;
     const k = t >= 1 ? 1 : t * t * (3 - 2 * t);
     const aim = aimFor(1, camera.aspect);
-    const [away, up] = [AT_HOME.away * Math.cos(AT_HOME.up), AT_HOME.away * Math.sin(AT_HOME.up)];
-    const [dx, dz] = [Math.sin(LOT.yaw), Math.cos(LOT.yaw)];
+    const arm = atHome(at) ? AT_HOME : SHOULDER;
+    const [away, up] = [arm.away * Math.cos(arm.up), arm.away * Math.sin(arm.up)];
+    const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
     controls.target.set(at.x - dz * aim.right, aim.y, at.z + dx * aim.right);
     camera.position.set(controls.target.x - dx * away, aim.y + up, controls.target.z - dz * away);
     controls.target.lerpVectors(door.look, controls.target, k);
@@ -7085,12 +7094,10 @@ ${lit}`;
     if (was && !door.is && bridge.getState().farmer) comeIn(now);
     if (!door.is) return comingIn(now);
     const t = door.held ?? (reducedMotion() ? 0 : (1 - Math.cos((now / 1000 / DOOR.round) * Math.PI * 2)) / 2);
-    const [x, y, z] = DOOR.from.map((v, i) => v + (DOOR.to[i] - v) * t);
+    const view = newcomer() ? AT_THE_STATION : AT_THE_FARM;
     const upright = Math.min(1, Math.max(0, (1.15 - camera.aspect) / 0.6));
-    const [ex, ez] = yardToTown(x, z);
-    const [lx, lz] = yardToTown(DOOR.look[0] - 0.8 * upright, DOOR.look[2]);
-    camera.position.set(ex, y, ez);
-    controls.target.set(lx, DOOR.look[1] - 2.6 * upright, lz);
+    camera.position.set(...view.from.map((v, i) => v + (view.to[i] - v) * t));
+    controls.target.set(...view.look.map((v, i) => v + view.upright[i] * upright));
     camera.lookAt(controls.target);
     return true;
   }
@@ -8038,7 +8045,7 @@ ${lit}`;
   /* Where every day starts, and every visit: in her own yard, by the beds. The
      town is put up round her now rather than when somebody first drives to it. */
   function wakeAtHome() {
-    putAtHome();
+    if (newcomer()) putAtStation(); else putAtHome();
     holdBack(town.scene);
   }
   function putAtHome() {
@@ -8068,9 +8075,9 @@ ${lit}`;
   }
   /* Nobody lets themselves in at number 7 until they have been given the key. */
   const shutOut = () => { const on = bridge.story?.on(); return on === 'letter' || on === 'way'; };
-  /** The minibus has just set them down at the bus station, with a bag. The car is
-      where their grandmother left it, which is at home. */
-  function offTheBus() {
+  /** On the platform, looking along it. The car is where their grandmother left it,
+      which is at home. */
+  function putAtStation() {
     putDownTools();
     const place = khoniBuilt();
     travelTo(place, whereKept());
@@ -8078,13 +8085,22 @@ ${lit}`;
     [at.x, at.z] = [to.x, to.z];
     facing = to.yaw;
     settleIn(place);
-    place.traffic.setDown();
     trod = 0;
     const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
     controls.target.set(at.x, groundAt(at.x, at.z) + CAM_LOOK_Y, at.z);
     camera.position.set(at.x - dx * 4.4, groundAt(at.x, at.z) + 2.3, at.z - dz * 4.4);
     controls.update();
-    if (hands.want) { hands.on = true; hands.was = [at.x, at.z]; }
+  }
+  /** The minibus has just set them down there, with a bag. Whoever has been looking
+      over the yard until now goes in behind them. */
+  function offTheBus(now) {
+    const seen = door.is && !!town && [camera.position.clone(), controls.target.clone()];
+    // Nobody on the benches changes places while they are being looked at.
+    if (seen) door.is = false; else putAtStation();
+    town.traffic.setDown();
+    if (!hands.want) return;
+    if (seen) inBehind(now, seen);
+    else { hands.on = true; hands.was = [at.x, at.z]; }
   }
   /** Straight home from there, without the walk. */
   function goHome() {
@@ -10412,7 +10428,7 @@ ${lit}`;
     armFull();
     const armDt = town && lastArmAt ? Math.min(0.25, (now - lastArmAt) / 1000) : 1;
     lastArmAt = town ? now : 0;
-    if (bridge.story?.due()) offTheBus();
+    if (bridge.story?.due()) offTheBus(now);
     if (inCar) followCar(); // which drives controls.update() itself
     else if (inside) {
       // A shop's own camera, and its lamps, by the farm's own clock.

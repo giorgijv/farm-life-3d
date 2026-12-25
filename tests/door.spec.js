@@ -46,9 +46,16 @@ test('a stranger sees the garden, is asked one thing, and is on the way to it', 
   for (const sel of ['.tabbar', '#coinsLabel', '#driveStick', '#wholeBtn', '#firstSteps']) await expect(page.locator(sel)).toBeHidden();
   await page.evaluate(() => window.Farm3DScene.giveWay(5));
   await expect.poll(() => page.evaluate(() => window.Farm3DScene.doorAt(0).is), { timeout: 20_000 }).toBe(true);
+  // Which is of the bus station, over the yard to the platform, with the names of things on it.
+  await expect(page.locator('.door-name')).toContainText('bus station');
+  const from = await page.evaluate(() => { const s = window.Farm3DScene, c = s.cameraAt(); return { place: s.khoniPlaceName(c.x, c.z)?.id, c, people: s.khoniPeople().who.map(({ id, x, z }) => ({ id, x, z })) }; });
+  expect(from.place).toBe('station'); expect(from.c.y).toBeLessThan(3);
   // One tap, and it is behind whoever it is, where the minibus has set them down.
   await page.locator('.farmer-option').first().click();
   await expect(page.locator('#farmerPicker')).toBeHidden({ timeout: 30_000 }); // it waits for whoever it is to be ready, a while
+  // Nobody is dealt again while they are being looked at: they have walked on, if anything.
+  const jumped = await page.evaluate((was) => { const now = window.Farm3DScene.khoniPeople().who; const both = was.map((p) => [p, now.find((q) => q.id === p.id)]).filter(([, q]) => q); return { both: both.length, far: both.filter(([p, q]) => Math.hypot(p.x - q.x, p.z - q.z) > 40).length }; }, from.people);
+  expect(jumped.both).toBeGreaterThan(10); expect(jumped.far).toBe(0);
   await expect.poll(() => page.evaluate(() => { const d = window.Farm3DScene.doorAt(null); return d.is || d.coming; }), { timeout: 40_000 }).toBe(false);
   const got = await page.evaluate(() => { const s = window.Farm3DScene, her = s.farmerAt(); return { place: s.khoniPlaceName(her.x, her.z)?.id, held: s.handheld() }; });
   expect(got.place).toBe('station');
@@ -65,6 +72,24 @@ test('a stranger sees the garden, is asked one thing, and is on the way to it', 
   // Seeds are for when there is somewhere to put them.
   await page.evaluate(() => { window.Farm3DBridge.story.key(); const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-5.3, -9)); });
   await expect(page.locator('#firstSteps')).toContainText('Pick a seed', { timeout: 40_000 });
+});
+
+test('a farm from before there was anybody to choose is chosen for in its own garden', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await coarse(page); await card(page);
+  await load(page, '/', { farmer: null, story: null, coins: 777 });
+  await expect(page.locator('body')).toHaveClass(/drawn/, { timeout: 60_000 });
+  await expect(page.locator('.door-name')).toContainText('7 St. Nino Street');
+  await page.evaluate(() => window.Farm3DScene.giveWay(5));
+  await expect.poll(() => page.evaluate(() => window.Farm3DScene.doorAt(0).is), { timeout: 20_000 }).toBe(true);
+  // Which looks out over that, too, and not over the bus station.
+  expect(await page.evaluate(() => { const s = window.Farm3DScene, c = s.cameraAt(), { lot } = s.nino7(); return Math.hypot(c.x - lot.x, c.z - lot.z); })).toBeLessThan(14);
+  await page.locator('.farmer-option').first().click();
+  await expect.poll(() => page.evaluate(() => { const d = window.Farm3DScene.doorAt(null); return d.is || d.coming; }), { timeout: 60_000 }).toBe(false);
+  const off = await page.evaluate(() => { const s = window.Farm3DScene, her = s.farmerAt(), [x, z] = s.nino7At(-3.2, 9.4); return Math.hypot(her.x - x, her.z - z); });
+  expect(off).toBeLessThan(0.6);
+  expect(await page.evaluate(() => window.Farm3DBridge.getState().coins)).toBe(777);
 });
 
 test('whoever chooses before it is up waits at the door, and not for ever', async ({ page }) => {

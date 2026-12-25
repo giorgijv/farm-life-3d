@@ -2408,8 +2408,9 @@ body {
    ================================================================== */
 
 /* First-run picker: nothing else on the farm matters until it has an owner. */
-/* The door. What is behind it is the garden: drawn, where there is anything to
-   draw it with, and until then, or without, a picture of the same place. */
+/* The door. What is behind it is the bus station, where a new game begins: drawn,
+   where there is anything to draw it with, and until then, or without, a picture of
+   the same place. */
 .farmer-picker {
   position: fixed;
   inset: 0;
@@ -4071,6 +4072,16 @@ body:not(.whole) .first-steps { display: none; }
   .errand-note.in-town { right: 82px; }
 }
 
+/* The narrow ones and the low ones: what she is to do, or the name of the
+   street, reaches from the map to the other side, and the button that fills the
+   screen would be under it. It goes under the map. */
+@media (max-height: 480px) and (max-width: 700px) and (orientation: landscape), (max-height: 370px) and (orientation: landscape) {
+  .town-map:not(.open) { width: 66px; height: 66px; }
+  body:not(.whole) .whole-btn { top: 78px; right: 8px; bottom: auto; left: auto; }
+  .street-name { max-width: calc(100% - 90px); }
+  .errand-note.in-town { right: 82px; }
+}
+
 /* Where there is not the width for both, what she is to do goes where the name
    of the street would be, beside the map and clear of her thumbs. */
 @media (max-width: 380px) {
@@ -4175,6 +4186,10 @@ body:not(.whole) .first-steps { display: none; }
   }
   @media (max-height: 480px) and (orientation: landscape) {
     body.whole .errand-note.in-town { right: calc(max(9px, env(safe-area-inset-right)) + 90px); }
+  }
+  /* And on a short one below the bar, whose letters may be wider than most. */
+  @media (max-height: 480px) and (max-width: 700px) and (orientation: landscape) {
+    body.whole .errand-note.in-town { top: calc(max(8px, env(safe-area-inset-top)) + 48px); }
   }
   body.whole .town-map:not(.open), body.whole .errand-note:not(.in-town) { top: max(9px, env(safe-area-inset-top)); right: max(9px, env(safe-area-inset-right)); }
 

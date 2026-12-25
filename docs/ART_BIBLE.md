@@ -8726,6 +8726,34 @@ anything at all has been done on it.
 whole screen filled it lay under the coins and the clock at 360 across. Now it is under the map upright and beside it on its side, on every
 size that was tried, and the letter on its side has the drawing next to the words.
 
+## 94. The front door, every telephone, and what it costs
+
+*What the door shows.* The game begins at the bus station, so that is what whoever has never been here sees while they choose: over the yard to
+the platform, the kiosks in their colours, the church and the mountains. Until it can be drawn there is a picture of it, one upright and one
+wide, taken in the game from where the camera will be. When they have chosen, the camera goes in behind them where they stand; nobody on the
+benches changes places meanwhile, which they did at first. A farm from before there was anybody to choose still has its own garden there, with
+its own words.
+
+*Every size.* The slip, and the letter on both sides, were measured on fourteen screens, in the page and over the whole of the screen, in the
+letters this machine has and in wide ones that some telephones have. That is fifty-six times, and three things were wrong, all of them on a
+telephone held sideways:
+
+- with wide letters the slip lay over the clock and the menu, 568 and 667 across. It is under them now;
+- in the page the slip lay over the button that fills the screen, on everything narrower than 700. The button is under the map there, which
+  is a size smaller;
+- on the low ones, 360 high and less, the longest name of a street did the same, and always had. No test had asked about that button.
+
+*What it costs to begin.* No time that can be told from chance. Where this is built there is no graphics card, and there the first picture of a new
+farm is up after 8.4 and 8.0 seconds, where it was 8.2 and 8.6; and that of one from before after 8.7 and 8.5, where it was 8.6 and 8.3. Before
+the first picture 900 KB are sent for, 29 KB more than before the story and all that was built for it. The first picture is a cheaper one: 87 draws and 185,000 triangles with a card, where the garden took 180 and 357,000.
+
+*The walk,* once more from the start, on a telephone of 390 by 780 with the picture at medium: from the platform to the gate is 360 units and
+ninety seconds with the stick held down, three times round something that was in the way, and never held up for as long as a second. Then the
+key, the ripe bed, the crate to the bazaar, and the back of the letter. Nothing on the screen lay over anything else in any of it.
+
+Of the 700 tests 699 passed the first time. The other one had found something old: a hurricane within four seconds of the last was cleared away
+by the last one's timer. No calendar does that, and now the timer does not either.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

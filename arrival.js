@@ -108,6 +108,16 @@ export function setDown() {
   return { x, z, yaw: STAND.yaw + Math.PI / 2 };
 }
 
+/* What a new game opens on, until somebody has been chosen: over the yard to the
+   platform, the kiosks and the mountains, to and fro (atTheDoor in scene.js). It
+   looks the way they will be looking, and goes in behind them. `upright` is how
+   much further round and down it looks in a picture that is taller than it is wide. */
+const over = (u, y, v) => { const [x, z] = stand(u, v); return [x, y, z]; };
+const LOOK = over(18.2, 2.2, 17.1);
+export const AT_THE_STATION = {
+  from: over(32.6, 2.1, 5.3), to: over(31.4, 2.4, 4.5), look: LOOK, upright: over(18.5, 0.1, 14).map((v, i) => v - LOOK[i]),
+};
+
 /** The bag, on the back of whoever has come with it. In its own numbers it hangs from
     the shoulders, which are at nought, and is behind them. */
 export function buildBag() {

@@ -316,3 +316,74 @@ for (const [w, h] of [[360, 640], [390, 844], [844, 390]]) {
     expect(sheet.over).toBeLessThanOrEqual(0); expect(sheet.plan).toBeGreaterThan(200);
   });
 }
+
+test('and every other size, in the page and over the whole screen, and in wide letters', async ({ page }) => {
+  test.slow();
+  /* Where things lie is what is measured, fifty-six times over, and not the town:
+     that is not drawn meanwhile (as in mobile.spec.js). */
+  await page.addInitScript(() => {
+    const real = window.requestAnimationFrame.bind(window);
+    const waiting = [];
+    let held = false;
+    window.requestAnimationFrame = (f) => (held ? waiting.push(f) : real(f));
+    window.holdStill = (yes) => { held = yes; if (!yes) waiting.splice(0).forEach((f) => real(f)); };
+    Element.prototype.requestFullscreen = () => Promise.resolve();
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // the letter is there at once, and does not unfold
+  await load(page, { story: { at: 'way', first: true } });
+  await page.evaluate(() => window.Farm3DBridge.pictureUp('simple'));
+  await expect.poll(async () => (await now(page)).bag, { timeout: 30_000 }).toBe(true);
+  // Beside a minibus, which has the button say something, and stopped there.
+  await page.evaluate(async () => {
+    const s = window.Farm3DScene;
+    s.khoniBus('station');
+    for (let k = 0; k < 400; k += 1) {
+      const bus = s.khoniTraffic().cars.find((c) => c.why === 'stop');
+      if (bus) s.putHerAt(bus.x + 2, bus.z, 0);
+      await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); });
+      if (s.reachable()?.what === 'ride') break;
+      s.khoniPeopleRun(1);
+    }
+    window.holdStill(true);
+  });
+  await expect(page.locator('#actionPrompt')).toContainText('St. Nino Street');
+  await expect(note(page)).toBeVisible();
+  const look = (width) => page.evaluate(async (w) => {
+    while (document.documentElement.clientWidth !== w) await new Promise((r) => { setTimeout(r, 5); });
+    const box = (q) => document.querySelector(q).getBoundingClientRect();
+    const bad = document.documentElement.scrollWidth > w ? [`the page is ${document.documentElement.scrollWidth} across`] : [];
+    const [n, s] = [box('#storyNote'), box('#farmScene')];
+    if (n.left < s.left || n.right > s.right || n.top < s.top || n.bottom > s.bottom) bad.push('the note is not all in the picture');
+    if (n.height < 44) bad.push(`the note is ${n.height} high`);
+    for (const q of ['.town-map', '#menuBtn', '.stats', '.street-name', '#driveStick', '#wholeBtn', '#actionPrompt']) {
+      const b = box(q);
+      if (b.width && n.left < b.right && b.left < n.right && n.top < b.bottom && b.top < n.bottom) bad.push(`the note and ${q}`);
+    }
+    document.getElementById('storyNote').click();
+    for (const over of [false, true]) {
+      const sheet = document.querySelector('.letter-sheet');
+      document.getElementById('letter').classList.toggle('over', over);
+      if (sheet.scrollWidth > sheet.clientWidth) bad.push(`the letter is ${sheet.scrollWidth} across`);
+      for (const id of ['letterGo', 'letterSkip']) {
+        const e = document.getElementById(id);
+        e.scrollIntoView({ block: 'nearest' });
+        const b = e.getBoundingClientRect();
+        if (b.width && (b.height < 44 || b.left < 0 || b.right > w || b.top < 0 || b.bottom > window.innerHeight + 0.5)) bad.push(`${id} cannot be got at`);
+      }
+    }
+    document.getElementById('letterGo').click();
+    return { bad, whole: document.body.classList.contains('whole') };
+  }, width);
+  for (const whole of [false, true]) {
+    if (whole) await page.evaluate(() => document.getElementById('wholeBtn').click());
+    for (const font of ['', "'DejaVu Sans', Verdana"]) {
+      await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);
+      for (const [width, height] of [[320, 568], [360, 740], [375, 667], [393, 851], [600, 960], [768, 1024], [1024, 768], [1280, 800], [568, 320], [640, 360], [667, 375], [740, 360], [851, 393], [932, 430]]) {
+        await page.setViewportSize({ width, height });
+        const got = await look(width);
+        expect.soft(got.bad, `${width} by ${height}${whole ? ', the whole of it' : ''}${font && ', in wide letters'}`).toEqual([]);
+        expect(got.whole).toBe(whole);
+      }
+    }
+  }
+});
