@@ -8061,24 +8061,28 @@ test.describe('the garage is a place, not a prop', () => {
     return w === 'car' ? s.putCarAt(...to, yaw) : s.putHerAt(...to, yaw);
   }, [what, x, z, turned]);
 
+  /* They swing a little with every picture, seventeen from shut to open: more
+     than five seconds, on a machine that makes three in one. */
+  const SWING = { timeout: 25_000 };
+
   test('its doors stand open by day, are shut at night, and open for whoever comes', async ({ page }) => {
     test.slow(); // it is opened twice
     await load(page, makeSave({ hour: 11 }));
     await ready(page);
-    await expect.poll(async () => (await garage(page)).open).toBe(1);
+    await expect.poll(async () => (await garage(page)).open, SWING).toBe(1);
 
     await load(page, makeSave({ hour: 23 }));
     await ready(page);
     // Shut before anybody has looked, and not in front of them.
     expect((await garage(page)).open).toBe(0);
     expect(await put(page, 'her', 0.1, 0)).toBe(true);
-    await expect.poll(async () => (await garage(page)).open).toBe(1);
+    await expect.poll(async () => (await garage(page)).open, SWING).toBe(1);
     const { door, inside } = await garage(page);
     await walkTo(page, door.x, (inside.minZ + inside.maxZ) / 2);
     expect(await garage(page)).toMatchObject({ indoors: true, open: 1 });
     // And shut behind her again.
     expect(await put(page, 'her', 3.6, 8)).toBe(true);
-    await expect.poll(async () => (await garage(page)).open).toBe(0);
+    await expect.poll(async () => (await garage(page)).open, SWING).toBe(0);
   });
 
   test('the car is driven in, stops short of the crates, and is there in the morning', async ({ page }) => {
@@ -8088,7 +8092,7 @@ test.describe('the garage is a place, not a prop', () => {
     expect(await put(page, 'car', 0.1, 4.6, Math.PI)).toBe(true);
     expect(await put(page, 'her', 1.6, 3.8)).toBe(true);
     expect(await page.evaluate(() => window.Farm3DScene.board())).toBe(true);
-    await expect.poll(async () => (await garage(page)).open).toBe(1);
+    await expect.poll(async () => (await garage(page)).open, SWING).toBe(1);
     // Straight on, until something stops it.
     await page.evaluate(async () => {
       const s = window.Farm3DScene;
