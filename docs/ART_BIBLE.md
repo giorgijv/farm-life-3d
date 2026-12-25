@@ -8675,6 +8675,19 @@ none went into a junction out of its turn. When she waves for one at the platfor
 - The other three had counted houses: the fortieth is not the same one any more, the public buildings are ten and not eight, and of the eight
   gates where the camera is looked at only one happens to have a house behind it. (Of all of them it is 48 in 123, and it was 43 in 117.)
 
+*And standing still.* A test that is all dice was then thrown forty times instead of once, and the town stood still in one throw of ten, station
+or no station: it had always done so, and one go at it seldom showed. There were three causes, and each was caught by stopping the town the
+moment somebody had waited a minute and a half and asking everybody what for.
+
+- Two cars cannot pass in the narrow lanes. They were to pull over, on to the grass; but there are poles and fences there, and at 16 of the 36
+  places where one can meet another at the mouth of a lane they stood nose to nose for good. The lanes are one way now, all but the one that is
+  the only way out of the far end of St. Nino Street, and there whoever comes out is let out first. She may still go as she likes.
+- A dog got out of the way of a car that was moving, and not of one that had stopped for it. If its own way went on underneath, it pushed, sat
+  down, and pushed again. It gets up and lets it by now, and leaves her for a while if it was at her heels.
+- And at the corner of one it walked into the side and was put out again, and in, which counted as walking.
+
+Since then, 25 hours of traffic from 220 beginnings without one wait of a minute and a half.
+
 *What it costs:* 74 draws and 24,000 triangles on the simple level, where the bazaar has 85 and 44,000; with a card 81 and 206,000, where
 the bazaar has 120 and 281,000.
 

@@ -151,8 +151,8 @@ test.describe('The bus station: what goes on there', () => {
     expect(r.stood[0]).toBeGreaterThan(10);
     expect(r.stood[0]).toBeLessThan(25);
     expect(r.stood[1]).toBeGreaterThan(5);
-    // Near enough to the platform to step into.
-    expect(r.off).toBeLessThan(3.6);
+    // Near enough to the platform to step into, though it has gone round somebody.
+    expect(r.off).toBeLessThan(4.4);
     expect(r.gone).toBe(true);
     expect(r.uninvited).toBe(0);
   });

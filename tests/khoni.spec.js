@@ -1350,7 +1350,8 @@ test.describe('Khoni: the traffic', () => {
           least = Math.min(least, Math.max(Math.abs(dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw)) - q.wide, Math.abs(dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw)) - q.long));
           if (seen.length < 1 && q.v < 0.05) seen.push({ why: q.why, brake: q.brake });
         }
-        if (!seen.length) continue; // it turned off before it got to her
+        // It turned off before it got to her, or there was somebody else in its way first.
+        if (!seen.length || (seen[0].why !== 'her' && k < 500)) continue;
         const at = now();
         // Well away, wherever that is not inside a house: refused, she stays in the road.
         const away = [[40, 40], [-40, 40], [40, -40], [-40, -40], [40, 0], [-40, 0], [0, 40], [0, -40]];
@@ -1588,7 +1589,8 @@ test.describe('Khoni: the traffic', () => {
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const seen = { streets: [], late: 0 };
-      // The three lanes at the corner of the park, twice.
+      // The three lanes at the corner of the park, twice, and no other car on them.
+      s.khoniTrafficOut(true);
       const id = s.khoniRound('LP1-LP2');
       for (let t = 0; t < 180; t += 0.25) {
         s.khoniPeopleRun(0.24, 0.06);
@@ -1602,6 +1604,32 @@ test.describe('Khoni: the traffic', () => {
     expect(new Set(r.streets.slice(0, 6)).size).toBe(3);
     expect(r.streets.length).toBeGreaterThan(5);
     expect(r.late).toBe(0);
+  });
+
+  /* Two vans came nose to nose at the mouth of a lane too narrow for both, and
+     stood there for good, with the main road behind them. */
+  test('in the narrow lanes nobody meets anybody, and no street is cut off by that', async ({ page }) => {
+    await among(page, [-46, -30], { hour: 11, run: 1 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const met = s.khoniMeetings(60);
+      const both = [];
+      for (let t = 0; t < 150; t += 0.5) {
+        s.khoniPeopleRun(0.49, 0.07);
+        const { cars } = s.khoniTraffic();
+        for (const c of cars) if (c.cls === 'lane' && cars.some((o) => o.edge === c.edge && o.dir !== c.dir)) both.push(c.edge);
+      }
+      return { met, both, ways: s.khoniLanes() };
+    });
+    // One lane has traffic both ways, at the end of St. Nino Street: whoever comes out is let out first.
+    expect(r.met.length).toBeGreaterThan(1);
+    expect(r.met.filter((m) => m.s > 30)).toEqual([]);
+    expect(r.both).toEqual([]);
+    // Every other one has a way in and a way out, and so has every street.
+    expect(r.ways.shared).toEqual(['sw-ninB']);
+    expect(r.ways.oneWay.length).toBeGreaterThan(8);
+    expect(r.ways.noWayOut).toEqual([]);
+    expect(r.ways.noWayIn).toEqual(['sE-sE+']); // that road is one she can go out by, and they do not
   });
 
   test('nobody waits at a junction with another one in its pocket, and nobody is there all day', async ({ page }) => {
@@ -1671,6 +1699,28 @@ test.describe('Khoni: the traffic', () => {
     expect(about.midday.lit).toBe(0);
     expect(about.night.n).toBeLessThan(5);
     expect(about.night.lit).toBe(about.night.all);
+  });
+
+  /* One stood in front of a minibus, on its own way on underneath it, for as
+     long as anybody watched. */
+  test('a dog that a car is standing waiting for gets up and lets it by', async ({ page }) => {
+    await among(page, [-46, -30], { hour: 11, run: 10 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const cars = s.khoniTraffic().cars.map((c) => ({ x: c.x, z: c.z, heading: c.yaw, speed: 0, long: c.long, wide: c.wide }));
+      const all = (waited, under) => cars.map((c) => s.khoniDogBefore({ ...c, waited }, under, 15));
+      const corner = cars.flatMap((c) => [1, -1].map((side) => s.khoniDogBefore({ ...c, waited: 1 }, true, 15, side * (c.wide + 0.5))));
+      return { waited: [...all(1, false), ...all(1, true)], parked: all(0, false), corner };
+    });
+    expect(r.waited.length).toBeGreaterThan(10);
+    /* Up, and out from in front of it, in two seconds as a rule: one in a
+       hundred has a wall on either side, or is there again, crossing. */
+    const often = (list, is) => list.filter(is).length / list.length;
+    expect(often(r.waited, (s) => s > 7)).toBeLessThan(0.15);
+    // Nor walking into the side of it at the corner, and out again, and in.
+    expect(often(r.corner, (s) => s > 4)).toBeLessThan(0.2);
+    // One that is only parked is nothing to get up for.
+    expect(often(r.parked, (s) => s > 14)).toBeGreaterThan(0.7);
   });
 
   test('cows and dogs are loose in it, and it waits for a cow', async ({ page }) => {

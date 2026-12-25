@@ -9174,6 +9174,8 @@ ${lit}`;
     citizenSpots: () => citizens.people.spots.map(({ id, kind, x, z, yaw, by, coming }) => ({ id, kind, x, z, yaw, by: by?.id ?? null, coming: !!coming })),
     khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })), platform: (({ x, z }) => ({ x, z }))(khoniBuilt().traffic.platform) }),
     khoniBus: (by) => { const c = khoniBuilt().traffic.sendBus(by); return c?.id ?? null; },
+    khoniLanes: () => khoniBuilt().traffic.ways(),
+    khoniMeetings: (most) => khoniBuilt().traffic.meetings(most),
     khoniRound: (street) => khoniBuilt().traffic.sendRound(street),
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
     khoniRoom: (x, z) => khoniBuilt().traffic.room(x, z),
@@ -9181,6 +9183,7 @@ ${lit}`;
     khoniStraysAnew: () => khoniBuilt().strays.arrive(),
     khoniCow: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds),
     khoniStrays: () => khoniBuilt().strays.state(),
+    khoniDogBefore: (car, under, seconds, across) => khoniBuilt().strays.before(car, under, seconds, across),
     /* What the action button does in Khoni, and how things stand there: what
        is being said, what she has been asked, and whether she is sitting. */
     townAct,

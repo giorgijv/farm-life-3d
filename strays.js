@@ -201,6 +201,14 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
 
   /** Is there no car there, nor just coming? */
   const room = (x, z) => !cars.some((c) => Math.hypot(c.x - x, c.z - z) < c.long + 5);
+  function made(kind, x, z) {
+    nextId += 1;
+    return {
+      id: nextId - 1, kind, wide: SORTS[kind].wide, x, z, yaw: roll() * TAU, size: range(0.9, 1.12), coat: new THREE.Color(pick(SORTS[kind].coats)),
+      do: 'stand', until: clock + range(1, 9), way: null, leg: 0, phase: roll() * TAU, stride: 0, v: 0, nod: 0, lie: 0, beat: roll() * TAU, mate: 0, fright: 0, lit: 0,
+      solid: { x, z, r: SORTS[kind].wide, h: 1, id: kind },
+    };
+  }
   function add(kind, filling) {
     const from = kind === 'cow' ? verge : anywhere;
     for (let k = 0; k < 14; k += 1) {
@@ -208,12 +216,7 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       const d = Math.hypot(n.x - her.x, n.z - her.z);
       if (d > 72 || d < 7 || (!filling && people.seen(n.x, n.z))) continue;
       if (!room(n.x, n.z)) continue;
-      const b = {
-        id: nextId, kind, wide: SORTS[kind].wide, x: n.x, z: n.z, yaw: roll() * TAU, size: range(0.9, 1.12), coat: new THREE.Color(pick(SORTS[kind].coats)),
-        do: 'stand', until: clock + range(1, 9), way: null, leg: 0, phase: roll() * TAU, stride: 0, v: 0, nod: 0, lie: 0, beat: roll() * TAU, mate: 0, fright: 0, lit: 0,
-        solid: { x: n.x, z: n.z, r: SORTS[kind].wide, h: 1, id: kind },
-      };
-      nextId += 1;
+      const b = made(kind, n.x, n.z);
       list.push(b);
       return b;
     }
@@ -244,18 +247,27 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     let [tx, tz, pace] = [null, null, sort.pace * b.size * (b.hurry > clock ? 1.7 : 1)];
     b.fright = Math.max(0, b.fright - dt);
 
-    /* A dog gets out from in front of a car. A cow has never seen why. */
+    /* A dog gets out from in front of a car. A cow has never seen why. And from
+       in front of one that has stopped for it, once that has been standing there a
+       little: whose own way went on under the minibus pushed at it, sat down and
+       pushed at it again, and the two of them were there for two minutes. */
+    let dodging = false;
     if (!cow) {
       for (const c of cars) {
         const [dx, dz] = [b.x - c.x, b.z - c.z];
-        if (Math.abs(dx) > 14 || Math.abs(dz) > 14 || c.speed < 0.8) continue;
+        if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
+        const waits = c.speed < 0.8;
+        if (waits && !(c.waited > 2)) continue;
         const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)];
         const along = dx * s + dz * k;
         const across = dx * k - dz * s;
-        if (along < -c.long || along > c.long + c.speed * 1.5 + 1 || Math.abs(across) > c.wide + 0.6) continue;
-        const side = Math.sign(across) || 1;
-        [tx, tz, pace] = [b.x + k * side * 3, b.z - s * side * 3, 4.6];
+        if (along < (waits ? 0 : -c.long) || along > c.long + (waits ? 1.6 : c.speed * 1.5 + 1) || Math.abs(across) > c.wide + (waits ? 1.2 : 0.6)) continue;
+        if (b.pinned > 0.8) { b.other = !b.other; b.pinned = 0; } // there is a wall on that side
+        const side = (Math.sign(across) || 1) * (b.other ? -1 : 1);
+        [tx, tz, pace] = [b.x + k * side * 3, b.z - s * side * 3, waits ? 2.2 : 4.6];
         b.fright = 0.4;
+        dodging = true;
+        if (waits && b.mate) { b.mate = 0; b.had = clock; } // or it would be back in front of it beside her
         b.do = 'walk'; b.way = null; b.until = clock + 1;
         break;
       }
@@ -294,6 +306,7 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     solids.push(b.x, b.z, cow ? 0.42 : 0.2, out);
     b.x = out.x; b.z = out.z;
     // Along the side of a car, not through it.
+    let pushed = false;
     for (const c of cars) {
       const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)];
       const [dx, dz] = [b.x - c.x, b.z - c.z];
@@ -301,6 +314,7 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       const [lx, lz] = [dx * k - dz * s, dx * s + dz * k];
       const [ox, oz] = [c.wide + b.wide * 0.8 - Math.abs(lx), c.long + b.wide * 0.8 - Math.abs(lz)];
       if (ox <= 0 || oz <= 0) continue;
+      pushed = true;
       const by = Math.min(ox < oz ? ox : oz, (cow ? 2.5 : 7) * dt);
       const [px, pz] = ox < oz ? [Math.sign(lx || 1) * by, 0] : [0, Math.sign(lz || 1) * by];
       b.x += px * k + pz * s;
@@ -309,7 +323,9 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     // She can lean on a cow. A dog makes room.
     if (!cow && near < 0.55 && near > 1e-3) { b.x += ((b.x - her.x) / near) * (0.55 - near); b.z += ((b.z - her.z) / near) * (0.55 - near); }
     const went = Math.hypot(b.x - ox, b.z - oz);
-    if (b.do === 'walk' && b.way && went < b.v * dt * 0.25) { b.stuck = (b.stuck ?? 0) + dt; if (b.stuck > 3) { b.stuck = 0; rest(b); } } else b.stuck = 0;
+    if (dodging) b.pinned = went < 0.2 * dt && b.lie < 0.05 ? (b.pinned ?? 0) + dt : 0; else b.other = false;
+    // Into the side of a car and out again is not getting anywhere either.
+    if (b.do === 'walk' && b.way && (pushed || went < b.v * dt * 0.25)) { b.stuck = (b.stuck ?? 0) + dt; if (b.stuck > 3) { b.stuck = 0; rest(b); } } else b.stuck = 0;
 
     b.phase = (b.phase + (went / ((cow ? 0.95 : 0.42) * b.size)) * TAU) % TAU;
     b.stride += (Math.min(1, b.v / (sort.pace * 0.7)) - b.stride) * (1 - Math.exp(-8 * dt));
@@ -448,6 +464,25 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
         d.mesh.visible = n > 0;
         if (n) for (const a of Object.values(d.attrs)) a.needsUpdate = true;
       }
+    },
+    /** A dog a step in front of that car, lying there or on its way under it; or
+        `across` from the corner of it, on its way through. How long, of so many
+        seconds, it was where the car would go. */
+    before(car, under, seconds, across = 0) {
+      const [was, theirs] = [clock, cars];
+      const [s, k] = [Math.sin(car.heading), Math.cos(car.heading)];
+      const at = (along) => ({ x: car.x + s * along, z: car.z + k * along });
+      const { x, z } = at(across ? car.long - 0.3 : car.long + 0.7);
+      const b = Object.assign(made('dog', x + k * across, z - s * across), { until: clock + 1e3 }, under ? { do: 'walk', way: [across ? { x: x - k * across * 4, z: z + s * across * 4 } : at(-car.long - 6)] } : { do: 'lie', lie: 1 });
+      let there = 0;
+      for (let t = 0; t < seconds; t += 0.05) {
+        cars = [{ ...car, waited: car.waited && car.waited + t }]; clock += 0.05; step(b, 0.05);
+        const [dx, dz] = [b.x - car.x, b.z - car.z];
+        const [aside, ahead] = [Math.abs(dx * k - dz * s) - car.wide, dx * s + dz * k - car.long];
+        if (aside < 0.4 && ahead > -1.2 && ahead < 1.7) there += 0.05;
+      }
+      [clock, cars] = [was, theirs];
+      return there;
     },
     state: () => list.map((b) => ({ id: b.id, kind: b.kind, do: b.do, x: b.x, z: b.z, yaw: b.yaw, v: b.v, lie: b.lie, mate: b.mate > 0, onRoad: streets.onRoad(b.x, b.z, -0.2) })),
   };

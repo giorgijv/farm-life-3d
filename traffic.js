@@ -54,6 +54,14 @@ function rolling(seed) {
 /* Lanes                                                                 */
 /* -------------------------------------------------------------------- */
 
+/* Two cars cannot pass in the narrow lanes, not with poles and fences where they
+   would pull over: they stood nose to nose at the mouths of them, now and then,
+   and held up everyone behind as far as the main road. So those are one way, as
+   they are drawn on the map or, these, back along it. The other end of St. Nino
+   Street has only a lane to it, and that one is both ways, and one at a time. */
+const BACK = new Set(['K-Q', 'Q-R', 'R-S', 'S-sE']);
+const SHARED = new Set(['sw-ninB']);
+
 /** A line that can be driven along: its points, how far along each is, and
     the fastest each can be taken at. */
 function line(pts, pace) {
@@ -72,7 +80,7 @@ function line(pts, pace) {
   return { pts: out, length: s };
 }
 
-export function layLanes(streets) {
+export function layLanes(streets, back = BACK) {
   const lanes = [];
   const into = new Map();
   const from = new Map();
@@ -81,6 +89,7 @@ export function layLanes(streets) {
   for (const e of streets.edges) {
     for (const dir of [1, -1]) {
       if (e.yard && dir < 0) continue; // in at one end of the station and out at the other
+      if (back && e.cls === 'lane' && !e.beyond && !SHARED.has(e.id) && dir > 0 === back.has(e.id)) continue;
       const [a, b] = dir > 0 ? [e.a, e.b] : [e.b, e.a];
       /* Short of each junction by enough to turn in. Where a road only bends,
          or carries on out of town, there is nothing to stop short of. */
@@ -390,6 +399,8 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     }
     return true;
   }
+  /** Is there anybody coming the other way in it, or with leave to? */
+  const met = (c, l) => cars.some((o) => o !== c && [o.way[0], ...o.holds.map((h) => h.to)].some((k) => k.edge === l.edge && k.dir !== l.dir));
   function itsTurn(c, t) {
     if (!t.against.size && streets.nodes[t.node].edges.length <= 2) return true;
     const now = held.get(t.node) ?? [];
@@ -403,6 +414,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     /* Somebody let out of a side street, by the next who has a mind to: a main
        road with enough on it has no gap in it all day. */
     if (c.waited < 1 && cars.some((o) => o !== c && o.waited > 25 && o.waited < 60 && o.why === 'junction' && o.way[1]?.node === t.node && t.against.has(o.way[1]) && !o.holds.length)) return false;
+    if (t.to.cls === 'lane' && met(c, t.to)) return false;
     // One that is out on the wrong side has the whole of it to itself.
     if (now.some((h) => h.by !== c && h.by.claim)) return false;
     /* Room on the far side to get right across: behind whoever is standing
@@ -802,6 +814,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   function another(filling) {
     for (let k = 0; k < 10; k += 1) {
       const l = roll.from(lanes.filter((q) => !q.dead).map((q) => [q, q.beyond ? (q.dir < 0 ? 40 : 0) : q.length * { highway: 2.4, main: 2.6, street: 0.8, lane: 0.12, yard: 0 }[q.cls]]));
+      if (l.cls === 'lane' && met(null, l)) continue;
       const s = l.beyond ? l.length * roll.range(0.1, 0.6) : roll.range(1.5, Math.max(1.6, l.length - 4));
       const p = spot(l, s, {});
       const d = Math.hypot(p.x - her.x, p.z - her.z);
@@ -827,6 +840,8 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         if (c.bus || (l.beyond && l.dir < 0)) continue; // on its way in
         if (d > REACH + 24 || ((d > REACH - 8 || c.waited > 25) && !seen(c.x, c.z))) gone(c);
       }
+      // And a minibus too, if it has stood there for a minute and a half.
+      for (const c of cars) if (!c.gone && c.waited > 90 && !seen(c.x, c.z)) gone(c);
       const about = cars.filter((c) => !c.bus && !c.gone).length;
       if (about < Math.min(MOST - 1, byHour(hour))) another(false);
       if (hailed > clock) { if (!calling(from)) sendBus(); } else if (clock > busAt && hour > 6 && hour < 22 && !cars.some((c) => c.bus)) { busAt = clock + roll.range(35, 70); sendBus(); }
@@ -856,7 +871,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
      more than nought. */
   function laneOff(c) {
     const l = c.way[0];
-    if (l.turn) return null;
+    if (l.turn || l.edge.yard) return null; // the way through the station has only the one side
     const q = l.edge.samples.reduce((b, k) => (Math.hypot(k.x - c.x, k.z - c.z) < Math.hypot(b.x - c.x, b.z - c.z) ? k : b));
     return ((c.x - q.x) * q.nx + (c.z - q.z) * q.nz) * l.dir;
   }
@@ -879,7 +894,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     /** None at all, for looking at the roads without them. */
     clear(off) { empty = off; cars.length = 0; held.clear(); filled = off; for (const l of [look, coaches, crowd]) { l?.begin(); l?.end(); } },
     /** For people.js and for her car: every one of them, as a thing on wheels. */
-    list: () => cars.map((c) => ({ kind: c.kind, x: c.x, z: c.z, heading: c.yaw, speed: c.v, long: c.k.long, wide: c.k.wide, solid: c.solid, careful: true, stopped: c.waited > 0.4, bus: c.bus ? c : null })),
+    list: () => cars.map((c) => ({ kind: c.kind, x: c.x, z: c.z, heading: c.yaw, speed: c.v, long: c.k.long, wide: c.k.wide, solid: c.solid, careful: true, stopped: c.waited > 0.4, waited: c.waited, bus: c.bus ? c : null })),
     /** The nearest few, as solids for her to walk round. */
     near(x, z, r = 5) { return cars.filter((c) => Math.abs(c.x - x) < r && Math.abs(c.z - z) < r).map((c) => c.solid); },
     update(dt, now) {
@@ -924,14 +939,49 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       look.end(); coaches?.end(); crowd?.end();
     },
     sendBus,
+    /** Which lanes are driven one way and which both; and what cannot be got to, or
+        out of, by whoever comes in on one of the big roads. */
+    ways() {
+      const live = lanes.filter((l) => !l.dead);
+      const flood = (from, next) => { const all = new Set(from); for (const l of all) for (const k of next(l)) all.add(k); return all; };
+      const on = (l) => [...l.next, ...l.in].map((t) => t.to);
+      const got = flood(live.filter((l) => l.beyond && l.dir < 0), on);
+      const out = flood(live.filter((l) => l.beyond && l.dir > 0), (l) => live.filter((k) => on(k).includes(l)));
+      const lost = (set) => [...new Set(live.filter((l) => !set.has(l)).map((l) => l.edge.id))];
+      const narrow = live.filter((l) => l.cls === 'lane' && !l.beyond);
+      const shared = narrow.filter((l) => l.dir > 0 && narrow.some((k) => k.edge === l.edge && k.dir < 0)).map((l) => l.edge.id);
+      return { shared, oneWay: narrow.map((l) => l.edge.id).filter((id) => !shared.includes(id)), noWayIn: lost(got), noWayOut: lost(out) };
+    },
+    /** Two vans where they can only just pass: one standing at the end of a lane,
+        and one with leave to turn into it. How long till they are by each other, at
+        every place where that can be, and `most` if they never are. */
+    meetings(most) {
+      const took = [];
+      for (const l of lanes.filter((k) => k.cls === 'lane' && !k.dead && !k.beyond && standing({ k: KINDS.van }, k))) {
+        for (const t of lanes.flatMap((o) => o.next).filter((k) => k.node === l.b && k.to.edge === l.edge)) {
+          api.clear(true);
+          put(l, l.length - KINDS.van.long, 'van', { bus: true }).v = 0;
+          const from = t.from;
+          const b = put(from, Math.max(0.5, from.length - KINDS.van.long - 1), 'van', { bus: true, way: [from, t] });
+          mayGo(b, t);
+          const a = cars[0];
+          let s = 0;
+          while (s < most && (a.way[0] === l || [from, t].includes(b.way[0]) || (b.way[0] === t.to && b.s < 9))) { step(0.08); s += 0.08; }
+          took.push({ where: `${l.edge.id} by ${from.edge.id}`, s, a: [a.off, a.why, a.waited], b: [b.off, b.why, b.waited] });
+        }
+      }
+      api.clear(false);
+      return took;
+    },
     /** One that goes the shortest way round a block, beginning in that street, and
-        round it again: every junction it leaves is ahead of it still. */
+        round it again: every junction it leaves is ahead of it still. It has a way to
+        keep to, as a minibus has, whatever it meets. */
     sendRound(id) {
       const l = lanes.find((k) => k.edge.id === id);
       const by = new Map([[l, []]]);
       for (const [a, way] of by) {
         for (const t of a.next) {
-          if (t.to === l) return put(l, l.length * 0.4, 'jeep', { way: [...way, a, t, ...way, a, t, l] }).id;
+          if (t.to === l) return put(l, l.length * 0.4, 'jeep', { bus: true, way: [...way, a, t, ...way, a, t, l] }).id;
           if (!by.has(t.to)) by.set(t.to, [...way, a, t]);
         }
       }
