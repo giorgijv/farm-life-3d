@@ -727,7 +727,8 @@ test.describe('Number 7: the kitchen garden', () => {
   });
 
   test('the yard is full of trees and roses, and none of them is in the way of anything', async ({ page }) => {
-    const { PLAN, LOT } = await import('../plot.js');
+    await load(page, makeSave());
+    const { PLAN, LOT } = await page.evaluate(() => import('/plot.js').then((plot) => ({ PLAN: plot.PLAN, LOT: plot.LOT })));
     expect(PLAN.fruit.length + PLAN.hazel.length + 2).toBeGreaterThan(15);
     const bushes = [...PLAN.roses, ...PLAN.standards].map(([colour, x, z]) => ({ colour, x, z }));
     expect(bushes.length).toBeGreaterThan(25);
@@ -752,7 +753,6 @@ test.describe('Number 7: the kitchen garden', () => {
       for (const t of trees) expect(Math.hypot(b.x - t.x, b.z - t.z), name).toBeGreaterThan(0.8);
     }
     // And each of them there, to be walked round.
-    await load(page, makeSave());
     const there = await page.evaluate(() => window.Farm3DScene.khoniSolids().filter((q) => q.id === 'rose').length);
     expect(there).toBe(bushes.length);
   });
