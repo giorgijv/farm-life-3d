@@ -224,7 +224,10 @@ test('crows are heard from where they are, and the dog when it is after the wolf
     const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-5.3, -8.6)); await window.after(400);
     const raid = (key, luck) => { state[key] = Date.now(); const dice = Math.random; Math.random = () => luck; try { updateRaids(); } finally { Math.random = dice; } };
     const watch = async () => { let near = 99; for (let i = 0; i < 40 && (i < 12 || s.raidState()); i += 1) { s.raidAhead(1); await window.after(40); const c = s.heard().lastCall; if (c?.what === 'caw') near = Math.min(near, c.d); } return { ...s.heard(), near }; };
-    raid('nextPestRaidAt', 0.999); const crows = await watch(); raid('nextWolfRaidAt', 0); return { crows, wolf: await watch() };
+    raid('nextPestRaidAt', 0.999); const crows = await watch();
+    // They caw when they like, and one time in twelve not once while they are down: so another lot, then.
+    for (let more = 0; more < 4 && !(crows.near < 16); more += 1) { raid('nextPestRaidAt', 0.999); crows.near = Math.min(crows.near, (await watch()).near); }
+    raid('nextWolfRaidAt', 0); return { crows, wolf: await watch() };
   });
   expect(got.crows.calls.caw).toBeGreaterThan(0); expect(got.crows.calls.wings).toBeGreaterThan(0); expect(got.crows.near).toBeLessThan(16); // over the bed, and she is by it
   expect(got.wolf.calls.bark).toBeGreaterThan(0);

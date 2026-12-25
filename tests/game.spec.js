@@ -8039,6 +8039,94 @@ test.describe('the garage is a place, not a prop', () => {
       expect((await garage(page)).indoors).toBe(true);
     });
 
+  /** Her on foot, or the car with her in it, somewhere on the plot's own plan. */
+  const put = (page, what, x, z, turned = 0) => page.evaluate(([w, a, b, t]) => {
+    const s = window.Farm3DScene;
+    const p = s.planAt(a, b);
+    const to = s.yardPoint(p.x, p.z);
+    const yaw = s.nino7().lot.yaw + t;
+    return w === 'car' ? s.putCarAt(...to, yaw) : s.putHerAt(...to, yaw);
+  }, [what, x, z, turned]);
+
+  test('its doors stand open by day, are shut at night, and open for whoever comes', async ({ page }) => {
+    await load(page, makeSave({ hour: 11 }));
+    await ready(page);
+    await expect.poll(async () => (await garage(page)).open).toBe(1);
+
+    await load(page, makeSave({ hour: 23 }));
+    await ready(page);
+    // Shut before anybody has looked, and not in front of them.
+    expect((await garage(page)).open).toBe(0);
+    expect(await put(page, 'her', 0.1, 0)).toBe(true);
+    await expect.poll(async () => (await garage(page)).open).toBe(1);
+    const { door, inside } = await garage(page);
+    await walkTo(page, door.x, (inside.minZ + inside.maxZ) / 2);
+    expect(await garage(page)).toMatchObject({ indoors: true, open: 1 });
+    // And shut behind her again.
+    expect(await put(page, 'her', 3.6, 8)).toBe(true);
+    await expect.poll(async () => (await garage(page)).open).toBe(0);
+  });
+
+  test('the car is driven in, stops short of the crates, and is there in the morning', async ({ page }) => {
+    test.slow();
+    await load(page, makeSave({ hour: 22, inventory: { wheat: 12, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
+    await ready(page);
+    expect(await put(page, 'car', 0.1, 4.6, Math.PI)).toBe(true);
+    expect(await put(page, 'her', 1.8, 4.6)).toBe(true);
+    expect(await page.evaluate(() => window.Farm3DScene.board())).toBe(true);
+    await expect.poll(async () => (await garage(page)).open).toBe(1);
+    // Straight on, until something stops it.
+    await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const t0 = performance.now();
+      let [was, still] = [s.car(), 0];
+      while (still < 12 && performance.now() - t0 < 30_000) {
+        s.drive(0, -0.5);
+        await new Promise((r) => requestAnimationFrame(r));
+        const now = s.car();
+        still = Math.hypot(now.x - was.x, now.z - was.z) < 1e-4 && performance.now() - t0 > 1500 ? still + 1 : 0;
+        was = now;
+      }
+      s.drive(0, 0);
+    });
+    const { inside } = await garage(page);
+    const nose = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const c = s.car();
+      const [a, b] = [s.yardPoint(0, 0), s.yardPoint(0, 1)];
+      return (c.x - a[0]) * (b[0] - a[0]) + (c.z - a[1]) * (b[1] - a[1]);
+    });
+    expect((await garage(page)).car).toBe(true);
+    // In with all of it: the crates in front, and its tail inside the doors.
+    expect(nose - inside.minZ).toBeGreaterThan(1.9);
+    expect(inside.maxZ - nose).toBeGreaterThan(1.28);
+
+    // She gets out beside it, and walks out past it.
+    await page.evaluate(() => window.Farm3DScene.alight());
+    expect((await readSave(page)).garaged).toBe('nose');
+    expect((await garage(page)).indoors).toBe(true);
+    const { door } = await garage(page);
+    const out = await walkTo(page, door.x + 1.2, door.z - 0.1);
+    await walkTo(page, door.x + 1.2, door.z + 2);
+    expect((await garage(page)).indoors).toBe(false);
+    expect(out.z).toBeGreaterThan(nose);
+
+    // The next day it is where it was left, until somebody drives off in it.
+    await page.reload();
+    await ready(page);
+    expect((await garage(page)).car).toBe(true);
+    expect(await put(page, 'her', 1.7, -4.6)).toBe(true);
+    expect(await page.evaluate(() => window.Farm3DScene.board())).toBe(true);
+    expect((await readSave(page)).garaged).toBeNull();
+    await page.evaluate(async () => {
+      const s = window.Farm3DScene;
+      const t0 = performance.now();
+      while (s.garage().car && performance.now() - t0 < 20_000) { s.drive(0, 0.6); await new Promise((r) => requestAnimationFrame(r)); }
+      s.drive(0, 0);
+    });
+    expect((await garage(page)).car).toBe(false);
+  });
+
   test('the roof and the near walls get out of the way once she is inside',
     async ({ page }) => {
       test.slow();

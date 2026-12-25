@@ -107,8 +107,10 @@ Each is finished, tested and put up before the next is begun.
    in.
    *Done: it eats greens and gives compost, which nobody buys: a bucket goes into
    each bed that is sown, and that bed is ready a quarter sooner.*
-3. **The garage.** The storehouse, with room to drive into: doors, the shelves,
+3. ✓ **The garage.** The storehouse, with room to drive into: doors, the shelves,
    the car inside.
+   *Done: the doors stand open by day and are shut at night, the car drives in,
+   and what was put away in the evening is there in the morning.*
 4. **The yard.** Trees and roses, in flower when they should be. The grapes, in
    leaf, in fruit, and bare. The gate held up against the photograph again.
 5. **The bus station**, where the pin is. First the block it stands in, traced

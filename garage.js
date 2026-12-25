@@ -12,6 +12,9 @@
  * plastered once and brick at the corners where they did not, a sheet roof, and
  * two leaves of sheet iron for a door, painted green.
  *
+ * The doors are shut at night, and when there is nobody at home, and open for
+ * whoever comes; `doors` says how, and scene.js when.
+ *
  * The parts that matter to scene.js come back with it: `walls` are the
  * rectangles, `doorway` the gap, `inside` the floor, and `shell` what the
  * camera has to be able to see past. Each part of the shell is one mesh.
@@ -31,7 +34,12 @@ const WALL_TOP = 2.7;
 const HEIGHT = 3.95;
 const FLOOR_Y = 0.08;
 /** The door: wide enough for a car, and so that nobody has to aim. */
-const DOOR = { w: 2.7, h: 2.3 };
+const DOOR = { w: 3.2, h: 2.3 };
+/** How far back a car can be put, from the middle: what is in the crates starts
+    there, and there is a beam across the floor to stop its wheels. */
+export const CAR_STOPS = -HALF_D + 0.98;
+/* How far a leaf turns, from shut to flat against the wall beside it. */
+const FOLDED = Math.PI - 0.03;
 
 const PLASTER = '#c2b8a4';
 const PATCH = '#a49a88';
@@ -92,18 +100,27 @@ export function buildGarage(material) {
     wall(p, roll, half, HALF_W, 1);
     for (const x of [-HALF_W + 0.2, -half - 0.18, half + 0.18, HALF_W - 0.2]) corner(p, x);
     p.box(0, DOOR.h, 0, DOOR.w + 0.1, WALL_TOP - DOOR.h, WALL + 0.03, '#97938a', 'B');
-    for (const s of [-1, 1]) {
-      // One leaf of the door, folded right back: ribs, a frame, a bolt.
-      const w = half - 0.06;
-      const leaf = p.from(s * (half + 0.05 + w / 2), WALL / 2 + 0.09);
-      leaf.box(0, 0.1, 0, w, DOOR.h - 0.14, 0.04, IRON);
-      for (let i = 0; i < 6; i += 1) leaf.tone(i % 2 ? 0.94 : 1.04).box(-w / 2 + (w * (i + 0.5)) / 6, 0.14, 0.026, w / 6 - 0.06, DOOR.h - 0.24, 0.018, IRON);
-      leaf.tone(1);
-      for (const y of [0.12, 1.12, DOOR.h - 0.13]) leaf.box(0, y, 0.035, w, 0.08, 0.035, IRON_DARK, 'B');
-      leaf.box(s * (w / 2 - 0.1), 1.16, 0.07, 0.035, 0.3, 0.035, '#8b9196');
-      leaf.box(roll.range(-0.3, 0.3), 0.2, 0.038, 0.34, 0.2, 0.004, '#7f6a55');
-    }
   });
+  /* One leaf of the door, from its hinge at nought: sheet with ribs in it, a
+     frame on the side that is inside when it is shut, a bolt and a handle, and
+     a patch where it rusted through. The one on the right is the other turned
+     over. */
+  const leaves = [-1, 1].map((s, k) => {
+    const leaf = made(`garage-leaf-${k}`, material, 957 + k, (pen, roll) => {
+      const w = DOOR.w / 2 - 0.02;
+      const x = (u) => -s * u; // away from the hinge, shut
+      pen.box(x(w / 2), 0.1, 0, w - 0.02, DOOR.h - 0.14, 0.04, IRON);
+      for (let i = 0; i < 6; i += 1) for (const f of [1, -1]) pen.tone(i % 2 ? 0.94 : 1.04).box(x((w * (i + 0.5)) / 6), 0.14, f * 0.026, w / 6 - 0.06, DOOR.h - 0.24, 0.018, IRON);
+      pen.tone(1);
+      for (const y of [0.12, 1.12, DOOR.h - 0.13]) pen.box(x(w / 2), y, -0.035, w - 0.02, 0.08, 0.035, IRON_DARK, 'B');
+      pen.box(x(w - 0.1), 1.16, -0.07, 0.035, 0.3, 0.035, '#8b9196').box(x(w - 0.12), 1.02, 0.055, 0.03, 0.22, 0.04, '#8b9196');
+      pen.box(x(roll.range(0.4, 0.9)), 0.2, 0.038, 0.34, 0.2, 0.004, '#7f6a55');
+    });
+    leaf.position.set(s * (DOOR.w / 2), 0, HALF_D + 0.08);
+    return leaf;
+  });
+  const swung = (k) => { leaves[0].rotation.y = -FOLDED * k; leaves[1].rotation.y = FOLDED * k; };
+  swung(1);
 
   const roof = new THREE.Group();
   roof.name = 'garage-roof';
@@ -138,6 +155,8 @@ export function buildGarage(material) {
     pen.tone(0.9);
     both(pen, [-DOOR.w / 2, 0.012, HALF_D + 0.5], [DOOR.w / 2, 0.012, HALF_D + 0.5], [DOOR.w / 2, FLOOR_Y, HALF_D - 0.02], [-DOOR.w / 2, FLOOR_Y, HALF_D - 0.02], '#8c887f');
     pen.tone(1);
+    // As far as a car goes in: a beam on the floor, for its wheels.
+    pen.box(0, FLOOR_Y, CAR_STOPS + 0.62, 1.9, 0.11, 0.14, '#5f4e38', 't');
     // Tools, along the west side.
     const x = -HALF_W + WALL + 0.06;
     for (let i = 0; i < 4; i += 1) {
@@ -153,7 +172,7 @@ export function buildGarage(material) {
     }
   });
 
-  root.add(fabric, north, east, west, front, roof);
+  root.add(fabric, north, east, west, front, roof, ...leaves);
 
   return {
     object: root,
@@ -164,6 +183,8 @@ export function buildGarage(material) {
       { minX: -HALF_W, maxX: -DOOR.w / 2, minZ: HALF_D - WALL, maxZ: HALF_D },
       { minX: DOOR.w / 2, maxX: HALF_W, minZ: HALF_D - WALL, maxZ: HALF_D },
     ],
+    /* The two leaves of its door, and how far open they are: nought is shut. */
+    doors: { leaves, open: swung },
     /* The gap, as a point and a width: scene.js aims her at this and not at the
        middle of the building, which is behind a wall. */
     doorway: { x: 0, z: HALF_D, width: DOOR.w },

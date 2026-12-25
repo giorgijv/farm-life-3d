@@ -8585,6 +8585,24 @@ nothing in the game makes her go. In there, for as long as the door is open: a b
 *What it costs:* the animals' file is 571 KB with the pig in it and was 473. It is still sent for last, when everybody else is in. The simple
 level fetches 127 KB more for its own.
 
+## 90. The yard as it was drawn, step three: the garage
+
+- *The doors* are two leaves of ribbed sheet on hinges, each half as wide as the doorway. By day, with somebody at home, they are folded
+  back against the wall, as they are all down such a street. After dark they are shut, and open for whoever is three metres off on foot or
+  nine at the wheel. A bolt is heard, then iron; and iron and a bolt when they shut. They do not shut on a car.
+- *The doorway* is half a metre wider than it was, because a car went in with a hand's breadth on each side and a camera behind it.
+- *Room for the car.* The stores are along the back and down the sides, as they were, and there is a beam across the floor in front of them.
+  The wheels stop at that, so nothing is driven into the eggs, and it can always be backed away from.
+- *To be seen in there.* Whoever is looking at a car being put away is above it and behind it, which is above a roof. The roof is off for
+  that long, as it is for somebody looking down on her.
+- *Shut in front of a camera.* The camera had not been told about the doors, and at night it came round behind her through them: standing
+  four or five steps out in front of the garage in the dark, she was hidden in 7 looks of 112. It is told now, and it is 2.
+  By day nothing has changed: 29 looks of 2,672 on her way past, as before there was anything to open.
+- *Put away.* Nose first or tail first, it is there in the morning the way it was left, and it is said once: *The car is in the garage.*
+  Out on the drive it is on the drive in the morning, as before.
+
+It costs two more things to draw, which are the two leaves, and nothing to fetch.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

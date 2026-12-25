@@ -547,6 +547,7 @@ function freshState() {
     nextPestRaidAt: Date.now() + PEST_RAID_HOURS[0] * CLOCKS.quick.hourMs,
     inventory: Object.fromEntries(Object.keys(GOODS).map((key) => [key, 0])),
     stats: { totalHarvested: 0, totalCoinsEarned: 0, errandsRun: 0 },
+    garaged: null, // the car: put away 'nose' first or 'tail' first, or out on the drive
     /* What somebody in Khoni has asked her for, until it is done or she
        gives it back. One at a time: see the errands below. */
     errand: null,
@@ -1026,6 +1027,7 @@ function migrateSave(parsed) {
      place that did not exist before. Asking a player who was about to buy
      to go and look at it first is the feature, not a regression. */
   merged.errand = cleanErrand(parsed.errand);
+  if (!['nose', 'tail'].includes(merged.garaged)) merged.garaged = null;
 
   merged.seenHomes = {};
   if (parsed.seenHomes && typeof parsed.seenHomes === 'object') {
@@ -3139,6 +3141,13 @@ window.Farm3DBridge = {
     unloadCar() { load.car = {}; },
     worth: bazaarWorth,
     list: listOf,
+  },
+  /** Whether the car has been left in the garage, and which way round. */
+  garaged: () => state.garaged,
+  putAway(how) {
+    if (state.garaged === how) return;
+    state.garaged = how;
+    saveState();
   },
   sellHaul() {
     const sold = [...goodsAt('car')];

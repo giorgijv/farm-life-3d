@@ -46,7 +46,7 @@ import { buildGale } from './gale.js';
 import { buildSounds, footOn } from './sounds.js';
 import { strideOf } from './gait.js';
 import { buildCrows, buildRaiders } from './raiders.js';
-import { buildGarage } from './garage.js';
+import { CAR_STOPS, buildGarage } from './garage.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
 import { HER, buildGrove, sprigPaint } from './trees.js';
@@ -3711,7 +3711,7 @@ ${shader.fragmentShader.replace(
     const { x, z } = me();
     const { x: u, z: v } = townToYard(cam.position.x, cam.position.z);
     storeroom.visible = insideGarage(x, z)
-      || (v > GARAGE_DOOR.z - 0.5 && Math.hypot(u - GARAGE_DOOR.x, v - GARAGE_DOOR.z) < SEES_IN);
+      || (garageDoors.open > 0 && v > GARAGE_DOOR.z - 0.5 && Math.hypot(u - GARAGE_DOOR.x, v - GARAGE_DOOR.z) < SEES_IN);
   }
 
   function syncStock() {
@@ -3723,9 +3723,46 @@ ${shader.fragmentShader.replace(
     hay.scale.y = HAY_LEFT[bridge.currentSeason()];
   }
 
-  function syncGarage() {
+  /* Its doors stand open for as long as it is light and somebody is at home, as
+     they do all down the street; and at any hour for whoever comes to them, on
+     foot or at the wheel. They are not in the way of anybody, then, and not
+     among what is. And they do not shut on a car. */
+  const COMES = 3.1;
+  const DRIVES = 9;
+  const garageDoors = { open: 1, at: 0, moving: false, shut: null };
+  const byGarage = (p, far) => Math.hypot(p.x - GARAGE_DOOR.x, p.z - GARAGE_DOOR.z) < far;
+  function doorsWanted() {
+    const who = me();
+    if (!inCar && (insideGarage(who.x, who.z) || byGarage(who, COMES))) return 1;
+    const car = townToYard(carAt.x, carAt.z);
+    if (carObject && (inCar ? byGarage(car, DRIVES) : byGarage(car, 2) && car.z > GARAGE_DOOR.z - CAR_SOLID.hz && car.z < GARAGE_DOOR.z + 1.4 + CAR_SOLID.hz)) return 1;
+    return atHome() && bridge.daySkyState().heaven.sun.alt > -2 ? 1 : 0;
+  }
+  const barDoors = () => { if (garageDoors.shut) garageDoors.shut.box.x = garageDoors.open > 0.5 ? 1e6 : garageDoors.shut.x; };
+  function syncDoors(now) {
+    // Coming home, or waking up there, they are how they are.
+    if (!town) { garageDoors.at = 0; return; }
+    const dt = garageDoors.at ? Math.min((now - garageDoors.at) / 1000, 0.2) : 1e3;
+    garageDoors.at = now;
+    const want = doorsWanted();
+    if (want === garageDoors.open) { garageDoors.moving = false; return; }
+    if (!garageDoors.moving && dt < 1) cry(want ? 'unbolt' : 'iron', ...yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z));
+    garageDoors.moving = true;
+    const by = dt / (want ? 1.1 : 1.7);
+    garageDoors.open = want ? Math.min(1, garageDoors.open + by) : Math.max(0, garageDoors.open - by);
+    const k = garageDoors.open;
+    garage.doors.open(k * k * (3 - 2 * k));
+    barDoors();
+  }
+
+  function syncGarage(now) {
     const { x, z } = me();
-    revealInterior(garage, GARAGE_AT, insideGarage(x, z) && fromAbove());
+    const car = townToYard(carAt.x, carAt.z);
+    /* Backing in, whoever is looking is held up over the roof: so it is off, then,
+       as it is for somebody looking down on her. */
+    revealInterior(garage, GARAGE_AT, inCar ? !!town && insideGarage(car.x, car.z) && camera.position.y > garage.wallTop + 0.5 : insideGarage(x, z) && fromAbove());
+    syncDoors(now);
+    for (const leaf of garage.doors.leaves) leaf.visible = garage.shell[3].mesh.visible;
     syncStock();
     storesFor(camera);
   }
@@ -6218,8 +6255,15 @@ ${lit}`;
     const [dx, dz] = [Math.sin(carHeading) * way, Math.cos(carHeading) * way];
     return carNoRoom(x + dx, z + dz, CAR_RADIUS - 0.12, dx, dz);
   }
+  /* In the garage there is a beam on the floor to stop it by, before what is
+     stacked along the back; and it can be backed away from that. */
+  function atTheBeam(x, z) {
+    const to = townToYard(x, z); if (!insideGarage(to.x, to.z)) return false;
+    const reach = Math.abs(Math.cos(carHeading - LOT.yaw)) * CAR_SOLID.hz + Math.abs(Math.sin(carHeading - LOT.yaw)) * CAR_SOLID.hx;
+    return to.z - reach < GARAGE_AT.z + CAR_STOPS && to.z < townToYard(carAt.x, carAt.z).z;
+  }
   function carNoRoom(x, z, CAR_RADIUS_ = CAR_RADIUS, dx = 0, dz = 0) {
-    if (town) return town.blocked(x, z, CAR_RADIUS_) || carMeets(x, z, carAt.x + dx, carAt.z + dz);
+    if (town) return town.blocked(x, z, CAR_RADIUS_) || carMeets(x, z, carAt.x + dx, carAt.z + dz) || atTheBeam(x - dx, z - dz);
     // The edge of the modelled world, before anything in it.
     if (Math.abs(x) > WORLD_EDGE || Math.abs(z) > WORLD_EDGE) return true;
     for (const b of SOLIDS.boxes) {
@@ -6722,6 +6766,7 @@ ${lit}`;
     const home = atHome();
     const cargo = bridge.load.stow(home);
     inCar = true;
+    bridge.putAway(null);
     carSpeed = 0;
     arrived = false;
     /* The camera stays the player's throughout. followCar only steers the
@@ -6742,6 +6787,11 @@ ${lit}`;
     inCar = false;
     carSpeed = 0;
     if (atHome(carAt)) bridge.load.unloadCar(); // into the storehouse, where it came from
+    // Put away, it is there in the morning.
+    const to = townToYard(carAt.x, carAt.z);
+    const away = !!town && insideGarage(to.x, to.z);
+    bridge.putAway(away ? (Math.cos(carHeading - LOT.yaw) < 0 ? 'nose' : 'tail') : null);
+    if (away) bridge.announce('🏠 The car is in the garage.');
     /* Put down beside the driver's door rather than wherever she was when
        she got in, which could be sixty metres away at the other end of the
        road. Offset across the car's own heading so she never lands inside
@@ -7892,6 +7942,13 @@ ${lit}`;
       khoni.turf?.keepOff(...yardToTown(p.x, p.z), made.width, made.depth, LOT.yaw);
       // And their roofs, for a camera to keep under or out of.
       khoni.views.box(...yardToTown(p.x, p.z), made.width + 0.7, made.depth + 0.5, LOT.yaw, made.height, id).y0 = made.wallTop - 0.15;
+      // Shut, its doors are in the way of a camera as well, which has come round
+      // behind her through where they are. They open for her and not for it.
+      if (id === 'garage') {
+        const [x, z] = yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z);
+        garageDoors.shut = { x, box: khoni.views.box(x, z, made.doorway.width, 0.12, LOT.yaw, made.wallTop, 'garage doors') };
+        barDoors();
+      }
       // What holds them up is to see past, and not to go round.
       for (const [x, z] of made.posts) khoni.views.post(...yardToTown(p.x + x, p.z + z), 0.12, 2.4, 'post').slim = true;
     }
@@ -7969,13 +8026,19 @@ ${lit}`;
     blackUntilDrawn();
   }
 
-  /* Where every day starts, and every visit: in her own yard, by the beds,
-     with the car on the drive. The town is put up round her now rather than
-     when somebody first drives to it. */
+  /** Where her car is when she is at home and not in it: in the garage, if that
+      is where she put it, or out on the drive. */
+  function whereKept() {
+    const away = bridge.garaged();
+    const [x, z] = away ? yardToTown(GARAGE_DOOR.x, GARAGE_AT.z + 0.32) : lotToTown(PLAN.drive.x, PLAN.drive.z);
+    return { x, z, heading: LOT.yaw + (away === 'nose' ? Math.PI : 0) };
+  }
+
+  /* Where every day starts, and every visit: in her own yard, by the beds. The
+     town is put up round her now rather than when somebody first drives to it. */
   function wakeAtHome() {
     const place = khoniBuilt();
-    const [x, z] = lotToTown(PLAN.drive.x, PLAN.drive.z);
-    travelTo(place, { x, z, heading: LOT.yaw });
+    travelTo(place, whereKept());
     [at.x, at.z] = yardToTown(HOME.x, HOME.z);
     facing = LOT.yaw + Math.PI;
     settleIn(place);
@@ -8336,13 +8399,15 @@ ${lit}`;
     return false;
   }
 
-  /* The minibus takes her to her own gate, and somebody brings the car. */
+  /* The minibus takes her to her own gate, and somebody brings the car: unless
+     it never left, and is in the garage. */
   function rideHome() {
     if (!town.traffic.boarding(at.x, at.z, 8)) return false;
     const [x, z] = lotToTown(PLAN.drive.x, PLAN.drive.z);
     travelTo(town, { x, z, heading: LOT.yaw });
+    if (bridge.garaged()) { const kept = whereKept(); Object.assign(carAt, { x: kept.x, z: kept.z }); carHeading = kept.heading; placeCar(); }
     bridge.load.unloadCar();
-    bridge.announce('🚐 Home: number 7, St. Nino Street. A neighbour has driven your car back.');
+    bridge.announce(`🚐 Home: number 7, St. Nino Street.${bridge.garaged() ? '' : ' A neighbour has driven your car back.'}`);
     return true;
   }
 
@@ -9529,6 +9594,8 @@ ${lit}`;
       walls: YARD_WALLS.filter((b) => b.id === 'garage').length,
       indoors: insideGarage(me().x, me().z),
       roofVisible: garage.roof.visible,
+      open: garageDoors.open,
+      car: (() => { const p = townToYard(carAt.x, carAt.z); return insideGarage(p.x, p.z); })(),
       /* How many of the shell's walls are currently drawn. Outdoors this is
          all of them; indoors the ones between the camera and the room are
          not, which is the whole trick and the thing most likely to break
@@ -10204,7 +10271,7 @@ ${lit}`;
     poseFarmer(now);
     hear(now);
     if (yardSeen) {
-      syncGarage();
+      syncGarage(now);
       syncLongHouse();
       syncGates(now);
     }

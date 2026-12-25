@@ -100,6 +100,10 @@ walls still stop you, so you leave the way you came. What is in there is your
 stores, as things rather than numbers: wheat in sacks, tomatoes in crates, eggs in
 a basket and milk in cans, growing as you harvest and emptying the week you sell up.
 
+Its doors stand open while it is light and you are at home, are shut at night, and open at any
+hour for whoever comes to them. There is room for the car as well: drive in until a beam on the
+floor stops the wheels, or back in, and it is there in the morning where you left it.
+
 **The long house has to be stocked; the beds do not.** The beds come with the
 house. The long house is swept and empty until you pay to bed it down, and until
 you do there is nowhere to keep an animal — so the first herd is a decision

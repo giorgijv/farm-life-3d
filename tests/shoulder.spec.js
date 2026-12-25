@@ -360,6 +360,12 @@ test('wherever she stands she is to be seen, at home and in the town', async ({ 
   expect(grid.length - yard.length).toBeLessThan(200); // but in nearly all of the rest she can
   const town = [];
   for (let x = -94; x <= 60; x += 5) for (let z = -118; z <= 80; z += 5) town.push([x, z]);
+  /* Somebody is at home, so the garage stands open; and at night it does not. */
+  const home7 = async (hour, open) => {
+    await page.evaluate((h) => { const s = window.Farm3DScene; window.Farm3DBridge.getState().hour = h; s.putHerAt(...s.nino7At(-3.2, 9.4)); }, hour);
+    await expect.poll(() => page.evaluate(() => window.Farm3DScene.garage().open), { timeout: 40_000 }).toBe(open);
+  };
+  await home7(11, 1);
   const [inYard, inTown] = [await lookedAt(page, yard), await lookedAt(page, town)];
   expect(inYard.tris).toBeGreaterThan(150_000);
   expect(inYard.stood).toBeGreaterThan(200);
@@ -367,9 +373,17 @@ test('wherever she stands she is to be seen, at home and in the town', async ({ 
   expect(inYard.lost.length / inYard.looks, JSON.stringify(inYard.lost.slice(0, 6))).toBeLessThan(0.01);
   expect(inTown.lost.length / inTown.looks, JSON.stringify(inTown.lost.slice(0, 6))).toBeLessThan(0.006);
   // And on her way, when it has not come round yet and a post may go by.
+  await home7(11, 1);
   const [going, about] = [await lookedAt(page, yard, true), await lookedAt(page, town, true)];
   expect(going.lost.length / going.looks, JSON.stringify(going.lost.slice(0, 6))).toBeLessThan(0.018);
   expect(about.lost.length / about.looks, JSON.stringify(about.lost.slice(0, 6))).toBeLessThan(0.012);
+  // From near by they would have opened for her: so from where they stay shut, in front of them.
+  await home7(23, 0);
+  const front = await page.evaluate((all) => { const s = window.Farm3DScene, { door } = s.garage(); return all.filter(([x, z]) => { if (!s.putHerAt(x, z)) return false; const p = s.yardAt(); return p.z > door.z && Math.abs(p.x - door.x) < 5 && Math.hypot(p.x - door.x, p.z - door.z) > 3.1 && p.z - door.z < 7; }); }, yard);
+  await home7(23, 0);
+  const dark = await lookedAt(page, front);
+  expect(dark.stood).toBeGreaterThan(10);
+  expect(dark.lost.length / dark.looks, JSON.stringify(dark.lost)).toBeLessThan(0.03);
 });
 
 test('with her back to a wall it comes in close, and then round to where there is room', async ({ page }) => {

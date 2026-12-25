@@ -2205,8 +2205,9 @@ test.describe('Khoni: living there', () => {
     expect(await page.evaluate(([a, b]) => window.Farm3DScene.khoniHit(a, b, 0.2), [x, z])).toBeNull();
   });
 
-  test('the minibus comes when it is waved for, waits for her, and takes her home', async ({ page }) => {
+  for (const kept of [null, 'nose']) test(`the minibus comes when it is waved for, waits for her, and takes her home${kept ? ', where the car has been in the garage all along' : ''}`, async ({ page }) => {
     await among(page, [-46, -30], { hour: 2, run: 1 });
+    await page.evaluate((k) => { state.garaged = k; }, kept);
     // Two in the morning, when none would be running.
     await page.evaluate(() => {
       const s = window.Farm3DScene;
@@ -2239,11 +2240,14 @@ test.describe('Khoni: living there', () => {
     await press(page);
     expect(await page.evaluate(() => [window.Farm3DScene.place(), window.Farm3DScene.atHome()])).toEqual(['khoni', true]);
     const home = await page.evaluate(() => ({ her: window.Farm3DScene.farmerAt(), car: window.Farm3DScene.car() }));
-    // The car is home too, and she is beside it and not in it.
+    // The car is home too, and she is beside it and not in it: or beside where it stands when it is out.
     const drive = await page.evaluate(() => window.Farm3DScene.nino7At(0.1, 2.4));
-    expect(Math.hypot(home.car.x - drive[0], home.car.z - drive[1])).toBeLessThan(0.1);
-    expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeGreaterThan(1.2);
-    expect(Math.hypot(home.her.x - home.car.x, home.her.z - home.car.z)).toBeLessThan(3);
+    expect(await page.evaluate(() => window.Farm3DScene.garage().car)).toBe(!!kept);
+    expect(await page.evaluate(() => state.garaged)).toBe(kept);
+    if (!kept) expect(Math.hypot(home.car.x - drive[0], home.car.z - drive[1])).toBeLessThan(0.1);
+    expect(Math.hypot(home.her.x - drive[0], home.her.z - drive[1])).toBeGreaterThan(1.2);
+    expect(Math.hypot(home.her.x - drive[0], home.her.z - drive[1])).toBeLessThan(3);
+    if (kept) return;
     await frames(page);
     await expect(page.locator('#actionPrompt')).toHaveText(/Take the car out|Load up/);
   });
