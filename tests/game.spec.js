@@ -7986,10 +7986,15 @@ test.describe('the garage is a place, not a prop', () => {
   /* Walks her to a point and stops when she gets there, rather than driving
      for a guessed number of seconds — the same shape the market errand uses,
      and for the same reason: how long the walk takes depends on what she has
-     to go round. */
+     to go round.
+
+     The stick is pushed no further than the last step says will do. Pushed all
+     the way, a machine that takes a second and more over a picture had her
+     past the place and back past it until the time was up. */
   const walkTo = (page, tx, tz, ms = 12_000) => page.evaluate(async ([x, z, cap]) => {
     const s = window.Farm3DScene;
     const t0 = performance.now();
+    let [was, pushed] = [s.yardAt(), 0];
     await new Promise((done) => {
       const tick = () => {
         const a = s.yardAt();
@@ -7997,7 +8002,10 @@ test.describe('the garage is a place, not a prop', () => {
         const dz = z - a.z;
         const d = Math.hypot(dx, dz);
         if (d < 0.35 || performance.now() - t0 > cap) { s.drive(0, 0); done(); return; }
-        s.driveInYard(dx / d, dz / d);
+        const step = pushed ? Math.hypot(a.x - was.x, a.z - was.z) / pushed : 0;
+        pushed = Math.max(0.2, Math.min(1, d / Math.max(step, 0.01)));
+        was = a;
+        s.driveInYard((dx / d) * pushed, (dz / d) * pushed);
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -8054,6 +8062,7 @@ test.describe('the garage is a place, not a prop', () => {
   }, [what, x, z, turned]);
 
   test('its doors stand open by day, are shut at night, and open for whoever comes', async ({ page }) => {
+    test.slow(); // it is opened twice
     await load(page, makeSave({ hour: 11 }));
     await ready(page);
     await expect.poll(async () => (await garage(page)).open).toBe(1);

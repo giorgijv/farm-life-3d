@@ -69,7 +69,7 @@ test('every sprig is something to look through as well as at, and has no rim of 
 });
 
 test('a tree is where it was for a machine that cannot draw one, and as much in the way', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const town = () => page.evaluate(() => {
     const s = window.Farm3DScene;
     return { ...s.khoni(), grove: s.groveState(), standing: s.grove(), things: s.khoniSolids().map((q) => `${q.id} ${q.x.toFixed(2)} ${q.z.toFixed(2)}`) };
@@ -91,7 +91,7 @@ test('a tree is where it was for a machine that cannot draw one, and as much in 
 });
 
 test('all of a tree is there close to, and less and less of it going off', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await load(page, '/?graphics=medium');
   const got = await page.evaluate(() => {
     const s = window.Farm3DScene;
@@ -105,7 +105,7 @@ test('all of a tree is there close to, and less and less of it going off', async
 });
 
 test('turf grows on grass and nowhere else, and highest where nobody mows', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await load(page, '/?graphics=medium');
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -143,7 +143,7 @@ test('turf grows on grass and nowhere else, and highest where nobody mows', asyn
 });
 
 test('leaves turn, fall, and come after the flowers', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   // Through the year, the same tree against the same sky.
   const seen = {};
   await load(page, '/?graphics=medium', { day: 2 });

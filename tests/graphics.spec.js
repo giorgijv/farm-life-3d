@@ -34,6 +34,9 @@ const stopClock = (page, hour) => page.evaluate((h) => {
   window.hourNow = h;
   Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => window.hourNow, set() {}, configurable: true });
 }, hour);
+/* Whatever draws the rich picture has 300 seconds. With no graphics card it is
+   half a minute before there is one, and GitHub's machines are not all as quick:
+   what took 114 seconds on one took more than 150 on the next. */
 const picturesOn = (page, n) => page.evaluate((k) => new Promise((done) => {
   let i = 0;
   const next = () => { i += 1; if (i > k) done(); else requestAnimationFrame(next); };
@@ -133,7 +136,7 @@ test.describe('how much picture', () => {
   });
 
   test('the choice is on the Market tab, and is about the machine and not the farm', async ({ page }) => {
-    test.setTimeout(120_000); // it is opened twice, the second time with everything on
+    test.setTimeout(300_000); // it is opened twice, the second time with everything on
     await page.setViewportSize({ width: 360, height: 420 });
     await load(page, '/?graphics=simple');
     await page.click('.tab-btn[data-tab="market"]');
@@ -226,7 +229,7 @@ test.describe('how much picture', () => {
 
 test.describe('the light', () => {
   test('sun and shade, evening and night, and nothing said in the console', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const said = [];
     page.on('console', (m) => { if (/error|warning/.test(m.type()) && /THREE|GL_INVALID|shader|program/i.test(m.text())) said.push(m.text().slice(0, 300)); });
     page.on('pageerror', (e) => said.push(e.message));
@@ -291,7 +294,7 @@ test.describe('the light', () => {
   });
 
   test('indoors, in the country and back, it is drawn without complaint', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const said = [];
     page.on('console', (m) => { if (/error|warning/.test(m.type()) && /THREE|GL_INVALID|shader|program/i.test(m.text())) said.push(m.text().slice(0, 300)); });
     page.on('pageerror', (e) => said.push(e.message));
