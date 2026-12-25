@@ -111,8 +111,11 @@ Each is finished, tested and put up before the next is begun.
    the car inside.
    *Done: the doors stand open by day and are shut at night, the car drives in,
    and what was put away in the evening is there in the morning.*
-4. **The yard.** Trees and roses, in flower when they should be. The grapes, in
+4. ✓ **The yard.** Trees and roses, in flower when they should be. The grapes, in
    leaf, in fruit, and bare. The gate held up against the photograph again.
+   *Done: eighteen trees, thirty-two roses in four colours, out from the spring
+   until the snow; the gate, the wall and what stands behind them were compared
+   with the photograph from where it was taken.*
 5. **The bus station**, where the pin is. First the block it stands in, traced
    from the second map; then the yard with its bays, the kiosks and the cedars, a
    ticket office with a clock and a board, minibuses that come and go from it,

@@ -20,8 +20,8 @@ the save format are shared with the original.
 
 **Where it is:** number 7, St. Nino Street, in Khoni, in the west of Georgia. The
 house with the rusted red roof stands behind a low stone wall with a great tree
-on one side of it and a palm on the other. In front of it and beside it is the yard, with
-the fruit trees; up the drive a garage, which is the storehouse; behind the house a yard of
+on one side of it and a palm on the other. In front of it and beside it is the yard, full of
+fruit trees and roses; up the drive a garage, which is the storehouse; behind the house a yard of
 hanging grapes, and through under them, across the whole of the back, the farm. One long
 building goes down the right-hand side, in four parts. The town is all round, and it is a real one (see
 below): the game opens in the yard, and the gate is open.
@@ -38,7 +38,11 @@ a ripe field is a round she walks rather than four instant taps.
 It is a kitchen garden, as they are there: four long raised beds, with film over
 them in the winter, a crib for the maize, two haystacks and a fold for the sheep; an
 arbour of vines with a table under it; and an orchard that is in blossom in spring, in
-fruit in summer, in colour in autumn and bare in winter. Each of the eight crops comes up as
+fruit in summer, in colour in autumn and bare in winter: apples, pears, plums, cherries, a peach,
+a quince, a fig, a pomegranate and a persimmon, whose fruit hangs on into the snow. The roses are red, pink,
+white and yellow: behind the wall, down the side of the drive, under the windows, in a round bed of
+their own and up three walls. They come out in spring, are at their best in summer and go on
+until it is winter. Each of the eight crops comes up as
 itself: tomatoes tied to stakes, cucumbers on a frame, pumpkins between their leaves. The
 crib is as full as you have maize, and the hay goes down as the winter does. After
 dark there is a bulb over the table, one before the garage, one before the cows and one at the

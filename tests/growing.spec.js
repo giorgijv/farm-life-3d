@@ -87,7 +87,7 @@ test('a tree is where it was for a machine that cannot draw one, and as much in 
   // Some hundreds of twigs to a tree, and none that is only a few.
   expect(rich.grove.twigs / rich.grove.forms).toBeGreaterThan(100);
   const kinds = new Set(rich.standing.map((t) => t.name.split(':')[0]));
-  for (const k of ['round', 'fruit', 'cypress', 'poplar', 'pine', 'magnolia', 'palm', 'oak', 'greatpalm', 'hazel', 'vines', 'hedge', 'tea', 'persimmon']) expect([...kinds]).toContain(k);
+  for (const k of ['round', 'fruit', 'cypress', 'poplar', 'pine', 'magnolia', 'palm', 'oak', 'greatpalm', 'hazel', 'vines', 'hedge', 'tea', 'persimmon', 'pomegranate', 'fig', 'rose', 'standard', 'climber']) expect([...kinds]).toContain(k);
 });
 
 test('all of a tree is there close to, and less and less of it going off', async ({ page }) => {
@@ -171,6 +171,21 @@ test('leaves turn, fall, and come after the flowers', async ({ page }) => {
         if (r > v * 1.08 && v > b * 1.25) n.gold += 1;
         if (r > 105 && r > v * 1.01 && b > v * 0.88 && b < r * 1.02) n.pale += 1;
       }
+      // And over a red rose, from above it, which is ground and rose.
+      const [x, z] = s.nino7At(0.9, 6.9);
+      const bush = s.grove().find((t) => t.name.startsWith('rose') && Math.hypot(t.x - x, t.z - z) < 0.1);
+      const near = new Image();
+      near.src = s.khoniPicture([bush.x + 1.5, 2.1, bush.z], [bush.x, 0.7, bush.z], 45);
+      await near.decode();
+      g.drawImage(near, 0, 0, 80, 60);
+      const close = g.getImageData(0, 0, 80, 60).data;
+      n.leafy = 0;
+      n.flowers = 0;
+      for (let i = 0; i < close.length; i += 4) {
+        const [r, v, b] = [close[i], close[i + 1], close[i + 2]];
+        if (r > 90 && r > v * 1.5) n.flowers += 1;
+        if (v > r * 1.04 && v > b * 1.15) n.leafy += 1;
+      }
       return n;
     }, day);
     expect(seen[season].season).toBe(season);
@@ -179,4 +194,8 @@ test('leaves turn, fall, and come after the flowers', async ({ page }) => {
   expect(seen.summer.green).toBeGreaterThan(seen.winter.green * 3);
   expect(seen.autumn.gold).toBeGreaterThan(seen.summer.gold * 2);
   expect(seen.spring.pale).toBeGreaterThan(seen.summer.pale + 100);
+  // Roses are not blossom: most of them in summer, some before and after, and in winter only the wood.
+  for (const season of ['spring', 'autumn']) expect(seen[season].flowers, season).toBeGreaterThan(20);
+  expect(seen.summer.flowers).toBeGreaterThan(seen.spring.flowers * 1.3); // the sun alone makes 1.1 of it
+  expect(seen.winter.flowers).toBe(0);
 });

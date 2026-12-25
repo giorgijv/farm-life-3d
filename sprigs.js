@@ -22,6 +22,7 @@ export const SPRIGS = [
   'mulberry', 'frond', 'weed', 'daisy',
   'grass', 'hay', 'maize', 'wheat',
   'lettuce', 'pink', 'gold', 'plain',
+  'rosered', 'rosepink', 'rosewhite', 'rosegold',
 ];
 const ACROSS = 4;
 const DOWN = Math.ceil(SPRIGS.length / ACROSS);
@@ -470,11 +471,42 @@ const DRAW = {
   },
   pink(p, r) { bedding(p, r, [[214, 74, 122], [232, 112, 150], [240, 196, 210]]); },
   gold(p, r) { bedding(p, r, [[236, 150, 40], [242, 186, 52], [222, 96, 40]]); },
+  rosered(p, r) { roses(p, r, [[168, 18, 34], [190, 26, 40]]); },
+  rosepink(p, r) { roses(p, r, [[224, 104, 138], [236, 142, 166]]); },
+  rosewhite(p, r) { roses(p, r, [[244, 236, 222], [248, 226, 214]]); },
+  rosegold(p, r) { roses(p, r, [[238, 180, 62], [242, 160, 78]]); },
   /* Nothing drawn on it, for what is a shape and not a picture (crops.js). */
   plain(p) {
     for (const c of [p.colour, p.mask]) { c.fillStyle = '#fff'; c.fillRect(-0.1, -0.1, 1.2, 1.2); }
   },
 };
+
+/* A shoot of a rose: its leaves in fives, and at the ends two flowers wide open
+   and a bud. A flower is petals within petals, the inner ones darker and
+   turned a little further round each time. */
+function roses(p, r, colours) {
+  const spots = fork(p, r, { sides: 6, reach: 0.34, hex: '#5f7038' });
+  for (const s of spots) {
+    const a = s.a + s.turn * r.range(0.7, 1.2);
+    const l = r.range(0.13, 0.17);
+    const at = (t) => [s.x + Math.sin(a) * l * t, s.y + Math.cos(a) * l * t];
+    p.stem([at(0), at(1)], 0.006, 0.004, '#6f8442');
+    const light = r.range(0.68, 1.12);
+    for (const [t, turn] of [[0.5, -1.1], [0.5, 1.1], [0.95, -0.85], [0.95, 0.85], [1, 0]]) p.leaf(...at(t), a + turn, 0.085, 0.052, { rgb: [70, 108, 50], light: light * r.range(0.92, 1.08), warm: r.range(0, 0.08), teeth: 0.05, veins: 3, gloss: 0.22, r });
+  }
+  const flower = (x, y, k) => {
+    const rgb = r.pick(colours);
+    const turn = r() * TAU;
+    for (let i = 0; i < 5; i += 1) p.leaf(x, y, turn + ((i + 0.5) * TAU) / 5, k * 1.15, 0.03, { shape: 'lance', rgb: [86, 122, 56], veins: 0, r });
+    for (const [out, n, light] of [[1, 6, 0.98], [0.76, 5, 0.84], [0.54, 5, 1.02], [0.34, 4, 0.76]]) {
+      for (let i = 0; i < n; i += 1) p.leaf(x, y, turn + (i * TAU) / n + out * 4, k * out, k * out * 0.98, { shape: 'round', rgb, light: light * r.range(0.94, 1.06), gloss: 0.05, veins: 0, r });
+    }
+    p.blob(x, y, k * 0.09, tint(rgb, 0.6));
+  };
+  flower(0.34 + r.range(-0.03, 0.03), 0.6, 0.106);
+  flower(0.63 + r.range(-0.03, 0.03), 0.78, 0.115);
+  flower(0.7, 0.44, 0.075);
+}
 
 /* What the town plants in its beds: leaves below, and more flowers than one
    would think there was room for. */

@@ -64,6 +64,7 @@ function linear(hex) {
    `bare()`: the twigs that were under them.
    `summer()`, `autumn()`: what is ripe then, and gone after.
    `late()`: what hangs on the bare tree into the winter, as persimmons do.
+   `blooms()`: roses, which are there until it is winter.
 
    On the ground it says something else: how much of the snow it sheds. */
 export const KIND = {
@@ -78,6 +79,7 @@ export const KIND = {
   summer: () => 0.932,
   autumn: () => 0.936,
   late: () => 0.94,
+  blooms: () => 0.944,
 };
 
 /* A stuff's sheet, in metres, and which way round it goes. */

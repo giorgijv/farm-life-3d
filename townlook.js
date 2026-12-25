@@ -21,7 +21,8 @@ const COMES_AND_GOES = `
         uniform float uAutumn;
         uniform float uWinter;
         bool isOut( float k ) {
-          if ( k < 0.9035 || k > 0.942 ) return true;
+          if ( k < 0.9035 || k > 0.946 ) return true;
+          if ( k > 0.942 ) return uWinter < 0.5;
           if ( k < 0.926 ) return uWinter < 0.5;
           if ( k < 0.930 ) return uWinter > 0.5;
           if ( k < 0.934 ) return uSpring + uAutumn + uWinter < 0.5;

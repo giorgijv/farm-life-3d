@@ -345,7 +345,30 @@ Object.assign(KINDS, {
   golds: { h: 1, forms: 2, sprigs: ['gold'], when: 1, bark: ['#6b7a3c'], reach: 60, grow: bed },
   daisies: { h: 1, forms: 2, sprigs: ['daisy'], when: 1, bark: ['#6b7a3c'], reach: 60, grow: bed },
 });
-const WHEN = { always: 0, falls: 1, flowers: 2, dies: 3 };
+/* Roses: a bush of them, one on a stem by itself, and one up a wall, which is
+   `h` high and has the wall behind it. */
+function climbing(g, h) {
+  const { r } = g;
+  for (let i = 0; i < 4; i += 1) {
+    const x = (i - 1.5) * h * 0.19 + r.range(-0.05, 0.05);
+    g.bough([x * 0.3, 0, 0.04], [x, h * r.range(0.78, 0.96), 0.07], 0.02, 0.007, { bend: 0.03, wobble: 0.05, n: 5 });
+  }
+  for (let i = 0; i < 140; i += 1) {
+    const y = h * lerp(0.1, 0.97, Math.sqrt((i + 0.5) / 140));
+    const x = (((i * 0.618) % 1) - 0.5) * h * lerp(0.34, 0.78, y / h);
+    g.twig([x, y - 0.1, r.range(0.05, 0.16)], [r.range(-0.9, 0.9), r.range(-0.1, 1), r.range(0.15, 0.7)], r.range(0.24, 0.33), 0.29, [0, 0.3, 1], { light: lerp(0.72, 1.08, y / h), soft: 0.6 });
+  }
+}
+Object.assign(KINDS, {
+  rose: { h: 1.1, forms: 4, sprigs: ['rosered'], when: 4, bark: ['#5d6b3a', '#6a5c40'], reach: 100, grow: (g, h) => crown(g, Array.from({ length: 4 }, (_, i) => {
+    const a = (i / 4) * TAU + g.r();
+    const k = h * g.r.range(0.25, 0.31);
+    return [Math.cos(a) * h * 0.2, h * g.r.range(0.48, 0.68), Math.sin(a) * h * 0.2, k, k, k];
+  }), { stems: true, trunk: 0.03, fork: h * 0.3, twig: 0.3, wide: 0.28, cover: 0.62, boughs: 5, droop: 0, lift: 0.15 }) },
+  standard: { h: 1.5, forms: 2, sprigs: ['rosered'], when: 4, bark: ['#6a5c40'], reach: 100, grow: (g, h) => crown(g, [[0, h * 0.78, 0, h * 0.2, h * 0.18, h * 0.2], [h * 0.05, h * 0.7, -h * 0.04, h * 0.17, h * 0.15, h * 0.17]], { trunk: 0.028, fork: h * 0.66, twig: 0.28, wide: 0.27, cover: 0.8, boughs: 6, droop: 0.1, lean: 0.01 }) },
+  climber: { h: 2.4, forms: 2, sprigs: ['rosered'], when: 4, bark: ['#6a5c40'], reach: 120, grow: climbing },
+});
+const WHEN = { always: 0, falls: 1, flowers: 2, dies: 3, blooms: 4 };
 
 /* -------------------------------------------------------------------- */
 /* A grove of them                                                       */
@@ -374,7 +397,7 @@ void twig( out vec3 at, out vec3 facing ) {
   // The last few of those it has are on their way in or out.
   float here = clamp( ( much - c.w ) / ( 0.14 * much ) + 0.001, 0.0, 1.0 );
   float kind = floor( iWhat.w / 32.0 );
-  if ( kind > 2.5 && uWinter > 0.5 && fract( b.w * 9.1 ) > 0.12 ) here = 0.0; // under the snow
+  if ( kind > 2.5 && kind < 3.5 && uWinter > 0.5 && fract( b.w * 9.1 ) > 0.12 ) here = 0.0; // under the snow
   // And one that is right in front of the lens would be all there was to see.
   here *= smoothstep( 0.5, 1.2, distance( cameraPosition, iAt.xyz + a.xyz * iWhat.x ) );
   float grown = min( 2.7, pow( much, -0.46 ) );
@@ -386,6 +409,11 @@ void twig( out vec3 at, out vec3 facing ) {
   float as = d.w >= 0.0 ? d.w : mod( iWhat.w, 32.0 );
   if ( d.w < 0.0 && kind > 0.5 && kind < 2.5 && uWinter > 0.5 ) as = ${SPRIGS.indexOf('twig')}.0;
   if ( d.w < 0.0 && kind > 1.5 && kind < 2.5 && uSpring > 0.5 && fract( b.w * 7.13 ) < 0.86 ) as = ${SPRIGS.indexOf('blossom')}.0;
+  // Roses begin in the spring, are at their best in summer and go on into the autumn; the rest of the bush is leaves.
+  if ( d.w < 0.0 && kind > 3.5 ) {
+    if ( uWinter > 0.5 ) as = ${SPRIGS.indexOf('twig')}.0;
+    else if ( fract( b.w * 7.13 ) > 0.36 + 0.16 * ( 1.0 - max( uSpring, uAutumn ) ) ) as = ${SPRIGS.indexOf('oval')}.0;
+  }
   vec4 s = SPRIG[ int( as + 0.5 ) ];
   vSprig = s.xy + s.zw * vec2( ( b.w < 0.5 ? corner.x : - corner.x ) * 0.495 + 0.5, corner.y * 0.992 + 0.004 );
   // Every twig shivers by itself, and the whole tree leans.
@@ -548,7 +576,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
           float green = clamp( ( leafy.g - max( leafy.r, leafy.b ) ) / max( leafy.g, 0.01 ) * 5.0, 0.0, 1.0 );
           float bright = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
           vec3 turned = mix( vec3( 1.9, 1.25, 0.16 ), vec3( 1.95, 0.52, 0.12 ), smoothstep( 0.35, 0.9, vTurn.x ) ) * bright * 1.5;
-          diffuseColor.rgb = mix( diffuseColor.rgb, turned, uAutumn * green * step( 0.5, vTurn.y ) * ( 0.72 + 0.28 * vTurn.x ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, turned, uAutumn * green * step( 0.5, vTurn.y ) * ( vTurn.y > 3.5 ? 0.4 : 1.0 ) * ( 0.72 + 0.28 * vTurn.x ) );
           diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.12, 1.12, 0.88 ), uSpring * green * step( 0.5, vTurn.y ) );
           diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.82, 0.84, 0.84 ), uWinter * step( vTurn.y, 0.5 ) );
           diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.36, 0.56, 0.08 ) ) * vec3( 1.02, 1.0, 0.56 ), 0.34 * green ); // nor is any leaf

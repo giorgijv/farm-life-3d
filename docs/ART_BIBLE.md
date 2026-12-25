@@ -8603,6 +8603,46 @@ level fetches 127 KB more for its own.
 
 It costs two more things to draw, which are the two leaves, and nothing to fetch.
 
+## 91. The yard as it was drawn, step four: trees and roses
+
+"Yard is full of trees and roses flowers." It has eighteen trees and thirty-two roses, and `plot.js` has where each of them stands.
+
+- *Trees.* Nine that fruit (a pomegranate, a peach and a fig are new), seven hazels, the great oak and the palm.
+- *Roses.* Bushes behind the street wall, high enough to be seen over it; down the side of the drive; under the windows; by the hen run;
+  and four in a round bed. Two on stems by the path to the door. Three that climb: the side of the house, the post by the grapes, and the end
+  of the long house. Red, pink, white and yellow, and no two of a colour next to each other.
+- *When they are out.* They are not blossom, which is a week in spring. Of what the camera sees over one red bush: in spring 84 points of
+  flower, in summer 137, in autumn 140, in winter none, and by then no leaves either, only wood with snow on it.
+- *How they are made.* As the other plants are (`trees.js`): a photograph's worth of leaf and flower on cards, on a frame of stems, of which
+  there are four of each kind. The four colours are four drawings of the same shoot (`sprigs.js`). On the simple level a rose is a heap of leaves
+  with cut stones for flowers.
+- *They are in the way,* as a bush is: she walks round one, and so do the dog and the car. None is nearer the drive than 1.6 metres, or in
+  front of a gate, a window or a door; a test asks that of each of them.
+
+*Against the photograph:* the yard was drawn again in spring from where the photograph of the gate was taken, and the two put side by side.
+The gate, its pillars, the wall, the steps, the lacework under the red roof and the bush at the corner are where they are in it.
+
+*What it costs:* on the simple level 4,800 triangles more in the opening view (it was 11,000 before what the next paragraphs tell), and not one
+thing more to draw. With a card, some 30,000 more from half way up the drive.
+
+**What the other tests had to say about it.** The new tests all passed. Seven old ones, about other things, did not.
+
+- *A bush in the way of the wolf.* What runs from it came out of the long house and down the drive, and the red bush by the drive now stood in
+  the middle of that: a cow, a pig and a hen each went through it with the wolf behind them. They go over the lawn now, between the apple tree
+  and the roses, with half a metre to spare on either side.
+- *Too much to draw.* From down the road the lot took the picture to 100,654 triangles on the simple level, where the most that is allowed is
+  100,000. The limit was left where it is. Two thirds of a rose was its flowers, eight triangles to each of them, and four of the eight lay in
+  the leaves with their backs to everybody: those are gone, and there are fewer flowers, each a little bigger. The same for the fruit, and half
+  of the twigs that nobody sees until winter. Six times over, with whoever happened to be going by, the dearest look is now 97,374.
+- *Two places to stand* that a test had chosen have a rose on them now. The test stands a step to the side.
+- *What comes into reach is said aloud:* the test held a key down and waited for the next bed to be announced. Since she wakes up at the near end
+  of the beds (section 88) that key took her past one bed and away from all of them, within a second, and one long frame in that second was
+  enough for there to be nothing to say. It passed forty times out of forty by itself and failed twice running among the others. She starts from
+  the corner of the beds in it now, and walks through them.
+
+Of the changes made on purpose to see whether a test would notice, one was not noticed: as many roses in spring as in summer. The test asked for
+more in summer, and the light alone gives a tenth more of that red in June. It asks for a third more now.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

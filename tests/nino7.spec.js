@@ -726,6 +726,37 @@ test.describe('Number 7: the kitchen garden', () => {
     expect(now.part).toBeNull();
   });
 
+  test('the yard is full of trees and roses, and none of them is in the way of anything', async ({ page }) => {
+    const { PLAN, LOT } = await import('../plot.js');
+    expect(PLAN.fruit.length + PLAN.hazel.length + 2).toBeGreaterThan(15);
+    const bushes = [...PLAN.roses, ...PLAN.standards].map(([colour, x, z]) => ({ colour, x, z }));
+    expect(bushes.length).toBeGreaterThan(25);
+    expect(new Set(bushes.map((b) => b.colour)).size).toBe(4);
+    const { house: H, garage: G, long: L, grapes: V, track, gate, wicket } = PLAN;
+    const boxes = [H, G, L].map((b) => [b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2]).concat([[V.minX, V.maxX, V.minZ, V.maxZ]]);
+    const trees = [PLAN.oak, PLAN.palm, ...[...PLAN.fruit, ...PLAN.hazel].map(([, x, z]) => ({ x, z }))];
+    for (const [i, b] of bushes.entries()) {
+      const name = `${b.colour} at ${b.x}, ${b.z}`;
+      // On her own side of the wall, and not in at anybody's window.
+      expect(Math.abs(b.x), name).toBeLessThan(LOT.w / 2 - 0.4);
+      expect(b.z, name).toBeLessThan(PLAN.wall - 0.4);
+      for (const [x0, x1, z0, z1] of boxes) expect(Math.hypot(Math.max(x0 - b.x, 0, b.x - x1), Math.max(z0 - b.z, 0, b.z - z1)), name).toBeGreaterThan(0.4);
+      // Room for a car up the drive, and for the gate to open.
+      for (let k = 1; k < track.length; k += 1) {
+        const [[ax, az], [bx, bz]] = [track[k - 1], track[k]];
+        const t = Math.max(0, Math.min(1, ((b.x - ax) * (bx - ax) + (b.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+        expect(Math.hypot(b.x - ax - t * (bx - ax), b.z - az - t * (bz - az)), name).toBeGreaterThan(1.6);
+      }
+      expect(b.x < wicket.x0 || b.x > gate.x1 || b.z < gate.z - 1.5, name).toBe(true);
+      for (const o of bushes.slice(i + 1)) expect(Math.hypot(b.x - o.x, b.z - o.z), name).toBeGreaterThan(0.6);
+      for (const t of trees) expect(Math.hypot(b.x - t.x, b.z - t.z), name).toBeGreaterThan(0.8);
+    }
+    // And each of them there, to be walked round.
+    await load(page, makeSave());
+    const there = await page.evaluate(() => window.Farm3DScene.khoniSolids().filter((q) => q.id === 'rose').length);
+    expect(there).toBe(bushes.length);
+  });
+
   test('the crib is as full as there is maize, and the hay goes down over the winter', async ({ page }) => {
     await load(page, makeSave({ day: 10, inventory: { wheat: 0, corn: 30, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
     const keeping = (day, corn) => page.evaluate(async ([d, c]) => {
@@ -761,7 +792,9 @@ test.describe('Number 7: the kitchen garden', () => {
         turned: 'r > 90 && r > g * 1.08 && g > b * 1.9',
       });
       const near = await shares(page, { from: [9.3, 3, 10.4], to: [9.6, 2.9, 7.1], fov: 40 }, { cherries: 'r > 90 && r > g * 2.2 && r > b * 1.8' });
-      return { ...seen, ...near, covered: (await page.evaluate(() => window.Farm3DScene.beds())).covered };
+      // And down on the red one half way up the drive, from across it.
+      const drive = await shares(page, { from: [-1.1, 1.7, 7.4], to: [0.9, 0.6, 6.9], fov: 40 }, { roses: 'r > 70 && r > g * 2.6 && r > b * 1.7' });
+      return { ...seen, ...near, ...drive, covered: (await page.evaluate(() => window.Farm3DScene.beds())).covered };
     };
     const [spring, summer, autumn, winter] = [await look(3), await look(10), await look(17), await look(24)];
     expect(spring.blossom).toBeGreaterThan(0.05);
@@ -769,6 +802,9 @@ test.describe('Number 7: the kitchen garden', () => {
     expect(summer.leaf).toBeGreaterThan(spring.leaf);
     expect(summer.cherries).toBeGreaterThan(0.003);
     for (const other of [spring, winter]) expect(other.cherries).toBeLessThan(summer.cherries / 4);
+    // Roses are out from the spring until it is winter.
+    for (const other of [spring, summer, autumn]) expect(other.roses).toBeGreaterThan(0.01);
+    expect(winter.roses).toBeLessThan(0.001);
     expect(autumn.turned).toBeGreaterThan(0.05);
     expect(autumn.turned).toBeGreaterThan(5 * Math.max(summer.turned, winter.turned));
     expect(winter.leaf).toBeLessThan(summer.leaf / 8);

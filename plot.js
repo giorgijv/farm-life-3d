@@ -70,6 +70,31 @@ export const PLAN = {
      the gate; and the way from the one to the other. */
   drive: { x: 0.1, z: 2.4 },
   track: [[-4.3, 12.1], [-4.15, 10.6], [-3.2, 8.7], [-1.7, 7.1], [-0.6, 5.4], [-0.1, 3.4], [-0.1, -2.2]],
+  /* The yard in front is full of trees and roses. What fruits, on the lawn, in no
+     particular rows; the hazels along the wire; and the roses: bushes behind the
+     wall, under the windows, down the side of the drive and round in a bed by
+     themselves, two on stems by the path, and those that climb, with the way
+     the wall they are on looks. */
+  fruit: [
+    ['apple', 2.6, 8.4, 3.9], ['cherry', 9.6, 7.1, 4.5], ['plum', 11.3, 10.3, 4.1],
+    ['pear', 4.6, 5.9, 3.9], ['persimmon', 6.6, 7.9, 4.3], ['quince', 0.4, 11.9, 3.5],
+    ['pomegranate', 5, 3.3, 3], ['peach', 4.6, 10.1, 3.4], ['fig', -12.1, -1.1, 3],
+  ],
+  hazel: [
+    [11.9, 12.5, 3.5], [9.3, 12.4, 2.9], [12.1, 6, 3.3], [12, 8.3, 3.7],
+    [-12.4, 5.1, 3.1], [-12.4, 1.2, 3.2], [-12.2, 12.2, 2.3],
+  ],
+  roses: [
+    ['red', -1.2, 12.9, 1.65], ['white', -0.1, 12.95, 1.5], ['pink', 1, 12.9, 1.75], ['red', 2.05, 12.95, 1.55], ['gold', 4.8, 12.9, 1.65], ['red', 5.9, 12.95, 1.75], ['pink', 7.8, 12.9, 1.6],
+    ['pink', -8.5, 12.9, 1.65], ['red', -9.6, 12.95, 1.5],
+    ['white', -11.4, 6.7, 1.05], ['red', -10.3, 6.65, 1.15], ['pink', -9.2, 6.7, 1.05], ['red', -8.15, 6.65, 1.1], ['gold', -3.7, 6.6, 1],
+    ['red', -1.9, 10.1, 1.05], ['pink', -1.1, 9.1, 1.1], ['white', -0.1, 8, 1], ['red', 0.9, 6.9, 1.1], ['gold', 1.5, 5.8, 1.05], ['pink', 1.8, 4.7, 1.1],
+    ['red', 7.5, 5.45, 1.15], ['white', 8.6, 5.5, 1.05], ['pink', 10.8, 5.5, 1.15],
+    // The round bed.
+    ['white', 3, 2.1, 1.05], ['red', 3.75, 1.95, 1.2], ['pink', 3.6, 1.2, 1.1], ['gold', 2.75, 1.3, 1],
+  ],
+  standards: [['red', -7.25, 10.4, 1.5], ['white', -7.05, 9.2, 1.45]],
+  climbers: [['pink', -3.12, 2.25, Math.PI / 2, 2.5], ['red', -11.9, 6.18, 0, 2.6], ['white', 8.2, 4.93, 0, 2.2]],
   // Where she stands of a morning: at the near end of the beds.
   morning: { x: -8.3, z: -7.95 },
 };

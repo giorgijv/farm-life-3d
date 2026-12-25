@@ -401,12 +401,13 @@ function twigs(pen, root, from, n, long, r, hex = '#7d6b57') {
   pen.of(1);
 }
 /** A fruit, or anything else round and too small to need more than eight sides. */
-function gem(pen, x, y, z, r, hex) {
+function gem(pen, x, y, z, r, hex, under = true) {
   if (pen.blocks.grove) { pen.globe(x, y, z, r, r * 0.96, r, hex, { sides: 8, rings: 5 }); return; }
   const p = [[r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r]].map(([a, b, c]) => [x + a, y + b, z + c]);
   for (let i = 0; i < 4; i += 1) {
     const j = (i + 1) % 4;
-    pen.tri(p[j], p[i], [x, y + r, z], hex).tri(p[i], p[j], [x, y - r * 1.1, z], hex);
+    pen.tri(p[j], p[i], [x, y + r, z], hex);
+    if (under) pen.tri(p[i], p[j], [x, y - r * 1.1, z], hex);
   }
 }
 
@@ -419,6 +420,9 @@ const FRUITS = {
   apple: { flowers: true, when: 'autumn', n: 36, r: 0.1, hexes: ['#c9382c', '#d8553a', '#d9a53e'] },
   pear: { flowers: true, when: 'autumn', n: 32, r: 0.105, hexes: ['#c8b548', '#b7a63e', '#d2c25c'] },
   quince: { flowers: true, when: 'autumn', n: 30, r: 0.115, hexes: ['#e6c02e', '#d9b226', '#efcf4a'] },
+  pomegranate: { flowers: false, when: 'autumn', n: 26, r: 0.1, hexes: ['#b8352c', '#c94a30', '#a62a2e'] },
+  peach: { flowers: true, when: 'summer', n: 36, r: 0.085, hexes: ['#e8955c', '#dc7048', '#efb06e'] },
+  fig: { flowers: false, when: 'summer', n: 30, r: 0.06, hexes: ['#5a3a58', '#6d7a3e', '#4a2f4c'] },
   persimmon: { flowers: false, when: 'late', n: 44, r: 0.11, hexes: ['#f07a1e', '#e86a14', '#f58c34'] },
 };
 function fruitTree(pen, near, h, sort, seed) {
@@ -440,17 +444,19 @@ function fruitTree(pen, near, h, sort, seed) {
     if (grove) heaps.unshift([...at, k * 1.12, k, k * 1.12]);
     else {
       branch(pen.of(1), fork, at, h * 0.02, h * 0.008, bark);
-      twigs(pen, at, fork, 6, h * 0.17, r);
+      twigs(pen, at, fork, 3, h * 0.17, r);
       pen.of(kind(r.range(0, 1))).tone(r.range(0.92, 1.08)).ball(...at, k * 1.08, k * 0.92, k * 1.08, r.pick(LEAF), 0.2, seed + i);
       leafage(near, ...at, k * 1.08, k * 0.92, k * 1.08, 20, 0.25, ['#7fb04d', '#6fa044', '#8ab957'], r, kind(0.45));
     }
-    // Hanging out of the leaves, where it can be seen and picked.
+    /* Hanging out of the leaves, where it can be seen and picked. On the plainest
+       trees there are fewer of them, each a little bigger. */
     near.of(KIND[f.when]());
-    for (let q = 0; q < Math.round(f.n / (n + 1)); q += 1) {
+    const [many, big] = grove ? [f.n, 1] : [f.n * 0.62, 1.12];
+    for (let q = 0; q < Math.round(many / (n + 1)); q += 1) {
       const [b, v] = [r() * Math.PI * 2, r.range(-0.8, 0.45)];
       const c = Math.sqrt(1 - v * v) * 1.16;
       near.tone(r.range(0.9, 1.12));
-      gem(near, at[0] + Math.cos(b) * c * k, at[1] + v * k, at[2] + Math.sin(b) * c * k, f.r * r.range(0.85, 1.15), r.pick(f.hexes));
+      gem(near, at[0] + Math.cos(b) * c * k, at[1] + v * k, at[2] + Math.sin(b) * c * k, f.r * big * r.range(0.85, 1.15), r.pick(f.hexes));
     }
     near.of(1).tone(1);
   }
@@ -575,6 +581,41 @@ function hazel(pen, near, h, seed) {
   pen.tone(1).of(1);
 }
 
+/* A rose: a bush of them, one on a stem, or one up the wall behind it. Where
+   there are no twigs to be had (trees.js) it is a heap of leaves with its
+   flowers stuck in it. */
+const ROSES = {
+  red: ['#b3182c', '#c4243a'], pink: ['#e0708f', '#ea94aa'], white: ['#f3ebdd', '#f7e2d8'], gold: ['#ecb540', '#f0a24e'],
+};
+function rose(pen, near, h, colour, seed, how = 'rose') {
+  if (pen.blocks.grove) { pen.blocks.grove.plant(how, pen.world(0, 0), { h, yaw: pen.yaw, seed, sprig: `rose${colour}` }); return; }
+  const r = dice(seed);
+  const greens = ['#4f7a3a', '#5a8742', '#467034'];
+  // Middle and size of each heap, going from the ground up.
+  const heaps = {
+    rose: [[0, 0.42, 0, 0.4, 0.36, 0.4], [0.14, 0.66, 0.08, 0.27, 0.25, 0.27], [-0.13, 0.62, -0.1, 0.27, 0.24, 0.27]],
+    standard: [[0, 0.76, 0, 0.25, 0.21, 0.25]],
+    climber: [[0, 0.3, 0.1, 0.14, 0.28, 0.07], [-0.13, 0.62, 0.1, 0.18, 0.24, 0.08], [0.15, 0.76, 0.1, 0.19, 0.2, 0.08]],
+  }[how];
+  pen.of(1);
+  for (let i = 0; i < 3; i += 1) branch(pen, [(i - 1) * 0.05, 0, 0], [(i - 1) * h * (how === 'standard' ? 0.03 : 0.16), h * 0.72, 0.04], 0.018, 0.009, '#6a5c40');
+  heaps.forEach(([x, y, z, a, b, c], i) => {
+    const flat = how === 'climber' ? [x * h, y * h, z] : [x * h, y * h, z * h];
+    pen.of(KIND.falls(r.range(0, 0.4))).tone(r.range(0.92, 1.08)).ball(...flat, a * h, b * h, c * h, r.pick(greens), 0.2, seed + i);
+    near.of(KIND.blooms());
+    // Without their undersides, which lie in the leaves: there are more than four hundred of them.
+    for (let k = 0; k < 5; k += 1) {
+      const v = r.range(-0.35, 0.95);
+      const t = how === 'climber' ? r.range(-1.3, 1.3) : r() * Math.PI * 2;
+      const u = Math.sqrt(1 - v * v) * 1.04;
+      near.tone(r.range(0.9, 1.1));
+      gem(near, flat[0] + Math.sin(t) * u * a * h, flat[1] + v * b * h * 1.04, flat[2] + Math.cos(t) * u * c * h, r.range(0.055, 0.078), r.pick(ROSES[colour]), false);
+    }
+    near.tone(1).of(1);
+  });
+  pen.tone(1).of(1);
+}
+
 /* -------------------------------------------------------------------- */
 /* All of it                                                             */
 /* -------------------------------------------------------------------- */
@@ -672,20 +713,29 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   };
   plant((p, n, k) => greatTree(p, n, k), PLAN.oak.x, PLAN.oak.z, PLAN.oak.h, 0.42);
   plant((p, n, k) => greatPalm(p, n, k), PLAN.palm.x, PLAN.palm.z, PLAN.palm.h, 0.34, 'palm');
-  // The front garden: what fruits, on the lawn, in no particular rows.
-  const FRUIT = [
-    ['apple', 2.6, 8.4, 3.9], ['cherry', 9.6, 7.1, 4.5], ['plum', 11.3, 10.3, 4.1],
-    ['pear', 4.6, 5.9, 3.9], ['persimmon', 6.6, 7.9, 4.3], ['quince', 0.4, 11.9, 3.5],
-  ];
-  FRUIT.forEach(([sort, x, z, k], i) => {
+  // The front garden.
+  PLAN.fruit.forEach(([sort, x, z, k], i) => {
     fruitTree(pen.from(x, z, i * 1.7), near.from(x, z, i * 1.7), k, sort, 710 + i);
     standing(solids, views, ...pen.world(x, z), 0.16, 'fruit', k);
   });
-  const HAZEL = [
-    [11.9, 12.5, 3.5], [9.3, 12.4, 2.9], [12.1, 6, 3.3], [12, 8.3, 3.7],
-    [-12.4, 5.1, 3.1], [-12.4, 1.2, 3.2], [-12.2, 12.2, 2.3],
-  ];
-  HAZEL.forEach(([x, z, k], i) => { hazel(pen.from(x, z), near.from(x, z), k, 720 + i); solids.post(...pen.world(x, z), 0.35, k, 'tree'); });
+  PLAN.hazel.forEach(([x, z, k], i) => { hazel(pen.from(x, z), near.from(x, z), k, 720 + i); solids.post(...pen.world(x, z), 0.35, k, 'tree'); });
+  // Dug over: six-sided, in two halves.
+  const dug = (x, z, r) => {
+    const at = (i) => [x + Math.cos((i * Math.PI) / 3) * r, z + Math.sin((i * Math.PI) / 3) * r];
+    for (const i of [0, 3]) flat([at(i), at(i + 1), at(i + 2), at(i + 3)], 0.0262, '#7d6248', 0.8);
+  };
+  dug(3.27, 1.65, 1.35);
+  PLAN.roses.forEach(([colour, x, z, k], i) => {
+    if (i < PLAN.roses.length - 4) dug(x, z, 0.5);
+    rose(pen.from(x, z, i * 2.1), near.from(x, z, i * 2.1), k, colour, 740 + i);
+    solids.post(...pen.world(x, z), 0.26, k, 'rose');
+  });
+  PLAN.standards.forEach(([colour, x, z, k], i) => {
+    dug(x, z, 0.36);
+    rose(pen.from(x, z, i), near.from(x, z, i), k, colour, 780 + i, 'standard');
+    solids.post(...pen.world(x, z), 0.08, k, 'rose');
+  });
+  PLAN.climbers.forEach(([colour, x, z, turned, k], i) => rose(pen.from(x, z, turned), near.from(x, z, turned), k, colour, 790 + i, 'climber'));
 
   views.box(...pen.world((V.minX + V.maxX) / 2, (V.minZ + V.maxZ) / 2), V.maxX - V.minX + 0.6, V.maxZ - V.minZ + 0.6, LOT.yaw, V.h + 0.5, 'arbour').y0 = V.h - 0.1;
   if (blocks.grove) vines(pen, V.minX - 0.3, V.minZ - 0.3, V.maxX + 0.3, V.maxZ + 0.3, V.h + 0.1, 31);

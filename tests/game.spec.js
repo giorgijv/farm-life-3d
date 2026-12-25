@@ -4586,9 +4586,14 @@ test.describe('the keyboard plays the same game', () => {
        is after is that it keeps saying so as she moves. */
     await expect.poll(async () => (await live.textContent()).trim(), { timeout: 10_000 })
       .toMatch(/plot \d+$/);
-    const first = (await live.textContent()).trim();
 
-    // Walk her in among the beds the way a keyboard player would, and it follows.
+    /* Walk her in among the beds the way a keyboard player would, and it follows.
+       From the corner that has all of them in front of it: from where she wakes up
+       that key takes her past the last one and away, in half a second, and one long
+       frame in that half second was enough to have nothing to say. */
+    await page.evaluate(() => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(-2.1, 2.8)));
+    await expect.poll(async () => (await live.textContent()).trim(), { timeout: 10_000 }).toMatch(/plot 13$/);
+    const first = (await live.textContent()).trim();
     await page.keyboard.down('ArrowDown');
     await expect.poll(async () => (await live.textContent()).trim(), { timeout: 15_000 })
       .not.toBe(first);
@@ -6303,7 +6308,7 @@ test.describe('walls she cannot walk through', () => {
        gate, the far corners, under the fruit trees, behind the garage, from in
        the garage. She has to find the way, past whatever is there, and arrive.
        In number 7's own numbers: x along the street, z towards it. */
-    const from = [[-4.4, 11], [11, 12.2], [2.2, 12.4], [-11.6, 6.8], [-9.6, -1.4], [4.8, 0.4], [2, -9.6], [-0.1, -4]];
+    const from = [[-4.4, 11], [11, 12.2], [2.2, 12.4], [-11.6, 7.4], [-9.6, -1.4], [4.8, 0.4], [2, -9.6], [-0.1, -4]];
     for (const [k, [x, z]] of from.entries()) {
       const put = await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.nino7At(a, b)), [x, z]);
       expect(put, `${x}, ${z} is somewhere to stand`).toBeTruthy();
@@ -8072,7 +8077,7 @@ test.describe('the garage is a place, not a prop', () => {
     await load(page, makeSave({ hour: 22, inventory: { wheat: 12, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } }));
     await ready(page);
     expect(await put(page, 'car', 0.1, 4.6, Math.PI)).toBe(true);
-    expect(await put(page, 'her', 1.8, 4.6)).toBe(true);
+    expect(await put(page, 'her', 1.6, 3.8)).toBe(true);
     expect(await page.evaluate(() => window.Farm3DScene.board())).toBe(true);
     await expect.poll(async () => (await garage(page)).open).toBe(1);
     // Straight on, until something stops it.

@@ -71,7 +71,7 @@ test('they are off as soon as she comes near', async ({ page }) => {
 });
 
 for (const [kind, key] of [['cow', 'cows'], ['sheep', 'sheep'], ['pig', 'pigs'], ['chicken', 'chickens']]) {
-  test(`a wolf comes over the back fence, and the ${kind} is off down the drive before it`, async ({ page }) => {
+  test(`a wolf comes over the back fence, and the ${kind} is off and out of the gate before it`, async ({ page }) => {
     await load(page, { [key]: sheep });
     const got = await page.evaluate((key) => {
       const s = window.Farm3DScene; window.put(12.8, 17); const first = window.raid('wolf'); const steps = []; const into = new Set();

@@ -197,10 +197,12 @@ const BACK = inYard({ x: 0, z: -PLAN.lotHalf.d }).z;
 const NEXT = inYard({ x: 0, z: PLAN.farm.z }).z;
 const FIELD = [P(5.8, -20.6), P(5.6, -16), P(5.6, -12)];
 const ALLEY = [P(5.2, -9.4), P(4.9, -5.6)];
-/* And out by the front, for whatever has it behind it: down the drive and
-   through the gate; from the fold first of all under the grapes. */
-const DRIVE = [P(1.9, 6.6), P(-3.3, 9.2), P(-4.3, 11), P(-4.3, 13.6), P(-4.3, 19.5)];
-const ROUND = [P(4.4, -8.6), P(-4.4, -8.6), P(-5.3, -6.6), P(-5.3, -1.9), P(-2.4, -1.2), P(-2.2, 6), ...DRIVE.slice(1)];
+/* And out by the front, for whatever has it behind it: from the long house over
+   the lawn, between the apple tree and the roses; from the fold under the
+   grapes and down the drive; and through the gate. */
+const GATE = [P(-4.3, 13.6), P(-4.3, 19.5)];
+const LAWN = [P(2.6, 7.2), P(0.2, 9.8), P(-1.6, 11.4), P(-3.6, 11.6), ...GATE];
+const ROUND = [P(4.4, -8.6), P(-4.4, -8.6), P(-5.3, -6.6), P(-5.3, -1.9), P(-2.4, -1.2), P(-2.2, 6), P(-3.3, 9.2), P(-4.3, 11), ...GATE];
 /** How high it is off the ground: over a fence, in the one place there is one. */
 const hop = (z, at) => 0.95 * Math.max(0, 1 - ((z - at) / 1.25) ** 2);
 const over = (x, z) => Math.max(hop(z, BACK), x > P(3.2, 0)[0] && x < P(6.7, 0)[0] ? hop(z, NEXT) : 0);
@@ -209,7 +211,7 @@ function wayFor(kind, at) {
   if (kind === 'sheep') { const g = P(WAYS_IN.sheep.x, WAYS_IN.sheep.z); return { way: [...FIELD.slice(1), P(5.7, -11.7)], out: [[g[0] + 0.7, g[1]], [g[0] - 0.9, g[1] + 0.3], ...ROUND] }; }
   const door = P(WAYS_IN[kind].x, WAYS_IN[kind].z);
   if (kind === 'cow') door[1] = at.z; // all of that side is open
-  return { way: [...FIELD.slice(1), ...ALLEY, [door[0] - 1.5, door[1] - 2.7]], out: [[door[0] + 0.6, door[1]], [door[0] - 1.3, door[1] + 0.3], P(3.9, 4.2), ...DRIVE] };
+  return { way: [...FIELD.slice(1), ...ALLEY, [door[0] - 1.5, door[1] - 2.7]], out: [[door[0] + 0.6, door[1]], [door[0] - 1.3, door[1] + 0.3], P(3.9, 4.2), ...LAWN] };
 }
 
 /** `rise(x, z)` is how high the ground is; `lamp(x, z)` how much light a lamp
