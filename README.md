@@ -44,9 +44,11 @@ crib is as full as you have maize, and the hay goes down as the winter does. Aft
 dark there is a bulb over the table, one before the garage, one before the cows and one at the
 gate to the farm to work by.
 
-The long house has hens at the end by the street, then the cows, then a sty, which stands empty
-as yet, and a toilet by the farm. The animals keep to their own places: the cows stand side
-by side at the manger, the hens go about their run, the sheep graze the fold, the dog has its
+The long house has hens at the end by the street, then the cows, then the sty, and a toilet by
+the farm. Its door opens for the farmer and shuts behind them; you stay outside, and they come out
+when you ask, or when there is something to do. Nothing in the game makes them go. The animals
+keep to their own places: the cows stand side by side at the manger, the pig roots about in its
+straw or lies in it, the hens go about their run, the sheep graze the fold, the dog has its
 kennel by the gate and the cat the shade of the grapes, and a guardian on duty goes the rounds. The
 whole of the long house's side towards the yard is open, so you can see who is in there from
 across it. Out of town,
@@ -458,13 +460,17 @@ screen can never drift from the rules being enforced.
   rots and has to be cleared for nothing. Closing the game never costs a
   harvest: crops that ripen while you are away are still waiting when you come
   back.
-- **Animals** — buy cows, chickens and sheep. Each eats its own food, and the
+- **Animals** — buy cows, chickens, sheep and pigs. Each eats its own food, and the
   bill scales with what it produces: a chicken cycle costs 3 coins of wheat
   and returns 5, a cow costs 12 of corn and returns 18, a sheep costs 20 of
   carrot and returns 28. Feed one to start production, then collect milk,
   eggs or wool when the timer finishes. Animals can be sold back for half
   their base price — selling asks for confirmation first, since the Sell
   button sits under Feed and buying a replacement costs more than the refund.
+- **Compost** — a pig eats two greens and gives two buckets of it. Nobody buys
+  it. One bucket goes into each bed you sow for as long as there is any, and
+  what is sown there is ready a quarter sooner. A dog is not fed on pigs, but a
+  wolf will take one.
 - **Hunger** — an animal left hungry for two days starves and is
   gone. Its bar counts down to that instead of up to produce, and the card
   turns red with a pulsing **Starving!** and a one-off warning for the last half
@@ -654,7 +660,7 @@ offline once loaded.
 - `coachwork.js` — cars with curved panels, paint, glass, lamps and dirt: five of them,
   and hers
 - `riders.js` — who is in them, and both the driver's hands on the wheel
-- `beasts.js` — cows, sheep, hens, dogs and cats, and the coats on them, out of `beasts/`
+- `beasts.js` — cows, sheep, pigs, hens, dogs and cats, and the coats on them, out of `beasts/`
 - `paces.js` — how those stand, walk, trot, graze, sit and lie down, feet first
 - `pens.js` — what they do all day in the long house, the fold and about the yard
 - `raiders.js` — the crows and the wolf: how a crow is made, how it flies, and what each does
@@ -689,6 +695,7 @@ offline once loaded.
 - `plot.js` — the ground plan of it: where everything stands, in one place
 - `garage.js` — the garage, which is the storehouse
 - `longhouse.js` — the long house: toilet, sty, cows and hens
+- `privy.js` — the toilet's door, and going in and out at it
 - `farmyard.js` — the beds, the crib, the hay, the fold and its hut, the fences and the lamps
 - `ways.js` — how she finds her way round all that
 - `khonisites.js` — where its public buildings stand

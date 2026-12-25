@@ -4,7 +4,7 @@
  * The cows are in their part of the long house as cows are: each in her own
  * place with her head over the manger, three abreast with room between them, and
  * another row behind when there are more. The sheep have their fold to walk about
- * in and the hens their part of the building; the dog walks up and down inside
+ * in, the pig its sty and the hens their part of the building; the dog walks up and down inside
  * the gate, and the cat is under the grapes. A hungry one stands where it
  * is and looks at whoever comes in, which is how you tell. When it is dark they
  * lie down, all but the ones who are at work.
@@ -15,6 +15,7 @@ import { nodTo } from './paces.js';
 const WAYS = {
   cow: { size: 0.92, wide: 0.33, pace: 0.45 },
   sheep: { size: 1, wide: 0.34, pace: 0.5, turns: 2.2 },
+  pig: { size: 1, wide: 0.32, pace: 0.55, turns: 2.4 },
   dog: { size: 1, wide: 0.26, pace: 1.05, turns: 4 },
   cat: { size: 1, wide: 0.14, pace: 0.62, turns: 5 },
   chicken: { size: 1, wide: 0.14, pace: 0.42, turns: 6 },
@@ -24,6 +25,7 @@ const range = (a, b) => a + Math.random() * (b - a);
 const RUNS = { dog: 6.6, cat: 5.2 };
 const own = (id, by) => (((Number(id) || 1) * by) % 1 + 1) % 1; // always the same for the same one
 const EAST = Math.PI / 2; // which is where the hay is
+const WEST = -Math.PI / 2; // and the trough, which is by the gate
 const ABREAST = 1.5;
 
 /** `bays` is the floor each kind has, and how far along it the manger is where it
@@ -32,7 +34,7 @@ const ABREAST = 1.5;
 export function buildPens(herd, { bays, high, floor, rise = () => 0.05, ways = (from, to) => [to] }) {
   const pens = Object.fromEntries(Object.keys(WAYS).map((k) => [k, []]));
   const figure = (kind) => herd.figure(kind === 'chicken' ? 'hen' : kind);
-  const feed = { cow: nodTo(figure('cow'), (high.cow - floor('cow')) / WAYS.cow.size), sheep: nodTo(figure('sheep'), high.sheep - floor('sheep')) };
+  const feed = { cow: nodTo(figure('cow'), (high.cow - floor('cow')) / WAYS.cow.size), sheep: nodTo(figure('sheep'), high.sheep - floor('sheep')), pig: nodTo(figure('pig'), high.pig - floor('pig')) };
   const bay = (kind) => bays[kind];
   const middle = (r) => ({ x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2 });
 
@@ -57,9 +59,10 @@ export function buildPens(herd, { bays, high, floor, rise = () => 0.05, ways = (
       // Up and down it, for a dog.
       Object.assign(one, { tx: kind === 'dog' ? (one.b.x < (r.minX + r.maxX) / 2 ? r.maxX - 0.4 : r.minX + 0.6) : range(r.minX, r.maxX), tz: range(r.minZ, r.maxZ) });
       if (kind === 'sheep' && Math.random() < 0.45) { Object.assign(one, { tx: r.manger - 0.72, tz: middle(r).z - 0.5 + range(-1.1, 1.1) }); one.at = 'manger'; }
+      if (kind === 'pig' && Math.random() < 0.45) { Object.assign(one, { tx: r.trough.x + 0.88, tz: r.trough.z + range(-0.3, 0.3) }); one.at = 'manger'; }
       return;
     }
-    const does = { sheep: ['graze', 'graze', 'stand', 'lie'], dog: ['stand', 'sit', 'stand'], cat: ['sit', 'sit', 'lie', 'stand'], chicken: ['graze', 'graze', 'graze', 'stand'] }[kind];
+    const does = { sheep: ['graze', 'graze', 'stand', 'lie'], pig: ['graze', 'graze', 'stand', 'lie', 'lie'], dog: ['stand', 'sit', 'stand'], cat: ['sit', 'sit', 'lie', 'stand'], chicken: ['graze', 'graze', 'graze', 'stand'] }[kind];
     one.mode = does[Math.floor(Math.random() * does.length)]; one.left = one.mode === 'lie' ? range(15, 40) : one.mode === 'sit' ? range(5, 16) : one.mode === 'graze' ? range(3, 9) : range(1, 4);
   }
 
@@ -125,7 +128,7 @@ export function buildPens(herd, { bays, high, floor, rise = () => 0.05, ways = (
                 const [gx, gz] = [one.tx - b.x, one.tz - b.z]; const far = Math.hypot(gx, gz); towards = Math.atan2(gx, gz);
                 if (far < w.wide || one.left < 0 || one.stuck > 1.5) { if (one.at === 'manger' && far < w.wide) { one.mode = 'feed'; one.left = range(6, 16); } else next(kind, one); } else if (b.lie < 0.03 && b.sit < 0.03) speed = w.pace * Math.max(0, Math.cos(wrap(towards - b.yaw))) ** 1.5 * Math.min(1, 0.35 + far);
               } else if (one.left < 0) next(kind, one);
-              if (one.mode === 'feed') { does = 'feed'; towards = EAST; } else if (one.mode !== 'walk') { does = one.mode; if (kind !== 'chicken' && does !== 'graze' && near < 3) turn = look; }
+              if (one.mode === 'feed') { does = 'feed'; towards = kind === 'pig' ? WEST : EAST; } else if (one.mode !== 'walk') { does = one.mode; if (kind !== 'chicken' && does !== 'graze' && near < 3) turn = look; }
             }
             if (towards !== null) { const d = wrap(towards - b.yaw); b.yaw += Math.sign(d) * Math.min(Math.abs(d), w.turns * dt * Math.min(1, 0.25 + Math.abs(d))); }
             const [ox, oz] = [b.x, b.z]; b.x += Math.sin(b.yaw) * speed * dt; b.z += Math.cos(b.yaw) * speed * dt;
@@ -146,7 +149,7 @@ export function buildPens(herd, { bays, high, floor, rise = () => 0.05, ways = (
     /** Them all into the herd, as seen from `eye`. */
     show(eye, of) {
       herd.begin();
-      for (const [kind, list] of Object.entries(pens)) list.forEach((one, i) => herd.add(one.as, one.b, Math.hypot(one.b.x - eye.x, one.b.z - eye.z), { muck: kind === 'cow' ? one.muck : one.muck * 0.4, ...of(kind, i, one) }));
+      for (const [kind, list] of Object.entries(pens)) list.forEach((one, i) => herd.add(one.as, one.b, Math.hypot(one.b.x - eye.x, one.b.z - eye.z), { muck: kind === 'cow' ? one.muck : kind === 'pig' ? 0.35 + one.muck : one.muck * 0.4, ...of(kind, i, one) }));
       return herd.end();
     },
     most: 6,

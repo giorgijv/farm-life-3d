@@ -306,7 +306,7 @@ export function buildRaiders({ crows, rise = () => 0, lamp = () => 0, say = () =
       w.towards = Math.atan2(raid.at.x - w.x, raid.at.z - w.z); w.yaw += wrap(w.towards - w.yaw) * Math.min(1, 4 * dt);
       if (raid.defended ? clock - raid.since > (dog ? 6 : 3) || (dog && Math.hypot(dog.x - w.x, dog.z - w.z) < 3.4) : clock - raid.since > 1.1) {
         if (raid.defended || !t) turnTail(w);
-        else { raid.part = 'after'; Object.assign(w, { way: [], leg: 0, pace: t.pace, stops: false }); Object.assign(t, find?.(t.kind, t.id)); guests = [w, t]; say({ cow: 'moo', sheep: 'baa' }[t.kind] ?? 'cluck', t); }
+        else { raid.part = 'after'; Object.assign(w, { way: [], leg: 0, pace: t.pace, stops: false }); Object.assign(t, find?.(t.kind, t.id)); guests = [w, t]; say({ cow: 'moo', sheep: 'baa', pig: 'grunt' }[t.kind] ?? 'cluck', t); }
       }
     } else if (raid.part === 'after') {
       go(t, dt);
@@ -343,7 +343,7 @@ export function buildRaiders({ crows, rise = () => 0, lamp = () => 0, say = () =
          has somewhere to run to. */
       const [x, z] = FIELD[0]; const { way, out } = wayFor(taken?.kind ?? kind, at);
       const w = beast('wolf', x, z, Math.atan2(FIELD[1][0] - x, FIELD[1][1] - z), { way, pace: 3.6, turns: 6, stops: true });
-      raid = { kind: 'wolf', at, defended, part: 'comes', wolf: w, out, taken: taken && beast(taken.kind, at.x, at.z, at.yaw ?? 0, { id: taken.id, index: taken.index ?? 0, as: taken.as, way: out, pace: { cow: 4.2, sheep: 4.8, chicken: 3.4 }[taken.kind] ?? 4, turns: { cow: 2.8, sheep: 5, chicken: 8 }[taken.kind] ?? 5 }) };
+      raid = { kind: 'wolf', at, defended, part: 'comes', wolf: w, out, taken: taken && beast(taken.kind, at.x, at.z, at.yaw ?? 0, { id: taken.id, index: taken.index ?? 0, as: taken.as, way: out, pace: { cow: 4.2, sheep: 4.8, pig: 3.8, chicken: 3.4 }[taken.kind] ?? 4, turns: { cow: 2.8, sheep: 5, pig: 4, chicken: 8 }[taken.kind] ?? 5 }) };
       guests = raid.taken && !penned ? [w, raid.taken] : [w]; return true;
     },
     stop() { raid = null; flock = []; guests = []; crows.begin(); crows.end(); },

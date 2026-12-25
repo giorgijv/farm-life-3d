@@ -647,8 +647,8 @@ test.describe('Number 7: the kitchen garden', () => {
     test.setTimeout(120_000);
     await load(page, makeSave({
       coins: 900, selectedSeed: 'wheat', unlockedPlots: 16, nextAnimalId: 20,
-      cows: [{ id: 1, state: 'hungry', feedAt: null }], chickens: [{ id: 2, state: 'hungry', feedAt: null }, { id: 3, state: 'hungry', feedAt: null }],
-      inventory: { wheat: 9, corn: 9, carrot: 9, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+      cows: [{ id: 1, state: 'hungry', feedAt: null }], chickens: [{ id: 2, state: 'hungry', feedAt: null }, { id: 3, state: 'hungry', feedAt: null }], pigs: [{ id: 4, state: 'hungry', feedAt: null }],
+      inventory: { wheat: 9, greens: 9, corn: 9, carrot: 9, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
     }));
     const fed = (kind, id) => page.evaluate(([k, n]) => window.Farm3DBridge.getState()[k].find((a) => a.id === n).state, [kind, id]);
     const feed = async (list, i) => {
@@ -667,12 +667,63 @@ test.describe('Number 7: the kitchen garden', () => {
     await feed('cowList', 0);
     await expect.poll(() => fed('cows', 1), { timeout: 25_000 }).toBe('producing');
     expect(await page.evaluate(() => window.Farm3DBridge.load.arms())).toEqual([]);
+    // Out from the cow, and in at the next gate to the pig.
+    await feed('pigList', 0);
+    await expect.poll(() => fed('pigs', 4), { timeout: 25_000 }).toBe('producing');
     // From behind the garage to the far end of the furthest bed, and from there back to the hens.
     { const [[a, b]] = await plan(page, [2.4, -8.6]); expect(await page.evaluate((p) => window.Farm3DScene.putHerAt(...p), [a, b])).toBe(true); }
     await page.locator('#plotsGrid > *').nth(0).evaluate((el) => el.click());
     await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().plots[0].crop), { timeout: 25_000 }).toBe('wheat');
     await feed('chickenList', 1);
     await expect.poll(() => fed('chickens', 3), { timeout: 25_000 }).toBe('producing');
+  });
+
+  test('the toilet: in at the door, which shuts behind her, and out when she is wanted', async ({ page }) => {
+    test.setTimeout(120_000);
+    await load(page, makeSave({ coins: 300, selectedSeed: 'wheat' }));
+    const at = () => page.evaluate(() => { const s = window.Farm3DScene; const p = s.yardAt(); const o = s.planAt(0, 0); return { x: p.x - o.x, z: p.z - o.z, ...s.privyState() }; });
+    const put = (x, z) => page.evaluate(([a, b]) => { const s = window.Farm3DScene; const p = s.planAt(a, b); return s.putHerAt(...s.yardPoint(p.x, p.z)); }, [x, z]);
+    const prompt = page.locator('#actionPrompt');
+    /* A wall with a door in it, and shut: not to be walked in at. */
+    expect(await put(5.6, -6.3)).toBe(true);
+    await expect(prompt).toHaveText(/Use the toilet/);
+    await page.evaluate(async () => { const s = window.Farm3DScene; for (let i = 0; i < 25; i += 1) { s.driveInYard(1, 0); await new Promise((r) => requestAnimationFrame(r)); } s.drive(0, 0); });
+    expect((await at()).x).toBeLessThan(6.6);
+
+    const seen = page.evaluate(() => new Promise((done) => {
+      const s = window.Farm3DScene; const o = s.planAt(0, 0); const out = []; const t0 = performance.now();
+      const tick = () => { const p = s.privyState(); out.push({ ...p, x: s.yardAt().x - o.x }); if (p.done || performance.now() - t0 > 40_000) done(out); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }));
+    await prompt.click();
+    const steps = await seen;
+    const parts = steps.map((s) => s.part).filter((p, i, l) => p && p !== l[i - 1]);
+    expect(parts).toEqual(['to', 'in', 'shut', 'there']);
+    // The door is open for as long as she is in it, and she is not there to be seen once it is shut.
+    for (const s of steps.filter((k) => k.part === 'in' && k.x > 6.5 && k.x < 7.1)) expect(s.open).toBe(1);
+    for (const s of steps.filter((k) => k.part === 'there').slice(1)) expect(s).toMatchObject({ open: 0, seen: false });
+    for (const s of steps.filter((k) => k.part === 'to' || k.part === 'in').slice(1)) expect(s.seen).toBe(true);
+    expect((await at()).x).toBeGreaterThan(7.4);
+    // Whoever is looking has stayed outside, and looks at the door and not through it.
+    const view = await page.evaluate(() => window.Farm3DScene.khoniView());
+    expect((await onPlan(page, view.from)).x).toBeLessThan(6.6);
+    expect((await onPlan(page, view.to)).x).toBeLessThan(6.4);
+    await expect(prompt).toHaveText(/Come out/);
+    await prompt.click();
+    await expect.poll(async () => (await at()).part, { timeout: 20_000 }).toBeNull();
+    let now = await at();
+    expect(now.seen).toBe(true);
+    expect(now.x).toBeLessThan(6);
+    expect(now.open).toBe(0);
+
+    // And something to do gets her out of it without being told.
+    await prompt.click();
+    await expect.poll(async () => (await at()).part, { timeout: 20_000 }).toBe('there');
+    await page.locator('#plotsGrid > *').nth(0).evaluate((el) => el.click());
+    await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().plots[0].crop), { timeout: 40_000 }).toBe('wheat');
+    now = await at();
+    expect(now.seen).toBe(true);
+    expect(now.part).toBeNull();
   });
 
   test('the crib is as full as there is maize, and the hay goes down over the winter', async ({ page }) => {

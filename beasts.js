@@ -1,6 +1,6 @@
 /* beasts.js — the animals, with a coat on.
  *
- * Five shapes were sculpted beforehand (tools/beasts/) and come as one file.
+ * Six shapes were sculpted beforehand (tools/beasts/) and come as one file.
  * There is no picture on any of them. What an animal looks like is worked out
  * for each dot of it, from where on the animal it is: the lie of the hair, the
  * stripes on a cat, one feather over another, the slot in a sheep's eye. So it
@@ -16,7 +16,7 @@ import { bearBeast, BONES, learn, strideOf } from './paces.js';
 const FROM = './beasts/beasts.bin';
 const INKS = 6;
 const ROW = BONES * 3 + INKS;
-const KINDS = ['cow', 'sheep', 'dog', 'cat', 'hen'];
+const KINDS = ['cow', 'sheep', 'dog', 'cat', 'hen', 'pig'];
 /* How far off, in its own heights, each is made of fewer triangles. */
 const LEVELS = [14, 40];
 
@@ -50,6 +50,12 @@ const COATS = {
   sheep: [[1, 6, '#cdc3ae', '#d9d0bd', '#c79f8e', '#b08a3c'], [1, 2, '#c8bda6', '#3a2e28', '#4a3a34', '#b08a3c'], [1, 1, '#4e4038', '#2c2420', '#3c302c', '#a07a34']],
   dog: [[1, 3, '#a87848', '#d8c4a4', '#241c1a', '#5a3418'], [2, 3, '#a8743e', '#2c241f', '#1c1614', '#4a2c16'], [3, 2, '#cfc4b2', '#3a2c24', '#241c1a', '#5a3418'], [1, 1, '#2a2523', '#6a5a4c', '#181412', '#3a2414'], [3, 1, '#c9b89c', '#8a5a34', '#2a201c', '#5a3418']],
   cat: [[1, 3, '#8d7c66', '#2e2620', '#a8685c', '#8a9a3c'], [2, 2, '#c07a3c', '#8a4a1c', '#c98474', '#b08a34'], [3, 2, '#25211f', '#dcd5ca', '#4a3a36', '#9aa03c']],
+  pig: [
+    [1, 4, '#dcc4a8', '#a98768', '#d6a08c', '#3a2416'], // pale, with the skin showing through
+    [2, 3, '#d8bb9c', '#2b2320', '#cf9884', '#3a2416'], // the same with black patches
+    [3, 2, '#4a372c', '#1f1713', '#6e4e44', '#2a180e'], // nearly the wild one
+    [4, 2, '#9a5e36', '#5e341e', '#a9705c', '#3a2010'], // ginger
+  ],
   hen: [[1, 4, '#8a4a22', '#33190e', '#b41c1c', '#c2701c'], [2, 2, '#d8d2c4', '#b8ad98', '#b81e1e', '#c2701c'], [3, 2, '#c9c2b4', '#2a2624', '#a81a1a', '#c2701c'], [4, 1, '#1c1b20', '#1f3a34', '#a81a1a', '#c2701c'], [1, 2, '#b27a3c', '#5a2c14', '#b41c1c', '#c2701c']],
 };
 const c = new THREE.Color();
@@ -152,7 +158,7 @@ const WEAR = /* glsl */`
       else coatColour = mix( A, B, smoothstep( 0.35, 0.45, under + 0.9 * smoothstep( 0.050, 0.034, p.y ) + smoothstep( 0.298, 0.286, p.y - abs( p.x ) * 0.35 ) * smoothstep( 0.215, 0.235, p.z ) - 0.25 * wave ) );
       float h = hair( p, lay, 620.0, 0.08 ) * 0.55 + hair( p + 3.0, lay, 210.0, 0.12 ) * 0.45; float seen = 1.0 - smoothstep( 0.0008, 0.0035, px ); coatColour *= 1.0 + ( h - 0.5 ) * ( 0.15 + 0.6 * seen ); coatBump = h * 0.0014 * seen; coatRough = 0.68; coatFuzz = 0.55;
       coatColour = mix( coatColour, i2.rgb, 0.6 * smoothstep( 0.33, 0.35, p.y ) * smoothstep( 0.55, 0.30, shut ) );
-    } else { // the hen
+    } else if ( beast == 4 ) { // the hen
       vec2 on = vLie * 2.5; vec3 f = feather( on, 0.0085, 0.030 ); float seen = ( 1.0 - smoothstep( 0.0012, 0.0045, px ) ) * ( 1.0 - smoothstep( 1.8, 3.2, length( fwidth( on ) ) / px ) ); float edge = max( smoothstep( 0.80, 0.97, f.x ), smoothstep( 0.42, 0.56, abs( f.y ) ) * smoothstep( 0.35, 0.8, f.x ) ); float barb = some( vec3( f.y * 34.0 + f.x * 26.0 * sign( f.y ), f.z * 50.0, 0.0 ) );
       float neck = smoothstep( 0.245, 0.30, p.y ) * step( 0.05, p.z ); float tail = smoothstep( - 0.07, - 0.13, p.z ); vec3 one = A * ( 0.80 + 0.42 * f.z );
       if ( marks == 1 ) coatColour = mix( mix( one, one * vec3( 1.35, 1.15, 0.85 ), neck ), B, max( 0.75 * edge * seen + 0.25 * ( 1.0 - seen ), 0.75 * tail ) );
@@ -161,6 +167,11 @@ const WEAR = /* glsl */`
       if ( marks == 4 ) coatColour = mix( one, B * 1.4, 0.55 * pow( 1.0 - abs( normalize( vViewPosition ).z * 0.0 + dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 2.0 ) + 0.15 );
       coatColour *= mix( 1.0, ( 0.82 + 0.36 * barb ) * mix( 0.62, 1.0, smoothstep( 0.36, 0.62, f.x ) ), seen ) * mix( 1.0, 0.75, smoothstep( 0.035, 0.0, abs( f.y ) ) * seen * 0.5 );
       coatBump = ( f.x * 0.0030 + barb * 0.0003 ) * seen; coatRough = marks == 4 ? 0.42 : 0.62; coatFuzz = 0.2;
+    } else { // the pig: bristles, thick along the back, and between them you can see her
+      float cloud = some( p * 4.2 + seed ) * 0.65 + some( p * 10.0 + seed ) * 0.35; float back = smoothstep( 0.05, 0.0, abs( p.x ) + 0.03 * ( cloud - 0.5 ) ) * smoothstep( 0.35, 0.85, up.y ) * smoothstep( 0.52, 0.40, p.z ); float bare = max( under, max( smoothstep( 0.590, 0.668, p.z ), smoothstep( 0.62, 0.65, p.y ) * smoothstep( 0.42, 0.46, p.z ) * smoothstep( 0.75, 0.45, shut ) ) );
+      vec3 skin = i2.rgb * ( 0.86 + 0.28 * cloud ); float thick = marks == 3 ? 0.92 : marks == 4 ? 0.80 : 0.58; vec3 bristle = marks == 2 ? mix( A, B, smoothstep( 0.52, 0.56, cloud + 0.10 * smoothstep( 0.1, - 0.3, p.z ) ) ) : mix( A, B, 0.75 * back + 0.35 * smoothstep( 0.42, 0.12, q.y ) );
+      float h = hair( p, lay, 230.0, 0.07 ) * 0.6 + hair( p + 3.0, lay, 85.0, 0.10 ) * 0.4; float seen = 1.0 - smoothstep( 0.0018, 0.0065, px ); float cover = clamp( thick * ( 1.0 - 0.75 * bare ) + 0.4 * back + ( h - 0.5 ) * 0.9 * seen, 0.0, 1.0 );
+      coatColour = mix( skin, bristle * ( 1.0 + ( h - 0.5 ) * 0.7 * seen ), cover ); coatBump = h * mix( 0.0006, 0.0024, cover ) * seen; coatRough = mix( 0.52, 0.68, cover ); coatFuzz = mix( 0.15, 0.50, cover );
     }
   } else if ( sort == 1 ) { // an eye
     vec2 e = ( vLie - 0.5 ) * 4.0; float r = length( e ); float iris = beast == 4 ? 0.80 : beast == 3 ? 0.92 : beast == 2 ? 0.80 : 0.92; vec2 slot = beast == 3 ? vec2( e.x * 3.4, e.y * 0.95 ) : beast < 2 ? vec2( e.x * 1.15, e.y * 2.6 ) : e * ( beast == 4 ? 1.9 : 1.75 ); float open = length( slot );
@@ -169,7 +180,7 @@ const WEAR = /* glsl */`
   } else if ( sort == 3 ) { float t = vLie.x * 2.5; coatColour = mix( vec3( 0.60, 0.53, 0.40 ), vec3( 0.09, 0.075, 0.065 ), smoothstep( 0.12, 0.20, t ) ) * ( 0.85 + 0.25 * some( vec3( t * 220.0, 0.0, seed ) ) ); coatRough = 0.42; coatBump = some( vec3( t * 220.0, 0.0, seed ) ) * 0.0006; coatFuzz = 0.0;
   } else if ( sort == 4 ) { coatColour = mix( vec3( 0.045, 0.036, 0.030 ), vec3( 0.16, 0.13, 0.10 ), 0.5 * some( vec3( p.y * 260.0, p.x * 20.0, p.z * 20.0 ) ) ); coatRough = 0.5; coatFuzz = 0.0;
   } else if ( sort == 5 ) { coatColour = i2.rgb; coatRough = 0.6;
-  } else if ( sort == 7 ) { coatColour = i2.rgb * ( beast == 1 ? 0.45 : beast == 3 ? 1.0 : 0.6 ) * ( 0.8 + 0.4 * some( p * 900.0 ) ); coatBump = some( p * 900.0 ) * 0.0004; coatRough = 0.30; coatFuzz = 0.0;
+  } else if ( sort == 7 ) { coatColour = i2.rgb * ( beast == 1 ? 0.45 : beast == 3 ? 1.0 : beast == 5 ? 0.85 : 0.6 ) * ( 0.8 + 0.4 * some( p * 900.0 ) ); coatBump = some( p * 900.0 ) * 0.0004; coatRough = 0.30; coatFuzz = 0.0;
   } else if ( sort == 8 ) { coatColour = vec3( 0.82, 0.52, 0.01 ); coatRough = 0.45; coatFuzz = 0.0;
   } else if ( sort == 9 ) { // a tail feather
     float t = vLie.x * 2.5 / 0.12; float x = vLie.y * 2.5; float barb = some( vec3( t * 60.0, x * 900.0, seed ) ); coatColour = ( marks == 1 ? B * 0.8 : marks == 3 ? mix( A, B, step( 0.5, fract( t * 5.0 ) ) ) : marks == 4 ? B : A ) * ( 0.75 + 0.4 * barb ); coatRough = 0.5; coatBump = barb * 0.0003;

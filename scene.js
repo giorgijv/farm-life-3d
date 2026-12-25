@@ -74,6 +74,7 @@ import { buildPace } from './pace.js';
 import { buildTurf } from './turf.js';
 import { buildVehicles } from './vehicles.js';
 import { LONG_INSIDE, buildLongHouse } from './longhouse.js';
+import { PRIVY_FRONT, buildPrivy } from './privy.js';
 
 const bridge = window.Farm3DBridge;
 
@@ -952,7 +953,7 @@ function startScene(bridge) {
      instance draw the way the plots are — see the pool below — so this is also
      the software rasteriser's usual say in how much it has to keep up with. */
   const PEN_CAP = rendererIsSoftware() ? 3 : 6;
-  const PEN_ROWS = ['cow', 'sheep', 'dog', 'cat', 'chicken'];
+  const PEN_ROWS = ['cow', 'sheep', 'pig', 'dog', 'cat', 'chicken'];
 
   /* -------------------------------------------------------------- */
   /* The ground — flat under the yard, rolling into hills beyond it     */
@@ -3630,6 +3631,10 @@ ${shader.fragmentShader.replace(
      what is. */
   const gates = yardGates(yardPaint);
   yard.add(casts(gates.group));
+  /* And the one door in it, which is not for whoever comes: she is sent, and it
+     shuts behind her (privy.js). */
+  const privy = buildPrivy(yardPaint, { says: (what) => cry(what, ...yardToTown(PRIVY_FRONT.x + 1, PRIVY_FRONT.z)) });
+  yard.add(casts(privy.leaf));
   let gatesAt = 0;
   function syncGates(now) {
     const dt = gatesAt ? Math.min((now - gatesAt) / 1000, 0.2) : 0; gatesAt = now;
@@ -4620,6 +4625,7 @@ ${lit}`;
     cow: 'cube-pets/animal-cow',
     chicken: 'cube-pets/animal-chick',
     sheep: 'cube-pets/animal-polar',
+    pig: 'cube-pets/animal-pig',
     dog: 'cube-pets/animal-dog',
     cat: 'cube-pets/animal-cat',
   };
@@ -4648,7 +4654,7 @@ ${lit}`;
   // look unhurried in a pen this size by eye, not measured against
   // anything the kit itself claims, the way WALK_SPEED once was.
   const ANIMAL_SPEED = {
-    cow: 0.5, chicken: 0.85, sheep: 0.55, dog: 0.95, cat: 0.9,
+    cow: 0.5, chicken: 0.85, sheep: 0.55, pig: 0.55, dog: 0.95, cat: 0.9,
   };
   const ANIMAL_CLIP_FADE = 0.2;
 
@@ -4926,7 +4932,7 @@ ${lit}`;
     place.strays.embody(inTown);
     yard.add(atNino.group);
     pens = outThere.buildPens(atNino, {
-      bays: BAYS, high: { cow: 0.54, sheep: 0.66 }, floor: (kind) => (kind === 'cow' ? 0.135 : kind === 'chicken' ? 0.1 : 0.05), rise: yardRise,
+      bays: BAYS, high: { cow: 0.54, sheep: 0.66, pig: 0.32 }, floor: (kind) => (kind === 'cow' ? 0.135 : kind === 'pig' ? 0.13 : kind === 'chicken' ? 0.1 : 0.05), rise: yardRise,
       ways: (from, to) => waysAbout().find(from, to),
     });
     return true;
@@ -6036,6 +6042,7 @@ ${lit}`;
     // She is in the car; the stick is steering, not walking.
     if (inCar) return;
     if (seat) { sitStep(dt); return; }
+    if (privyStep(dt)) return;
     const world = bridge.getState();
     if (world !== worldRef) {
       worldRef = world;
@@ -6709,7 +6716,7 @@ ${lit}`;
   }
 
   function boardCar() {
-    if (inCar || !carObject || seat) return false;
+    if (inCar || !carObject || seat || privy.on) return false;
     /* Loaded from the garage, so only at home. Anywhere else she gets back into
        the car with whatever it already had in it. */
     const home = atHome();
@@ -6855,6 +6862,7 @@ ${lit}`;
       return null;
     }
 
+    if (privy.on) return privy.done ? { type: 'privy', act: 'out', distance: 0 } : null;
     let best = null;
     const who = town ? me() : at;
     const consider = (candidate, pos) => {
@@ -6903,6 +6911,7 @@ ${lit}`;
   /** Whatever in the yard there is something to do to, offered to `consider`. */
   const PLOT_REACH = PLOT_LONG / 2 - 0.35;
   function yardTarget(world, consider) {
+    if (!armsFull()) consider({ type: 'privy', act: 'in' }, PRIVY_FRONT);
     const act = armsFull() ? 'back' : bridge.load.home().length ? 'take' : null;
     if (act) consider({ type: 'store', act }, insideGarage(me().x, me().z) ? me() : GARAGE_DOOR);
     for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
@@ -6960,7 +6969,8 @@ ${lit}`;
     if (!bridge.getState().farmer) return;
     const aim = hands.want ? aimFor(hands.near, camera.aspect) : { y: 1.1, right: 0 };
     const [ox, oz] = [camera.position.x - controls.target.x, camera.position.z - controls.target.z]; const o = Math.hypot(ox, oz) || 1;
-    followTmp.set(at.x + (oz / o) * aim.right, aim.y, at.z - (ox / o) * aim.right).sub(controls.target).multiplyScalar(shareNow(FOLLOW_EASE));
+    const who = followed();
+    followTmp.set(who.x + (oz / o) * aim.right, aim.y, who.z - (ox / o) * aim.right).sub(controls.target).multiplyScalar(shareNow(FOLLOW_EASE));
     controls.target.add(followTmp);
     camera.position.add(followTmp);
   }
@@ -7161,7 +7171,7 @@ ${lit}`;
     arm.offset.copy(camera.position).sub(controls.target);
     armEnd.copy(camera.position);
     if (hands.want) {
-      const low = duckUnder(at.x, at.z, arm.offset, camera.position.y, hands.near);
+      const { x, z } = followed(); const low = duckUnder(x, z, arm.offset, camera.position.y, hands.near);
       arm.duck += (low - arm.duck) * (1 - Math.exp(-4 * dt));
       if (arm.duck < 0.01) arm.duck = 0;
       armEnd.y -= arm.duck;
@@ -7189,7 +7199,7 @@ ${lit}`;
   const SWING = 1.15;
   const swingAxis = new THREE.Vector3(0, 1, 0);
   function swingRound(dt) {
-    if (!driving() || reducedMotion()) return;
+    if (!driving() || privy.on || reducedMotion()) return;
     if (draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS) return;
     const mag = Math.hypot(drive.x, drive.z);
     if (mag < 0.05) return;
@@ -7216,10 +7226,11 @@ ${lit}`;
     return best.turn;
   }
   function swingToSeat(dt) {
-    if (!seat?.turn) return;
-    if (draggingCamera || lastDragAt > seat.since) { seat.turn = 0; return; }
-    const by = reducedMotion() || Math.abs(seat.turn) < 0.01 ? seat.turn : seat.turn * (1 - Math.exp(-3.2 * Math.min(dt, 0.1)));
-    seat.turn -= by;
+    const view = seat ?? (privy.on ? privyView : null);
+    if (!view?.turn) return;
+    if (draggingCamera || lastDragAt > view.since) { view.turn = 0; return; }
+    const by = reducedMotion() || Math.abs(view.turn) < 0.01 ? view.turn : view.turn * (1 - Math.exp(-3.2 * Math.min(dt, 0.1)));
+    view.turn -= by;
     chaseTmp.copy(camera.position).sub(controls.target).applyAxisAngle(swingAxis, by);
     camera.position.copy(controls.target).add(chaseTmp);
   }
@@ -7228,7 +7239,7 @@ ${lit}`;
   const roomy = { turn: 0, asked: 0 };
   function swingToRoom(dt) {
     const now = performance.now();
-    if (!(hands.near > 0.5) || seat || driving() || draggingCamera || now - lastDragAt < LOOK_ASIDE_MS || hands.pace > 0.2) { roomy.turn = 0; roomy.asked = now; return; }
+    if (!(hands.near > 0.5) || seat || privy.on || driving() || draggingCamera || now - lastDragAt < LOOK_ASIDE_MS || hands.pace > 0.2) { roomy.turn = 0; roomy.asked = now; return; }
     chaseTmp.copy(camera.position).sub(controls.target);
     if (!roomy.turn && now - roomy.asked > 350) {
       roomy.asked = now;
@@ -7906,6 +7917,7 @@ ${lit}`;
   function travelTo(place, { x, z, heading }) {
     town?.people.rise();
     seat = null;
+    privy.stop();
     offer = lastNear = null;
     speech?.quiet();
     const to = place ? place.scene : scene;
@@ -8360,6 +8372,29 @@ ${lit}`;
       stance = 'idle';
     }
   }
+  /* In at the door of the toilet and out of it again (privy.js). The stick gets
+     her out, and so does anything there is for her to do. */
+  function privyStep(dt) {
+    if (!privy.on) { privy.step(dt, me()); return false; }
+    if (driving() || jobQueue.length || activeJob) privy.out();
+    const p = { ...me(), yaw: facing - LOT.yaw };
+    stance = privy.step(dt, p) ? 'walking' : 'idle';
+    [at.x, at.z] = yardToTown(p.x, p.z);
+    facing += wrapped(p.yaw + LOT.yaw - facing) * (1 - Math.exp(-10 * dt));
+    return true;
+  }
+  /* Whoever is looking stays in front of the door: what they follow is the place
+     she went in from, and they come round to look at it. */
+  const followed = () => { if (!privy.on) return at; const [x, z] = yardToTown(PRIVY_FRONT.x, PRIVY_FRONT.z); return { x, z }; };
+  function privyAct() {
+    if (inCar || inside || seat || !atHome()) return false;
+    if (privy.on) return privy.out();
+    if (!privy.go()) return false;
+    const [x, z] = yardToTown(PRIVY_FRONT.x, PRIVY_FRONT.z);
+    privyView.turn = seatView({ x, z, yaw: LOT.yaw - Math.PI / 2 }); privyView.since = performance.now();
+    return true;
+  }
+  const privyView = { turn: 0, since: 0 };
   function turnStep(dt) {
     if (turnTo === null) return;
     const d = wrapped(turnTo - facing);
@@ -8490,7 +8525,7 @@ ${lit}`;
   }
   function cry(what, x, z, how) { hearing.sounds?.call(what, { x, z }, how); }
   /* Hers, and the ones in the street: each says something now and then, by day. */
-  const SAYS = { chicken: ['cluck', 3, 10], sheep: ['baa', 14, 45], cow: ['moo', 28, 80] };
+  const SAYS = { chicken: ['cluck', 3, 10], sheep: ['baa', 14, 45], cow: ['moo', 28, 80], pig: ['grunt', 9, 32] };
   function beastsSay(now) {
     const light = bridge.daySkyState().heaven.sun.alt > -4;
     for (const [kind, [what, soon, late]] of Object.entries(SAYS)) {
@@ -8688,7 +8723,7 @@ ${lit}`;
       });
     }
 
-    farmer.visible = !!body;
+    farmer.visible = !!body && !privy.hidden;
     if (!body) return;
     const now3 = figureOf(gender);
     if (now3 !== figure) {
@@ -9126,6 +9161,7 @@ ${lit}`;
        and how far out the camera is on its arm. */
     khoniView: () => ({
       from: { x: camera.position.x, z: camera.position.z },
+      to: { x: controls.target.x, z: controls.target.z },
       clear: town.view(controls.target, camera.position),
       share: arm.share,
       full: arm.out ? arm.offset.length() : camera.position.distanceTo(controls.target),
@@ -9235,6 +9271,7 @@ ${lit}`;
     putHerAt: (x, z, yaw = null) => {
       if (!town || inCar || town.solids.hit(x, z, BODY_RADIUS)) return false;
       if (seat) { town.people.rise(); seat = null; }
+      privy.stop();
       at.x = x;
       at.z = z;
       if (yaw !== null) facing = yaw;
@@ -9296,6 +9333,8 @@ ${lit}`;
     townDetail: () => TOWN_DETAIL.map((d) => ({ name: d.object.name, visible: d.object.visible })),
     alight: () => leaveCar(),
     store: (act) => storeAct(act),
+    privy: () => privyAct(),
+    privyState: () => ({ ...privy.state(), done: privy.done, seen: farmer.visible }),
     handsFree: () => handsFree(),
     // Where one of the livestock might take it into its head to go next.
     wander: (kind) => somewhere(kind),

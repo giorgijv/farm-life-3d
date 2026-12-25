@@ -106,6 +106,9 @@ const CROP_ORDER = Object.keys(CROPS); // quickest first
 // produces: a chicken cycle costs 3 coins of wheat and returns 5, a cow costs
 // 12 of corn and returns 18, a sheep costs 20 of carrot and returns 28. Richer
 // produce is always the more expensive animal to keep, but never a loss.
+//
+// The pig is the odd one out: it eats 10 coins of greens and gives nothing
+// anybody pays for. What it gives goes back into the ground (COMPOST, below).
 const ANIMALS = {
   cow: {
     name: 'Cow', emoji: '🐄', stateKey: 'cows', buyBaseCost: 100, costIncrement: 70,
@@ -126,6 +129,12 @@ const ANIMALS = {
     produceHours: 1, produceYield: 2,
     produceKey: 'wool', produceEmoji: '🧶',   // 28 coins
   },
+  pig: {
+    name: 'Pig', emoji: '🐖', stateKey: 'pigs', buyBaseCost: 80, costIncrement: 50,
+    feed: { good: 'greens', amount: 2 },      // 10 coins
+    produceHours: 0.75, produceYield: 2,
+    produceKey: 'compost', produceEmoji: '🪣', forBeds: true,
+  },
   dog: {
     name: 'Dog', emoji: '🐕', stateKey: 'dogs', buyBaseCost: 180, costIncrement: 120,
     // Fed on livestock, not produce — see DOG_PREY. The shift length comes
@@ -144,9 +153,15 @@ const ANIMALS = {
   },
 };
 
-const LIVESTOCK_ORDER = ['cow', 'chicken', 'sheep'];
+const LIVESTOCK_ORDER = ['cow', 'chicken', 'sheep', 'pig'];
 const GUARDIAN_ORDER = ['dog', 'cat'];
 const ANIMAL_ORDER = [...LIVESTOCK_ORDER, ...GUARDIAN_ORDER];
+
+/* A bucket of it is dug into a bed as the bed is sown, without being asked
+   for, and what is sown there is ready in that much of the time. It is not one
+   of the GOODS: nobody buys it, and no hurricane carries it off. */
+const COMPOST = { emoji: '🪣', growth: 0.75 };
+
 /* Three tiers, tuned to the levers the economy actually turns on: what produce
    fetches, how long the farm waits before punishing neglect, how often raids
    land, and how big the state's hand-out is. The dream homes stay at 20,000
@@ -470,7 +485,7 @@ const ACHIEVEMENTS = [
   {
     id: 'full_barn', emoji: '🧺', name: 'Full Barn', reward: 40,
     description: 'Own at least one cow, chicken, and sheep.',
-    check: (s) => LIVESTOCK_ORDER.every((kind) => s[ANIMALS[kind].stateKey].length >= 1),
+    check: (s) => ['cow', 'chicken', 'sheep'].every((kind) => s[ANIMALS[kind].stateKey].length >= 1),
   },
   {
     id: 'full_house', emoji: '🔓', name: 'Full House', reward: 100,
@@ -523,6 +538,8 @@ function freshState() {
     cows: [],
     chickens: [],
     sheep: [],
+    pigs: [],
+    compost: 0,
     dogs: [],
     cats: [],
     nextAnimalId: 1,
@@ -576,8 +593,8 @@ function upgradeCost(key) {
 // In seconds, as every one of these is, whichever clock they are on.
 const hoursToSec = (hours) => (hours * hourMs()) / 1000;
 
-function cropGrowTime(crop) {
-  return hoursToSec(crop.growHours) * (1 - 0.12 * upgradeLevel('sprinkler'));
+function cropGrowTime(crop, plot = null) {
+  return hoursToSec(crop.growHours) * (1 - 0.12 * upgradeLevel('sprinkler')) * (plot?.dug ? COMPOST.growth : 1);
 }
 
 /* A dog's watch is as long as whatever it ate, so the time is carried on the
@@ -631,7 +648,7 @@ function canFeedFarmer() {
 }
 
 function emptyPlot() {
-  return { crop: null, plantedAt: null, spoilsAt: null, rotten: false };
+  return { crop: null, plantedAt: null, spoilsAt: null, rotten: false, dug: false };
 }
 
 // How far along a plot is, 0 to 1. Every caller needs this and each was
@@ -640,7 +657,7 @@ function emptyPlot() {
 function plotProgress(plot) {
   const crop = plot && CROPS[plot.crop];
   if (!crop || !Number.isFinite(plot.plantedAt)) return 0;
-  return clamp01((nowSec() - plot.plantedAt) / cropGrowTime(crop));
+  return clamp01((nowSec() - plot.plantedAt) / cropGrowTime(crop, plot));
 }
 
 /* How much of a ripe crop's shelf life is left, 1 down to 0. The clock is
@@ -944,6 +961,7 @@ function migrateSave(parsed) {
   });
 
   if (!Number.isFinite(merged.coins)) merged.coins = 0;
+  merged.compost = Number.isFinite(merged.compost) ? Math.max(0, Math.floor(merged.compost)) : 0;
   if (!Number.isFinite(merged.day) || merged.day < 1) merged.day = 1;
   /* The calendar once ran on wall time, anchored to dayStartedAt, and then on
      ninety-second days, counted in dayElapsedMs. A save with no clock in it is
@@ -972,6 +990,7 @@ function migrateSave(parsed) {
       plantedAt: p.plantedAt ?? null,
       spoilsAt: Number.isFinite(p.spoilsAt) ? p.spoilsAt : null,
       rotten: Boolean(p.rotten),
+      dug: Boolean(p.crop && p.dug), // compost: see COMPOST
     };
   });
 
@@ -1677,9 +1696,12 @@ function helpSections() {
     {
       emoji: '🐄', title: 'Animals and produce',
       lines: [
-        'Buy cows, chickens and sheep from the Animals tab. Each eats its own crop, '
+        'Buy cows, chickens, sheep and pigs from the Animals tab. Each eats its own crop, '
         + 'and the better the produce the dearer the feed — a chicken eats wheat and '
         + 'lays eggs, a cow eats corn and gives milk, a sheep eats carrots and gives wool.',
+        'A pig eats greens and gives compost, which is not for sale. A bucket of it goes '
+        + 'into each bed you sow for as long as there is any, and that bed is ready a '
+        + 'quarter sooner.',
         'Feed one to start it producing, then collect when the timer fills. Every '
         + 'cycle returns more than the feed cost.',
         `Feeding and collecting send ${farmerPronouns().them} across the yard to `
@@ -1770,7 +1792,7 @@ function helpSections() {
         'Home is number 7, St. Nino Street, in Khoni: the house with the red roof. '
         + 'Up the drive is the garage, where the stores are. The grapes hang on the left '
         + 'of it, and the way to the beds is through under them. The long house on the '
-        + 'right is where the cows and the hens live; the sheep have a fold by the beds. '
+        + 'right is where the pig, the cows and the hens live; the sheep have a fold by the beds. '
         + 'The gates open for you.',
         'Whatever you ask for on the Farm and Animals tabs is seen to in the yard, so '
         + 'if you are out it waits until you are back.',
@@ -2572,7 +2594,7 @@ function plotSignature(plot, idx) {
   if (idx >= state.unlockedPlots) {
     return idx === state.unlockedPlots ? 'locked:next' : 'locked:far';
   }
-  if (!plot.crop) return 'empty';
+  if (!plot.crop) return state.compost > 0 ? 'empty:compost' : 'empty';
   if (plot.rotten) return `rotten:${plot.crop}`;
   const progress = plotProgress(plot);
   if (progress >= 1) return `${isWilting(plot) ? 'wilting' : 'ready'}:${plot.crop}`;
@@ -2605,7 +2627,7 @@ function buildPlotCell(cell, plot, idx, sig) {
     cell.classList.add('empty');
     cell.innerHTML = '<span aria-hidden="true">➕</span>';
     cell.title = 'Plant a seed here';
-    cell.setAttribute('aria-label', `${label}, empty. Plant the selected seed`);
+    cell.setAttribute('aria-label', `${label}, empty. Plant the selected seed${state.compost > 0 ? ', with compost' : ''}`);
     cell.onclick = () => handlePlotTap(idx);
   } else {
     const crop = CROPS[plot.crop];
@@ -2655,7 +2677,7 @@ function buildPlotCell(cell, plot, idx, sig) {
       cell.appendChild(sprite);
       // Coarse label only: a live percentage here would make a screen reader
       // re-announce the tile every second while it is focused.
-      cell.setAttribute('aria-label', `${label}, ${crop.name} growing`);
+      cell.setAttribute('aria-label', `${label}, ${crop.name} growing${plot.dug ? ' in compost' : ''}`);
 
       const bar = document.createElement('div');
       bar.className = 'plot-progress';
@@ -2828,6 +2850,8 @@ function plantSeed(idx) {
   state.coins -= crop.seedCost;
   plot.crop = state.selectedSeed;
   plot.plantedAt = nowSec();
+  plot.dug = state.compost > 0;
+  if (plot.dug) state.compost -= 1;
   SFX.plant();
   saveState();
   render();
@@ -2942,7 +2966,7 @@ function animalIntent(kind, id) {
 
 const PLOT_PROMPT = {
   plant: () => (state.selectedSeed
-    ? `Plant ${CROPS[state.selectedSeed].emoji} ${CROPS[state.selectedSeed].name}`
+    ? `Plant ${CROPS[state.selectedSeed].emoji} ${CROPS[state.selectedSeed].name}${state.compost > 0 ? ` with ${COMPOST.emoji}` : ''}`
     : 'Pick a seed first'),
   harvest: () => 'Harvest',
   clear: () => 'Clear the rot',
@@ -2964,6 +2988,7 @@ function promptLabel(target) {
   if (target.type === 'leave') return '🚪 Back out to High Street';
   if (target.type === 'counter') return '🔧 See the tools for sale';
   if (target.type === 'store') return target.act === 'take' ? '🧺 Load up for the bazaar' : '🧺 Put it all back';
+  if (target.type === 'privy') return target.act === 'in' ? '🚻 Use the toilet' : '🚪 Come out';
   // Khoni's say for themselves what they are: see townTarget in scene.js.
   if (target.town) return target.label;
   if (target.type === 'plot') return PLOT_PROMPT[target.intent]?.() ?? '';
@@ -3026,6 +3051,7 @@ function runPrompt() {
      standing here is what opens it for buying. */
   if (target.type === 'counter') { setActiveTab('city'); return true; }
   if (target.type === 'store') return !!window.Farm3DScene?.store(target.act);
+  if (target.type === 'privy') return !!window.Farm3DScene?.privy();
   if (target.town) return !!window.Farm3DScene?.townAct(target);
   window.Farm3DScene?.handsFree();
   if (target.type === 'plot') {
@@ -3742,10 +3768,13 @@ function collectAnimal(kind, id) {
   const animal = state[def.stateKey].find((a) => a.id === id);
   if (!animal || animal.state !== 'producing') return;
   if (animalProgress(animal, def) < 1) return;
-  state.inventory[def.produceKey] += def.produceYield;
+  if (def.forBeds) state.compost += def.produceYield;
+  else state.inventory[def.produceKey] += def.produceYield;
   SFX.collect();
   View.float({ animal: { kind, id } }, `+${def.produceYield} ${def.produceEmoji}`, 'gain');
-  showToast(`Collected ${def.produceYield}x ${def.produceEmoji}`);
+  showToast(def.forBeds
+    ? `Collected ${def.produceYield}x ${def.produceEmoji} compost. It goes into the next beds you sow, and they are ready a quarter sooner.`
+    : `Collected ${def.produceYield}x ${def.produceEmoji}`);
   becomeHungry(animal);
   saveState();
   render();
@@ -4127,8 +4156,10 @@ function renderMarket() {
     { emoji: '🐄', name: 'Cows', value: state.cows.length },
     { emoji: '🐔', name: 'Chickens', value: state.chickens.length },
     { emoji: '🐑', name: 'Sheep', value: state.sheep.length },
+    { emoji: '🐖', name: 'Pigs', value: state.pigs.length },
     { emoji: '🐕', name: 'Dogs', value: state.dogs.length },
     { emoji: '🐈', name: 'Cats', value: state.cats.length },
+    { emoji: COMPOST.emoji, name: 'Compost', value: state.compost },
     { emoji: '🌱', name: 'Plots planted', value: state.plots.filter((p) => p.crop).length + ' / ' + state.unlockedPlots },
     { emoji: '🔓', name: 'Plots unlocked', value: state.unlockedPlots + ' / ' + PLOT_COUNT },
   ];
@@ -4374,7 +4405,7 @@ function finishedSince(since) {
 
   const crops = state.plots.filter((p) => {
     if (!p.crop || !CROPS[p.crop]) return false;
-    const readyAt = p.plantedAt + cropGrowTime(CROPS[p.crop]);
+    const readyAt = p.plantedAt + cropGrowTime(CROPS[p.crop], p);
     return readyAt <= now && readyAt > seenAtSec;
   }).length;
 

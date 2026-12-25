@@ -256,6 +256,14 @@ export function buildSounds(ctx, out = ctx.destination) {
       if (Math.random() < 0.3) note(throat, at, [[f, 0], [f * 1.9, 0.10], [f * 1.5, 0.26]], { level: 0.30, tail: 0.06, rough: [58, 0.4] });
     },
     moo(to, now) { const f = range(104, 128); const throat = filter('lowpass', 620, 1.6, to); note(throat, now, [[f * 0.85, 0], [f * 1.3, 0.45], [f * 1.24, 0.6], [f * 0.9, 0.5]], { level: 0.55, attack: 0.18, tail: 0.18, rough: [23, 0.2] }); note(filter('bandpass', 640, 1.8, to), now, [[f * 0.85, 0], [f * 1.3, 0.45], [f * 1.24, 0.6], [f * 0.9, 0.5]], { level: 0.7, attack: 0.25, tail: 0.18 }); },
+    latch(to, now) { thud(to, now, [190, 0.30, 0.09]); burst(to, now + 0.10, ['bandpass', 2300, 3, 0.24, 0.05]); burst(to, now + 0.16, ['bandpass', 1700, 3, 0.20, 0.04]); },
+    water(to, now) { // out of a tank up on the wall, and down
+      burst(to, now, ['bandpass', 900, 0.6, 0.34, 1.9], 1, 0.12); burst(to, now + 0.2, ['bandpass', 420, 1.2, 0.30, 2.2], 1, 0.3); burst(to, now + 1.4, ['bandpass', 2600, 1.4, 0.06, 2.6], 1, 0.5);
+    },
+    grunt(to, now) {
+      let at = now; const throat = filter('lowpass', 880, 1.4, to); const nose = filter('bandpass', 1250, 1.1, to); const f = range(78, 104);
+      for (let k = 0, n = 2 + Math.floor(range(0, 3)); k < n; k += 1) { burst(nose, at, ['bandpass', 620, 0.9, 0.16, 0.10]); at = Math.max(note(throat, at, [[f * 0.9, 0], [f * 1.35, 0.05], [f * 0.8, 0.15]], { level: 0.60, attack: 0.015, tail: 0.05, rough: [31, 0.7] }), at + 0.18) + range(0.10, 0.30); }
+    },
     baa(to, now) { const f = range(255, 330); const throat = filter('bandpass', 950, 0.8, to); note(throat, now, [[f, 0], [f * 1.08, 0.12], [f * 0.94, range(0.45, 0.8)]], { level: 0.46, attack: 0.04, tail: 0.09, rough: [range(7.5, 9.5), 0.75] }); },
   };
   /** Something cries out, from where it is. */

@@ -5,7 +5,7 @@ from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 for v in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS'): os.environ[v] = '1'
 import numpy as np, clay
-MESHOPT, WORK, OUT = [os.path.abspath(p) for p in sys.argv[1:4]]; KINDS = sys.argv[4].split(',') if len(sys.argv) > 4 else ['cow', 'sheep', 'dog', 'cat', 'hen']
+MESHOPT, WORK, OUT = [os.path.abspath(p) for p in sys.argv[1:4]]; KINDS = sys.argv[4].split(',') if len(sys.argv) > 4 else ['cow', 'sheep', 'dog', 'cat', 'hen', 'pig']
 FINE = float(os.environ.get('FINE', 1))
 SORTS = dict(coat=0, eye=1, dark=2, horn=3, hoof=4, teat=5, tuft=6, nose=7, claw=4, tag=8, quill=9, comb=10, beak=11, shank=12)
 # How many triangles of each of those: close to, from a little way off, and from far.

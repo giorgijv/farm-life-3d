@@ -8565,6 +8565,26 @@ stills that stand in for it until it is there.
 *What has not been done:* the yard is not yet full of trees and roses, the pig has not come, and the garage's doors do not shut. Those
 are the next three steps.
 
+## 89. The yard as it was drawn, step two: the pig, and the toilet
+
+**The pig** is the sixth animal in `beasts/`, sculpted as the other five were (`tools/beasts/pig.py`): a long back with an arch
+in it, a snout that ends flat, ears that stand up, legs too short for the rest, a curled tail. Four coats: pale with the skin showing
+through, the same with black patches, nearly black, and ginger. On a machine with no card it is the kit's own pig.
+
+- *All day* it roots about in the straw, goes to its trough by the gate, or lies down, which it does more than any of the others.
+- *What it is for.* Another animal that turns a crop into slightly more money would have been the same thing a fourth time. A pig gives
+  compost, and nobody buys that: a bucket goes into each bed as it is sown, and the bed is ready in three quarters of the time.
+  The button says so before it is pressed (*Plant 🌾 Wheat with 🪣*), and so does the message when the bucket is filled.
+- *What it does not touch.* The badge for one of each animal is still for a cow, a hen and a sheep, so nobody loses one they had half
+  earned. A dog is not fed on pigs.
+
+**The toilet** (`privy.js`). The door swings in, she goes in, it shuts, and the bolt is heard. The camera stays in the yard in front of the
+door. She comes out when asked to, when somebody takes hold of the stick, or when there is a job to do. There is no meter for it and
+nothing in the game makes her go. In there, for as long as the door is open: a boxed-in seat with its lid down, and paper on a nail.
+
+*What it costs:* the animals' file is 571 KB with the pig in it and was 473. It is still sent for last, when everybody else is in. The simple
+level fetches 127 KB more for its own.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

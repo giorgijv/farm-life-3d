@@ -102,9 +102,11 @@ Each is finished, tested and put up before the next is begun.
    finds her way to every job by the new ways, and the camera still sees her.
    *Done: any way is found in 3 ms, the longest walk to a job is 34 units or
    8½ seconds, and she is hidden in one look of 860 (it was one in 359).*
-2. **The pig, and the toilet.** A pig to buy, feed and keep, with something to
+2. ✓ **The pig, and the toilet.** A pig to buy, feed and keep, with something to
    give that the farm can use. A door that opens, and shuts behind whoever goes
    in.
+   *Done: it eats greens and gives compost, which nobody buys: a bucket goes into
+   each bed that is sown, and that bed is ready a quarter sooner.*
 3. **The garage.** The storehouse, with room to drive into: doors, the shelves,
    the car inside.
 4. **The yard.** Trees and roses, in flower when they should be. The grapes, in

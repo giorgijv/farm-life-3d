@@ -55,7 +55,7 @@ const KENNEY_MODELS = {
     'grass', 'grass_large', 'plant_bush', 'flower_redA', 'flower_yellowA',
     'tree_default', 'tree_detailed', 'tree_default_fall', 'tree_detailed_fall', 'tree_pineDefaultA',
   ],
-  'cube-pets': ['animal-cow', 'animal-chick', 'animal-dog', 'animal-cat', 'animal-polar'],
+  'cube-pets': ['animal-cow', 'animal-chick', 'animal-dog', 'animal-cat', 'animal-polar', 'animal-pig'],
   /* Two of the kit's people rather than the first two files in it: the game's
      picker offers a female and a male farmer by name, and most of this pack is
      androgynous or, in four cases, a robot. character-e reads as the former and

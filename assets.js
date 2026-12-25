@@ -41,6 +41,7 @@ export const TARGET_HEIGHT = {
   'cube-pets/animal-cat': 0.35,
   // Stands in for a sheep — the library has none. See the art bible's gap list.
   'cube-pets/animal-polar': 0.75,
+  'cube-pets/animal-pig': 0.6,
 };
 
 /* What reads them is as big as a good many of them, and a machine that draws its

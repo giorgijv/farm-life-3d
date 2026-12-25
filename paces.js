@@ -30,6 +30,7 @@ const HEN = { body: 0, neck: 1, nape: 2, head: 3, tail: 4, wings: 5, legs: 7 };
 const WAYS = {
   cow: { bows: .025, toe: .050, sink: .470, mouth: [0, .925, 1.235], face: .62, chews: 1, hang: 1, trots: [2.6, 3.6], fore: [-.95, 1.42, -1.75, -1.5], hind: [1.10, -1.05, 1.50, 1.45], rest: .16 },
   sheep: { bows: .15, toe: .022, sink: .258, mouth: [0, .612, .612], face: .60, chews: 1, hang: 1, trots: [1.6, 2.4], fore: [-.95, 1.42, -1.75, -1.5], hind: [1.10, -1.05, 1.50, 1.45], rest: .12 },
+  pig: { bows: .12, toe: .022, sink: .226, mouth: [0, .362, .690], face: .45, chews: 1, hang: 1, trots: [1.5, 2.3], fore: [-.95, 1.42, -1.75, -1.5], hind: [1.10, -1.05, 1.50, 1.45], rest: .13 },
   dog: { bows: .16, toe: .040, sink: .272, mouth: [0, .575, .600], face: .75, hang: 0, wags: 1, trots: [1.5, 2.3], fore: [-.85, 1.50, 1.52, 1.45], hind: [1.15, -1.10, 1.48, 1.45], rest: .10, sit: { hips: .150, hind: [1.45, -.62, 1.50, 1.45] } },
   cat: { bows: .12, toe: .024, sink: .126, mouth: [0, .285, .262], face: .70, hang: 0, trots: [1.0, 1.7], fore: [-.85, 1.50, 1.52, 1.45], hind: [1.15, -1.10, 1.48, 1.45], rest: .05, sit: { hips: .072, hind: [1.45, -.62, 1.50, 1.45] } },
 };

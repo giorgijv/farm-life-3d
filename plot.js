@@ -91,7 +91,7 @@ const [front, back] = [L.x - L.w / 2, L.x + L.w / 2];
     there is one, with everybody's head to it. */
 export const BAYS = {
   cow: areaInYard({ minX: front + 1.2, maxX: back - 1.5, minZ: L.ends.pig + 0.35, maxZ: L.ends.cow - 0.35, manger: back - 0.52 - YX }),
-  pig: areaInYard({ minX: front + 0.75, maxX: back - 0.95, minZ: L.ends.toilet + 0.6, maxZ: L.ends.pig - 0.5 }),
+  pig: { ...areaInYard({ minX: front + 0.95, maxX: back - 0.95, minZ: L.ends.toilet + 0.55, maxZ: L.ends.pig - 0.45 }), trough: inYard({ x: front + 0.45, z: L.ends.toilet + 0.82 }) },
   chicken: areaInYard({ minX: front + 0.5, maxX: back - 1.35, minZ: L.ends.cow + 0.4, maxZ: L.ends.chicken - 0.65 }),
   sheep: areaInYard({ minX: F.minX + 0.6, maxX: F.maxX - 1, minZ: F.minZ + 0.6, maxZ: F.maxZ - 0.65, manger: F.maxX - 0.42 - YX }),
   dog: areaInYard({ minX: -1.4, maxX: 2.6, minZ: 10.4, maxZ: 11.5 }),

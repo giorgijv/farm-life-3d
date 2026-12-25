@@ -70,7 +70,7 @@ test('they are off as soon as she comes near', async ({ page }) => {
   expect(new Set(got.after)).toEqual(new Set(['go']));
 });
 
-for (const [kind, key] of [['cow', 'cows'], ['sheep', 'sheep'], ['chicken', 'chickens']]) {
+for (const [kind, key] of [['cow', 'cows'], ['sheep', 'sheep'], ['pig', 'pigs'], ['chicken', 'chickens']]) {
   test(`a wolf comes over the back fence, and the ${kind} is off down the drive before it`, async ({ page }) => {
     await load(page, { [key]: sheep });
     const got = await page.evaluate((key) => {
@@ -81,7 +81,7 @@ for (const [kind, key] of [['cow', 'cows'], ['sheep', 'sheep'], ['chicken', 'chi
         for (const b of r.beasts) { const hit = b.y < 0.45 && s.khoniHit(...s.yardPoint(b.x, b.z), 0.1); if (hit && hit.id !== 'gate') into.add(`${b.kind} into ${hit.id} at ${(b.x - o.x).toFixed(1)}, ${(b.z - o.z).toFixed(1)}`); }
       }
       const { lot, gate } = s.nino7(); const [c, k] = [Math.cos(lot.yaw), Math.sin(lot.yaw)]; const g = [gate.x - lot.x, gate.z - lot.z];
-      return { left: state[key].length, first: first.beasts.map(plan), steps, into: [...into], over: s.raidState(), d: lot.d / 2, gate: g[0] * c - g[1] * k, way: plan(s.waysIn()[{ cows: 'cow', chickens: 'chicken' }[key] ?? key]), long: plan({ x: s.longHouse().inside.minX, z: 0 }).x };
+      return { left: state[key].length, first: first.beasts.map(plan), steps, into: [...into], over: s.raidState(), d: lot.d / 2, gate: g[0] * c - g[1] * k, way: plan(s.waysIn()[{ cows: 'cow', chickens: 'chicken', pigs: 'pig' }[key] ?? key]), long: plan({ x: s.longHouse().inside.minX, z: 0 }).x };
     }, key);
     expect(got.left).toBe(1); expect(got.over).toBeNull(); expect(got.steps.length).toBeLessThan(500);
     expect(got.first[0]).toMatchObject({ kind: 'wolf' }); expect(got.first[0].z).toBeLessThan(-got.d - 3); // out in the field

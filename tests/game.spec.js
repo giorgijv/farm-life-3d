@@ -1613,6 +1613,64 @@ test.describe('animals', () => {
     await expect(page.locator('#sheepList .animal-btn')).toHaveText('Feed (2 🥕)');
   });
 
+  test('a pig eats greens, and what it gives goes into the next beds and not to market', async ({ page }) => {
+    const empty = () => ({ crop: null, plantedAt: null });
+    await load(page, makeSave({
+      coins: 500, selectedSeed: 'pumpkin', pasture: true,
+      pigs: [{ id: 1, state: 'hungry', feedAt: null }], nextAnimalId: 2,
+      plots: Array.from({ length: 16 }, empty),
+      inventory: { wheat: 0, greens: 3, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+    }));
+    await page.getByRole('button', { name: /Animals/ }).click();
+    const feed = page.locator('#pigList .animal-btn').first();
+    await expect(feed).toHaveText('Feed (2 🥬)');
+    await feed.click();
+    await expect.poll(async () => (await readSave(page)).inventory.greens, { timeout: 25_000 }).toBe(1); // she walks there
+    // It is done, and is collected: two buckets, and nothing in the storehouse for it.
+    await page.evaluate(() => { state.pigs[0].feedAt -= 9e4; });
+    await expect(feed).toHaveText('Collect 🪣');
+    await feed.click();
+    await expect.poll(async () => (await readSave(page)).compost, { timeout: 25_000 }).toBe(2);
+    expect(Object.keys((await readSave(page)).inventory)).not.toContain('compost');
+    await expect(page.locator('#sellList')).not.toContainText(/compost/i);
+
+    // Three beds are sown: the first two have it and are ready in three quarters of the time.
+    const sown = await page.evaluate(() => {
+      [0, 1, 2].forEach((i) => plantSeed(i));
+      const whole = cropGrowTime(CROPS.pumpkin);
+      const at = (i, share) => { state.plots[i].plantedAt = nowSec() - whole * share; return plotProgress(state.plots[i]); };
+      return {
+        dug: state.plots.slice(0, 3).map((p) => p.dug), left: state.compost,
+        soon: at(0, 0.76), notYet: at(1, 0.74), without: at(2, 0.76),
+      };
+    });
+    expect(sown.dug).toEqual([true, true, false]);
+    expect(sown.left).toBe(0);
+    expect(sown.soon).toBe(1);
+    expect(sown.notYet).toBeLessThan(1);
+    expect(sown.without).toBeCloseTo(0.76, 2);
+    // What is picked leaves plain earth behind it.
+    expect(await page.evaluate(() => { harvestPlot(0); state.compost = 0; plantSeed(0); return state.plots[0].dug; })).toBe(false);
+  });
+
+  test('compost and the beds it is in are still there after a reload, and an old save has none', async ({ page }) => {
+    await load(page, makeSave({
+      compost: 3, pigs: [{ id: 4, state: 'hungry', feedAt: null }], nextAnimalId: 5,
+      plots: Array.from({ length: 16 }, (_, i) => (i === 0 ? { crop: 'pumpkin', plantedAt: Date.now() / 1000, dug: true } : { crop: null, plantedAt: null, dug: true })),
+    }));
+    expect(await page.evaluate(() => [state.compost, state.pigs.length, state.plots[0].dug, state.plots[1].dug])).toEqual([3, 1, true, false]);
+    expect(await page.evaluate(() => { const s = migrateSave({ day: 4, plots: [], sheep: [] }); return [s.pigs, s.compost, migrateSave({ compost: -2 }).compost, migrateSave({ compost: 'lots' }).compost]; })).toEqual([[], 0, 0, 0]);
+  });
+
+  test('a dog is never offered a pig, and the badge for one of each asks for no pig', async ({ page }) => {
+    await load(page, makeSave({
+      pigs: [{ id: 1, state: 'hungry', feedAt: null }], dogs: [{ id: 2, state: 'hungry', feedAt: null }], nextAnimalId: 3,
+    }));
+    await page.getByRole('button', { name: /Animals/ }).click();
+    await expect(page.locator('#dogList')).not.toContainText(/pig/i);
+    expect(await page.evaluate(() => ACHIEVEMENTS.find((a) => a.id === 'full_barn').check({ cows: [1], chickens: [1], sheep: [1], pigs: [] }))).toBe(true);
+  });
+
   test('an animal will not eat the wrong food', async ({ page }) => {
     // Plenty of wheat, but a cow eats corn.
     await load(page, makeSave({
@@ -2299,7 +2357,7 @@ test.describe('spoilage', () => {
     const s = await readSave(page);
     expect(s.inventory.wheat).toBe(0);
     expect(s.stats.totalHarvested).toBe(0);
-    expect(s.plots[0]).toEqual({ crop: null, plantedAt: null, spoilsAt: null, rotten: false });
+    expect(s.plots[0]).toEqual({ crop: null, plantedAt: null, spoilsAt: null, rotten: false, dug: false });
     await expect(firstPlot(page)).toHaveClass(/empty/);
   });
 
@@ -2625,12 +2683,14 @@ test.describe('day cycle', () => {
 
   test('an hour goes by in a minute', async ({ page }) => {
     await load(page, makeSave({ hour: 9 }));
-    const read = () => page.evaluate(() => { updateDay(); return { hour: state.hour, at: Date.now() }; });
-    const from = await read();
-    await page.waitForTimeout(3000);
-    const to = await read();
-    expect((to.hour - from.hour) * HOUR_MS).toBeGreaterThan((to.at - from.at) * 0.9);
-    expect((to.hour - from.hour) * HOUR_MS).toBeLessThan((to.at - from.at) * 1.1);
+    /* A second and a half handed to it, rather than waited for: a machine that stands
+       still for more than two is not given that time, and one that runs these does. */
+    const went = await page.evaluate(() => { updateDay(); const from = state.hour; lastDayTickAt -= 1500; updateDay(); return state.hour - from; });
+    expect(went * HOUR_MS).toBeGreaterThanOrEqual(1500 - 1e-6);
+    expect(went * HOUR_MS).toBeLessThan(1700);
+    // And nobody has to hand it any.
+    const now = await page.evaluate(() => state.hour);
+    await expect.poll(() => page.evaluate(() => state.hour)).toBeGreaterThan(now);
   });
 
   test('rollover carries on past midnight instead of snapping back to it', async ({ page }) => {
@@ -3312,7 +3372,7 @@ test.describe('save migration', () => {
     }));
 
     const s = await readSave(page);
-    expect(s.plots[0]).toEqual({ crop: null, plantedAt: null, spoilsAt: null, rotten: false });
+    expect(s.plots[0]).toEqual({ crop: null, plantedAt: null, spoilsAt: null, rotten: false, dug: false });
     expect(s.selectedSeed).toBeNull();
     expect(s.unlockedAchievements).toEqual(['first_harvest']);
   });

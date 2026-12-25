@@ -3,7 +3,7 @@
     "kenney": "3694c6879e487c108f55677be7dd2ca75b07cc3b",
     "three": "r169"
   },
-  "bytes": 1249578,
+  "bytes": 1376610,
   "files": [
     "./assets/models/nature/grass.glb",
     "./assets/models/nature/grass_large.glb",
@@ -20,6 +20,7 @@
     "./assets/models/cube-pets/animal-dog.glb",
     "./assets/models/cube-pets/animal-cat.glb",
     "./assets/models/cube-pets/animal-polar.glb",
+    "./assets/models/cube-pets/animal-pig.glb",
     "./assets/models/cube-pets/Textures/colormap.png",
     "./assets/models/blocky-characters/character-a.glb",
     "./assets/models/blocky-characters/character-e.glb",

@@ -6,7 +6,7 @@
  * it be there, from across the yard, so the side towards the yard has no wall: a
  * row of posts under the eave, with boards as high as a pig in front of the pig
  * and wire in front of the hens. The cows, who are tied to where the hay is,
- * have nothing in front of them at all.
+ * have nothing in front of them at all. The toilet has a door (privy.js).
  *
  * What it is made of is what its neighbours in Khoni are: a low wall of stones
  * and lime, boards above that, and a roof of sheet iron that was painted red
@@ -135,13 +135,13 @@ export function buildLongHouse(material) {
     planks(face, roll, -door, door, high, WALL_TOP - 0.1, 0.1, 0.26);
     for (const s of [-1, 1]) face.box(s * door, FLOOR_Y, 0, 0.09, high, 0.15, POST);
     face.box(0, high - 0.03, 0, door * 2 + 0.2, 0.1, 0.16, POST, 'B');
-    // Its door, painted once, with a heart cut in it for a window.
-    const leaf = face.from(0, 0.02);
-    leaf.box(0, FLOOR_Y + 0.02, 0, door * 2 - 0.1, high - 0.12, 0.05, '#7f9a8c');
-    for (const y of [0.35, 1.05, 1.62]) leaf.box(0, y, 0.035, door * 2 - 0.16, 0.11, 0.03, '#738d80', 'B');
-    for (const s of [-1, 1]) leaf.box(s * 0.032, 1.36, 0.028, 0.075, 0.075, 0.01, '#232a2c');
-    leaf.tri([-0.075, 1.375, 0.036], [0, 1.27, 0.036], [0.075, 1.375, 0.036], '#232a2c');
-    leaf.box(door - 0.14, 0.98, 0.055, 0.03, 0.12, 0.03, '#8f9498');
+    /* Its door is not here, because it opens (privy.js). Inside there is a seat
+       with its lid down, boxed in from wall to wall, and paper on a nail. */
+    const seat = pen.from(-HALF_W + TOILET_DEEP - 0.34, (T.minZ + T.maxZ) / 2 + 0.12, -Math.PI / 2);
+    const across2 = T.maxZ - T.minZ - 0.3;
+    seat.box(0, FLOOR_Y, 0, across2, 0.42, 0.56, '#94795a').box(0, FLOOR_Y + 0.42, 0.01, across2, 0.04, 0.6, RAIL);
+    seat.drum(0, FLOOR_Y + 0.46, 0, 0.21, 0.21, 0.035, '#b9a27c', 14, true).box(0, FLOOR_Y + 0.495, 0.02, 0.05, 0.05, 0.05, POST);
+    seat.box(-across2 / 2 + 0.03, FLOOR_Y + 0.78, 0.2, 0.05, 0.14, 0.12, '#e9e4d6');
 
     /* Between the pig and the cow a wall she can look over, and so can they. */
     for (const z of [P.maxZ, C.maxZ]) {
