@@ -69,6 +69,7 @@ import { buildWays } from './ways.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
+import { buildBag, setDown, withTheKey } from './arrival.js';
 import { buildFields, hedgerows } from './land.js';
 import { buildPace } from './pace.js';
 import { buildTurf } from './turf.js';
@@ -8037,6 +8038,10 @@ ${lit}`;
   /* Where every day starts, and every visit: in her own yard, by the beds. The
      town is put up round her now rather than when somebody first drives to it. */
   function wakeAtHome() {
+    putAtHome();
+    holdBack(town.scene);
+  }
+  function putAtHome() {
     const place = khoniBuilt();
     travelTo(place, whereKept());
     [at.x, at.z] = yardToTown(HOME.x, HOME.z);
@@ -8046,7 +8051,86 @@ ${lit}`;
     controls.target.set(at.x, CAM_LOOK_Y, at.z);
     camera.position.set(ex, HOME_VIEW.y, ez);
     controls.update();
-    holdBack(place.scene);
+  }
+
+  /* ---- The arrival (STORY in script.js, and arrival.js) ----------------- */
+
+  /* Out of whatever they are in, wherever they are: a new farm can be begun, and
+     the arrival asked for, from anywhere there is. */
+  function putDownTools() {
+    if (inside) leaveShop();
+    if (inCar) { inCar = false; carSpeed = 0; }
+    jobQueue.length = 0;
+    activeJob = null;
+    stance = 'idle';
+    door.is = false;
+    door.since = 0;
+  }
+  /* Nobody lets themselves in at number 7 until they have been given the key. */
+  const shutOut = () => { const on = bridge.story?.on(); return on === 'letter' || on === 'way'; };
+  /** The minibus has just set them down at the bus station, with a bag. The car is
+      where their grandmother left it, which is at home. */
+  function offTheBus() {
+    putDownTools();
+    const place = khoniBuilt();
+    travelTo(place, whereKept());
+    const to = setDown();
+    [at.x, at.z] = [to.x, to.z];
+    facing = to.yaw;
+    settleIn(place);
+    place.traffic.setDown();
+    trod = 0;
+    const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
+    controls.target.set(at.x, groundAt(at.x, at.z) + CAM_LOOK_Y, at.z);
+    camera.position.set(at.x - dx * 4.4, groundAt(at.x, at.z) + 2.3, at.z - dz * 4.4);
+    controls.update();
+    if (hands.want) { hands.on = true; hands.was = [at.x, at.z]; }
+  }
+  /** Straight home from there, without the walk. */
+  function goHome() {
+    putDownTools();
+    putAtHome();
+  }
+  /* The neighbour, outside the narrow gate until they come. */
+  function neighbourWaits() {
+    const { wicket } = town.nino7;
+    const { sort, name } = bridge.story.neighbour;
+    town.people.await({ x: wicket.x + Math.sin(LOT.yaw) * 0.9, z: wicket.z + Math.cos(LOT.yaw) * 0.9, yaw: LOT.yaw }, { sort, name, who: null });
+  }
+  function takeTheKey() {
+    const { people } = town;
+    const words = withTheKey(bridge.story.first());
+    const p = people.waiting();
+    const { wicket } = town.nino7;
+    if (p && awayFrom(p) < 6) says(p, words);
+    else speech?.say({ name: bridge.story.neighbour.name[0], ...words, at: () => ({ x: wicket.x, y: 1.7, z: wicket.z }), now: performance.now() });
+    people.await(null);
+    bridge.story.key();
+    // And whoever was waiting for something before all this is waiting for it still.
+    const errand = bridge.khoni.errand();
+    if (errand) somebodyWaits(errand);
+    return true;
+  }
+  /* The bag is on their back until they are through the gate and in among the beds. */
+  let bag = null;
+  function syncBag() {
+    const on = bridge.story?.on();
+    const wanted = !!town && !inCar && !seat && (on === 'letter' || on === 'way' || on === 'vines');
+    if (!wanted) { if (bag) bag.visible = false; return; }
+    if (!bag) { bag = buildBag(); casts(bag); farmer.add(bag); }
+    bag.visible = true;
+    const [x, y, z] = figure ? figure.shoulders() : [0, 1.27, -0.05];
+    bag.position.set(x, y, z);
+  }
+  /* What the map marks for it, and how far off that is. */
+  function storyMark() {
+    const on = bridge.story?.on();
+    if (!on || !town) return null;
+    const { wicket } = town.nino7;
+    const to = on === 'letter' || on === 'way' ? wicket
+      : on === 'vines' ? (([x, z]) => ({ x, z }))(yardToTown(0, 0))
+        : on === 'sell' && (armsFull() || bridge.load.car().length) ? town.centre.stop : null;
+    return to && { x: to.x, z: to.z, far: Math.hypot(to.x - (inCar ? carAt : at).x, to.z - (inCar ? carAt : at).z) };
   }
 
   /* What there is in the town that is not in the first picture, which is of a
@@ -8132,6 +8216,7 @@ ${lit}`;
        unless it is somewhere that is not there any more. */
     const errand = bridge.khoni.errand();
     if (errand && !talk.placeOf(errand.place)) bridge.khoni.drop();
+    else if (shutOut()) neighbourWaits();
     else if (errand) somebodyWaits(errand);
   }
 
@@ -8221,6 +8306,7 @@ ${lit}`;
   let lastWhat = null;
   const ERRAND_INK = '#8a3fb0';
   const BAZAAR_INK = '#2f8f4e';
+  const STORY_INK = '#c8452f';
 
   const townHour = () => bridge.daySkyState().hour;
   const townNow = () => ({
@@ -8231,7 +8317,9 @@ ${lit}`;
     goods: bridge.khoni.canBring(),
     errand: bridge.khoni.errand(),
     fee: bridge.khoni.fee,
-    busy: !!offer,
+    // Nobody asks anything of somebody who has a first day to get through.
+    busy: !!offer || !!bridge.story?.on(),
+    way: shutOut() ? { from: at, to: town.nino7.wicket } : null,
   });
   const awayFrom = (q) => Math.hypot(q.x - at.x, q.z - at.z);
   const inTown = (what, label, more) => ({ type: 'town', town: true, what, label, ...more });
@@ -8251,7 +8339,8 @@ ${lit}`;
   /** What she could do from here in Khoni, or null. */
   function townTarget() {
     const { people, traffic, centre } = town;
-    const errand = bridge.khoni.errand();
+    // Whoever is waiting at the gate with the key is not waiting for eggs.
+    const errand = shutOut() ? null : bridge.khoni.errand();
     const bus = traffic.boarding(at.x, at.z, seat ? 7 : 4.4);
 
     // Things that are only there for a moment come before things that stay.
@@ -8268,7 +8357,11 @@ ${lit}`;
       if (bridge.khoni.brought(true)) return inTown('far', `🚗 The ${brief(errand)}: in the car`);
       return inTown('fetch', `🏠 The ${brief(errand)}: still at home`);
     }
-    if (bus) return inTown('ride', '🚐 Get on, and home');
+    if (shutOut() && !seat) {
+      const w = people.waiting();
+      if ((w && awayFrom(w) < 2.4) || awayFrom(town.nino7.wicket) < 2.6) return inTown('key', `🔑 Talk to ${bridge.story.neighbour.name[0]}`);
+    }
+    if (bus) return inTown('ride', shutOut() ? '🚐 Get on, to St. Nino Street' : '🚐 Get on, and home');
 
     const found = [];
     const add = (score, target) => found.push([score - (lastWhat === target.what ? 0.25 : 0), target]);
@@ -8281,7 +8374,7 @@ ${lit}`;
     }
     // Whoever is waiting for something has only that on their mind.
     if (there && somebody && somebody.p === waiting) add(somebody.score, inTown('short', `💬 ${errand.who}: ${errand.have} of ${errand.qty} ${errand.emoji}`));
-    else if (somebody) add(somebody.score, inTown('talk', `💬 Talk to ${talk.nameOf(somebody.p)[0]}`, { p: somebody.p }));
+    else if (somebody) add(somebody.score, inTown('talk', shutOut() ? `💬 Ask ${talk.nameOf(somebody.p)[0]} the way` : `💬 Talk to ${talk.nameOf(somebody.p)[0]}`, { p: somebody.p }));
     /* At a stall. What can be sold at it is what she has brought, and that is
        what is in her arms and in the car, if the car is by. */
     const boot = bridge.load.car().length > 0;
@@ -8350,6 +8443,7 @@ ${lit}`;
       if (words.errand) offer = { errand: words.errand, p, until: performance.now() + Math.max(9000, seconds * 1000 + 3000) };
       return true;
     }
+    if (target.what === 'key') return takeTheKey();
     if (target.what === 'accept') {
       const { errand, p } = offer ?? {};
       offer = null;
@@ -8405,6 +8499,19 @@ ${lit}`;
      it never left, and is in the garage. */
   function rideHome() {
     if (!town.traffic.boarding(at.x, at.z, 8)) return false;
+    // Without the key it is as far as the gate.
+    if (shutOut()) {
+      travelTo(town, whereKept());
+      const { wicket } = town.nino7;
+      const [ox, oz] = [Math.sin(LOT.yaw), Math.cos(LOT.yaw)];
+      Object.assign(at, { x: wicket.x + ox * 3.4 + oz * 1.2, z: wicket.z + oz * 3.4 - ox * 1.2 });
+      facing = LOT.yaw + Math.PI;
+      controls.target.set(at.x, groundAt(at.x, at.z) + CAM_LOOK_Y, at.z);
+      camera.position.set(at.x + ox * 4.4, groundAt(at.x, at.z) + 2.3, at.z + oz * 4.4);
+      controls.update();
+      bridge.announce('🚐 St. Nino Street, number 7.');
+      return true;
+    }
     const [x, z] = lotToTown(PLAN.drive.x, PLAN.drive.z);
     travelTo(town, { x, z, heading: LOT.yaw });
     if (bridge.garaged()) { const kept = whereKept(); Object.assign(carAt, { x: kept.x, z: kept.z }); carHeading = kept.heading; placeCar(); }
@@ -8498,6 +8605,8 @@ ${lit}`;
   function syncErrand() {
     const errand = bridge.khoni.errand();
     speech?.note(errand && { emoji: errand.emoji, what: brief(errand), who: errand.who, where: errand.where, have: errand.have, qty: errand.qty }, !!town);
+    syncBag();
+    bridge.story?.where(!!town, storyMark()?.far ?? null);
     const carried = !!town && !inCar && errand?.kind === 'carry';
     if (carried || parcel) {
       parcelBuilt().visible = carried;
@@ -8511,13 +8620,13 @@ ${lit}`;
   function syncSpeech(now) {
     if (!speech) return;
     const { people } = around();
-    const errand = bridge.khoni.errand();
+    const wanted = shutOut() ? '🔑' : bridge.khoni.errand()?.emoji;
     for (const p of people.greetings()) {
       const [ka, en] = talk.hello(townHour());
       if (!inCar && !(p.held > 0)) speech.pass({ ka, en, at: people.headOf(p), now });
     }
-    const w = errand && people.waiting();
-    speech.waiting(w && awayFrom(w) < 26 ? errand.emoji : null, w && people.headOf(w));
+    const w = wanted && people.waiting();
+    speech.waiting(w && awayFrom(w) < 26 ? wanted : null, w && people.headOf(w));
     camera.updateMatrixWorld();
     speech.draw(camera, now);
   }
@@ -8674,6 +8783,8 @@ ${lit}`;
   function errandMark() {
     const errand = bridge.khoni.errand();
     const place = errand && talk.placeOf(errand.place);
+    const story = storyMark();
+    if (story && bridge.story.on() !== 'sell') return [{ x: story.x, z: story.z, ink: STORY_INK }];
     const marks = place ? [{ x: place.x, z: place.z, ink: ERRAND_INK }] : [];
     if (!armsFull() && !bridge.load.car().length) return marks;
     // And with something to sell, which way the bazaar is.
@@ -8695,7 +8806,7 @@ ${lit}`;
   };
   function townLife(dt) {
     const now = lifeNow();
-    town.nino7.update(dt, now.her, herCar);
+    town.nino7.update(dt, now.her, herCar, shutOut());
     town.people.update(dt, now);
     town.traffic.update(dt, now);
     now.cars = townCars();
@@ -9134,6 +9245,14 @@ ${lit}`;
       return me();
     },
     yardPoint: (x, z) => yardToTown(x, z),
+    /** Home, from the bus station, without the walk (skipTheWay in script.js). */
+    goHome,
+    /* What the arrival has put out there: the bag, the gates, and who is at them. */
+    arrival: () => ({
+      bag: !!bag?.visible, at: bag ? bag.position.toArray() : null, mark: storyMark(), shut: shutOut(),
+      way: town && talk.theWay(at, town.nino7.wicket),
+      bus: town?.traffic.boarding(at.x, at.z, 14) ? 'here' : null, waiting: town?.people.waitingAt() ?? null,
+    }),
     /** The stick, held whichever way that is on the yard's own ground plan. */
     driveInYard: (x, z) => {
       const turn = LOT.yaw - cameraYaw();
@@ -10293,6 +10412,7 @@ ${lit}`;
     armFull();
     const armDt = town && lastArmAt ? Math.min(0.25, (now - lastArmAt) / 1000) : 1;
     lastArmAt = town ? now : 0;
+    if (bridge.story?.due()) offTheBus();
     if (inCar) followCar(); // which drives controls.update() itself
     else if (inside) {
       // A shop's own camera, and its lamps, by the farm's own clock.

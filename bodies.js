@@ -389,6 +389,12 @@ export function buildFigure(stock, as, more = {}) {
       if (talking) b.p[N.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(b.t * 17) + 0.35 * Math.sin(b.t * 11.3));
       crowd.begin(); crowd.add(as, b, far); crowd.end();
     },
+    /** Between their shoulders, from the ground they stand on, which is where a bag hangs from. */
+    shoulders() {
+      const f = stock.figures.get(as.figure);
+      const [l, r] = [jointAt(f, crowd.rows, 0, 'armL'), jointAt(f, crowd.rows, 0, 'armR')];
+      return [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, (l[2] + r[2]) / 2];
+    },
     /** Half way between their two wrists, from the ground they stand on, which is
         where what they carry is; and how far apart those are. */
     hands() {

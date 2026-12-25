@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 
 const SAVE_KEY = 'farmLife3dSave_v1';
 const makeSave = (more = {}) => ({
-  coins: 100, day: 1, hour: 12, clock: 'quick', clockAsked: true, selectedSeed: null, unlockedPlots: 8,
+  coins: 100, day: 1, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null })),
   pasture: true, cows: [], chickens: [], sheep: [], nextAnimalId: 1,
   inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },

@@ -57,6 +57,10 @@ const CLOCK_ORDER = ['quick', 'khoni'];
 const DAY_HOURS = 24;
 const FIRST_HOUR = 8; // a new farm starts in the morning
 
+/* How the story goes, one thing after another: see "The story", further down.
+   Here, because a save is read before that is. */
+const STORY_ORDER = ['letter', 'way', 'vines', 'sow', 'pick', 'sell', 'straw', 'hen', 'told'];
+
 /* When each place keeps its door open, from one hour to another, by the clock
    there is. The bazaar is a morning thing, as they are; the Restaurant does not
    open for breakfast. */
@@ -551,6 +555,9 @@ function freshState() {
     /* What somebody in Khoni has asked her for, until it is done or she
        gives it back. One at a time: see the errands below. */
     errand: null,
+    /* How far the story has got, and whether it is the first time: a farm that
+       was here before there was one has null, until it has been asked. */
+    story: { at: 'letter', first: true, picked: 0, earned: 0 },
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -1027,6 +1034,15 @@ function migrateSave(parsed) {
      place that did not exist before. Asking a player who was about to buy
      to go and look at it first is the feature, not a regression. */
   merged.errand = cleanErrand(parsed.errand);
+  /* Whoever was here before the story was is not made to begin again: they are
+     asked (renderStoryCard). One in which nothing was ever done has it all: and
+     nobody having been chosen does not show that, because there was a farm here
+     before there was anybody to choose. */
+  const begun = parsed.farmer || parsed.onboarded || merged.day > 1 || merged.pasture
+    || merged.stats.totalHarvested > 0 || merged.stats.totalCoinsEarned > 0
+    || merged.plots.some((p) => p.crop) || Object.values(merged.inventory).some((n) => n > 0)
+    || ANIMAL_ORDER.some((kind) => merged[ANIMALS[kind].stateKey].length > 0);
+  merged.story = cleanStory(parsed.story) ?? (begun ? null : freshState().story);
   if (!['nose', 'tail'].includes(merged.garaged)) merged.garaged = null;
 
   merged.seenHomes = {};
@@ -1960,9 +1976,10 @@ function chooseFarmer(key) {
     state.farmerFedUntil = Date.now() + farmerMealMs();
     state.clockAsked = true; // it was on the same screen
     DOOR.chosen = Date.now();
+    catchTheBus();
   }
   SFX.buy();
-  showToast(`${FARMERS[key].emoji} ${first ? 'Welcome to the farm!' : 'Farmer changed.'}`);
+  showToast(`${FARMERS[key].emoji} ${!first ? 'Farmer changed.' : onStory() ? 'Welcome to Khoni!' : 'Welcome to the farm!'}`);
   saveState();
   render();
 }
@@ -2284,17 +2301,20 @@ function openMenu(on) {
 const FIRST = { told: '', until: 0 };
 function firstSteps() {
   const el = document.getElementById('firstSteps');
-  const planted = state.plots.find((p) => p.crop && p.plantedAt);
+  const told = onStory();
+  // By them: a bed that somebody kept for them is not one they have sown.
+  const planted = state.plots.find((p) => p.crop && p.plantedAt && (!told || plotProgress(p) < 1));
   const thumbs = window.matchMedia?.('(pointer: coarse)').matches;
   let say = '';
-  if (atDoor() || !document.body.classList.contains('whole')) say = '';
+  if (atDoor() || !document.body.classList.contains('whole') || told === 'letter') say = '';
   else if (!state.onboarded && planted) {
     if (FIRST.told) FIRST.until = Date.now() + 9000; // and not to somebody who knew
     dismissOnboarding();
     say = FIRST.told;
-  } else if (Date.now() < FIRST.until && planted) say = `That is ${CROPS[planted.crop].name.toLowerCase()} in the ground. While it grows, the gate is open: the town is outside.`;
+  } else if (Date.now() < FIRST.until && planted) say = `That is ${CROPS[planted.crop].name.toLowerCase()} in the ground. ${told ? 'It will be a little while.' : 'While it grows, the gate is open: the town is outside.'}`;
   else if (state.onboarded) say = '';
   else if (!(whereabouts.trod >= 1.2)) say = thumbs ? 'Put your thumb on the ring and push to walk. Drag anywhere else to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
+  else if (told === 'way' || told === 'vines') say = ''; // the note says where to
   else if (!state.selectedSeed) say = 'Pick a seed. Wheat is the quickest.';
   else if (whereabouts.farm === false) say = 'The beds are at the back. Go up the drive, and through under the grapes on the left of the garage.';
   else say = `Walk up to an empty bed and press ${thumbs ? 'the button' : 'the button, or space'}.`;
@@ -3171,6 +3191,22 @@ window.Farm3DBridge = {
     drop: dropErrand,
     finish: finishErrand,
     run: () => state.stats.errandsRun,
+  },
+  /* The story, as far as the town has anything to do with it. */
+  story: {
+    on: onStory,
+    first: () => !!state.story?.first,
+    get neighbour() { return NEIGHBOUR; },
+    /** Whether they are to be put down at the bus station now: once each time. */
+    due() {
+      if (!BUS.due || atDoor() || !state.farmer) return false;
+      BUS.due = false;
+      BUS.at = Date.now();
+      return true;
+    },
+    key: takeKey,
+    /** Whether they are in town, and how far off what the map marks is, or null. */
+    where(inTown, far) { TOLD.inTown = inTown; TOLD.far = far; },
   },
   /* Called by the scene when the car pulls up outside one of the two
      properties. Idempotent and cheap to call repeatedly: driving out to
@@ -4379,6 +4415,221 @@ function dismissOnboarding() {
 }
 
 /* ------------------------------------------------------------------ */
+/* The story                                                             */
+/* ------------------------------------------------------------------ */
+
+/* Somebody gets off the minibus at Khoni's bus station with a bag and a letter:
+   their grandmother has left them number 7, St. Nino Street. They find it, the
+   neighbour gives them the key, and then there is a first day's work, one thing
+   at a time, until there is a hen in the yard. After that it is the game there
+   has always been.
+
+   How far it has got is `state.story.at`, one of STORY_ORDER. What each of them
+   wants, and whether it has been done, is here; whatever way it was done counts,
+   and what has been done already is passed over. Who is at the gate, the bag,
+   the mark on the map and the way there are the town's (scene.js, arrival.js). */
+
+const NEIGHBOUR = { sort: 'bebia', name: ['Tsiala', 'ციალა'] };
+const KEPT_GOING = 'tomato'; // what the neighbour kept a bed of
+const OPENED = Date.now();
+
+function onStory() { return state.story && state.story.at !== 'told' ? state.story.at : null; }
+/** Whether there is no town to do it in, and is not going to be. */
+const sceneless = () => !window.Farm3DScene && Date.now() - Math.max(DOOR.chosen, OPENED) > DOOR_WAITS;
+const withHer = () => goodsAt('arms').length > 0 || goodsAt('car').length > 0;
+const inStore = () => Object.keys(GOODS).some((key) => state.inventory[key] >= 1);
+
+const STORY = {
+  way: { task: () => ['🔑', 'St. Nino Street, 7', `${NEIGHBOUR.name[0]} has the key`], done: sceneless },
+  vines: { task: () => ['🍇', 'To the farm', 'Up the drive, and in under the grapes'], done: () => whereabouts.farm === true || sceneless() },
+  sow: { task: () => ['🌱', 'Sow a bed', 'Pick a seed, and find an empty one'], done: () => state.plots.some((p) => p.crop && !p.rotten && plotProgress(p) < 1) },
+  pick: { task: () => ['🧺', 'Pick what’s ripe', `${NEIGHBOUR.name[0]} kept a bed of tomatoes going`], done: () => state.stats.totalHarvested > state.story.picked },
+  sell: {
+    // What she has picked is in the garage: it has to be fetched, and then taken there.
+    task: () => (sceneless() ? ['💰', 'Sell it', 'On the Market tab']
+      : withHer() ? ['💰', 'Sell it at the bazaar', 'It’s the green mark on the map']
+        : inStore() ? ['🏠', 'Fetch it from the garage', 'An armful, or all of it in the car']
+          : ['🧺', 'Pick something to sell', 'What is ripe goes to the garage']),
+    done: () => state.stats.totalCoinsEarned > state.story.earned,
+  },
+  straw: { task: () => ['🌾', 'Make up the long house', 'On the Animals tab'], done: () => state.pasture },
+  hen: { task: () => ['🐔', 'Get the first hen', 'On the Animals tab'], done: () => state.chickens.length > 0 },
+};
+
+// Sieved like the rest of a save.
+function cleanStory(s) {
+  if (!s || typeof s !== 'object' || !STORY_ORDER.includes(s.at)) return null;
+  const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  return { at: s.at, first: s.first === true, picked: count(s.picked), earned: count(s.earned) };
+}
+
+/* Whether they are to be put down at the bus station the next time a picture is
+   drawn, and when they last were. The scene asks (`story.due`): there may not be
+   one yet. */
+const BUS = { due: false, at: 0 };
+function catchTheBus() {
+  BUS.due = ['letter', 'way'].includes(onStory());
+  BUS.at = 0;
+}
+const LETTER = { side: null, shown: false, last: null }; // `side`: got out again, to read
+const LETTER_WAITS = 2600; // the first picture is the bus station, and not a letter
+
+function storyTo(at) {
+  state.story.at = at;
+  saveState();
+}
+/** The key: and with it a bed that somebody has been looking after. */
+function takeKey() {
+  const s = state.story;
+  if (!s || !['letter', 'way'].includes(s.at)) return;
+  if (s.first) {
+    const bed = state.plots.findIndex((p, i) => i < state.unlockedPlots && !p.crop);
+    if (bed >= 0) Object.assign(state.plots[bed], emptyPlot(), { crop: KEPT_GOING, plantedAt: Date.now() / 1000 - cropGrowTime(CROPS[KEPT_GOING]) - 1 });
+  }
+  s.picked = state.stats.totalHarvested;
+  s.earned = state.stats.totalCoinsEarned;
+  SFX.unlockPlot();
+  storyTo('vines');
+  render();
+}
+/** Whatever has been done by now is done, and what comes next is next. */
+function tellStory() {
+  if (!onStory() || onStory() === 'letter' || atDoor() || state.gameOver) return;
+  const s = state.story;
+  while (STORY[s.at]?.done()) {
+    if (s.at === 'way') { takeKey(); continue; }
+    if (s.at === 'vines' && !s.first) { storyTo('told'); showToast('🍇 Home. Everything is where you left it.'); return; }
+    if (s.at === 'sell') {
+      // Folded into the letter, and what it is for is on the back of it.
+      state.coins += PASTURE_COST;
+      LETTER.side = 'back';
+    }
+    storyTo(STORY_ORDER[STORY_ORDER.indexOf(s.at) + 1]);
+    if (s.at === 'told') {
+      SFX.achievement();
+      showToast('🐔 The first hen is in, and that was the first day. The rest is yours.');
+    }
+    render();
+  }
+}
+
+/** The arrival, for a farm that is already going. Nothing it has is touched. */
+function arriveAgain() {
+  state.story = { at: 'letter', first: false, picked: 0, earned: 0 };
+  LETTER.side = null;
+  catchTheBus();
+  SFX.click();
+  saveState();
+  setActiveTab('farm');
+}
+/** Straight to the farm, from the bus station. */
+function skipTheWay() {
+  if (state.story.first) { takeKey(); storyTo('sow'); } else storyTo('told');
+  BUS.due = false;
+  closeLetter();
+  window.Farm3DScene?.goHome?.();
+  render();
+}
+
+function renderLetter() {
+  const on = onStory();
+  const here = !atDoor() && !state.gameOver && (BUS.due ? sceneless() : Date.now() - BUS.at > LETTER_WAITS);
+  const side = LETTER.side ?? (on === 'letter' && here ? 'front' : null);
+  const shown = !!side && !!state.farmer && !atDoor();
+  if (shown === LETTER.shown && side === LETTER.last) return;
+  const el = document.getElementById('letter');
+  el.classList.toggle('hidden', !shown);
+  el.classList.toggle('over', side === 'back');
+  LETTER.shown = shown;
+  LETTER.last = side;
+  if (!shown) return;
+  const out = on === 'letter' || on === 'way'; // not in at the gate yet
+  document.getElementById('letterCoins').textContent = `${PASTURE_COST} coins`;
+  document.getElementById('letterGo').textContent = on === 'letter' ? 'Set off' : 'Put it away';
+  document.getElementById('letterSkip').hidden = !out;
+  document.getElementById('letterGo').focus({ preventScroll: true });
+  el.querySelector('.letter-sheet').scrollTop = 0;
+}
+function closeLetter() {
+  if (!LETTER.shown && !LETTER.side) return;
+  LETTER.side = null;
+  if (onStory() === 'letter') storyTo('way');
+  renderLetter();
+  renderStory();
+  const note = document.getElementById('storyNote');
+  if (!note.hidden) note.focus({ preventScroll: true });
+}
+function openLetter() {
+  LETTER.side = ['straw', 'hen'].includes(onStory()) ? 'back' : 'front';
+  SFX.click();
+  renderLetter();
+}
+
+const TOLD = { what: '', far: null, inTown: false };
+/** What there is to do next, over the picture. */
+function renderStory() {
+  const on = onStory();
+  const note = document.getElementById('storyNote');
+  const task = on && on !== 'letter' && state.farmer && !atDoor() && !state.gameOver ? STORY[on].task() : null;
+  note.hidden = !task;
+  note.classList.toggle('in-town', TOLD.inTown);
+  const what = task ? `${task[0]} ${task[1]}` : '';
+  if (what !== TOLD.what) {
+    TOLD.what = what;
+    if (task) {
+      document.getElementById('storyWhat').textContent = what;
+      note.classList.remove('fresh');
+      void note.offsetWidth; // from the beginning, each time it is something else
+      note.classList.add('fresh');
+      document.getElementById('storySaid').textContent = `${task[1]}. ${task[2]}.`;
+    }
+  }
+  if (!task) return;
+  document.getElementById('storyHow').textContent = task[2];
+  document.getElementById('storyFar').textContent = TOLD.far === null ? '' : TOLD.far < 15 ? 'Here ·' : `${Math.round(TOLD.far / 10) * 10} m ·`;
+  note.setAttribute('aria-label', `What to do next: ${task[1]}. ${task[2]}. Read the letter.`);
+}
+
+/* Asked once, of a farm from before there was a story, and not while there is
+   something else being asked. */
+function renderStoryCard() {
+  const needed = Boolean(state.farmer) && state.story === null && state.clockAsked && !state.gameOver && !!window.Farm3DScene;
+  document.getElementById('storyCard').classList.toggle('hidden', !needed);
+}
+function noStory() {
+  state.story = { at: 'told', first: false, picked: 0, earned: 0 };
+  SFX.click();
+  saveState();
+  render();
+}
+function storyMoves() {
+  tellStory();
+  renderLetter();
+  renderStory();
+}
+function bindStory() {
+  const on = (id, f) => document.getElementById(id).addEventListener('click', f);
+  on('letterGo', () => { SFX.click(); closeLetter(); });
+  on('letterSkip', () => { SFX.click(); skipTheWay(); });
+  on('storyNote', openLetter);
+  on('storyYesBtn', arriveAgain);
+  on('storyNoBtn', noStory);
+  on('storyAgainBtn', () => (onStory() ? openLetter() : arriveAgain()));
+  // On the paper, a key is the paper's: nobody walks off while they are reading.
+  document.addEventListener('keydown', (e) => {
+    if (!LETTER.shown) return;
+    if (e.key === 'Escape') closeLetter();
+    else if (e.key === 'Tab') {
+      const stops = [...document.querySelectorAll('#letter button:not([hidden])')];
+      const i = stops.indexOf(document.activeElement);
+      stops[(i + (e.shiftKey ? stops.length - 1 : 1)) % stops.length].focus();
+      e.preventDefault();
+    } else if (e.key === 'Enter' || e.key === ' ') return; // which are the button's
+    e.stopImmediatePropagation();
+  }, true);
+}
+
+/* ------------------------------------------------------------------ */
 /* Welcome back                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -4485,6 +4736,7 @@ function loadSaveFromFile(file) {
       return;
     }
     state = migrateSave(parsed);
+    catchTheBus();
     saveState();
     SFX.buy();
     showToast('Save loaded!');
@@ -5279,8 +5531,9 @@ function render() {
   renderGameOver();
   renderFarmerPicker();
   renderClockCard();
+  renderStoryCard();
   if (activeTab === 'farm') {
-    document.getElementById('onboardingBanner').classList.toggle('hidden', state.onboarded);
+    document.getElementById('onboardingBanner').classList.toggle('hidden', state.onboarded || ['letter', 'way', 'vines'].includes(onStory()));
     renderFarmer();
     renderSeedBar();
     renderPlots();
@@ -5295,6 +5548,7 @@ function render() {
     renderDifficultyChoice('difficultyChoice');
     renderClockChoice('clockChoice');
     renderPictureChoice();
+    document.getElementById('storyAgainBtn').textContent = onStory() ? '✉️ Read the letter' : '🚐 Arrive again';
     renderFarmerChoice();
   } else if (activeTab === 'city') {
     renderUpgrades();
@@ -5336,6 +5590,7 @@ function adoptNewerSave() {
     const stored = JSON.parse(raw);
     if (Number.isFinite(stored.lastSeenAt) && stored.lastSeenAt > (state.lastSeenAt || 0)) {
       state = migrateSave(stored);
+      catchTheBus();
       return true;
     }
   } catch (e) { /* unreadable save: keep playing with what we have */ }
@@ -5376,6 +5631,7 @@ function handleVisibilityChange() {
 function init() {
   // Read the absence before anything overwrites lastSeenAt.
   const awayReport = buildAwayReport(state.lastSeenAt);
+  catchTheBus();
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
@@ -5396,6 +5652,7 @@ function init() {
     if (e.key === 'Escape') closeHelp();
   });
   document.getElementById('onboardingDismissBtn').addEventListener('click', dismissOnboarding);
+  bindStory();
   document.getElementById('welcomeDismissBtn').addEventListener('click', dismissWelcomeBack);
   bindPlotGridKeys();
 
@@ -5431,6 +5688,7 @@ function init() {
   setInterval(tick, 1000);
   setInterval(listen, LISTEN_MS);
   setInterval(firstSteps, 300);
+  setInterval(storyMoves, 300);
   armMusicOnFirstGesture();
   registerServiceWorker();
   readyHowFast();

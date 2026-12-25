@@ -3792,6 +3792,98 @@ body:not(.whole) .first-steps { display: none; }
 
 .errand-drop:focus-visible { outline: 3px solid var(--accent, #d98324); outline-offset: -3px; border-radius: 8px; }
 
+/* ------------------------------------------------------------------ */
+/* The story: the letter, and what there is to do next                  */
+/* ------------------------------------------------------------------ */
+
+.letter {
+  position: fixed;
+  inset: 0;
+  z-index: 54;
+  display: flex;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  overflow: auto;
+  background: rgb(20 16 8 / 0.46);
+}
+.letter.hidden { display: none; }
+
+/* A sheet off a yellow pad, in ball-point. */
+.letter-sheet {
+  --ink: #1d3b98;
+  --line: 26px;
+  position: relative;
+  width: min(430px, 100%);
+  margin: auto;
+  padding: 22px 26px 18px;
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, transparent 0 13px, rgb(196 60 50 / 0.35) 13px 14px, transparent 14px),
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - 1px), rgb(120 110 60 / 0.34) calc(var(--line) - 1px) var(--line)),
+    #f3e58c;
+  border-radius: 2px 3px 14px 2px;
+  box-shadow: 0 1px 0 #cbbb62, 0 14px 34px rgb(0 0 0 / 0.45);
+  font-family: "Segoe Print", "Bradley Hand", Noteworthy, "Comic Neue", "Comic Sans MS", cursive;
+  font-size: 1.02rem;
+  line-height: var(--line);
+  animation: unfolded 0.45s cubic-bezier(.2, .9, .3, 1);
+}
+@keyframes unfolded { from { transform: translateY(26px) rotate(-1.4deg) scaleY(0.82); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .letter-sheet { animation: none; } }
+
+.letter-sheet h2 { margin: 0; font: inherit; font-size: 1.12rem; font-weight: 700; line-height: var(--line); }
+.letter-sheet p { margin: 0 0 0.35em; }
+.letter-back { display: none; }
+.letter.over .letter-back { display: block; }
+.letter.over :is(.letter-front, h2) { display: none; }
+.letter-plan { display: block; width: min(300px, 100%); margin: 2px auto 0; overflow: visible; }
+.letter-plan .ink { stroke: var(--ink); stroke-width: 1.9; }
+.letter-plan .thin { stroke-width: 1.25; }
+.letter-plan .rose { stroke: #c23a48; stroke-width: 1.5; }
+.letter-plan .way { stroke: #c23a48; stroke-width: 2; stroke-dasharray: 5 5; }
+.letter-plan text { fill: var(--ink); font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #f3e58c; stroke-width: 3; }
+@media (max-height: 700px) and (max-width: 619px) { .letter-sheet { padding: 13px 24px 12px 26px; font-size: 0.95rem; --line: 23px; } }
+/* On its side a telephone has room for the drawing next to the words, and not under them. */
+@media (max-height: 520px) and (min-width: 620px) {
+  .letter-sheet { width: min(760px, 100%); padding: 14px 24px 12px 30px; font-size: 0.96rem; --line: 24px; }
+  .letter-front { display: grid; grid-template-columns: 1fr minmax(0, 300px); column-gap: 18px; align-content: start; }
+  .letter-front p { grid-column: 1; }
+  .letter-plan { grid-column: 2; grid-row: 1 / span 4; width: 268px; margin: -22px auto 0; }
+  .letter:not(.over) .letter-from { margin: -46px 0 22px; justify-content: flex-start; }
+  .letter.over .letter-front { display: none; }
+}
+.letter-from { display: flex; gap: 0.6em; justify-content: flex-end; font-weight: 700; }
+
+.letter-doing { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.letter-doing button, .story-choice button {
+  flex: 1 1 130px;
+  min-height: 46px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #1d3b98;
+  color: #fffdf0;
+  font: 700 0.98rem/1.25 "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+.letter-doing .quiet, .story-choice button:nth-child(2) { background: none; color: #1d3b98; box-shadow: inset 0 0 0 2px rgb(29 59 152 / 0.45); }
+.letter-doing button[hidden] { display: none; }
+:is(.letter-doing, .story-choice) button:focus-visible { outline: 3px solid #fffdf0; outline-offset: 2px; box-shadow: 0 0 0 6px #1d3b98; }
+.story-choice { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* It sits where an errand does, and there is only ever the one of them. */
+.story-note { padding: 0; border-width: 0 0 0 5px; border-style: solid; border-color: #c8452f; font: inherit; text-align: left; cursor: pointer; }
+.story-note ~ .errand-note { transition: none; }
+.story-note:not([hidden]) ~ .errand-note { display: none; }
+.story-text { flex: 1; padding: 7px 2px 7px 10px; font-size: 0.82rem; line-height: 1.3; }
+.story-text strong { white-space: nowrap; }
+.errand-note .story-text > span, .errand-note .story-text span span { display: inline; }
+.story-text b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.errand-note .story-post { display: flex; align-items: center; padding: 0 9px 0 6px; font-size: 1.05rem; }
+.story-note.fresh { animation: noted 1.1s ease-out; }
+@keyframes noted { 0% { background: #ffd97a; } 100% { background: rgb(255 250 240 / 0.95); } }
+@media (prefers-reduced-motion: reduce) { .story-note.fresh { animation: none; } }
+.story-note:focus-visible { outline: 3px solid var(--accent, #d98324); outline-offset: 2px; }
+
 .speech[hidden],
 .errand-note[hidden] {
   display: none;
@@ -3803,6 +3895,7 @@ body:not(.whole) .first-steps { display: none; }
   .street-name { top: 10px; left: 10px; font-size: 0.86rem; max-width: calc(100% - 124px); }
   .errand-note { top: 9px; right: 9px; max-width: 56%; }
   .errand-note.in-town { top: 109px; }
+  .errand-note.in-town { right: 61px; } /* beside the button that fills the screen */
   .speech { font-size: 0.86rem; }
   .speech-passing { font-size: 0.76rem; }
 }
@@ -4075,6 +4168,14 @@ body:not(.whole) .first-steps { display: none; }
   body.whole .drive-stick { bottom: calc(18px + env(safe-area-inset-bottom)); left: calc(16px + env(safe-area-inset-left)); }
   body.whole .action-prompt { bottom: calc(24px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); }
   body.whole .whole-btn { bottom: calc(112px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); }
+  /* What she has to do is under the map here, and on its side beside it: there is
+     the bar along the top at every width, and the map keeps clear of a notch. */
+  @media (max-width: 700px) and (orientation: portrait) {
+    body.whole .errand-note.in-town { top: calc(max(9px, env(safe-area-inset-top)) + 100px); right: max(9px, env(safe-area-inset-right)); max-width: min(230px, 62%); }
+  }
+  @media (max-height: 480px) and (orientation: landscape) {
+    body.whole .errand-note.in-town { right: calc(max(9px, env(safe-area-inset-right)) + 90px); }
+  }
   body.whole .town-map:not(.open), body.whole .errand-note:not(.in-town) { top: max(9px, env(safe-area-inset-top)); right: max(9px, env(safe-area-inset-right)); }
 
   /* The seeds, down the left-hand side, and only where there is ground to put

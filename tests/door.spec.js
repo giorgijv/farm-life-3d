@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 test.use({ serviceWorkers: 'block' });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const home = {
-  coins: 100, day: 1, hour: 11, clock: 'quick', clockAsked: true, selectedSeed: null, unlockedPlots: 8,
+  coins: 100, day: 1, hour: 11, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null })),
   pasture: true, cows: [], chickens: [], sheep: [], nextAnimalId: 1,
   inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
@@ -29,7 +29,7 @@ async function load(page, address = '/', more = null) {
 }
 const isWhole = (page) => page.evaluate(() => document.body.classList.contains('whole'));
 
-test('a stranger sees the garden, is asked one thing, and is standing in it', async ({ page }) => {
+test('a stranger sees the garden, is asked one thing, and is on the way to it', async ({ page }) => {
   test.slow(); // the whole of the town, on a processor
   await page.setViewportSize({ width: 390, height: 780 });
   await coarse(page); await card(page);
@@ -46,17 +46,24 @@ test('a stranger sees the garden, is asked one thing, and is standing in it', as
   for (const sel of ['.tabbar', '#coinsLabel', '#driveStick', '#wholeBtn', '#firstSteps']) await expect(page.locator(sel)).toBeHidden();
   await page.evaluate(() => window.Farm3DScene.giveWay(5));
   await expect.poll(() => page.evaluate(() => window.Farm3DScene.doorAt(0).is), { timeout: 20_000 }).toBe(true);
-  // One tap, and it goes in behind whoever it is: not to where the game used to begin.
+  // One tap, and it is behind whoever it is, where the minibus has set them down.
   await page.locator('.farmer-option').first().click();
   await expect(page.locator('#farmerPicker')).toBeHidden({ timeout: 30_000 }); // it waits for whoever it is to be ready, a while
   await expect.poll(() => page.evaluate(() => { const d = window.Farm3DScene.doorAt(null); return d.is || d.coming; }), { timeout: 40_000 }).toBe(false);
-  const got = await page.evaluate(() => { const s = window.Farm3DScene, her = s.farmerAt(), [x, z] = s.nino7At(-3.2, 9.4); return { off: Math.hypot(her.x - x, her.z - z), held: s.handheld() }; });
-  expect(got.off).toBeLessThan(0.6);
+  const got = await page.evaluate(() => { const s = window.Farm3DScene, her = s.farmerAt(); return { place: s.khoniPlaceName(her.x, her.z)?.id, held: s.handheld() }; });
+  expect(got.place).toBe('station');
   expect(got.held.on).toBe(true); expect(got.held.away).toBeGreaterThan(2.5); expect(got.held.away).toBeLessThan(6.2);
-  // What to do first, and it is said until it is done.
+  // What to do first, once the letter has been read; and it is said until it is done.
+  await expect(page.locator('#firstSteps')).toBeHidden();
+  await expect(page.locator('#letter')).toBeVisible({ timeout: 40_000 });
+  await page.locator('#letterGo').click();
   await expect(page.locator('#firstSteps')).toContainText(/walk/i);
   await expect(page.locator('#driveStick')).toBeVisible(); await expect(page.locator('#coinsLabel')).toBeVisible();
   await page.evaluate(() => window.Farm3DScene.drive(0, 1));
+  await expect(page.locator('#firstSteps')).toBeHidden({ timeout: 40_000 });
+  await page.evaluate(() => window.Farm3DScene.drive(0, 0));
+  // Seeds are for when there is somewhere to put them.
+  await page.evaluate(() => { window.Farm3DBridge.story.key(); const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-5.3, -9)); });
   await expect(page.locator('#firstSteps')).toContainText('Pick a seed', { timeout: 40_000 });
 });
 

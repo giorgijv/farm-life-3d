@@ -89,6 +89,7 @@
 <link rel="modulepreload" href="khonihomes.js">
 <link rel="modulepreload" href="khonicentre.js">
 <link rel="modulepreload" href="station.js">
+<link rel="modulepreload" href="arrival.js">
 <link rel="modulepreload" href="walks.js">
 <link rel="modulepreload" href="traffic.js">
 <link rel="modulepreload" href="strays.js">
@@ -156,6 +157,16 @@
       <p class="clock-card-note">Your farm has kept everything it had. You can change this at any time under Market → The clock.</p>
     </section>
 
+    <!-- Once, for a farm that was here before there was a way to it. -->
+    <section class="clock-card hidden" id="storyCard" aria-labelledby="storyCardTitle">
+      <h2 class="clock-card-title" id="storyCardTitle">🚐 The story now begins at the bus station. Would you like to arrive?</h2>
+      <div class="story-choice">
+        <button id="storyYesBtn" type="button">Yes, off the bus</button>
+        <button id="storyNoBtn" type="button">No, thank you</button>
+      </div>
+      <p class="clock-card-note">It is a walk through Khoni to your own gate. Your farm keeps everything it has. You can do it at any time under Market → The arrival.</p>
+    </section>
+
     <!-- FARM TAB -->
     <section id="farmTab" class="tab-screen field-screen">
       <div class="onboarding-banner hidden" id="onboardingBanner">
@@ -202,6 +213,12 @@
         <p class="sr-only" id="reachStatus" role="status" aria-live="polite"></p>
         <!-- The first three things to do, one at a time, where the picture is
              all there is (firstSteps in script.js). -->
+        <!-- What there is to do next, and how far off it is; and the letter, behind it. -->
+        <button class="errand-note story-note" id="storyNote" type="button" hidden>
+          <span class="story-text"><strong id="storyWhat"></strong> <span><b id="storyFar"></b> <span id="storyHow"></span></span></span>
+          <span class="story-post" aria-hidden="true">✉️</span>
+        </button>
+        <p class="sr-only" id="storySaid" role="status" aria-live="polite"></p>
         <p class="first-steps" id="firstSteps" role="status" aria-live="polite" hidden></p>
         <div class="drive-stick" id="driveStick" aria-hidden="true">
           <div class="drive-knob" id="driveKnob"></div>
@@ -317,6 +334,12 @@
         </div>
         <p>It is for you to read. Nothing here is sent to anybody.</p>
       </details>
+
+      <h2 class="group-title">The arrival</h2>
+      <div class="story-choice">
+        <button id="storyAgainBtn" type="button"></button>
+      </div>
+      <p class="sky-today">Off the minibus at the bus station, and through the town to number 7.</p>
 
       <h2 class="group-title">Farmer</h2>
       <div class="farmer-choice" id="farmerChoice"></div>
@@ -446,6 +469,38 @@
         <div class="difficulty-choice compact" id="pickerDifficulty"></div>
         <div class="difficulty-choice" id="pickerClock"></div>
       </details>
+    </div>
+  </div>
+
+  <!-- The letter: from whoever had the place before, with the ground plan of it. Its
+       back is read when something has been sold (STORY in script.js). -->
+  <div id="letter" class="letter hidden" role="dialog" aria-modal="true" aria-labelledby="letterHead">
+    <div class="letter-sheet">
+      <h2 id="letterHead"><span lang="ka">ჩემო კარგო,</span></h2>
+      <div class="letter-front">
+        <p>My dear, the house is yours now. I’ve gone to live with my sister by the sea, where there are fewer stairs.</p>
+        <p>It is <strong>St. Nino Street, number 7</strong>. You can walk it from the bus station. Ask anybody. Tsiala from next door has the key.</p>
+        <p>I’ve drawn you the place. The way in to the beds is under the grapes.</p>
+      <svg class="letter-plan" viewBox="0 0 280 274" role="img" aria-label="A drawing of number 7 from above. The farm is across the whole of the back. In front of it are the grapes, on the left, which are the way in, and beside them the garage. The house is in front of the grapes. Down the right-hand side is one long building: toilet, pig, cow, hens. The yard is in front, with trees and roses, and the gate is on the street, on the left.">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path class="ink" d="M13 9Q141 8 266 10Q264 38 265 66Q138 64 14 67Q12 37 14 8M16 74Q60 72 101 73Q98 91 99 113Q56 112 16 112Q16 91 15 70M108 72Q139 72 172 71Q173 93 171 112Q140 114 108 111Q109 90 107 70M19 130Q62 131 109 130Q110 158 109 188Q64 188 21 189Q20 160 19 128M206 72Q238 69 266 71Q264 126 265 181Q234 183 205 181Q205 128 205 67M206 93Q238 94 268 92M206 119Q238 116 268 117M205 150Q236 149 267 150M10 256Q38 257 62 256Q65 247 68 241M117 244Q117 249 119 256Q193 254 272 255M67 242Q72 236 81 230M112 244Q108 235 98 228"/>
+          <path class="ink thin" d="M24 49Q26 58 24 63M45 49Q45 55 47 62M66 51Q68 54 68 61M90 52Q92 57 89 63M111 51Q112 57 111 62M163 206Q159 209 157 213Q155 216 151 215Q148 214 144 210Q147 208 145 203Q146 202 150 199Q156 198 157 200Q161 201 161 205Q162 212 157 215M152 215l1 8M192 221Q192 225 188 229Q186 230 182 233Q177 230 171 226Q171 220 173 217Q176 216 180 211Q184 214 188 214Q190 217 190 223Q190 226 189 230M182 232l-0 9M246 211Q243 217 244 222Q236 223 234 221Q232 222 225 219Q226 212 227 208Q228 204 233 202Q237 202 244 201Q246 207 246 212Q245 216 240 222M236 223l1 10M221 235Q221 239 217 240Q215 240 211 243Q207 241 207 238Q203 236 203 231Q206 229 210 229Q213 231 217 230Q217 232 219 235Q216 240 216 242M212 244l-0 7M157 241Q155 241 153 246Q153 247 148 247Q145 245 143 243Q143 242 145 237Q145 237 148 232Q149 233 155 234Q154 237 155 239Q153 242 152 243M150 247l-0 6"/>
+          <path class="rose" d="M127 247Q126 249 127 251Q126 251 125 251Q123 249 120 248Q121 246 123 247Q123 247 124 245Q122 247 126 246Q126 248 125 249Q125 247 125 251M138 251Q139 252 137 252Q136 252 134 254Q133 254 135 250Q133 252 135 249Q133 247 137 247Q137 246 138 249Q136 250 138 251Q139 250 139 252M172 251Q172 249 171 250Q168 249 171 250Q171 249 167 250Q166 248 169 249Q170 248 171 248Q171 248 170 247Q172 249 173 248Q170 252 170 251M187 249Q186 250 186 251Q185 253 187 253Q184 251 184 251Q183 248 183 251Q183 248 186 249Q185 247 187 248Q188 251 189 251Q186 249 188 253M203 248Q203 249 203 251Q199 250 199 252Q199 249 196 250Q198 249 197 248Q196 246 199 248Q201 248 202 246Q201 250 203 248Q200 250 202 251M239 246Q240 248 237 248Q236 250 237 248Q234 247 235 247Q232 245 234 247Q237 246 237 246Q236 243 239 245Q236 247 238 247Q237 246 236 248M253 250Q250 248 250 253Q249 253 251 251Q247 253 248 249Q249 248 247 246Q250 249 250 248Q248 246 252 249Q254 248 252 249Q252 252 250 252M38 195Q34 195 36 199Q34 197 33 199Q33 199 33 198Q30 198 31 195Q32 196 32 193Q33 192 37 195Q35 195 38 196Q35 199 36 200M49 197Q51 197 49 198Q47 198 48 200Q45 196 45 199Q44 196 45 197Q47 193 46 194Q49 195 48 194Q51 195 50 196Q52 197 50 199M66 194Q65 195 64 196Q62 197 63 196Q61 198 61 195Q58 197 61 194Q58 195 61 194Q63 194 63 194Q63 194 65 196Q62 195 63 197M129 224Q128 223 128 226Q125 227 126 226Q123 225 122 224Q124 222 124 223Q123 223 124 222Q128 222 126 222Q127 225 127 225Q130 226 129 225M135 212Q135 211 134 213Q136 215 134 214Q133 212 130 213Q130 214 131 211Q134 208 134 210Q133 211 134 211Q135 210 136 212Q133 214 133 215M142 195Q141 196 142 198Q139 199 139 197Q141 196 137 196Q139 198 139 195Q138 192 140 194Q140 195 142 196Q143 194 144 195Q142 196 140 196M32 249Q30 250 29 249Q27 249 26 250Q28 251 27 250Q24 248 25 248Q27 245 28 247Q27 248 28 246Q29 248 32 249Q29 251 29 249M43 248Q46 249 43 250Q40 252 42 252Q42 249 40 250Q41 251 41 247Q42 249 43 245Q41 245 42 248Q46 249 46 249Q43 248 42 252"/>
+          <path class="way" d="M92 240Q104 214 118 196Q126 160 122 121Q110 117 97 118Q86 108 87 88L87 57"/>
+          <path class="way" style="stroke-dasharray:none" d="M81 65L87 55L94 64"/>
+        </g>
+        <g text-anchor="middle"><text x="140" y="40" font-size="22" transform="rotate(-1.8 140 40)">Farm</text><text x="49" y="98" font-size="13" transform="rotate(-1.1 49 98)">grapes</text><text x="140" y="97" font-size="14" transform="rotate(-0.5 140 97)">garage</text><text x="64" y="164" font-size="16" transform="rotate(-2.9 64 164)">house</text><text x="236" y="86" font-size="11.5" transform="rotate(-1.5 236 86)">toilet</text><text x="236" y="109" font-size="14" transform="rotate(-1.3 236 109)">pig</text><text x="236" y="139" font-size="15" transform="rotate(1.3 236 139)">cow</text><text x="236" y="170" font-size="15" transform="rotate(-0.8 236 170)">hens</text><text x="196" y="200" font-size="17" transform="rotate(-1.1 196 200)">yard</text><text x="91" y="268" font-size="12" transform="rotate(2.8 91 268)">gate</text></g>
+      </svg>
+      </div>
+      <div class="letter-back">
+        <p>P.S. If you’re reading the back, you’ve sold something at the bazaar. Good! I knew you would.</p>
+        <p>There are <strong id="letterCoins"></strong> folded in here. They are for straw. Make up the long house, and get yourself a hen to start with. A yard isn’t a yard without one.</p>
+      </div>
+      <p class="letter-from"><span lang="ka">შენი ბებია</span> <span>Your grandmother</span></p>
+      <div class="letter-doing">
+        <button id="letterGo" type="button"></button>
+        <button id="letterSkip" type="button" class="quiet">Straight to the farm</button>
+      </div>
     </div>
   </div>
 

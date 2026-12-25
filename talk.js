@@ -9,13 +9,16 @@
  * the rest of the game. The Georgian is short on purpose, a handful of
  * greetings and thanks that anyone would say, in place of anything longer
  * that might be wrong. The names are common ones and belong to nobody in
- * particular.
+ * particular; but nobody here is Tsiala, who is next door to number 7 (NEIGHBOUR
+ * in script.js).
  */
+
+import { asked, directions, wayTo } from './arrival.js';
 
 const NAMES = {
   woman: [['Nino', 'ნინო'], ['Ana', 'ანა'], ['Eka', 'ეკა'], ['Lela', 'ლელა'], ['Salome', 'სალომე'], ['Keti', 'ქეთი'], ['Maka', 'მაკა'], ['Tea', 'თეა'], ['Irma', 'ირმა'], ['Khatuna', 'ხათუნა']],
   man: [['Levan', 'ლევანი'], ['Davit', 'დავითი'], ['Irakli', 'ირაკლი'], ['Zurab', 'ზურაბი'], ['Luka', 'ლუკა'], ['Nika', 'ნიკა'], ['Lasha', 'ლაშა'], ['Beka', 'ბექა'], ['Temur', 'თემური'], ['Mamuka', 'მამუკა']],
-  bebia: [['Natela', 'ნათელა'], ['Lamara', 'ლამარა'], ['Tsiala', 'ციალა'], ['Manana', 'მანანა'], ['Nana', 'ნანა'], ['Guliko', 'გულიკო'], ['Venera', 'ვენერა'], ['Dodo', 'დოდო']],
+  bebia: [['Natela', 'ნათელა'], ['Lamara', 'ლამარა'], ['Eteri', 'ეთერი'], ['Manana', 'მანანა'], ['Nana', 'ნანა'], ['Guliko', 'გულიკო'], ['Venera', 'ვენერა'], ['Dodo', 'დოდო']],
   papa: [['Otar', 'ოთარი'], ['Shota', 'შოთა'], ['Vakhtang', 'ვახტანგი'], ['Guram', 'გურამი'], ['Omar', 'ომარი'], ['Valiko', 'ვალიკო'], ['Tengiz', 'თენგიზი'], ['Vazha', 'ვაჟა']],
   girl: [['Elene', 'ელენე'], ['Barbare', 'ბარბარე'], ['Lizi', 'ლიზი'], ['Nini', 'ნინი'], ['Anano', 'ანანო']],
   boy: [['Saba', 'საბა'], ['Sandro', 'სანდრო'], ['Dato', 'დათო'], ['Andria', 'ანდრია'], ['Rezi', 'რეზი']],
@@ -148,6 +151,8 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
       : Math.hypot(near.x - x, near.z - z) < 45 ? `a gate near ${NEAR_TO[near.id]}` : 'a gate out on the edge of town';
     places.push({ id: `gate-${g.id}`, x, z, yaw: g.yaw, home: true, where });
   }
+  /* What anybody would say a road goes past. */
+  const sights = (town.centre?.places ?? []).filter((p) => NEAR_TO[p.id]).map((p) => ({ x: p.x, z: p.z, words: NEAR_TO[p.id] }));
   const placeOf = (id) => places.find((p) => p.id === id) ?? null;
 
   /* ---- Saying things --------------------------------------------------- */
@@ -213,13 +218,17 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
 
   /** What somebody says when she stops to talk to them: { ka, en } and, if
       they want something, the errand. `now` is { hour, season, rain, wish,
-      goods, errand, fee }. */
+      goods, errand, fee, way }, the last of them { from, to } if it is the way
+      somewhere that they have been asked. */
   function speak(p, now) {
     nameOf(p);
     const [ka, en] = p.do === 'priest' ? ['მშვიდობა!', 'Peace!'] : hello(now.hour);
     const again = p.talks > 0;
     p.talks = (p.talks ?? 0) + 1;
     const open = again ? { ka: null, en: '' } : { ka, en: `${en} ` };
+    // Somebody new to the town, with a bag, who has asked them the way.
+    const way = now.way && wayTo(town.streets, now.way.from, now.way.to);
+    if (way) return { ...open, en: open.en + asked(lot(p.id, 5), way, sights).en };
     /* One in three is after something, and never more than two in a row who
        are not. Nobody asks twice, nor when she has something on already. */
     const could = !now.errand && !p.asked && !p.who.child && p.do !== 'priest' && p.do !== 'game' && !now.busy;
@@ -239,6 +248,8 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
   }
 
   return {
+    /** How anybody would say to get from one place to another. */
+    theWay: (from, to) => { const way = wayTo(town.streets, from, to); return way && { ...way, points: way.points.length, said: directions(way, sights) }; },
     nameOf, placeOf, places, speak, hello,
     thanks: () => ({ ka: 'მადლობა!', en: 'Thank you! I’ve marked it on your map.' }),
     done: (e) => ({ ka: 'დიდი მადლობა!', en: e.kind === 'fetch' ? `Thank you so much! Just what I wanted. Here, ${e.pay} coins.` : `Thank you so much! You came all this way with it? Here, ${e.pay} coins.` }),

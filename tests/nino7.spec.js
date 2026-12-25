@@ -14,7 +14,7 @@ const makeSave = (overrides = {}) => ({
   day: 1,
   hour: 12,
   clock: 'quick',
-  clockAsked: true,
+  clockAsked: true, story: { at: 'told' },
   selectedSeed: null,
   unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null })),

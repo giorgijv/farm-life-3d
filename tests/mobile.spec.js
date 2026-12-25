@@ -15,7 +15,7 @@ function makeSave(overrides = {}) {
     day: 3,
     hour: 12,
     clock: 'quick',
-    clockAsked: true,
+    clockAsked: true, story: { at: 'told' },
     selectedSeed: null,
     unlockedPlots: 9,
     plots: Array.from({ length: PLOT_COUNT }, () => ({ crop: null, plantedAt: null })),
@@ -550,7 +550,7 @@ test.describe('every size of screen', () => {
       const box = (e) => e.getBoundingClientRect();
       const s = box(scene);
       const on = ['.drive-stick', '.action-prompt', '.town-map', '.street-name', '.errand-note']
-        .map((q) => [q, scene.querySelector(q)]).filter(([, e]) => e && !e.hidden && box(e).width);
+        .map((q) => [q, scene.querySelector(`${q}:not([hidden])`)]).filter(([, e]) => e && box(e).width);
       const bad = page.scrollWidth > w ? [`the page is ${page.scrollWidth} across`] : [];
       on.forEach(([q, e], i) => {
         const a = box(e);

@@ -939,6 +939,17 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       look.end(); coaches?.end(); crowd?.end();
     },
     sendBus,
+    /** One standing along the platform already, with whoever came in it just got down.
+        In a while it goes on to the bazaar, as every other one does. */
+    setDown() {
+      const from = byStation.length ? roll.pick(byStation) : null;
+      if (!from) return null;
+      const way = from.way.slice(from.way.indexOf(platform.lane));
+      const [stop, ...then] = from.calls.map((call) => ({ at: call, wait: call.place === 'station' ? 7 : roll.range(7, 11), t: 0 }));
+      const c = put(platform.lane, platform.s, 'van', { paint: '#e8d35a', bus: true, way, stop: { ...stop, in: true }, then });
+      c.v = 0;
+      return c;
+    },
     /** Which lanes are driven one way and which both; and what cannot be got to, or
         out of, by whoever comes in on one of the big roads. */
     ways() {

@@ -786,6 +786,9 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   const [wx, wz] = pen.world((wicket.x0 + wicket.x1) / 2, gate.z);
   /* What is shut is in the way. An open gate's is put out of reach. */
   const bar = solids.box(gx, gz, gate.x1 - gate.x0, 0.12, LOT.yaw, 1.8, 'gate');
+  /* And the narrow one's, for somebody who has not got the key. */
+  const bolt = solids.box(wx, wz, wicket.x1 - wicket.x0, 0.12, LOT.yaw, 1.8, 'wicket');
+  bolt.x = 1e6;
   const near7 = (p, x, z, r) => p && Math.hypot(p.x - x, p.z - z) < r;
 
   /** As the rest of the town knows a home (buildPlot in khonihomes.js). */
@@ -810,10 +813,11 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     door: (() => { const [x, z] = pen.world(hx + door, foot + 0.2); return { x, z }; })(),
     /* They open by themselves for whoever is coming: the wide pair for a car,
        and stay open while there is one between them, and the narrow one for
-       somebody on foot. */
-    update(dt, her, car) {
+       somebody on foot. Neither, while they are `locked`. */
+    update(dt, her, car, locked = false) {
+      bolt.x = locked ? wx : 1e6;
       for (const l of leaves) {
-        const wanted = l.car
+        const wanted = locked ? false : l.car
           ? (!her.foot && near7(her, gx, gz, 9.5)) || near7(car, gx, gz, 3.4)
           : her.foot && near7(her, wx, wz, 3.2);
         l.open += ((wanted ? 1 : 0) - l.open) * (1 - Math.exp(-(l.car ? 4.2 : 6) * Math.min(dt, 0.25)));

@@ -131,7 +131,7 @@ const SAVE_KEY = 'farmLife3dSave_v1';
 const long = Date.now() + 9e8;
 const some = (n) => Array.from({ length: n }, (_, i) => ({ id: 10 + i, state: 'hungry', feedAt: null }));
 const home = () => ({
-  coins: 100, day: 9, hour: 11, clock: 'quick', clockAsked: true, unlockedPlots: 16, plots: Array.from({ length: 16 }, (_, i) => (i < 2 ? { crop: 'wheat', plantedAt: Date.now() / 1000 - 9e5, spoilsAt: null } : { crop: null, plantedAt: null })), pasture: true,
+  coins: 100, day: 9, hour: 11, clock: 'quick', clockAsked: true, story: { at: 'told' }, unlockedPlots: 16, plots: Array.from({ length: 16 }, (_, i) => (i < 2 ? { crop: 'wheat', plantedAt: Date.now() / 1000 - 9e5, spoilsAt: null } : { crop: null, plantedAt: null })), pasture: true,
   cows: [], chickens: some(2), sheep: [], dogs: [], cats: [], nextAnimalId: 99, inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 }, stats: { totalHarvested: 0, totalCoinsEarned: 0 }, unlockedAchievements: [],
   upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 }, muted: false, natureOn: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: long, lastSeenAt: Date.now(), nextWolfRaidAt: long, nextPestRaidAt: long,
 });

@@ -123,8 +123,12 @@ Each is finished, tested and put up before the next is begun.
    *Done: one house of 117 had to make way, seven are new, and nothing else in the
    town moved. Ten minibuses of ten called at the platform and then at the bazaar.
    It costs less to look at than the bazaar does.*
-6. **The story.** The arrival, the letter and its drawing, the task and the way
+6. ✓ **The story.** The arrival, the letter and its drawing, the task and the way
    there, the neighbour, the first day. Old games offered it.
+   *Done: from the platform to the gate is 350 units by the streets and a minute
+   and a half on foot, two parked cars walked round. Anybody asked says the way
+   from where they are standing. The first day is six things, in whatever order
+   they are done, and what has been done already is not asked for.*
 7. **Phones, and what it costs.** The front door shows where the game now
    begins. Speed, memory, every screen size; a last walk from the bus to the bed.
 

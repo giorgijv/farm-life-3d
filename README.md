@@ -349,6 +349,13 @@ take you home.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
+
+**A new game begins at the bus station**, off the minibus, with a bag and a letter
+from a grandmother. In it is a drawing of the place, and the first thing to do:
+find number 7, and Tsiala next door, who has the key. Walk there, ask anybody the
+way, or wave for the minibus. Then comes the first day, one thing at a time, from
+the first bed to the first hen. A game that was going already is offered it once,
+keeps everything it has, and can have it later from the Market tab.
 `docs/NINO7_PLAN.md` is the plan it was moved to, one step at a time.
 `docs/SECOND_LOOK.md` is what was wrong when it was all done, and what is being done about it.
 
@@ -715,6 +722,8 @@ offline once loaded.
   their signs, and the street lamps
 - `station.js` — the bus station: its yard, platform, kiosks and ticket office,
   the clock, and the board of what leaves when
+- `arrival.js` — getting there: the way by the streets, how somebody says it, what
+  the neighbour says, and the bag
 - `walks.js` — the web of ways to walk about it
 - `people.js` — its people: who they are and what they do
 - `folk.js` — how a crowd of them is drawn in one go
@@ -1045,6 +1054,14 @@ town, that the board says what leaves next and the clock over it is right, that 
 minibus stops along the platform, goes on to the bazaar and leaves, that nobody
 else drives in there, that people wait on its benches, and that one waved for from
 the platform comes to the platform and takes her home.
+
+`tests/story.spec.js` covers the story: that a new farmer gets off the minibus with a
+bag and a letter, that the slip and the map say where to go, that anybody asked says
+the way by streets there are and asks for nothing, that the gate is shut until the
+neighbour has given the key, that the first day goes from one thing to the next and
+passes over what is done, that a game from before is asked once and loses nothing,
+that it holds without a town to do it in, and that the letter and the slip fit a
+phone both ways up.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

@@ -8691,6 +8691,41 @@ Since then, 25 hours of traffic from 220 beginnings without one wait of a minute
 *What it costs:* 74 draws and 24,000 triangles on the simple level, where the bazaar has 85 and 44,000; with a card 81 and 206,000, where
 the bazaar has 120 and 281,000.
 
+## 93. The story
+
+*Where it begins.* Whoever has just been chosen is standing on the platform with a bag on their back, beside the minibus that brought them,
+looking along it to the church and the mountains, which is the way into the town. A moment later there is a letter: yellow ruled paper, blue
+ink, and the drawing of the place that the farm was built from, redrawn in the page as lines and words, with the way in to the beds in red.
+That was a mistake twice over in the first version: it went in by the garage, where there is no way in.
+
+*Finding it.* After that a slip stays on the screen with where, how far and who has the key, and the map has a red mark. The distance is as
+the crow flies, 310 metres, and by the streets it is 350. There is no arrow on the ground: anybody can be asked, and they answer with the way
+from where they are, worked out along the streets that have names (`wayTo` and `directions` in `arrival.js`), by the first thing anybody would
+know that it goes past. It was asked from twenty-two places and read through. Two of the answers were wrong in the wording and none in the
+turning. Until the gate is open nobody asks for anything themselves: somebody with a suitcase is not sent for eggs.
+
+*The gate* is shut, and is a wall like any other until the neighbour gives the key. There is a neighbour called Tsiala, and only the one: a
+stranger at the bus station had the same name in the first pictures, which made nonsense of the letter. The way there was walked with the
+stick held down along the right-hand side: a minute and a half, nothing in the way but two parked cars. The minibus goes there as well, and
+the letter has a button on it that goes straight there.
+
+*The first day* is what the garden is for, a thing at a time: in under the grapes, sow a bed, pick what is ripe, out of the garage and to the
+bazaar with it, straw in the long house, and the first hen. It is not a script. Each of them is a question about how things stand, asked three
+times in a second, so what has been done already is passed over and nothing has to be done where the slip is looking. Two things are given so
+that nobody has to wait: a bed that the neighbour kept going, which is ripe, and on the back of the letter, after the first sale, what the
+long house costs.
+
+*Who is not made to.* A game from before is asked once, on a card, and has it later on the Market tab. It keeps its coins, stores, animals and
+beds, and whatever errand it was in the middle of waits until the gate is open again. For somebody who does it a second time it ends at the
+beds. If the town cannot be drawn there is the letter still, and the day's work, without the walk. The first version knew an old game by its
+farmer, and the oldest saves there are were written before there was one to choose: such a farm was put down at the bus station with a suitcase,
+its wheat standing ripe behind a gate it had no key to. The whole suite found that, on a test much older than the story. Now a farm is old if
+anything at all has been done on it.
+
+*Beside it on a telephone.* The slip lay over the button that fills the screen, as the errand's had done since it was made, and with the
+whole screen filled it lay under the coins and the clock at 360 across. Now it is under the map upright and beside it on its side, on every
+size that was tried, and the letter on its side has the drawing next to the words.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

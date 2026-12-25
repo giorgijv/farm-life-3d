@@ -9,7 +9,7 @@ const field = (n) => Array.from({ length: 16 }, (_, i) => (i < n ? { crop: 'whea
 const sheep = [{ id: 7, state: 'hungry', feedAt: null }, { id: 8, state: 'hungry', feedAt: null }];
 const on = (id) => [{ id, state: 'producing', feedAt: Date.now() }];
 const home = () => ({
-  coins: 100, day: 2, hour: 11, clock: 'quick', clockAsked: true, unlockedPlots: 16, plots: field(0), pasture: true, cows: [], chickens: [], sheep: [], dogs: [], cats: [], nextAnimalId: 99,
+  coins: 100, day: 2, hour: 11, clock: 'quick', clockAsked: true, story: { at: 'told' }, unlockedPlots: 16, plots: field(0), pasture: true, cows: [], chickens: [], sheep: [], dogs: [], cats: [], nextAnimalId: 99,
   inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 }, stats: { totalHarvested: 0, totalCoinsEarned: 0 }, unlockedAchievements: [],
   upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 }, muted: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: long, lastSeenAt: Date.now(),
   nextWolfRaidAt: long, nextPestRaidAt: long,
