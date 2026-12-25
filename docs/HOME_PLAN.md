@@ -116,10 +116,13 @@ Each is finished, tested and put up before the next is begun.
    *Done: eighteen trees, thirty-two roses in four colours, out from the spring
    until the snow; the gate, the wall and what stands behind them were compared
    with the photograph from where it was taken.*
-5. **The bus station**, where the pin is. First the block it stands in, traced
+5. ✓ **The bus station**, where the pin is. First the block it stands in, traced
    from the second map; then the yard with its bays, the kiosks and the cedars, a
    ticket office with a clock and a board, minibuses that come and go from it,
    people waiting.
+   *Done: one house of 117 had to make way, seven are new, and nothing else in the
+   town moved. Ten minibuses of ten called at the platform and then at the bazaar.
+   It costs less to look at than the bazaar does.*
 6. **The story.** The arrival, the letter and its drawing, the task and the way
    there, the neighbour, the first day. Old games offered it.
 7. **Phones, and what it costs.** The front door shows where the game now

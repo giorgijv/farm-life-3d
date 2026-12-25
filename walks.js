@@ -178,7 +178,7 @@ export function layWalks({ streets, solids, homes, centre }) {
 
   /* ---- The open places ---------------------------------------------- */
 
-  const lawns = [...Object.values(streets.greens), centre.square].filter(Boolean);
+  const lawns = [...Object.values(streets.greens), centre.square, centre.yard].filter(Boolean);
   for (const poly of lawns) {
     const xs = poly.map((p) => p[0]);
     const zs = poly.map((p) => p[1]);

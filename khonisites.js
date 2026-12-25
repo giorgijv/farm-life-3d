@@ -11,6 +11,8 @@
  * themselves, because two things have to agree on them: whatever builds them
  * and whatever must not build there.
  */
+import { STAND, stand } from './khonimap.js';
+
 export const SITES = {
   church: { x: -41, z: -83.5, w: 9, d: 13, yaw: 2.985 }, // its door to the west, as they are
   theatre: { x: -26.3, z: -59.9, w: 12, d: 8, yaw: -0.262 },
@@ -30,6 +32,26 @@ export const HIGH_STREET = ['J0-WS', 'WS-C', 'C-LP1', 'LP1-D', 'D-LP2', 'LP2-G1'
 /* The bazaar and the minibus stand: the ground inside the little loop and the
    strip between it and the street behind. */
 export const BAZAAR = [[-74, -50], [-63, -44], [-51, -31], [-55, -23], [-70, -22], [-76, -30]];
+
+/* The bus station (station.js), which is in the corner the map has its pin in:
+   by (u, v), along P. Kakabadze Street from the crossing and back from it. The
+   yard is as much of the corner as the street behind it leaves. */
+const across = (u, v, w, d, turn = 0) => ({ x: stand(u, v)[0], z: stand(u, v)[1], w, d, yaw: STAND.yaw + turn });
+export const YARD = [[3, 2.2], [34.2, 2.2], [34.2, 19], [21.5, 19], [17, 16.4], [11, 13.2], [5, 10], [3, 8.6]].map(([u, v]) => stand(u, v));
+export const STATION = {
+  platform: { u0: 12.6, u1: 27.4, v0: 10.3, v1: 13.1 },
+  waits: [19.4, 11.4], // where to stand for the next one
+  office: across(31, 16.7, 6, 3.6),
+  kiosks: across(23.6, 16.9, 8.2, 2.2),
+  flats: across(23, -8.6, 20, 6.6, Math.PI),
+  lights: [[30.4, 12.2], [11.4, 3.4]],
+  trees: [[5.3, 8.4, 'pine', 6.4], [8.2, 10.4, 'pine', 7.2], [11.2, 11.9, 'pine', 5.6]],
+  parked: [
+    { u: 15.6, v: 4.7, kind: 'van', paint: '#f2f0ea' },
+    { u: 22, v: 4.75, kind: 'van', paint: '#dfe3e6' },
+    { u: 32, v: 8.4, kind: 'saloon', paint: '#c9b48a', turn: Math.PI / 2 },
+  ],
+};
 
 /** An oriented rectangle's four corners. */
 export function corners({ x, z, w, d, yaw }, pad = 0) {

@@ -8643,6 +8643,41 @@ thing more to draw. With a card, some 30,000 more from half way up the drive.
 Of the changes made on purpose to see whether a test would notice, one was not noticed: as many roses in spring as in summer. The test asked for
 more in summer, and the light alone gives a tenth more of that red in June. It asks for a third more now.
 
+## 92. The bus station
+
+*Where.* It is marked on a second picture of the map, a little smaller than the first and turned by 32 degrees. Laid over each other by the
+crossings that are in both, the pin comes down at (-114, -122): off the left-hand edge of the town there was, on the far side of the corner
+where P. Kakabadze Street is crossed. So the town has one more corner to it, 45 units wide: that street and its name, which the second map
+prints; the street that crosses it; and the junction of the main road and the highway, which were two ends that went out into the fields.
+Two small lanes on that side of the second map are left out.
+
+*Nobody has moved.* Plots, trees and tea are set down by dice, each from where the last one left them, and one more street would have dealt
+the whole town again. So it is laid out by the streets as they were (`streets.before`), then whatever is in the way of the new ones is left
+out, and then the new corner is laid with dice of its own. One house of 117 was in the way. A test holds a sum over all the others.
+
+*What is there* is made up from the shape of the ground and from what a station of this kind has, with the little picture beside the map for
+its character: asphalt that has been mended and mended again, a platform with a yellow line and a tin roof, four kiosks in four colours, a
+ticket office, dark conifers in the corner, a block of flats over the road. No sign in it is copied from one. The clock is right, and the
+board under it has the next five to leave, worked out from a timetable (`station.js`), painted again every five minutes while she is near.
+
+*The minibuses.* The way through the yard is a road that only they turn in at. Every other one goes that way: off the highway, down the
+street, along the platform for a quarter of a minute, back out, and on to the bazaar. Ten of ten were followed from one end to the other;
+none went into a junction out of its turn. When she waves for one at the platform it comes to the platform.
+
+*What the other tests had to say about it.* Five of them failed when the whole lot was run, and two of those had found something.
+
+- One minute in many a car stood at a junction with another junction in its pocket, which is how the town once came to a stop. It was not the
+  station's doing. A junction was given back by whoever was clear of it *and had it ahead of them no more*, and one that goes round and round
+  the three lanes at the corner of the park has all three ahead of it again before it is out of the first. It is given back now by whoever has
+  been over it since they asked for it. 320 minutes of traffic had five such waits before and none after; the test that found it had only been
+  lucky, so there is another now, which sends a car round that corner twice.
+- A lamp had been stood three quarters of a metre in front of a bench outside the new flats. Lamps keep clear of doors and gates; now of knees too.
+- The other three had counted houses: the fortieth is not the same one any more, the public buildings are ten and not eight, and of the eight
+  gates where the camera is looked at only one happens to have a house behind it. (Of all of them it is 48 in 123, and it was 43 in 117.)
+
+*What it costs:* 74 draws and 24,000 triangles on the simple level, where the bazaar has 85 and 44,000; with a card 81 and 206,000, where
+the bazaar has 120 and 281,000.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

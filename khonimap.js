@@ -17,6 +17,13 @@
  * here either. It does not say what stands where, so that is not in this
  * file.
  *
+ * And a second picture came later, with a pin in it: where the bus station is.
+ * It is of the same town, a little smaller and turned by a third of a right
+ * angle, and the pin is just outside the first one, off its left-hand edge. The
+ * block it stands in is traced from there and laid on to the first by four
+ * corners that are in both (N_WEST, below). Everything that was in the town
+ * before stays where it was.
+ *
  * No three.js in here, and nothing about the scene: this is the one part of
  * the town a test can hold up against the map by itself.
  */
@@ -35,7 +42,9 @@ export const NAMES = {
   main: { ka: 'ხონი-მათხოჯი-მარტვილი', en: 'Khoni–Matkhoji–Martvili road' },
   japaridze: { ka: 'ალ. ჯაფარიძის ქუჩა', en: 'Al. Japaridze Street' },
   nino: { ka: 'წმ. ნინოს ქუჩა', en: 'St. Nino Street' },
+  kakabadze: { ka: 'პ. კაკაბაძის ქუჩა', en: 'P. Kakabadze Street' },
 };
+export const STATION_NAME = { ka: 'ავტოსადგური', en: 'Bus station' };
 export const PARK_NAME = { ka: 'ხონის ბაღი', en: 'Khoni Park' };
 
 /* Where streets meet, and where they end. */
@@ -76,7 +85,7 @@ const E = [
   ['NIN', 'RD', 'main', 'main', []],
   ['RD', 'BR', 'main', 'main', []],
   ['BR', 'mE', 'main', 'main', [[979.9, 1546.5], [1040.8, 1554.6]]],
-  ['wq', 'H1', 'street', null, [[37, 417], [78, 443]]],
+  ['wq', 'H1', 'street', 'kakabadze', [[37, 417], [78, 443]]],
   ['H1', 'A', 'street', null, [[122.1, 469.8], [176.5, 497.9]]],
   ['A', 'B', 'street', null, [[230, 533], [236.6, 548.7], [240, 568], [236.5, 589.6], [227.2, 609.8]]],
   ['B', 'C', 'street', null, [[199.4, 646.2]]],
@@ -148,6 +157,43 @@ const E = [
   ['LP1', 'LP2', 'lane', null, [[199.7, 747.6], [184.9, 745.5], [168.7, 755.5], [160.5, 766.9], [167.4, 782.7], [181, 795.9], [193.2, 804.5], [201.8, 805.5], [223, 816], [233, 815]]],
   ['G1', 'G1b', 'lane', null, [[372.9, 809.5]]],
 ];
+
+/* The block with the bus station in it, in the first picture's pixels, which
+   are less than nought here. The station stands in the corner of P. Kakabadze
+   Street and the street that crosses it, and it has a road of its own: in at one
+   end of the yard, past the platform, and out at the other. `stand(u, v)` is a
+   point of that yard: `u` along the street from the corner, and `v` back from it,
+   in world units. */
+const CORNER = [-84, 334];
+export const STAND = (() => {
+  const [x, z] = toWorld(CORNER);
+  const along = [-0.8403, -0.5421]; // the way the street goes, west from the corner
+  return { x, z, along, back: [-along[1], along[0]], yaw: Math.atan2(along[1], -along[0]) };
+})();
+export const stand = (u, v) => [STAND.x + STAND.along[0] * u + STAND.back[0] * v, STAND.z + STAND.along[1] * u + STAND.back[1] * v];
+const pin = (u, v) => toPixel(...stand(u, v));
+const N_WEST = {
+  KB: CORNER, HB: [-150, 419], NS: [-44, 283], nS: [-142, 120.6],
+  BI: pin(8.5, 0), BO: pin(28.5, 0),
+  wK: [-250, 226.9], wM: [-250, 346], wH: [-250, 523],
+};
+const E_WEST = [
+  ['KB', 'wq', 'street', 'kakabadze', []],
+  ['BI', 'KB', 'street', 'kakabadze', []],
+  ['BO', 'BI', 'street', 'kakabadze', []],
+  ['wK', 'BO', 'street', 'kakabadze', []],
+  ['HB', 'hwL', 'highway', null, [[-52, 506]]],
+  ['wH', 'HB', 'highway', null, [[-209, 498]]],
+  ['wM', 'HB', 'main', null, [[-205, 379]]],
+  ['KB', 'HB', 'street', null, []],
+  ['KB', 'NS', 'street', null, []],
+  ['NS', 'nS', 'street', null, [[-93, 202]]],
+  ['BI', 'BO', 'yard', null, [pin(9, 4.4), pin(10.6, 7.4), pin(13.4, 8.4), pin(23.6, 8.4), pin(26.4, 7.4), pin(28, 4.4)]],
+];
+/* As far as one can go that way: a piece on the side of the town, not a whole
+   strip down it. */
+const WEST = { minX: toWorld([-250, 0])[0], minZ: toWorld([0, 120.6])[1], maxZ: -66 };
+
 /* The green areas: Khoni Park; the bigger one beside it that carries the
    attraction pin; and the corner of a third, cut off by the picture's edge. */
 const GREENS = {
@@ -163,6 +209,8 @@ export const ROADS = {
   main: { half: 3.6, pave: 2.0 },
   street: { half: 2.4, pave: 0 },
   lane: { half: 1.6, pave: 0 },
+  // Where the minibuses go in the yard of the station: not a street, and nobody else's.
+  yard: { half: 1.7, pave: 0 },
 };
 /* The streets round the centre have pavements too. Further out there is a
    grass verge, as there is. */
@@ -173,6 +221,8 @@ const STREET_PAVE = 1.3;
    Each carries on past the edge of town as far as anyone can see. */
 const EXITS = ['hwN', 'hwL', 'wq', 'wE', 'swL', 'swB', 'mE', 'rlE', 'bE', 'jpE', 'sE', 's2', 'oE', 'N', 't2'];
 const BEYOND = 116;
+/* With that block on, two of them go on into it, and four go out of it. */
+const EXITS_WEST = [...EXITS.filter((id) => id !== 'hwL' && id !== 'wq'), 'wM', 'wH', 'wK', 'nS'];
 
 /* Rounds the corners off a polyline without moving its ends: each corner is
    replaced by two points a quarter of the way along either side of it. */
@@ -315,8 +365,17 @@ export function askRoads(edges) {
    exits: { id, x, z, dx, dz, half } — where a road leaves town, and which way;
    greens: name -> polygon;
    nearest(x, z, reach): the closest road, how far off its middle that is,
-   and how far along it. */
+   and how far along it;
+   bounds: the whole of it, corner to corner; `past(x, z)` is how far outside the
+   town that is, which has a corner out of it, and `keepIn` keeps a step inside.
+   before: the same, without the bus station's block. What was laid out by that is
+   laid out by it still, so that nobody's house has moved. */
 export function buildStreets() {
+  const before = network(N, E, EXITS, null);
+  return { ...network({ ...N, ...N_WEST }, [...E, ...E_WEST], EXITS_WEST, WEST), before };
+}
+
+function network(N, E, EXITS, west) {
   const nodes = {};
   for (const [id, p] of Object.entries(N)) {
     const [x, z] = toWorld(p);
@@ -330,7 +389,7 @@ export function buildStreets() {
     const edge = {
       id, a, b, cls, name, half: ROADS[cls].half,
       pave: PAVED.has(id) ? STREET_PAVE : ROADS[cls].pave,
-      samples, length, guess: false, beyond: false, ...more,
+      samples, length, guess: false, beyond: false, west: false, yard: cls === 'yard', ...more,
     };
     edges.push(edge);
     nodes[a].edges.push(edge);
@@ -338,11 +397,30 @@ export function buildStreets() {
     return edge;
   };
   for (const [a, b, cls, name, via, guess = false] of E) {
-    addEdge(a, b, cls, name, [N[a], ...via, N[b]].map(toWorld), { guess });
+    addEdge(a, b, cls, name, [N[a], ...via, N[b]].map(toWorld), { guess, west: a in N_WEST || b in N_WEST });
   }
 
   const half = { x: mid.x * MAP.scale, z: mid.y * MAP.scale };
-  const bounds = { minX: -half.x, maxX: half.x, minZ: -half.z, maxZ: half.z };
+  const core = { minX: -half.x, maxX: half.x, minZ: -half.z, maxZ: half.z };
+  const bounds = { ...core, minX: west ? west.minX : core.minX };
+  const outOf = (b, x, z) => Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ, 0);
+  const side = west && { ...west, maxX: core.minX + 1 };
+  const past = (x, z) => (side ? Math.min(outOf(core, x, z), outOf(side, x, z)) : outOf(core, x, z));
+  /** Where a step from `x` is stopped, if it would be out of town: `to` is put right. */
+  function keepIn(x, to) {
+    const there = side && x < core.minX ? side : core;
+    to.z = Math.max(there.minZ, Math.min(there.maxZ, to.z));
+    const open = side && to.z >= side.minZ && to.z <= side.maxZ;
+    to.x = Math.max(open ? side.minX : core.minX, Math.min(core.maxX, to.x));
+    return to;
+  }
+  /** Which way is out, from a place on the edge. */
+  const outward = (x, z) => {
+    const on = (a, b) => Math.abs(a - b) < 2;
+    if (on(x, core.maxX)) return [1, 0];
+    if (on(x, bounds.minX) || (on(x, core.minX) && !(side && z > side.minZ && z < side.maxZ))) return [-1, 0];
+    return [0, Math.sign(z)];
+  };
 
   /* The way each of them was heading as it left, carried on. */
   const exits = EXITS.map((id) => {
@@ -356,8 +434,9 @@ export function buildStreets() {
        leave the picture at a slant that would run on beside the town. */
     let d = Math.hypot(dx, dz) || 1;
     dx /= d; dz /= d;
-    if (Math.abs(Math.abs(n.x) - half.x) < 2) dx += Math.sign(n.x) * 0.8;
-    else dz += Math.sign(n.z) * 0.8;
+    const [ox, oz] = outward(n.x, n.z);
+    dx += ox * 0.8;
+    dz += oz * 0.8;
     d = Math.hypot(dx, dz) || 1;
     dx /= d; dz /= d;
     nodes[`${id}+`] = { id: `${id}+`, x: n.x + dx * BEYOND, z: n.z + dz * BEYOND, edges: [] };
@@ -378,11 +457,12 @@ export function buildStreets() {
   const GAP_REACH = 5;
   const GAP_STEP = 0.5;
   const GAP_PAD = 30;
-  const gapW = Math.ceil((half.x + GAP_PAD) * 2 / GAP_STEP) + 1;
-  const gapH = Math.ceil((half.z + GAP_PAD) * 2 / GAP_STEP) + 1;
+  const [gapX, gapZ] = [bounds.minX - GAP_PAD, bounds.minZ - GAP_PAD];
+  const gapW = Math.ceil((bounds.maxX + GAP_PAD - gapX) / GAP_STEP) + 1;
+  const gapH = Math.ceil((bounds.maxZ + GAP_PAD - gapZ) / GAP_STEP) + 1;
   const gaps = new Float32Array(gapW * gapH).fill(GAP_REACH);
-  const gi = (x) => (x + half.x + GAP_PAD) / GAP_STEP;
-  const gj = (z) => (z + half.z + GAP_PAD) / GAP_STEP;
+  const gi = (x) => (x - gapX) / GAP_STEP;
+  const gj = (z) => (z - gapZ) / GAP_STEP;
   for (const e of edges) {
     const w = e.half + e.pave;
     const r = w + GAP_REACH;
@@ -397,9 +477,9 @@ export function buildStreets() {
       const j0 = Math.max(0, Math.ceil(gj(Math.min(p.z, q.z) - r)));
       const j1 = Math.min(gapH - 1, Math.floor(gj(Math.max(p.z, q.z) + r)));
       for (let j = j0; j <= j1; j += 1) {
-        const z = j * GAP_STEP - half.z - GAP_PAD;
+        const z = j * GAP_STEP + gapZ;
         for (let i = i0; i <= i1; i += 1) {
-          const x = i * GAP_STEP - half.x - GAP_PAD;
+          const x = i * GAP_STEP + gapX;
           const f = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l2));
           const u = x - p.x - dx * f;
           const v = z - p.z - dz * f;
@@ -421,7 +501,7 @@ export function buildStreets() {
       + (gaps[k + gapW] * (1 - fu) + gaps[k + gapW + 1] * fu) * fv;
   }
 
-  return { nodes, edges, exits, greens, bounds, nearest, onRoad, gap };
+  return { nodes, edges, exits, greens, bounds, core, west: side, past, keepIn, nearest, onRoad, gap };
 }
 
 /** Where each name goes on a map of the town, and which way it runs: on the

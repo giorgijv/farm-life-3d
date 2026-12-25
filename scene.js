@@ -8299,7 +8299,9 @@ ${lit}`;
     }
     const bench = people.seatNear(at.x, at.z, facing);
     if (bench) add(bench.score, inTown('sit', '🪑 Sit down', { spot: bench.spot }));
-    if (awayFrom(centre.stop) < 3.2 && !traffic.hailed() && !traffic.coming()) add(awayFrom(centre.stop) * 0.4 + 0.5, inTown('wave', '🚐 Wave for the minibus'));
+    for (const [place, stop, near] of [['bazaar', centre.stop, 3.2], ['station', centre.station, 5]]) {
+      if (awayFrom(stop) < near && !traffic.hailed() && !traffic.coming(place)) add(awayFrom(stop) * 0.4 + 0.5, inTown('wave', '🚐 Wave for the minibus', { place }));
+    }
     if (carObject) {
       const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
       if (d <= REACH + 1.4) found.push([Math.max(0.1, d - 0.8), { type: 'car', distance: d, load: atHome() ? bridge.load.home().length + bridge.load.arms().length : 0 }]);
@@ -8391,7 +8393,7 @@ ${lit}`;
     }
     if (target.what === 'stand') { getUp(); return true; }
     if (target.what === 'wave') {
-      traffic.hail();
+      traffic.hail(target.place);
       bridge.announce('🚐 There’s a minibus on its way.');
       return true;
     }
@@ -9141,15 +9143,17 @@ ${lit}`;
     atHome: () => atHome(inCar ? carAt : at),
     khoni: () => khoniBuilt().report(),
     khoniStreets: () => {
-      const { nodes, edges, exits, bounds, greens } = khoniBuilt().streets;
+      const { nodes, edges, exits, bounds, core, west, greens } = khoniBuilt().streets;
       return {
-        bounds, exits, greens,
+        bounds, core, west, exits, greens,
         nodes: Object.values(nodes).map(({ id, x, z, edges: e }) => ({ id, x, z, edges: e.map((k) => k.id) })),
-        edges: edges.map(({ id, a, b, cls, name, half, pave, length, guess, beyond, samples }) => ({
-          id, a, b, cls, name, half, pave, length, guess, beyond, pts: samples.map((q) => [q.x, q.z]),
+        edges: edges.map(({ id, a, b, cls, name, half, pave, length, guess, beyond, west, yard, samples }) => ({
+          id, a, b, cls, name, half, pave, length, guess, beyond, west, yard, pts: samples.map((q) => [q.x, q.z]),
         })),
       };
     },
+    /** How far out of town a place is: nought, in it. */
+    khoniPast: (x, z) => khoniBuilt().streets.past(x, z),
     khoniGate: () => ({ ...khoniBuilt().gate }),
     /* The people of Khoni: each of them, what a picture of them costs, and a
        way to have them get on with it for a while without watching. */
@@ -9168,8 +9172,9 @@ ${lit}`;
     /** Which place it is that the bodies are in. */
     bodiesAre: () => (everybody?.group.parent === scene ? 'country' : everybody?.group.parent === khoni?.scene ? 'khoni' : null),
     citizenSpots: () => citizens.people.spots.map(({ id, kind, x, z, yaw, by, coming }) => ({ id, kind, x, z, yaw, by: by?.id ?? null, coming: !!coming })),
-    khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })) }),
-    khoniBus: () => { const c = khoniBuilt().traffic.sendBus(); return c?.id ?? null; },
+    khoniTraffic: () => ({ ...khoniBuilt().traffic.report(), crossing: khoniBuilt().traffic.crossing(), cars: khoniBuilt().traffic.state(), parkedAt: khoniBuilt().traffic.parked, stops: khoniBuilt().traffic.stops.map(({ x, z }) => ({ x, z })), platform: (({ x, z }) => ({ x, z }))(khoniBuilt().traffic.platform) }),
+    khoniBus: (by) => { const c = khoniBuilt().traffic.sendBus(by); return c?.id ?? null; },
+    khoniRound: (street) => khoniBuilt().traffic.sendRound(street),
     khoniTrafficOut: (out) => khoniBuilt().traffic.clear(out),
     khoniRoom: (x, z) => khoniBuilt().traffic.room(x, z),
     /** Other cows and other dogs, somewhere else. */
@@ -9217,8 +9222,8 @@ ${lit}`;
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
     inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
     khoniCentre: () => {
-      const { places, shops, seats, lamps, stalls, park, stop } = khoniBuilt().centre;
-      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, park, stop }));
+      const { places, shops, seats, lamps, stalls, park, stop, station: { board, ...station } } = khoniBuilt().centre;
+      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, park, stop, station: { ...station, board: board.shows() } }));
     },
     /* What stands at a point, if anything does, for something `r` across. */
     khoniHit: (x, z, r = BODY_RADIUS) => khoniBuilt().solids.hit(x, z, r) || null,

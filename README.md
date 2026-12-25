@@ -337,6 +337,10 @@ sit by their gates, stop to talk, look up as the farmer goes by, and get out
 of the way of her car. There is traffic, which keeps right, queues, stops for
 people and has its lights on at night, a yellow minibus that calls at the
 bazaar, and now and then a cow in the road that everybody waits for.
+The **bus station** is where the map has it, on P. Kakabadze Street: a yard of
+old asphalt with a platform under a tin roof, a row of painted kiosks, and a
+ticket office with a clock that is right and a board of what leaves next. Every
+other minibus comes through it.
 And there are things to do there. Stop to talk to anybody and they stop too,
 say hello in Georgian and pass the time of day; some have an errand to ask,
 eggs for a grandmother's gate or a jar of something across town, and pay for
@@ -709,6 +713,8 @@ offline once loaded.
 - `khonisites.js` — where its public buildings stand
 - `khonicentre.js` — those buildings, the park, the bazaar, the shops and
   their signs, and the street lamps
+- `station.js` — the bus station: its yard, platform, kiosks and ticket office,
+  the clock, and the board of what leaves when
 - `walks.js` — the web of ways to walk about it
 - `people.js` — its people: who they are and what they do
 - `folk.js` — how a crowd of them is drawn in one go
@@ -1031,6 +1037,14 @@ that the minibus comes when waved for and takes her home, and that on a phone
 what is said fits inside the picture. And of what it costs: that of the ground
 only what is in the picture is drawn, and that once she is home nothing of the
 town is left on the graphics card.
+
+`tests/station.spec.js` covers the bus station: that it is where the pin is on the
+map and every old house but one is where it was, that she can walk from the street to
+the platform, the ticket office and the benches and no further than the edge of
+town, that the board says what leaves next and the clock over it is right, that a
+minibus stops along the platform, goes on to the bazaar and leaves, that nobody
+else drives in there, that people wait on its benches, and that one waved for from
+the platform comes to the platform and takes her home.
 
 `tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

@@ -18,7 +18,7 @@ import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { pane } from './behind.js';
 import { door, dropAt, fitOut, gasPipe, ridged, washing } from './fittings.js';
-import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
+import { SITES, HIGH_STREET, BAZAAR, STATION, YARD as BUSES, corners, overlap } from './khonisites.js';
 
 /** Numbers from 0 to 1, the same ones every time for the same seed. */
 export function dice(seed) {
@@ -56,12 +56,48 @@ function inView({ x, z, yaw }) {
   return { c: corners(keep), x: keep.x, z: keep.z, r: 6.5 };
 }
 
+/* What the bus station takes up, on both sides of its street. */
+const atStation = () => {
+  const [x, z] = [0, 1].map((k) => BUSES.reduce((a, p) => a + p[k], 0) / BUSES.length);
+  return [{ c: corners(STATION.flats, 1.2), x: STATION.flats.x, z: STATION.flats.z, r: 12 }, { poly: BUSES, x, z, r: 21 }];
+};
+
+/** Where everybody lives. Laid out first by the streets as they were before
+    there was a bus station, so that nobody's house has moved for it; without
+    the few that would be in the road now; and then along the new streets.
+    `before` is all of the first lot, for what grows between them. */
 export function layPlots(streets, signs = [], shops = []) {
-  const { bounds, edges, greens } = streets;
+  const before = alongStreets(streets.before, signs, shops);
+  const station = atStation();
+  const gone = new Set(before.filter((plot) => !clearOf(streets, station, plot)));
+  const stays = before.filter((p) => !gone.has(p));
+  /* A fence that was shared with one of those is its own now. */
+  before.forEach((p, i) => { if (p.shares && gone.has(before[i - 1])) p.shares = null; });
+  const more = alongStreets(streets, signs, shops, { which: (e) => e.west && !e.yard, besides: stays, station, first: 1000 });
+  return Object.assign([...stays, ...more], { before });
+}
+
+/* Is a plot out of the way of the new streets, and of the station? */
+function clearOf(streets, station, plot) {
+  const c = corners(plot);
+  for (let i = 0; i < 4; i += 1) {
+    const [p, q] = [c[i], c[(i + 1) % 4]];
+    const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.3);
+    for (let k = 0; k < n; k += 1) {
+      const [x, z] = [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
+      if (streets.gap(x, z) < 0.8 || station.some((s) => s.poly && inside(s.poly, x, z))) return false;
+    }
+  }
+  return !station.some((s) => (s.c ? overlap(s.c, c) : s.poly.some(([x, z]) => inside(c, x, z))));
+}
+
+function alongStreets(streets, signs, shops, { which = () => true, besides = [], station = [], first = 0 } = {}) {
+  const { edges, greens } = streets;
   const taken = Object.values(SITES).map((s) => ({ c: corners(s, 2.5), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 4 }));
   taken.push(...signs.map(inView));
   taken.push(...shops.map((s) => ({ c: corners(s, 0.6), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 1 })));
-  const kept = [greens.park, greens.garden, BAZAAR];
+  taken.push(...station.filter((s) => s.c), ...besides.map((p) => ({ c: corners(p), x: p.x, z: p.z, r: Math.hypot(p.w, p.d) / 2 })));
+  const kept = [greens.park, greens.garden, BAZAAR, ...station.filter((s) => s.poly).map((s) => s.poly)];
   const OUT = 9; // how far past the edge of town the last gardens reach
 
   /* Asked some thousands of times, half a unit further along the road each
@@ -73,7 +109,7 @@ export function layPlots(streets, signs = [], shops = []) {
   const fits = (plot) => {
     const c = corners(plot);
     for (const [x, z] of c) {
-      if (x < bounds.minX - OUT || x > bounds.maxX + OUT || z < bounds.minZ - OUT || z > bounds.maxZ + OUT) return false;
+      if (streets.past(x, z) > OUT) return false;
       if (streets.gap(x, z) < 0.8) return false;
     }
     const r = Math.hypot(plot.w, plot.d) / 2;
@@ -100,7 +136,7 @@ export function layPlots(streets, signs = [], shops = []) {
   const plots = [];
   const highStreet = new Set(HIGH_STREET);
   const order = { main: 0, street: 1, lane: 2, highway: 3 };
-  const lined = edges.filter((e) => !e.beyond && !highStreet.has(e.id)).sort((a, b) => order[a.cls] - order[b.cls]);
+  const lined = edges.filter((e) => !e.beyond && which(e) && !highStreet.has(e.id)).sort((a, b) => order[a.cls] - order[b.cls]);
   for (const { widths, depths, step } of ROUNDS) for (const e of lined) {
     const at = (s) => {
       const f = Math.max(0, Math.min(1, s / e.length)) * (e.samples.length - 1);
@@ -112,7 +148,7 @@ export function layPlots(streets, signs = [], shops = []) {
     for (const side of [1, -1]) {
       let s = 0;
       let last = null;
-      const roll = dice(plots.length * 31 + (side > 0 ? 7 : 3) + Math.round(e.length * 10));
+      const roll = dice((first + plots.length) * 31 + (side > 0 ? 7 : 3) + Math.round(e.length * 10));
       while (s < e.length - 6) {
         let placed = null;
         for (let wi = Math.floor(roll() * 2.6); wi < widths.length && !placed; wi += 1) {
@@ -142,7 +178,7 @@ export function layPlots(streets, signs = [], shops = []) {
           }
         }
         if (!placed) { s += step; last = null; continue; }
-        placed.id = plots.length;
+        placed.id = first + plots.length;
         /* Next door to the last one, near enough to share a fence with it:
            which side that is depends on which side of the road they are. */
         placed.shares = last ? (side > 0 ? 'r' : 'l') : null;
@@ -823,52 +859,72 @@ export function buildPlot(blocks, solids, views, plot) {
 /* -------------------------------------------------------------------- */
 
 /** Trees for the middles of the blocks, behind the gardens, and rows of tea,
-    which is what this country was planted with. */
-export function plantGaps(blocks, solids, views, streets, plots, signs = [], shops = []) {
-  const { bounds, greens } = streets;
-  const roll = dice(4242);
-  const boxes = [...plots.map((p) => ({ c: corners(p), x: p.x, z: p.z, r: Math.hypot(p.w, p.d) / 2 })),
-    ...Object.values(SITES).map((s) => ({ c: corners(s, 1.5), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 2 })),
-    ...signs.map(inView),
-    ...shops.map((s) => ({ c: corners(s, 0.8), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 1.2 }))];
-  const open = (x, z, r) => streets.gap(x, z) > r + 0.4
-    && !inside(greens.park, x, z) && !inside(greens.garden, x, z) && !inside(BAZAAR, x, z)
-    && !boxes.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r
-      && overlap(b.c, [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]));
-
+    which is what this country was planted with. As they were before there was a
+    bus station, less what would stand in it or in the road to it; and then the
+    ground on that side of the town, which was over the edge of it before. */
+export function plantGaps(blocks, solids, views, streets, homes, before, signs = [], shops = []) {
+  const { greens } = streets;
+  const round = (list, pad, more) => list.map((s) => ({ c: corners(s, pad), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + more }));
+  const others = [...round(Object.values(SITES), 1.5, 2), ...signs.map(inView), ...round(shops, 0.8, 1.2)];
+  const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]];
+  const freeOf = (list, x, z, r) => !list.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r && overlap(b.c, square(x, z, r)));
+  const station = atStation();
+  const new_ = [...station.filter((s) => s.c), ...round(homes.filter((h) => h.id >= 1000), 0, 0)];
+  /* Is there still room for it, now? */
+  const stays = (x, z, r) => streets.gap(x, z) > r + 0.4 && !station.some((s) => s.poly && inside(s.poly, x, z)) && freeOf(new_, x, z, r);
   let tea = 0;
-  for (let x = bounds.minX - 6; x < bounds.maxX + 6; x += 9.5) {
-    for (let z = bounds.minZ - 6; z < bounds.maxZ + 6; z += 9.5) {
-      const cx = x + roll.range(-1.5, 1.5);
-      const cz = z + roll.range(-1.5, 1.5);
-      if (!open(cx, cz, 4.2) || roll.chance(0.45)) continue;
-      const yaw = roll.pick([0, 0.3, -0.25, 1.4]);
-      const pen = blocks.at(cx, cz, yaw).on('solid');
-      const g = roll.pick(['#5f9147', '#6b9c4c', '#578843']);
-      for (let i = -2; i <= 2; i += 1) {
-        const tone = roll.range(0.93, 1.07);
-        if (blocks.grove) {
-          pen.tone(tone * 0.55).box(0, 0, i * 1.45, 7, 0.5, 0.58, g);
-          for (let k = 0; k < 4; k += 1) blocks.grove.plant('tea', pen.world(k * 1.8 - 2.7, i * 1.45), { h: 1.84, yaw: pen.yaw + (k % 2) * Math.PI, seed: tea * 20 + i * 4 + k + 9 });
-        } else pen.tone(tone).box(0, 0, i * 1.45, 7.2, 0.62, 0.8, g);
-        solids.box(...pen.world(0, i * 1.45), 7.2, 0.8, yaw, 0.62, 'tea');
+  let trees = 0;
+  const planted = { tea: 0, trees: 0 };
+
+  function plant({ by, area, reach, boxes, seed, first, tries, most, there }) {
+    const roll = dice(seed);
+    const open = (x, z, r) => by.gap(x, z) > r + 0.4
+      && !inside(greens.park, x, z) && !inside(greens.garden, x, z) && !inside(BAZAAR, x, z) && freeOf(boxes, x, z, r);
+    for (let x = area.minX - 6; x < area.maxX + 6; x += 9.5) {
+      for (let z = area.minZ - 6; z < area.maxZ + 6; z += 9.5) {
+        const cx = x + roll.range(-1.5, 1.5);
+        const cz = z + roll.range(-1.5, 1.5);
+        if (!open(cx, cz, 4.2) || roll.chance(0.45)) continue;
+        const yaw = roll.pick([0, 0.3, -0.25, 1.4]);
+        const here = there(cx, cz, 4.2);
+        const pen = here && blocks.at(cx, cz, yaw).on('solid');
+        const g = roll.pick(['#5f9147', '#6b9c4c', '#578843']);
+        for (let i = -2; i <= 2; i += 1) {
+          const tone = roll.range(0.93, 1.07);
+          if (!here) continue;
+          if (blocks.grove) {
+            pen.tone(tone * 0.55).box(0, 0, i * 1.45, 7, 0.5, 0.58, g);
+            for (let k = 0; k < 4; k += 1) blocks.grove.plant('tea', pen.world(k * 1.8 - 2.7, i * 1.45), { h: 1.84, yaw: pen.yaw + (k % 2) * Math.PI, seed: tea * 20 + i * 4 + k + 9 });
+          } else pen.tone(tone).box(0, 0, i * 1.45, 7.2, 0.62, 0.8, g);
+          solids.box(...pen.world(0, i * 1.45), 7.2, 0.8, yaw, 0.62, 'tea');
+        }
+        boxes.push({ c: corners({ x: cx, z: cz, w: 7.6, d: 7.2, yaw }), x: cx, z: cz, r: 5.4 });
+        tea += 1;
+        if (here) planted.tea += 1;
       }
-      boxes.push({ c: corners({ x: cx, z: cz, w: 7.6, d: 7.2, yaw }), x: cx, z: cz, r: 5.4 });
-      tea += 1;
+    }
+    const last = trees + most;
+    for (let i = 0; i < tries && trees < last; i += 1) {
+      const x = roll.range(area.minX - reach, area.maxX + reach);
+      const z = roll.range(area.minZ - reach, area.maxZ + reach);
+      if (!open(x, z, 1.1)) continue;
+      const type = roll.pick(['round', 'round', 'round', 'fruit', 'poplar', 'pine', 'magnolia']);
+      const h = roll.range(...{ round: [4.8, 7.4], fruit: [3, 4.2], poplar: [7, 10], pine: [5, 8], magnolia: [4, 5.5] }[type]);
+      const turn = roll() * 6;
+      boxes.push({ c: square(x, z, 1), x, z, r: 1.4 });
+      trees += 1;
+      if (!there(x, z, 1.1)) continue;
+      const r = tree(blocks.at(x, z, turn).on('solid'), type, h, first + i);
+      standing(solids, views, x, z, r, type, h);
+      planted.trees += 1;
     }
   }
-
-  let trees = 0;
-  for (let i = 0; i < 2600 && trees < 520; i += 1) {
-    const x = roll.range(bounds.minX - 24, bounds.maxX + 24);
-    const z = roll.range(bounds.minZ - 24, bounds.maxZ + 24);
-    if (!open(x, z, 1.1)) continue;
-    const type = roll.pick(['round', 'round', 'round', 'fruit', 'poplar', 'pine', 'magnolia']);
-    const h = roll.range(...{ round: [4.8, 7.4], fruit: [3, 4.2], poplar: [7, 10], pine: [5, 8], magnolia: [4, 5.5] }[type]);
-    const r = tree(blocks.at(x, z, roll() * 6).on('solid'), type, h, 9000 + i);
-    standing(solids, views, x, z, r, type, h);
-    boxes.push({ c: [[x - 1, z - 1], [x + 1, z - 1], [x + 1, z + 1], [x - 1, z + 1]], x, z, r: 1.4 });
-    trees += 1;
-  }
-  return { tea, trees };
+  const boxes = [...round(before, 0, 0), ...others];
+  plant({ by: streets.before, area: streets.core, reach: 24, boxes, seed: 4242, first: 9000, tries: 2600, most: 520, there: stays });
+  const { west, core } = streets;
+  plant({
+    by: streets, area: { minX: west.minX - 18, maxX: core.minX - 24, minZ: west.minZ - 18, maxZ: west.maxZ + 18 }, reach: 0, seed: 4243, first: 12000, tries: 260, most: 60,
+    boxes: [...boxes, ...new_], there: stays,
+  });
+  return planted;
 }

@@ -28,7 +28,7 @@ import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
 import { buildNino7 } from './nino7.js';
 import { LOT } from './plot.js';
 import { layShops, buildCentre } from './khonicentre.js';
-import { BAZAAR, SITES } from './khonisites.js';
+import { BAZAAR, SITES, YARD } from './khonisites.js';
 import { layWalks } from './walks.js';
 import { buildPeople } from './people.js';
 import { parkCars, buildTraffic } from './traffic.js';
@@ -38,7 +38,7 @@ import { buildTurf } from './turf.js';
 import { lampOf, windowLamp } from './lamps.js';
 import { buildWares } from './wares.js';
 import { buildMountains } from './mountains.js';
-import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS } from './khonimap.js';
+import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS, STATION_NAME } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
    flicker at the far end of a street, near enough that none reads as a step. */
@@ -361,6 +361,7 @@ function layStreets(blocks, streets) {
   }
 
   for (const e of edges) {
+    if (e.yard) continue; // the station's own ground is laid with the rest of it (station.js)
     const y = LAY[e.cls];
     const s = e.samples;
     // What the snow does: worn off where there is traffic, and lying elsewhere.
@@ -696,9 +697,12 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
      of its own rather than part of the blocks. */
   const STEP = 6;
   const PAD = Math.ceil((far + 10) / STEP) * STEP;
-  const nx = Math.ceil((bounds.maxX - bounds.minX + PAD * 2) / STEP);
+  /* The side the bus station is on reaches further out: in whole squares, so that
+     the rest of the grass is where it was. */
+  const wider = Math.ceil((streets.core.minX - bounds.minX) / STEP / 2) * 2;
+  const nx = Math.ceil((bounds.maxX - streets.core.minX + PAD * 2) / STEP) + wider;
   const nz = Math.ceil((bounds.maxZ - bounds.minZ + PAD * 2) / STEP);
-  const grassGeo = new THREE.PlaneGeometry(nx * STEP, nz * STEP, nx, nz).rotateX(-Math.PI / 2);
+  const grassGeo = new THREE.PlaneGeometry(nx * STEP, nz * STEP, nx, nz).rotateX(-Math.PI / 2).translate((-wider / 2) * STEP, 0, 0);
   grassGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(grassGeo.attributes.position.count * 3), 3));
   const tint = new THREE.Color();
   let paintedFor = null;
@@ -712,8 +716,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       const z = p.getZ(i);
       groundColour(tint, x, z, now);
       // Out of town the fields are hay and maize as well as grass.
-      const out = Math.max(bounds.minX - x, x - bounds.maxX, bounds.minZ - z, z - bounds.maxZ, 0);
-      if (out > 0 && now !== 'winter') {
+      if (streets.past(x, z) > 0 && now !== 'winter') {
         const f = chance(Math.floor(x / 24), Math.floor(z / 30), 5);
         if (f < 0.55) tint.lerp(new THREE.Color(f < 0.28 ? '#b9b45c' : '#8a9c3c'), 0.4);
       }
@@ -789,11 +792,12 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
 
   /* The shops along the main road, then the plots along the other streets,
      clear of the shops and the signs, and what grows between them all. */
-  const lots = layShops(streets);
+  const lots = layShops(streets.before);
   /* And clear of hers: number 7, St. Nino Street. */
   const spoken = [...lots, LOT];
-  const homes = layPlots(streets, boards, spoken).map((plot) => buildPlot(blocks, solids, views, plot));
-  const planted = plantGaps(blocks, solids, views, streets, homes, boards, spoken);
+  const plots = layPlots(streets, boards, spoken);
+  const homes = plots.map((plot) => buildPlot(blocks, solids, views, plot));
+  const planted = plantGaps(blocks, solids, views, streets, homes, plots.before, boards, spoken);
 
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
   scene.add(nino7.swing);
@@ -808,7 +812,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
   const parked = parkCars({ streets, solids, views, homes: gates, centre });
   // Laid last, since what is in the way is everything above.
-  const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR } });
+  const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD } });
   const stands = blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
@@ -869,9 +873,10 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     let x = fromX;
     let z = fromZ;
     for (let i = 0; i < pieces; i += 1) {
-      const nx1 = Math.max(bounds.minX, Math.min(bounds.maxX, x + dx / pieces));
-      const nz1 = Math.max(bounds.minZ, Math.min(bounds.maxZ, z + dz / pieces));
-      solids.push(nx1, nz1, r, step, extra);
+      step.x = x + dx / pieces;
+      step.z = z + dz / pieces;
+      streets.keepIn(x, step);
+      solids.push(step.x, step.z, r, step, extra);
       /* Pushed into a corner with nowhere to go: stay put. Unless she was
          already in something, when moving is the only way out. */
       if (solids.hit(step.x, step.z, r - 0.01) && !solids.hit(x, z, r - 0.01)) break;
@@ -889,7 +894,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     beyond.at(from);
   }
 
-  const past = (x, z) => x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ;
+  const past = (x, z) => streets.past(x, z) > 0;
   /** Can a car not be here? */
   const blocked = (x, z, r) => past(x, z) || solids.hit(x, z, r) !== null;
 
@@ -902,6 +907,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       map, or the park. Null where the map has no name for it. */
   function placeName(x, z) {
     if (inside(streets.greens.park, x, z)) return { id: 'park', ...PARK_NAME };
+    if (inside(YARD, x, z)) return { id: 'station', ...STATION_NAME };
     const n = streets.nearest(x, z, 9);
     if (!n || n.distance > n.edge.half + n.edge.pave + 1.5 || !n.edge.name) return null;
     return { id: n.edge.name, ...NAMES[n.edge.name] };
@@ -962,6 +968,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       paintGround(now);
       townLook.update({ hour, night, season: now, now: ms, wind });
       centre.light(townLook.uniforms.uLamp.value);
+      centre.station.board.update(hour, townLook.uniforms.uLamp.value, Math.hypot(camera.position.x - centre.station.x, camera.position.z - centre.station.z) < 45);
       beyond.haze(sunAlt, moonlight, scene.fog.color);
       beyond.update({ season: now, night, rain, fog: scene.fog.color });
       look(camera.position, undefined, camera);

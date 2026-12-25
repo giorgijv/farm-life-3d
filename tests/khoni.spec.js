@@ -113,17 +113,20 @@ test.describe('Khoni: the map', () => {
     const streets = s.edges.filter((e) => !e.beyond);
 
     // 1080 by 1930 pixels of map, at 0.18 of a unit each.
-    expect(s.bounds.maxX - s.bounds.minX).toBeCloseTo(194.4, 1);
-    expect(s.bounds.maxZ - s.bounds.minZ).toBeCloseTo(347.4, 1);
-    const length = (cls) => streets.filter((e) => !cls || e.cls === cls).reduce((a, e) => a + e.length, 0);
+    expect(s.core.maxX - s.core.minX).toBeCloseTo(194.4, 1);
+    expect(s.core.maxZ - s.core.minZ).toBeCloseTo(347.4, 1);
+    // And on the side the bus station is on, a piece of the second one (station.spec.js).
+    expect(s.bounds).toEqual({ ...s.core, minX: s.west.minX });
+    expect(s.core.minX - s.bounds.minX).toBeCloseTo(45, 0);
+    const length = (cls) => streets.filter((e) => !e.west && (!cls || e.cls === cls)).reduce((a, e) => a + e.length, 0);
     expect(length()).toBeGreaterThan(2650);
     expect(length()).toBeLessThan(2850);
     expect(length('main')).toBeGreaterThan(250);
 
-    /* The map prints three street names. Every other street on it has none,
+    /* The two maps print four street names. Every other street on them has none,
        and one with a name here would be one somebody made up. */
     expect([...new Set(streets.map((e) => e.name))].sort((a, b) => String(a).localeCompare(String(b))))
-      .toEqual(['japaridze', 'main', 'nino', null].sort((a, b) => String(a).localeCompare(String(b))));
+      .toEqual(['japaridze', 'kakabadze', 'main', 'nino', null].sort((a, b) => String(a).localeCompare(String(b))));
     const names = await page.evaluate(() => {
       const t = window.Farm3DScene;
       const mid = (name) => {
@@ -194,8 +197,7 @@ test.describe('Khoni: the map', () => {
           for (const off of [0, lane, -lane, e.half - 1.2, 1.2 - e.half]) {
             const cx = x - ((qz - pz) / l) * off;
             const cz = z + ((qx - px) / l) * off;
-            const { bounds: b } = s.khoniStreets.box ??= s.khoniStreets();
-            if (cx < b.minX || cx > b.maxX || cz < b.minZ || cz > b.maxZ) continue;
+            if (s.khoniPast(cx, cz) > 0) continue;
             // A car parked at the edge is nearer than that, a van being near five metres long; none is in either lane.
             if (Math.abs(off) > lane && parkedAt.some((p) => Math.hypot(p.x - cx, p.z - cz) < 3.7)) continue;
             if (s.carBlockedAt(cx, cz)) out.push(`${e.id} at ${cx.toFixed(1)}, ${cz.toFixed(1)}`);
@@ -473,10 +475,11 @@ test.describe('Khoni: the picture', () => {
       const { step, off } = await page.evaluate(async () => {
         const s = window.Farm3DScene;
         /* From the western edge of town, wherever along it no tree stands in
-           the part of the picture that is read. */
-        const west = s.khoniStreets().bounds.minX - 8;
+           the part of the picture that is read. Below the corner with the bus
+           station in it, where three roads go out across those fields. */
+        const west = s.khoniStreets().core.minX - 8;
         let from = null;
-        for (let z = -150; z <= 150 && from === null; z += 5) {
+        for (let z = -50; z <= 150 && from === null; z += 5) {
           let open = true;
           for (const a of [0.05, 0.08, 0.11, 0.14]) {
             for (let d = 1; d < 80 && open; d += 1) open = !s.khoniHit(west - d, z + 0.02 * d + a * d, 1.8);
@@ -737,7 +740,10 @@ test.describe('Khoni: the houses', () => {
       await frames(p, 3);
       look[season] = await p.evaluate(() => window.Farm3DScene.khoniLook());
       // Straight down on a yard, which is mostly grass.
-      const h = (await p.evaluate(() => window.Farm3DScene.khoniHomes()))[40];
+      const h = await p.evaluate(() => {
+        const far = (q) => Math.hypot(q.x - 60.8, q.z + 80.9);
+        return window.Farm3DScene.khoniHomes().reduce((a, b) => (far(b) < far(a) ? b : a));
+      });
       look[season].ground = (await pixels(p, [h.x, 26, h.z + 10], [h.x, 0, h.z])).low;
       await p.close();
     }
@@ -822,7 +828,8 @@ test.describe('Khoni: the camera', () => {
       expect(v.full, `gate ${h.id}`).toBeCloseTo(full, 0);
       if (v.share < 0.95) pulled += 1;
     }
-    expect(pulled).toBeGreaterThan(1);
+    // At four gates in ten there is something behind her; of these eight, one.
+    expect(pulled).toBeGreaterThan(0);
   });
 
   test('it comes round after her as she walks across it, not as she walks away', async ({ page }) => {
@@ -852,7 +859,7 @@ test.describe('Khoni: the centre', () => {
     await load(page);
     const { places, shops } = await page.evaluate(() => window.Farm3DScene.khoniCentre());
     expect(places.map((p) => p.id).sort()).toEqual(
-      ['church', 'flatsA', 'flatsB', 'guesthouse', 'market', 'museum', 'theatre', 'townhall'],
+      ['church', 'flatsA', 'flatsB', 'flatsC', 'guesthouse', 'market', 'museum', 'station', 'theatre', 'townhall'],
     );
     expect(shops.length).toBeGreaterThan(10);
     // More than a handful of trades, and each of them written in Georgian first.
@@ -1576,6 +1583,27 @@ test.describe('Khoni: the traffic', () => {
      after five minutes and sometimes after four hours for as long as there had
      been traffic in it: one car at a line with a junction beyond it in its
      pocket, that the one in its way needed. */
+  test('a junction is given back by whoever is clear of it, though their way comes round to it again', async ({ page }) => {
+    await among(page, [-46, -30], { hour: 11, run: 1 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const seen = { streets: [], late: 0 };
+      // The three lanes at the corner of the park, twice.
+      const id = s.khoniRound('LP1-LP2');
+      for (let t = 0; t < 180; t += 0.25) {
+        s.khoniPeopleRun(0.24, 0.06);
+        const c = s.khoniTraffic().cars.find((q) => q.id === id);
+        if (!c || seen.streets.length > 6) break;
+        if (c.edge && seen.streets.at(-1) !== c.edge) seen.streets.push(c.edge);
+        seen.late += c.late;
+      }
+      return seen;
+    });
+    expect(new Set(r.streets.slice(0, 6)).size).toBe(3);
+    expect(r.streets.length).toBeGreaterThan(5);
+    expect(r.late).toBe(0);
+  });
+
   test('nobody waits at a junction with another one in its pocket, and nobody is there all day', async ({ page }) => {
     await among(page, [-46, -30], { hour: 11, run: 1 });
     const r = await page.evaluate(() => {

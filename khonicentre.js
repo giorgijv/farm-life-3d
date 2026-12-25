@@ -16,6 +16,7 @@ import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
 import { pane, roomOf } from './behind.js';
 import { slatted } from './wares.js';
 import { downpipe, putUp, washing } from './fittings.js';
+import { buildStation } from './station.js';
 import { dice, glazing, doorway, tree, standing, twoStorey, LEAF, ROOF, PLASTER, thrown } from './khonihomes.js';
 
 const PALE = '#efe8d6';
@@ -68,6 +69,13 @@ const SIGNS = {
   sweets: ['საკონდიტრო', 'CAKES', '#b0567a'],
   clothes: ['ტანსაცმელი', 'CLOTHES', '#38706e'],
   canteen: ['სასადილო', 'CANTEEN', '#71602c'],
+  station: ['ავტოსადგური', 'BUS STATION', '#2c5a86'],
+  tickets: ['სალარო', 'TICKETS', '#2c5a86'],
+  drinks: ['წყლები', 'DRINKS', '#27507f'],
+  papers: ['გაზეთები', 'PAPERS', '#8f4d1c'],
+  stand1: ['1 ქუთაისი', 'KUTAISI', '#2f5c52'],
+  stand2: ['2 მარტვილი', 'MARTVILI', '#2f5c52'],
+  stand3: ['3 სამტრედია', 'SAMTREDIA', '#2f5c52'],
 };
 const TRADES = ['bread', 'pharmacy', 'shop', 'cafe', 'khachapuri', 'salon', 'post', 'bank', 'books', 'flowers', 'meat', 'wine', 'shoes', 'sweets', 'clothes', 'canteen', 'shop'];
 const SIGN_W = 384;
@@ -966,11 +974,11 @@ function streetLamps(blocks, solids, lamps, streets, keepClear, homes = []) {
   const ok = (e, x, z) => {
     const other = streets.nearest(x, z, 9, (o) => o === e);
     if (other && other.distance < other.edge.half + other.edge.pave + 0.5) return false;
-    if (keepClear.some((g) => (g.x - x) ** 2 + (g.z - z) ** 2 < 1.9 * 1.9)) return false;
+    if (keepClear.some((g) => Math.hypot(g.x - x, g.z - z) < (g.r ?? 1.9))) return false;
     return !solids.hit(x, z, 0.3);
   };
   for (const e of streets.edges) {
-    if (e.beyond) continue;
+    if (e.beyond || e.yard) continue; // the station has lamps of its own
     const big = e.cls === 'main' || e.cls === 'highway';
     const gapBetween = big ? 15 : e.cls === 'street' ? 21 : 25;
     const n = Math.max(1, Math.round(e.length / gapBetween));
@@ -1225,24 +1233,27 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
   const green = park(blocks, solids, views, seats, lamps, streets, water);
   garden(blocks, solids, views, seats, lamps, streets, churchDoor);
   const stand = bazaar(blocks, solids, views, seats, lamps, stalls, streets);
+  const station = buildStation({ blocks, solids, views, seats, lamps, signs, anisotropy, bench, flats, say });
   const doors = [...homes.map((h) => h.gate), ...shopfronts.map((s) => s.door), ...places.map((p) => p.door)];
-  const { wires, poles } = streetLamps(blocks, solids, lamps, streets, doors, homes);
+  // Nor where somebody getting up from a bench would walk into it.
+  const knees = seats.map((s) => ({ x: s.x + Math.sin(s.yaw) * 0.75, z: s.z + Math.cos(s.yaw) * 0.75, r: 0.8 }));
+  const { wires, poles } = streetLamps(blocks, solids, lamps, streets, [...doors, ...knees], homes);
 
   const signMesh = signs.build(anisotropy);
   const wireGeo = new THREE.BufferGeometry();
   wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
   const wireMesh = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x2b2f33, transparent: true, opacity: 0.55, name: 'khoni-wires' }));
   wireMesh.name = 'wires';
-  scene.add(signMesh, wireMesh, lampLight(lamps, uniforms), fountainWater(water, uniforms));
+  scene.add(signMesh, wireMesh, station.board.mesh, lampLight(lamps, uniforms), fountainWater(water, uniforms));
 
   /* The ones worth finding on a map, and what it calls them. */
-  const label = { church: 'St. George’s', theatre: 'Theatre', museum: 'Museum', townhall: 'Town Hall', market: 'Bazaar', flatsA: 'Flats', guesthouse: 'Guest House' };
+  const label = { church: 'St. George’s', theatre: 'Theatre', museum: 'Museum', townhall: 'Town Hall', market: 'Bazaar', flatsA: 'Flats', guesthouse: 'Guest House', station: 'Bus station' };
   const landmarks = places.filter((p) => label[p.id])
     .map((p) => ({ label: label[p.id], x: p.x, z: p.z, up: p.id === 'church' }));
 
   return {
     landmarks,
-    places, shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop,
+    places, shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, station,
     /** The signs are lit from after dusk until the last shop shuts. */
     light(lamp) { signMesh.material.emissiveIntensity = 0.45 + 0.45 * lamp; },
     report: { shops: shopfronts.length, places: places.length, lamps: lamps.length, poles, stalls: stalls.length, benches: seats.length, wires: wires.length / 6 },

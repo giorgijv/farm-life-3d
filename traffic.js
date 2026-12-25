@@ -22,7 +22,7 @@ const TAU = Math.PI * 2;
 const MOST = 13; // on the move at once
 const PLAIN = 24; // further than this from the camera, a plainer shape
 const REACH = 96; // how far from her they are kept going
-const PACE = { highway: 8, main: 6.4, street: 4.3, lane: 2.7 };
+const PACE = { highway: 8, main: 6.4, street: 4.3, lane: 2.7, yard: 2.6 };
 const EASY = 3.4; // how hard they brake when they have seen it coming
 const HARD = 10; // and when they have not
 const GAP = 0.95; // what they leave in front of them
@@ -80,6 +80,7 @@ export function layLanes(streets) {
   const wide = (id) => Math.max(...streets.nodes[id].edges.map((e) => e.half));
   for (const e of streets.edges) {
     for (const dir of [1, -1]) {
+      if (e.yard && dir < 0) continue; // in at one end of the station and out at the other
       const [a, b] = dir > 0 ? [e.a, e.b] : [e.b, e.a];
       /* Short of each junction by enough to turn in. Where a road only bends,
          or carries on out of town, there is nothing to stop short of. */
@@ -89,7 +90,7 @@ export function layLanes(streets) {
       if (ta + tb > spare) { const f = Math.max(0.2, spare / (ta + tb)); ta *= f; tb *= f; }
       const list = dir > 0 ? e.samples : [...e.samples].reverse();
       const along = (q) => (dir > 0 ? q.s : e.length - q.s);
-      const o = e.half * 0.5;
+      const o = e.yard ? 0 : e.half * 0.5;
       const at = (q) => ({ x: q.x + q.nx * o * dir, z: q.z + q.nz * o * dir });
       const pts = [];
       for (let i = 0; i < list.length; i += 1) {
@@ -108,7 +109,7 @@ export function layLanes(streets) {
         }
       }
       if (pts.length < 2) continue;
-      const lane = { id: lanes.length, edge: e, dir, a, b, cls: e.cls, beyond: e.beyond, next: [], ...line(pts, PACE[e.cls]) };
+      const lane = { id: lanes.length, edge: e, dir, a, b, cls: e.cls, beyond: e.beyond, next: [], in: [], ...line(pts, PACE[e.cls]) };
       lanes.push(lane);
       file(into, b, lane);
       file(from, a, lane);
@@ -143,7 +144,8 @@ export function layLanes(streets) {
         // Sharp ones only where there is no other way on.
         t.sharp = Math.abs(turn) > 1.95;
         turns.push(t);
-        l.next.push(t);
+        // Into the station is for the minibuses, and nobody turns in there by chance.
+        (m.edge.yard ? l.in : l.next).push(t);
       }
     }
     if (node.edges.length > 2) {
@@ -180,13 +182,18 @@ export function layLanes(streets) {
     ways are, so that those go round. */
 export function parkCars({ streets, solids, views, homes, centre }) {
   const roll = rolling(91);
-  const out = [];
+  const out = [...centre.station.parked]; // some are where they are for a reason
+  for (const { kind, x, z, yaw } of out) {
+    const k = KINDS[kind];
+    solids.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
+    if (k.high > 1.5) views.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
+  }
   const keep = [...homes.map((h) => h.gate), ...centre.shops.map((s) => s.door), ...centre.places.map((p) => p.door)];
   const near = (x, z, r) => keep.some((k) => Math.hypot(k.x - x, k.z - z) < r) || out.some((k) => Math.hypot(k.x - x, k.z - z) < 5);
   for (const e of streets.edges) {
     // On the pavement of the wide road, on the grass of the others: a narrow
     // pavement would leave people nowhere to walk.
-    if (e.beyond || e.cls === 'lane' || e.cls === 'highway' || (e.pave && e.cls !== 'main')) continue;
+    if (e.beyond || e.yard || e.cls === 'lane' || e.cls === 'highway' || (e.pave && e.cls !== 'main')) continue;
     for (const side of [1, -1]) {
       for (let i = 4; i < e.samples.length - 4; i += 1) {
         const q = e.samples[i];
@@ -330,7 +337,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     const p = spot(l, s, {});
     const c = {
       id: nextId, kind, k, way: [l], s, v: 0, x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz), paint: roll.pick(PAINT[kind]),
-      roll: 0, steer: 0, brake: 0, blink: 0, off: 0, wantOff: 0, held: 0, holds: [], mood: roll.range(0.86, 1.12), pitch: 0, stop: null, claim: null, why: '', past: [], ...more,
+      roll: 0, steer: 0, brake: 0, blink: 0, off: 0, wantOff: 0, held: 0, holds: [], left: new Map(), mood: roll.range(0.86, 1.12), pitch: 0, stop: null, claim: null, why: '', past: [], ...more,
       solid: { x: p.x, z: p.z, hx: k.wide, hz: k.long, c: 1, s: 0, h: k.high, id: 'traffic' },
     };
     nextId += 1;
@@ -427,7 +434,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       }
     }
     if (!held.has(t.node)) held.set(t.node, []);
-    held.get(t.node).push({ by: c, turn: t });
+    held.get(t.node).push({ by: c, turn: t, at: clock });
     c.holds.push(t);
     return true;
   }
@@ -436,6 +443,9 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     if (list) held.set(t.node, list.filter((h) => h.by !== c || h.turn !== t));
     c.holds = c.holds.filter((k) => k !== t);
   }
+
+  /** Been over it since it asked for it. */
+  const done = (c, t) => c.left.get(t) >= held.get(t.node).find((h) => h.by === c && h.turn === t)?.at;
 
   /* ---- One car, one step ----------------------------------------------- */
 
@@ -542,7 +552,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       /* For somebody who waved it down it waits longer, as long as they are
          there to get on. */
       const for1 = hailed > clock && her.foot && c.stop.t < 30 && Math.hypot(her.x - c.x, her.z - c.z) < 14;
-      if (c.stop.t > c.stop.wait && !for1) c.stop = null;
+      if (c.stop.t > c.stop.wait && !for1) c.stop = c.then?.length ? c.then.shift() : null;
     } else if (c.stop) {
       const d = stopIn(c);
       if (d !== null && d < 0.4) c.stop.in = true;
@@ -654,12 +664,15 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       c.s -= c.way[0].length;
       const was = c.way.shift();
       c.past = [was, ...c.past.slice(0, 2)];
+      if (was.turn) c.left.set(was, clock);
       // Into a junction that is not its own, which is luck until two of them are.
       if (c.way[0].turn) for (const t of [c.way[0], straightAfter(c, c.way[0])]) if (t?.against.size && !c.holds.includes(t)) tally.uninvited += 1;
       if (!was.turn) for (const t of c.holds) if (!c.way.includes(t)) letGo(c, t);
     }
-    // Clear of the junction once its tail is.
-    for (const t of c.holds) if (!c.way.includes(t) && c.s > k.long + 0.4) letGo(c, t);
+    /* Clear of the junction once its tail is, and that also where its way comes
+       back to it. One that went round and round the lanes by the park had each of
+       the three of them ahead of it again, and never gave one back. */
+    if (c.s > k.long + 0.4) for (const t of c.holds) if (!c.way.includes(t) || done(c, t)) letGo(c, t);
     const l = c.way[0];
     if (l.beyond && l.dir > 0 && c.s > l.length - 1) c.gone = true;
     /* Signalling, for the next turn that is one. */
@@ -671,7 +684,9 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   /* ---- The minibus ------------------------------------------------------ */
 
   /* It comes in on one main road and goes out on the other, and stops at the
-     shelter on the way, on whichever side of the road it is going down. */
+     shelter on the way, on whichever side of the road it is going down. Every
+     other one comes by the bus station first: off the highway, down the street
+     to it, along the platform, and back out to the main road by the way it came. */
   const shelter = town.centre.stop;
   const calls = lanes.filter((l) => !l.beyond && major(l)).map((l) => {
     let best = null;
@@ -679,11 +694,17 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       const d = Math.hypot(p.x - shelter.x, p.z - shelter.z);
       if (!best || d < best.d) best = { d, s: p.s, lane: l, x: p.x, z: p.z };
     }
-    return best;
+    return best && { ...best, place: 'bazaar' };
   }).filter((b) => b && b.d < 15).sort((a, b) => a.d - b.d);
   const stops = calls.slice(0, 1);
   const other = calls.find((c) => c.lane.dir !== stops[0]?.lane.dir && c.lane.edge === stops[0]?.lane.edge) ?? calls.find((c) => c.lane.dir !== stops[0]?.lane.dir);
   if (other) stops.push(other);
+  const depot = town.centre.station;
+  const platform = lanes.filter((l) => l.edge.yard).map((l) => {
+    const p = l.pts.reduce((a, q) => (Math.hypot(q.x - depot.x, q.z - depot.z) < Math.hypot(a.x - depot.x, a.z - depot.z) ? q : a));
+    return { d: Math.hypot(p.x - depot.x, p.z - depot.z), s: p.s, lane: l, x: p.x, z: p.z, place: 'station' };
+  })[0] ?? null;
+  const TO_STATION = new Set(['KB-HB', 'BI-KB', 'BO-BI', 'wK-BO']);
   function stopIn(c) {
     let s = -c.s;
     for (const l of c.way) {
@@ -694,15 +715,15 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   }
   /* The whole of its way, by the bigger roads: in from out of town, along
      past the shelter, and out again somewhere else. */
-  function between(from, to) {
+  function between(from, to, byStation = false) {
     const best = new Map([[from, { d: 0, by: null }]]);
     const open = [from];
     while (open.length) {
       open.sort((a, b) => best.get(b).d - best.get(a).d);
       const l = open.pop();
       if (l === to) break;
-      for (const t of l.next) {
-        if (!major(t.to)) continue;
+      for (const t of byStation ? [...l.next, ...l.in] : l.next) {
+        if (!major(t.to) && !(byStation && (t.to.edge.yard || TO_STATION.has(t.to.edge.id)))) continue;
         const d = best.get(l).d + t.length + t.to.length;
         if (d < (best.get(t.to)?.d ?? Infinity)) { best.set(t.to, { d, by: [l, t] }); open.push(t.to); }
       }
@@ -721,24 +742,45 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         if (!p || !q) continue;
         const way = [...p, ...q.slice(1)];
         // Not one that goes out past where it came in.
-        if (new Set(way.map((k) => k.edge ?? k)).size === way.length) routes.push({ way, call });
+        if (new Set(way.map((k) => k.edge ?? k)).size === way.length) routes.push({ way, call, calls: [call] });
+      }
+    }
+  }
+  const byStation = [];
+  if (platform) {
+    for (const l of lanes.filter((k) => k.beyond && k.dir < 0 && major(k))) {
+      for (const m of lanes.filter((k) => k.beyond && k.dir > 0 && major(k))) {
+        for (const call of stops) {
+          const legs = l.edge !== m.edge && [between(l, platform.lane, true), between(platform.lane, call.lane, true), between(call.lane, m, true)];
+          if (!legs || legs.some((k) => !k)) continue;
+          const way = [...legs[0], ...legs[1].slice(1), ...legs[2].slice(1)];
+          // Back along the street it came by, but never twice the same way.
+          if (new Set(way).size === way.length) byStation.push({ way, call: platform, calls: [platform, call] });
+        }
       }
     }
   }
   let busAt = 6;
   let hailed = 0;
-  const calling = () => cars.find((c) => c.bus && !c.gone && c.stop) ?? null;
-  function sendBus() {
+  let from = 'bazaar'; // where she waved
+  let sent = 0;
+  const calling = (place) => cars.find((c) => c.bus && !c.gone && c.stop && (!place || c.stop.at.place === place || c.then.some((s) => s.at.place === place))) ?? null;
+  /** `by`: past the station, or not; one and then the other if nobody says. */
+  function sendBus(by = null) {
     if (!routes.length) return null;
+    const wanted = hailed > clock ? from : by;
     // Waved for, it comes down the side of the road the shelter is on.
     const near = routes.filter((r) => r.call === stops[0]);
-    const { way, call } = roll.pick(hailed > clock && near.length ? near : routes);
+    const past = byStation.length && (wanted ? wanted === 'station' : sent % 2 === 1);
+    const { way, calls: at } = roll.pick(past ? byStation : hailed > clock && near.length ? near : routes);
     const l = way[0];
     // Not on top of whatever is on that road already.
     let s0 = l.length * 0.45;
     while (s0 > 4 && cars.some((c) => c.way[0] === l && Math.abs(c.s - s0) < 7)) s0 -= 4;
     if (s0 <= 4) return null;
-    return put(l, s0, 'van', { paint: '#e8d35a', bus: true, way: [...way], stop: { at: call, wait: roll.range(7, 11), t: 0 } });
+    sent += 1;
+    const [stop, ...then] = at.map((call) => ({ at: call, wait: call.place === 'station' ? roll.range(12, 18) : roll.range(7, 11), t: 0 }));
+    return put(l, s0, 'van', { paint: '#e8d35a', bus: true, way: [...way], stop, then });
   }
 
   /* ---- Coming and going -------------------------------------------------- */
@@ -759,7 +801,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   const room = (x, z) => !(cars.some((c) => Math.hypot(c.x - x, c.z - z) < 8) || people.close(x, z, 3) || town.strays?.close(x, z, 5) || (hers && Math.hypot(hers.x - x, hers.z - z) < 9));
   function another(filling) {
     for (let k = 0; k < 10; k += 1) {
-      const l = roll.from(lanes.filter((q) => !q.dead).map((q) => [q, q.beyond ? (q.dir < 0 ? 40 : 0) : q.length * { highway: 2.4, main: 2.6, street: 0.8, lane: 0.12 }[q.cls]]));
+      const l = roll.from(lanes.filter((q) => !q.dead).map((q) => [q, q.beyond ? (q.dir < 0 ? 40 : 0) : q.length * { highway: 2.4, main: 2.6, street: 0.8, lane: 0.12, yard: 0 }[q.cls]]));
       const s = l.beyond ? l.length * roll.range(0.1, 0.6) : roll.range(1.5, Math.max(1.6, l.length - 4));
       const p = spot(l, s, {});
       const d = Math.hypot(p.x - her.x, p.z - her.z);
@@ -787,7 +829,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       }
       const about = cars.filter((c) => !c.bus && !c.gone).length;
       if (about < Math.min(MOST - 1, byHour(hour))) another(false);
-      if (hailed > clock) { if (!calling()) sendBus(); } else if (clock > busAt && hour > 6 && hour < 22 && !cars.some((c) => c.bus)) { busAt = clock + roll.range(35, 70); sendBus(); }
+      if (hailed > clock) { if (!calling(from)) sendBus(); } else if (clock > busAt && hour > 6 && hour < 22 && !cars.some((c) => c.bus)) { busAt = clock + roll.range(35, 70); sendBus(); }
     }
     /* Everything there is to drive into. */
     const things = [];
@@ -832,7 +874,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     beam(n) { beaming = n; },
     beams: () => beams,
     triangles: look.triangles,
-    lanes, parked, cars, stops,
+    lanes, parked, cars, stops, platform,
     arrive() { cars.length = 0; held.clear(); filled = false; busAt = clock + 6; hailed = 0; },
     /** None at all, for looking at the roads without them. */
     clear(off) { empty = off; cars.length = 0; held.clear(); filled = off; for (const l of [look, coaches, crowd]) { l?.begin(); l?.end(); } },
@@ -882,21 +924,36 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       look.end(); coaches?.end(); crowd?.end();
     },
     sendBus,
+    /** One that goes the shortest way round a block, beginning in that street, and
+        round it again: every junction it leaves is ahead of it still. */
+    sendRound(id) {
+      const l = lanes.find((k) => k.edge.id === id);
+      const by = new Map([[l, []]]);
+      for (const [a, way] of by) {
+        for (const t of a.next) {
+          if (t.to === l) return put(l, l.length * 0.4, 'jeep', { way: [...way, a, t, ...way, a, t, l] }).id;
+          if (!by.has(t.to)) by.set(t.to, [...way, a, t]);
+        }
+      }
+      return null;
+    },
     room,
-    /** She has waved for the minibus: one comes, whatever the hour. */
-    hail() { hailed = clock + 90; },
+    /** She has waved for the minibus: one comes, whatever the hour, to `place`. */
+    hail(place = 'bazaar') { hailed = clock + 90; from = place; },
     hailed: () => hailed > clock,
     /** The minibus, if it is standing at its stop within reach of (x, z). */
     boarding: (x, z, r = 4.4) => cars.find((c) => c.bus && c.stop?.in && c.v < 0.3 && Math.hypot(c.x - x, c.z - z) < r) ?? null,
-    coming: () => !!calling(),
+    coming: (place) => !!calling(place),
     state: () => cars.map((c) => ({
       id: c.id, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, v: c.v, cls: c.way[0].turn ? 'turn' : c.way[0].cls, edge: c.way[0].edge?.id ?? null, dir: c.way[0].dir ?? 0,
-      off: c.off, lane: laneOff(c), why: c.why, waited: c.waited, keeps: c.holds.filter((t) => t !== c.way[0] && c.way.includes(t)).length, blink: c.blink, brake: c.brake, lights: c.lights ?? 0, bus: !!c.bus, stopped: c.stop?.t ?? 0, long: c.k.long, wide: c.k.wide, soon: ahead(c, 10, {}), // where it is about to be
+      off: c.off, lane: laneOff(c), why: c.why, waited: c.waited, keeps: c.holds.filter((t) => t !== c.way[0] && c.way.includes(t)).length,
+      late: c.s > c.k.long + 0.6 ? c.holds.filter((t) => done(c, t)).length : 0, // clear of it, and has it still
+      blink: c.blink, brake: c.brake, lights: c.lights ?? 0, bus: !!c.bus, stopped: c.stop?.t ?? 0, long: c.k.long, wide: c.k.wide, soon: ahead(c, 10, {}), // where it is about to be
     })),
     /* Two in the middle of a junction at once, on paths that cross: what
        giving way is for, asked of where they are and not of who was let go. */
     crossing: () => cars.filter((c) => c.way[0].turn && cars.some((o) => o.id > c.id && o.way[0].turn && c.way[0].against.has(o.way[0]))).length,
-    report: () => ({ shown: { ...shown }, shades: look.shades(), cars: cars.length, parked: parked.length, routes: routes.length, lanes: lanes.length, dead: lanes.filter((l) => l.dead).length, triangles: look.triangles, coaches: coaches?.count() ?? null, ...tally }),
+    report: () => ({ shown: { ...shown }, shades: look.shades(), cars: cars.length, parked: parked.length, routes: routes.length, byStation: byStation.length, lanes: lanes.length, dead: lanes.filter((l) => l.dead).length, triangles: look.triangles, coaches: coaches?.count() ?? null, ...tally }),
   };
   return api;
 }

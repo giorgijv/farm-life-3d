@@ -160,9 +160,14 @@ test('a hurricane is in the air round her, and the sky does not clear until it h
   await load(page);
   const cover = () => page.evaluate(() => window.Farm3DScene.sky().cover);
   const before = await cover(); const calm = await page.evaluate(() => window.Farm3DScene.wind().strength);
-  await page.evaluate(() => View.hurricane());
-  await expect(cutOuts(page)).toHaveCount(0); await expect(page.locator('#stormLayer')).toBeVisible();
-  const mid = await page.evaluate(() => { const s = window.Farm3DScene; return s.galeAhead(2.5); });
+  // All in one breath: where a picture takes a second it is over before anybody has gone and looked.
+  const mid = await page.evaluate(() => {
+    View.hurricane();
+    const layer = document.getElementById('stormLayer');
+    const seen = { shown: getComputedStyle(layer).display !== 'none', cut: document.querySelectorAll('#fxLayer .raid-actor, #stormLayer .debris').length };
+    return { ...seen, ...window.Farm3DScene.galeAhead(2.5) };
+  });
+  expect(mid).toMatchObject({ shown: true, cut: 0 });
   expect(mid.blowing).toBe(true); expect(mid.strength).toBeGreaterThan(0.9); expect(mid.near).toBeGreaterThan(200);
   // The forecast is already of the next one, a fortnight off.
   await expect.poll(cover, { timeout: 30_000 }).toBeGreaterThan(before + 0.1);

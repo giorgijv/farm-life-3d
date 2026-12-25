@@ -100,9 +100,9 @@ const TRADE = {
   salon: 'the salon', post: 'the post office', bank: 'the bank', books: 'the bookshop', flowers: 'the flower shop', meat: 'the butcher’s',
   wine: 'the wine shop', shoes: 'the shoe shop', sweets: 'the cake shop', clothes: 'the clothes shop', canteen: 'the canteen',
   church: 'St. George’s', theatre: 'the theatre', museum: 'the museum', townhall: 'the town hall', guesthouse: 'the guest house',
-  flatsA: 'the flats', flatsB: 'the flats',
+  flatsA: 'the flats', flatsB: 'the flats', flatsC: 'the flats by the bus station', station: 'the ticket office at the bus station',
 };
-const NEAR_TO = { church: 'the church', theatre: 'the theatre', museum: 'the museum', townhall: 'the town hall', market: 'the bazaar', guesthouse: 'the guest house', flatsA: 'the flats', flatsB: 'the flats' };
+const NEAR_TO = { church: 'the church', theatre: 'the theatre', museum: 'the museum', townhall: 'the town hall', market: 'the bazaar', guesthouse: 'the guest house', flatsA: 'the flats', flatsB: 'the flats', flatsC: 'the bus station', station: 'the bus station' };
 
 /** A number that is always the same for the same person. */
 const lot = (id, salt) => {
