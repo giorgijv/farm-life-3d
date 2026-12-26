@@ -2238,7 +2238,7 @@ test.describe('Khoni: living there', () => {
 
   test('she can sit on a bench, keeps her place, and gets up when she is asked to move', async ({ page }) => {
     await among(page, [-33, -5], { hour: 15 });
-    const spot = await page.evaluate(() => {
+    const asked = await page.evaluate(() => {
       const s = window.Farm3DScene;
       for (const k of s.khoniSpots()) {
         if (k.kind !== 'sit' || k.by !== null || k.coming) continue; // nobody on the way to it, who would be there first
@@ -2247,10 +2247,13 @@ test.describe('Khoni: living there', () => {
       }
       return null;
     });
-    expect(spot).not.toBeNull();
+    expect(asked).not.toBeNull();
     await frames(page);
     // Somebody going by may have a word with her first, and then the button is about them.
     await expect.poll(async () => { if (await page.locator('#actionPrompt').textContent() === '🪑 Sit down') await press(page); return page.evaluate(() => window.Farm3DScene.khoniLife().seated); }, { timeout: 40_000 }).toBeTruthy();
+    // Or have set out for that end of the bench, and then she has the other.
+    const spot = (await page.evaluate(() => window.Farm3DScene.khoniSpots())).find((k) => k.by === 'her');
+    expect(Math.hypot(asked.x - spot.x, asked.z - spot.z)).toBeLessThan(1.4);
     const her = await page.evaluate(() => window.Farm3DScene.farmerAt());
     expect(Math.hypot(her.x - spot.x, her.z - spot.z)).toBeLessThan(0.01);
     await frames(page, 3);

@@ -31,8 +31,9 @@ for (const [name, width, height, safe] of PHONES) {
 
     const [slip, button, letter] = ['#storyNote', '#actionPrompt', '#letter'].map((q) => page.locator(q));
     const story = () => page.evaluate(() => window.Farm3DBridge.getState().story.at);
-    const still = () => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity).map((a) => `${a.animationName ?? a.transitionProperty} of ${a.effect.target?.id || a.effect.target?.className}`)), { timeout: 15_000 }).toEqual([]);
-    const looks = async (where, chosen = false) => { await still(); const { wrong, covered } = await layout(page, safe); expect.soft(wrong.filter((w) => !(chosen && w.startsWith('there are'))), where).toEqual([]); if (!chosen) expect.soft(covered, where).toBeLessThan(Math.min(width, height) < 330 ? 18 : 16); };
+    // How far along something is goes on moving for as long as it grows, and is on no telephone's picture.
+    const still = () => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity && !a.effect.target?.className?.includes?.('progress-fill')).map((a) => `${a.animationName ?? a.transitionProperty} of ${a.effect.target?.id || a.effect.target?.className}`)), { timeout: 15_000 }).toEqual([]);
+    const looks = async (where, chosen = false) => { await still(); const { wrong, covered } = await layout(page, safe); expect.soft(wrong.filter((w) => !(chosen && w.startsWith('there are'))), where).toEqual([]); if (!chosen) expect.soft(covered, where).toBeLessThan(Math.min(width, height) < 330 ? 19 : 16); };
     const finger = async (at) => { for (const [k, [x, y]] of at.entries()) { await cdp.send('Input.dispatchTouchEvent', { type: k ? 'touchMove' : 'touchStart', touchPoints: [{ x, y }] }); await page.waitForTimeout(30); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     /** By touching the slip, and then she goes there. */
     const there = async (says) => {

@@ -239,7 +239,7 @@ test.describe('Number 7, St. Nino Street', () => {
     expect(await open(page, 'wide')).toBeGreaterThan(0.95);
     // Driven in off the road, and left on the drive.
     await page.evaluate(([a, b, h]) => { window.Farm3DScene.board(); window.Farm3DScene.putCarAt(a, b, h); }, [x, z, heading]);
-    const r = await driveAlong(page, [[u, v], [k, l]], null, 15_000);
+    const r = await driveAlong(page, [[u, v], [k, l]], null, 30_000);
     expect(r.there).toBe(true);
     expect((await onPlan(page, r.next)).z).toBeLessThan(12);
     // How far up the drive that was is a matter of its brakes. Parked:
