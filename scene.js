@@ -67,6 +67,7 @@ import { SITES } from './khonisites.js';
 import { BAYS, HOUSE as NO7, LOT, PLAN, WAYS_IN, houseToTown, inYard, lotToTown, townToHouse, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
 import { across, buildGoing, wayTo } from './going.js';
+import { TURN_RATE, buildLegs } from './legs.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildWheel } from './wheel.js';
 import { buildTownMap } from './townmap.js';
@@ -5301,6 +5302,7 @@ ${lit}`;
      and it starts at the gate again on every load. */
   const at = { x: HOME.x, z: HOME.z };
   let facing = 0;
+  const onFoot = buildLegs(); // how fast she is going on them, and how quickly she comes round
   let stance = 'idle'; // idle | walking | crouching | returning
   let crouchLeft = 0;
 
@@ -5424,19 +5426,39 @@ ${lit}`;
   }
   /** `dt` seconds of the way to a job. True when she is there. */
   function walkToJob(job, dt) {
-    let left = walkSpeed() * dt;
+    let left = dt;
     for (;;) {
       const next = jobTarget(job);
-      const [from, far] = [{ ...at }, left];
-      left = stepToward(...yardToTown(next.x, next.z), far);
-      const went = Math.hypot(at.x - from.x, at.z - from.z);
-      // Up against somebody, or something put there since: look again.
-      route.stuck = left < 0 && went < far * 0.3 ? route.stuck + dt : 0;
-      if (route.tries > 4) return true;
-      if (left < 0) return false;
+      const [tx, tz] = yardToTown(next.x, next.z);
+      const d = Math.hypot(tx - at.x, tz - at.z);
+      if (d >= 0.02) {
+        const to = Math.atan2(tx - at.x, tz - at.z);
+        const then = next.via ? yardToTown(route.way[1].x, route.way[1].z) : null;
+        const on = onFoot.along(facing, to, walkSpeed(), left, { left: d, next: then && Math.atan2(then[0] - tx, then[1] - tz), stops: !then });
+        const from = { ...at };
+        /* What is solid is taken out of it; not the pond, deliberately, for the
+           reason recorded there. Whether she is there goes by the step she asked
+           for and not the one she got: a job must finish when she has walked far
+           enough, not when collision agrees she is at it. Those are the same
+           thing here, because the way was looked for where nothing stands. */
+        moveWithCollision(at.x, at.z, at.x + Math.sin(to) * on.far, at.z + Math.cos(to) * on.far, at, false);
+        facing = on.facing; meant += on.far; left -= on.took;
+        const went = Math.hypot(at.x - from.x, at.z - from.z);
+        // Up against somebody, or something put there since: look again.
+        route.stuck = on.far < d - 1e-6 && went < on.far * 0.3 ? route.stuck + on.took : 0;
+        if (route.tries > 4) return true;
+        if (on.far < d - 1e-6) return false;
+      }
       if (!next.via) return true;
       route.way.shift();
     }
+  }
+  /** Which way what she has come to do is, from where she stands. */
+  function towards(job) {
+    if (job.type === 'store') return null;
+    const spot = job.type === 'plot' ? tileWorldPos(job.plot) : animalWorldPos(job.kind, job.id);
+    const [x, z] = yardToTown(spot.x, spot.z);
+    return Math.hypot(x - at.x, z - at.z) > 0.2 ? Math.atan2(x - at.x, z - at.z) : null;
   }
 
   /* What she is standing on at home that is higher than the ground: the soil of
@@ -5465,27 +5487,6 @@ ${lit}`;
     kerbed += (want - kerbed) * (1 - Math.exp(-16 * dt));
     if (Math.abs(want - kerbed) < 0.002) kerbed = want;
     return kerbed;
-  }
-
-  /* One straight piece of the way, with what is solid taken out of it — see
-     keepOutOfSolids, which is declared below and hoists. Not the pond,
-     deliberately, for the reason recorded there. It goes `far`, and what comes
-     back is how much of that is left over at the end of the piece, or less than
-     nothing if it is not the end of it yet.
-
-     Whether she is there is deliberately computed from the step she asked for
-     rather than the one she got: a job must finish when she has walked far
-     enough to be at the target, not when collision agrees she is. Those are
-     the same thing here, because the way was looked for where nothing stands. */
-  function stepToward(tx, tz, far) {
-    const [dx, dz] = [tx - at.x, tz - at.z];
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.02) return far;
-    const step = Math.min(far, dist);
-    const [ux, uz] = [dx / dist, dz / dist];
-    moveWithCollision(at.x, at.z, at.x + ux * step, at.z + uz * step, at, false);
-    facing = Math.atan2(ux, uz);
-    return step >= dist ? far - step : -1;
   }
 
   function finishJob() {
@@ -5572,7 +5573,7 @@ ${lit}`;
      component of her movement that runs *along* the bank survive, so she
      slides round the water instead of sticking to it.
 
-     Only steering is blocked by the *water*, deliberately — not stepToward,
+     Only steering is blocked by the *water*, deliberately — not walkToJob,
      which the job queue walks in a straight line to a plot or a pen. A queue
      that could be given a target it can never reach because something is in
      the way is a farmer stuck forever, and there is nothing to reach across
@@ -5637,7 +5638,7 @@ ${lit}`;
      the entire step away and she stood against the tree for good. Both are
      gone; the fix for both is that steps are now small by construction.
 
-     Applied to stepToward as well as to steering, which is where this parts
+     Applied to walkToJob as well as to steering, which is where this parts
      company with the pond. The pond could be left out of the queue's path
      because nothing the queue walks to is anywhere near the water; the same
      is true of the buildings and the orchard — every plot, gate and animal
@@ -6089,27 +6090,8 @@ ${lit}`;
     );
   }
 
-  /* How fast she comes round to a new heading. High enough to feel immediate
-     — she is not a lorry — and low enough that the turn is a turn rather than
-     a teleport, which is what makes the walk cycle read as walking rather
-     than as a figure being dragged sideways.
-
-     Two numbers rather than one, because an ease on its own is only a turn
-     while the frames are quick. `delta * dt * TURN_EASE` reaches the whole
-     delta the moment a frame takes 1/14 of a second, and this frame loop
-     hands out real elapsed time unclamped — so on a phone dropping to 12fps
-     the ease silently became the assignment it was written to replace, and
-     she snapped round on precisely the hardware where the snap is most
-     jarring. The cap is a ceiling in radians per second, which does not care
-     how the frames fall: a half turn takes π/TURN_RATE seconds of wall clock
-     whether that is three frames or thirty.
-
-     Both are wanted. For the bulk of a large turn the cap is the smaller of
-     the two and she comes round at a steady rate; inside the last ~40° the
-     ease is smaller and lands her on the heading softly instead of stopping
-     dead on it. */
-  const TURN_EASE = 14;
-  const TURN_RATE = 10;
+  /* How fast she comes round, and how soon she is under way: legs.js. She goes
+     where she faces, so a turn is a bend and not a slide. */
 
   /* Which way, on the ground, the stick last asked her to go — a unit
      vector, read by the doors: pressing on into a shop's door goes in, and
@@ -6123,7 +6105,6 @@ ${lit}`;
   function steer(dt) {
     const mag = Math.min(1, Math.hypot(drive.x, drive.z));
     if (heldOn && Math.hypot(drive.x / mag - heldOn.x, drive.z / mag - heldOn.z) > 0.7) heldOn = null;
-    const step = legs(drive.run) * mag * dt;
     const fromX = at.x;
     const fromZ = at.z;
 
@@ -6149,21 +6130,23 @@ ${lit}`;
     stickWant.x = wantX / mag;
     stickWant.z = wantZ / mag;
 
-    clampToWalkable(fromX, fromZ,
-      fromX + (wantX / mag) * step, fromZ + (wantZ / mag) * step, walkTmp);
-    moveWithCollision(fromX, fromZ, walkTmp.x, walkTmp.z, at, true);
-
-    comeRound(Math.atan2(wantX, wantZ), dt);
+    const on = onFoot.steer(facing, Math.atan2(wantX, wantZ), legs(drive.run) * mag, dt);
+    facing = on.facing;
+    tread(on.x, on.z);
   }
-  // Eased rather than assigned, and wrapped the short way round so a turn
-  // through south goes the way a person would rather than the long way.
-  function comeRound(want, dt) {
-    let delta = want - facing;
-    while (delta > Math.PI) delta -= Math.PI * 2;
-    while (delta < -Math.PI) delta += Math.PI * 2;
-    const cap = TURN_RATE * dt;
-    const eased = delta * Math.min(1, dt * TURN_EASE);
-    facing += Math.max(-cap, Math.min(cap, eased));
+  /** That much further, or as much of it as there is room for. */
+  function tread(x, z) {
+    clampToWalkable(at.x, at.z, at.x + x, at.z + z, walkTmp);
+    moveWithCollision(at.x, at.z, walkTmp.x, walkTmp.z, at, true);
+    meant += Math.hypot(x, z);
+  }
+  /** Nobody is asking her to go anywhere, and she was going: a step more. */
+  function coast(dt) {
+    if (onFoot.speed() < 0.05) { onFoot.still(); return false; }
+    const far = onFoot.ease(dt);
+    tread(Math.sin(facing) * far, Math.cos(facing) * far);
+    stance = 'walking';
+    return true;
   }
 
   /* -------------------------------------------------------------- */
@@ -6370,22 +6353,20 @@ ${lit}`;
       if (!goTo(p.x, p.z, then)) halt();
       return;
     }
-    const step = legs(going.far()) * dt;
     const looked = draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS ? cameraYaw() + Math.PI : null;
-    const to = going.aim(at, step, looked);
+    const to = going.aim(at, onFoot.speed() * dt, looked);
     if (!to) { if (then?.door) { passDoor(then); return; } if (markMoved(true)) return; const { bed } = going; halt(); if (bed && atHome(at)) bridge.sleep(); return; }
     // Where there is no street to follow, she goes where it is looked.
     const { kind, stuck } = going.state();
     if (kind === 'on' && looked !== null && !town) going.on(looked);
-    const go = Math.min(step, to.left);
+    const on = onFoot.along(facing, Math.atan2(to.x, to.z), legs(going.far()), dt, to);
     const [x, z] = [at.x, at.z];
-    clampToWalkable(x, z, x + to.x * go, z + to.z * go, walkTmp);
-    moveWithCollision(x, z, walkTmp.x, walkTmp.z, at, true);
-    comeRound(Math.atan2(to.x, to.z), dt);
+    tread(to.x * on.far, to.z * on.far);
+    facing = on.facing;
     stance = 'walking';
     // Round a corner in the one step, if there is one in it.
-    const over = step > 0 ? dt * (1 - go / step) : 0;
-    if (!going.took(Math.hypot(at.x - x, at.z - z), go, dt - over)) { if (over > 1e-3 && corners < 6 && going.is()) goStep(over, corners + 1); return; }
+    const over = dt - on.took;
+    if (!going.took(Math.hypot(at.x - x, at.z - z), on.far, on.took)) { if (over > 1e-3 && corners < 6 && going.is()) goStep(over, corners + 1); return; }
     /* Something is in the way that was not when the way was looked for, a cow or
        somebody's lorry: round it, or wait a moment for it to be gone, and after a
        few of those that is as far as she gets. */
@@ -6583,11 +6564,18 @@ ${lit}`;
   const inTheFarm = ({ x, z }) => atHome() && z < inYard(PLAN.farm).z && x < inYard({ x: PLAN.fold.minX, z: 0 }).x;
   let trod = 0; // metres, with somebody's hand on the stick
   let gone = 0; // and by herself, to where somebody touched
+  let meant = 0; // how far she was to go this time, if nothing was in her way
   function advanceFarmer(dt) {
+    onFoot.from(at);
+    meant = 0;
+    walkHer(dt);
+    onFoot.came(at, dt, meant);
+  }
+  function walkHer(dt) {
     // She is in the car; the stick is steering, not walking.
-    if (inCar) { halt(); return; }
-    if (seat) { sitStep(dt); return; }
-    if (privyStep(dt)) return;
+    if (inCar) { halt(); onFoot.still(); return; }
+    if (seat) { sitStep(dt); onFoot.still(); return; }
+    if (privyStep(dt)) { onFoot.still(); return; }
     const world = bridge.getState();
     if (world !== worldRef) {
       worldRef = world;
@@ -6623,6 +6611,7 @@ ${lit}`;
        walking into the shop's back wall; they are kept, the way they are kept
        while she is at the wheel, and started once she is in at the gate. */
     if (!atHome()) {
+      if (coast(dt)) return;
       stance = 'idle';
       if (around()) turnStep(dt);
       return;
@@ -6641,12 +6630,15 @@ ${lit}`;
     if (activeJob) {
       if (stance === 'crouching') {
         crouchLeft -= dt * 1000;
+        const to = towards(activeJob);
+        if (to !== null) facing = onFoot.face(facing, to, dt);
         if (crouchLeft <= 0) finishJob();
         return;
       }
       if (walkToJob(activeJob, dt)) {
         stance = 'crouching';
         crouchLeft = CROUCH_MS;
+        onFoot.still();
       } else {
         stance = 'walking';
       }
@@ -6656,6 +6648,7 @@ ${lit}`;
     /* She no longer trudges back to the gate on her own. Under the queue that
        was the only way to know where she would be next time; now the player
        decides, and putting her back would be undoing their last instruction. */
+    if (coast(dt)) return;
     stance = 'idle';
     turnStep(dt);
   }
@@ -9374,9 +9367,8 @@ ${lit}`;
   const privyView = { turn: 0, since: 0 };
   function turnStep(dt) {
     if (turnTo === null) return;
-    const d = wrapped(turnTo - facing);
-    facing += d * (1 - Math.exp(-9 * dt));
-    if (Math.abs(d) < 0.03) turnTo = null;
+    facing = onFoot.face(facing, turnTo, dt);
+    if (Math.abs(wrapped(turnTo - facing)) < 0.03) turnTo = null;
   }
 
   /* What she is taking to somebody, in her arms. */
@@ -9722,14 +9714,13 @@ ${lit}`;
      whatever is making her go: her own legs, a kerb, or a wall in the way. */
   let figure = null;
   const wasAt = { x: 0, z: 0 };
-  function poseFigure(dt, moving) {
-    const gone = Math.hypot(at.x - wasAt.x, at.z - wasAt.z);
-    wasAt.x = at.x; wasAt.z = at.z;
+  let stepping = 0; // how fast her legs are going, where it is a clip that moves them
+  function poseFigure(dt, moving, gone, speed) {
     const full = armsFull(); const parcel = !!town && parcelShown();
     const got = stance === 'crouching' ? Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - crouchLeft / CROUCH_MS))) ** 0.6 : 0;
     figure.play(dt, {
       does: got > 0 ? 'pick-up' : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle',
-      speed: moving && dt > 0 && gone < 3 ? Math.min(7, gone / dt) : 0,
+      speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing }, turn: onFoot.ahead(),
       sat: seat?.share ?? 0, seat: seat ? seat.spot.high - farmer.position.y : 0.45, crouch: got, full: full || parcel,
       far: Math.hypot(camera.position.x - at.x, camera.position.y - farmer.position.y - 1, camera.position.z - at.z),
     });
@@ -9737,8 +9728,13 @@ ${lit}`;
 
   function poseFarmer(now) {
     const gender = bridge.getState().farmer;
-    const poseDt = lastPoseAt ? Math.min((now - lastPoseAt) / 1000, 0.1) : 0;
+    const since = lastPoseAt ? (now - lastPoseAt) / 1000 : 0;
+    const poseDt = Math.min(since, 0.1);
     lastPoseAt = now;
+    /* How far the ground says she has come since the last picture, and so how
+       fast: by the whole of the time there was between them. */
+    let gone = Math.hypot(at.x - wasAt.x, at.z - wasAt.z); if (gone > 3) gone = 0;
+    wasAt.x = at.x; wasAt.z = at.z;
 
     if (!gender) {
       farmer.visible = false;
@@ -9792,7 +9788,9 @@ ${lit}`;
 
     /* The walk cycle is played at the speed she is actually covering ground,
        so her feet stay planted instead of skating: the clip is authored for
-       CLIP_WALK_SPEED, and anything else is that much faster or slower.
+       CLIP_WALK_SPEED, and anything else is that much faster or slower. What she
+       is covering, and not what she could: with the stick pushed half way her
+       legs used to go as if it were pushed all the way.
 
        Above her own two feet's pace that stops being the right trade. A
        real runner going faster lengthens the stride as well as quickening
@@ -9806,13 +9804,16 @@ ${lit}`;
        steps a second — with about a fifth of the ground going under her
        feet as slide. A little slide at a sprint is what every locomotion
        system in the business accepts; windmilling legs is not. */
-    const walkAction = body.actions[FARMER_CLIP.walking];
-    if (walkAction) {
-      const ratio = walkSpeed() / WALK_SPEED;
-      walkAction.timeScale = (WALK_SPEED / CLIP_WALK_SPEED) * Math.sqrt(ratio);
+    const speed = moving && since > 0 ? Math.min(7, gone / since) : 0;
+    stepping += ((moving ? speed : 0) - stepping) * (1 - Math.exp(-14 * poseDt));
+    onFoot.seen(poseDt);
+    const ratio = Math.max(0.3, stepping / WALK_SPEED);
+    for (const name of [FARMER_CLIP.walking, FARMER_CLIP.lugging, FARMER_CLIP.bringing]) {
+      const action = body.actions[name];
+      if (action) action.timeScale = (WALK_SPEED / CLIP_WALK_SPEED) * (ratio > 1 ? Math.sqrt(ratio) : ratio);
     }
 
-    if (figure) poseFigure(poseDt, moving); else body.mixer.update(poseDt);
+    if (figure) poseFigure(poseDt, moving, gone, speed); else body.mixer.update(poseDt);
     /* Khoni's streets are laid a few centimetres up from the flat it stands
        on, and so are the feet of everybody in it. */
     const feet = (inside ? 0 : town ? GROUND : groundAt(at.x, at.z) + kerb(poseDt)) + stepUp(poseDt);
@@ -9821,7 +9822,8 @@ ${lit}`;
     if (seat) armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
     else if (figure && armsFull()) { const [x, y, z] = figure.hands(); armful.position.set(x, y - CRATE_LOW - 0.02, z - 0.28); }
     else armful.position.set(0, 0, 0);
-    farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
+    // Into the bend, and forwards as she gets going.
+    farmer.rotation.set(onFoot.push(), facing + MODEL_FACING_OFFSET, onFoot.lean(), 'YXZ');
     if (!lying.on) return;
     // On her back, with her head on the pillow.
     const [fx, fz] = houseToTown(NO7.bed.in[0], NO7.bed.in[1] + 0.86);
@@ -10557,6 +10559,8 @@ ${lit}`;
        uses. A card that says 15% faster and a farmer who walks at the same
        speed is the failure this catches. */
     walkSpeed: () => walkSpeed(),
+    /** How fast she is going just now, and what her feet are doing. */
+    onFoot: () => ({ speed: onFoot.speed(), lean: onFoot.lean(), push: onFoot.push(), feet: figure?.b.feet?.state() ?? null }),
     /* How fast the walk cycle is being played. Paired with walkSpeed so a
        test can hold the two against each other: the tractor makes her
        quicker, and the question that matters is whether her legs keep up

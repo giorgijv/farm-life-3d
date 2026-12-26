@@ -700,6 +700,7 @@ offline once loaded.
 - `bodies.js` — people with faces, clothes and hands: sixteen figures, dressed out of
   `people/`
 - `gait.js` — how they stand, walk, run, sit, crouch and carry, feet first
+- `legs.js` — how the farmer gets under way, comes round and stops, and feet that stay where they are put
 - `coachwork.js` — cars with curved panels, paint, glass, lamps and dirt: five of them,
   and hers
 - `riders.js` — who is in them, and both the driver's hands on the wheel

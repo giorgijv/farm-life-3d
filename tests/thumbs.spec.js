@@ -133,7 +133,11 @@ test('the ring comes to the thumb, and what it does depends on how far that goes
   await h.up();
   await expect(ring).not.toHaveClass(/held/);
   const back = await ring.boundingBox(); expect(back.x).toBeCloseTo(home.x, 0); expect(back.y).toBeCloseTo(home.y, 0);
-  const at = await her(page); await page.waitForTimeout(400); expect(await her(page)).toEqual(at); // and she stands
+  // And she stands: with the step she was in the middle of put down, and not another.
+  const letGo = await her(page); let at = null;
+  await expect.poll(async () => { const was = at; at = await her(page); return !!was && was.x === at.x && was.z === at.z; }, { timeout: 5000, intervals: [150] }).toBe(true);
+  expect(Math.hypot(at.x - letGo.x, at.z - letGo.z)).toBeLessThan(0.9);
+  await page.waitForTimeout(400); expect(await her(page)).toEqual(at);
 });
 
 test('up on to the mark and let go, she keeps going, until she is told', async ({ page }) => {

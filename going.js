@@ -116,18 +116,20 @@ export function buildGoing() {
     end: () => (to?.way ? to.way[to.way.length - 1] : null),
 
     /** Which way to go from `me`, a step of `step` metres: { x, z, left } with
-        x and z a direction and `left` how far that is good for; or null, there. */
+        x and z a direction and `left` how far that is good for, `next` which way it
+        goes from there, and `stops` if it does not; or null, there. */
     aim(me, step, look = null) {
       if (!to) return null;
       const by = to.kind === 'way' ? to.way : to.by; // the way there, or round what was in it
       if (by) {
         /* Right up to each corner and not only near it: a gap in a hedge is as
            wide as somebody, and no wider. */
-        while (by.length && apart(me, by[0]) < 0.06) by.shift();
+        while (by.length && apart(me, by[0]) < (by.length > 1 ? 0.06 : 0.02)) by.shift();
         if (!by.length && by === to.way) return null;
         if (by.length) {
           const p = by[0]; const d = apart(me, p);
-          return { x: (p.x - me.x) / d, z: (p.z - me.z) / d, left: d };
+          const next = by[1] ? Math.atan2(by[1].x - p.x, by[1].z - p.z) : null;
+          return { x: (p.x - me.x) / d, z: (p.z - me.z) / d, left: d, next, stops: next === null && by === to.way };
         }
         to.by = null;
       }

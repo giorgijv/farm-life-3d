@@ -75,13 +75,19 @@ export function measure({ joints, tall }) {
   };
 }
 
-/** How far somebody goes in two steps, at a speed, for their height. */
-export const strideOf = (speed, tall) => (0.80 + 0.42 * speed) * (tall / 1.7);
+/** How much of a run it is, 0 to 1. */
+export const runOf = (speed) => clamp((speed - 1.9) / 1.6, 0, 1);
+
+/** How far somebody goes in two steps, at a speed, for their height. Whoever runs
+    takes longer ones and not only more of them: under three a second. */
+export const strideOf = (speed, tall) => (0.80 + 0.42 * speed + runOf(speed) * (0.2 + 0.056 * speed)) * (tall / 1.7);
 
 /* Where a foot is, `u` of the way round its own circle: on its heel at 0, off
    its toe at `duty`, and back. Forward of the hips, up, and how far the toe is
    tipped up; for a leg `k` times as long as a grown one's. */
 const foot = { z: 0, y: 0, tip: 0 };
+/** How much of two steps a foot is on the ground for. */
+export const dutyOf = (run) => lerp(0.62, 0.31, run);
 const START = { z: 0, y: 0, tip: 0 };
 const END = { z: 0, y: 0, tip: 0 };
 function planted(w, reach, run, ankle, k, o) {
@@ -116,12 +122,13 @@ const stand = { z: 0, y: 0, tip: 0 };
       stride, speed  how much of a walk it is, 0 to 1, and how fast
       sat, seat      how far they have sat down, and how high what they sit on is
       crouch         how far they have got down to the ground
-      beat, t        what sets them apart from the next one, and the time */
+      beat, t        what sets them apart from the next one, and the time
+      feet           what keeps their feet where they were put, if anything does */
 export function bear(f, b, out, at = 0) {
   const size = b.tall / f.tall; const { p } = b;
   const thigh = f.thigh * size; const shin = f.shin * size; const leg = thigh + shin; const k = leg / 0.86; const ankle = f.ankle * size;
   const go = b.stride ?? 0; const speed = b.speed ?? 0; const sat = b.sat ?? 0; const crouch = b.crouch ?? 0; const { t = 0, beat = 0 } = b;
-  const run = clamp((speed - 1.9) / 1.6, 0, 1); const duty = lerp(0.62, 0.38, run); const phase = b.phase ?? 0;
+  const run = runOf(speed); const duty = dutyOf(run); const phase = b.phase ?? 0;
   const reach = strideOf(speed, b.tall) * duty;
   const c2 = Math.cos(TAU * phase); const s2 = Math.sin(TAU * phase);
 
@@ -186,11 +193,15 @@ export function bear(f, b, out, at = 0) {
     if (sat > 0) { stand.z = lerp(stand.z, (0.40 + 0.05 * side * ahead) * k, sat); ax = lerp(ax, side * wide * (b.apart ?? 1.2), sat); }
     if (crouch > 0) { const back = side === ahead ? 1 : 0; stand.z = lerp(stand.z, (back ? -0.22 : 0.15) * k, crouch); stand.tip = -0.85 * crouch * back; stand.y += 0.10 * k * crouch * back; ax = lerp(ax, side * wide * 1.4, crouch); }
     let [z, y, tip] = [stand.z, stand.y, stand.tip];
+    let [down, air, flat] = [true, 0, z]; // on the ground, or how far through the air; and what it stands on
     if (go > 0) {
       let u = phase + (s ? 0.5 : 0); u -= Math.floor(u);
       footAt(u, reach, duty, run, ankle, k, foot);
+      if (b.feet) { down = u < duty; air = down ? 0 : (u - duty) / (1 - duty); flat = lerp(z, down ? reach * (0.42 - u / duty) : foot.z, go); }
       z = lerp(z, foot.z, go); y = lerp(y, foot.y, go); tip = lerp(tip, foot.tip, go); ax = lerp(ax, side * wide * lerp(0.62, 0.35, run), go); out2 = lerp(out2, 0.09, go);
     }
+    // The ground has hold of whoever has feet of their own (legs.js).
+    if (b.feet) { const o = b.feet.hold(s, ax, flat, down, air, go); ax += o.x; z += o.z; y += o.y; }
     // From the hip to there: how long, and so how bent.
     let [dx, dy, dz] = [ax - hip[0], y - hip[1], z - hip[2]];
     const full = Math.hypot(dx, dy, dz); const l = clamp(full, Math.abs(thigh - shin) + 0.02, leg * 0.9992); dx /= full; dy /= full; dz /= full;

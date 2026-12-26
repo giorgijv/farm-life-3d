@@ -84,7 +84,8 @@ test('up the stair with the stick, a step at a time and not over its side, in at
   await expect(prompt(page)).toContainText('Out at the front');
   expect(await page.evaluate(() => window.said.filter((t) => t.includes('A bed, a kitchen')).length)).toBe(1);
   // Out by the same, and she is up on the landing and not on the ground before it.
-  await settled(page); await page.evaluate(() => window.push(0, 1, 0.25)); await frames(page);
+  // (She has to turn round first, and that is not done at a run.)
+  await settled(page); await page.evaluate(() => { for (let i = 0; i < 14 && window.at().floor; i += 1) window.push(0, 1, 0.05); }); await frames(page);
   now = await at(page);
   expect(now.floor).toBeNull(); expect(now.up).toBeCloseTo(await page.evaluate(() => window.plan.HOUSE.up), 1); expect(now.v).toBeGreaterThan(3.3);
   await expect(prompt(page)).toContainText('Go in');

@@ -9073,6 +9073,38 @@ The house at Number 7 had been a front since the day it was put up. [HOUSE_PLAN.
 
 Seventeen faults were put in on purpose, and the tests noticed all of them.
 
+## 103. How she walks
+
+The one who plays said that the farmer walks *a bit strange*, and to make it smooth. So she was filmed from the side, thirty pictures to a second, and where her feet were on the ground was measured in each.
+
+| | before | now |
+|---|---|---|
+| getting to her pace | in one picture, 126 m/s² | in a third of a second, 13 m/s² |
+| the first picture of a walk | the foot she stands on slides 21 cm | it stays |
+| letting go of the stick | stops dead, her legs go on for half a second | a step to come to a stand in, and the other foot after it |
+| turning by 90 degrees | slides sideways, up to 71 degrees off the way she faces | goes where she faces |
+| steps at her usual pace | 3.4 a second, short ones | 2.9 a second, long ones |
+
+**Four things were wrong, and none of them in the legs.** The figure was as good as anybody's in town; what it was told was not.
+
+*Speed* (`legs.js`, `buildLegs`). She gathers it and loses it, quickly enough that nobody waits for her: 0.35 s to be at it, 0.25 s and half a metre to be rid of it. It is reckoned in sixtieths of a second whatever the machine manages, so at 12 pictures a second she takes the same way as at 60.
+
+*Direction.* The body used to go the new way at once and the figure came round after it. Now she goes where she faces, and turns like a door on a good closer: it starts gently and does not bang. For a bend she keeps her pace; to go back the way she came she nearly stops.
+
+*Corners.* Sent somewhere, she sees one coming, slows for it and has begun to turn before she is there. She stops on the spot, and faces the bed she stoops to and not the way she happened to come.
+
+*Feet* (`buildFeet`). A walk that is drawn from how fast somebody goes has its feet on the ground only as long as that does not change. So the ground keeps hold of them: a foot that has come down stays there until the walk takes it up. Whoever has stopped, or turns where they stand, brings their feet under them one at a time. Over three seconds of setting off, walking and stopping they slip two centimetres between them.
+
+On top of that she leans into a bend and forwards as she sets off, and her head has turned before the rest of her has.
+
+**Everybody runs in longer steps now.** `strideOf` had only been right for walking, and whoever else runs has it from there too.
+
+**On simple graphics** she is moved by a clip, which has no feet to hold on to. It goes as fast as she really does now. With the stick pushed half way her legs used to go as if it were pushed all the way.
+
+**What went wrong on the way:** for one angle in two she crept along at 30 cm a second once she had turned. How much there was left to turn had not been brought back into one round, so 2 degrees could be 358. The test turns her from every side, and asks for it once and twice round as well.
+
+**What it does not do.** A foot is turned with her and not held against turning, so in a sharp bend it swivels. When she turns right round at full pace one foot scuffs, about 12 cm of it. The others in the street, the car and the animals are as they were.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

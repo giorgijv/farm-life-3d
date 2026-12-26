@@ -16,7 +16,8 @@
  * (folk.js, farmer.js).
  */
 import * as THREE from 'three';
-import { bear, measure, MORE, POSE, strideOf, jointAt } from './gait.js';
+import { buildFeet, stepOut } from './legs.js';
+import { bear, measure, MORE, POSE, runOf, strideOf, jointAt } from './gait.js';
 
 const FROM = './people/';
 const BONES = 20;
@@ -371,18 +372,25 @@ export function buildFigure(stock, as, more = {}) {
     /** One picture's worth: `does` is a name above; `speed` how fast they are
         going; `sat` and `crouch` how far down they are; `seat` how high what
         they sit on is; `full` whether their arms are; `turn` which way they
-        look; `far` how far off they are seen from. */
-    play(dt, { does = 'idle', speed = 0, sat = 0, seat = 0.45, crouch = 0, full = false, turn = 0, far = 0, talking = false }) {
+        look; `far` how far off they are seen from. Whoever really goes about says
+        how far they have `gone` since the last picture and where they are `at`
+        ({ x, z, yaw }), and their feet stay on that ground. */
+    play(dt, { does = 'idle', speed = 0, sat = 0, seat = 0.45, crouch = 0, full = false, turn = 0, far = 0, talking = false, gone = null, at = null }) {
       b.t += dt;
       const want = DOES[does]; const k = 1 - Math.exp(-9 * dt) || 0;
       const near = (v, to, how) => v + (to - v) * (1 - Math.exp(-how * dt));
-      b.speed = near(b.speed, speed, 12);
-      b.stride = sat > 0.3 || crouch > 0.3 ? near(b.stride, 0, 14) : near(b.stride, Math.min(1, speed / 1.1), 10);
-      b.phase = (b.phase + (b.speed / strideOf(b.speed, b.tall)) * dt) % 1;
+      if (gone === null) {
+        b.speed = near(b.speed, speed, 12);
+        b.stride = sat > 0.3 || crouch > 0.3 ? near(b.stride, 0, 14) : near(b.stride, Math.min(1, speed / 1.1), 10);
+        b.phase = (b.phase + (b.speed / strideOf(b.speed, b.tall)) * dt) % 1;
+      } else {
+        stepOut(b, dt, speed, gone, sat > 0.3 || crouch > 0.3);
+      }
+      if (at) { b.feet ??= buildFeet(); b.feet.at(at.x, at.z, at.yaw, dt, sat > 0.05); }
       b.sat = sat; b.seat = seat; b.crouch = crouch;
       look = near(look, turn, 6);
       for (const [name, i] of Object.entries(N)) q[i] += ((want[name] ?? 0) - q[i]) * k;
-      const run = Math.min(1, Math.max(0, (b.speed - 1.9) / 1.6));
+      const run = runOf(b.speed);
       const c = Math.cos(b.phase * Math.PI * 2);
       const swing = (full ? 0 : 0.42 + 0.22 * run) * b.stride;
       b.p.set(q);
@@ -393,6 +401,8 @@ export function buildFigure(stock, as, more = {}) {
       if (talking) b.p[N.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(b.t * 17) + 0.35 * Math.sin(b.t * 11.3));
       crowd.begin(); crowd.add(as, b, far); crowd.end();
     },
+    /** Where one of their joints has got to, from the ground they stand on. */
+    joint: (name) => jointAt(stock.figures.get(as.figure), crowd.rows, 0, name),
     /** Between their shoulders, from the ground they stand on, which is where a bag hangs from. */
     shoulders() {
       const f = stock.figures.get(as.figure);

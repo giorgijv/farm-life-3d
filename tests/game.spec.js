@@ -4897,9 +4897,13 @@ test.describe('driving her yourself', () => {
     );
     await drive(page, 0, 0);
 
-    /* Stopped means stopped: no coasting, and no trudging back to the gate,
-       which is what she used to do the moment the queue ran dry. */
+    /* Stopped means stopped: a step to come to a stand in, and then no coasting,
+       and no trudging back to the gate, which is what she used to do the moment
+       the queue ran dry. */
+    const letGo = await at(page);
+    await page.waitForFunction(() => window.Farm3DScene.onFoot().speed === 0, null, { timeout: 10_000 });
     const stopped = await at(page);
+    expect(Math.hypot(stopped.x - letGo.x, stopped.z - letGo.z)).toBeLessThan(0.8);
     await page.waitForTimeout(700);
     const later = await at(page);
     expect(Math.hypot(later.x - stopped.x, later.z - stopped.z)).toBeLessThan(0.05);
@@ -7447,7 +7451,8 @@ test.describe('the edges of the world, and the car left in it', () => {
       const read = () => page.evaluate(async () => {
         const s = window.Farm3DScene;
         s.drive(0, -1);
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // Once she is under way: her legs go by how fast she is going, and not by how fast she could.
+        for (let i = 0, was = 0; i < 90 && !(s.onFoot().speed > s.walkSpeed() * 0.98 && Math.abs(s.walkClipRate() - was) < 0.01); i += 1) { was = s.walkClipRate(); await new Promise((r) => requestAnimationFrame(r)); }
         const out = { speed: s.walkSpeed(), rate: s.walkClipRate() };
         s.drive(0, 0);
         return out;

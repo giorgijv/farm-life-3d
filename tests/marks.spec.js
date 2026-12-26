@@ -205,9 +205,11 @@ for (const [name, level, some] of [['', 'simple', 3], [', with every hair on the
         const at = [p.x + Math.sin(yaw) * back, p.z + Math.cos(yaw) * back]; if (!s.putHerAt(...at, yaw)) continue;
         s.inTheirWay(true); s.khoniStandBehind(...at, yaw); await window.pictures(2); if (s.khoniView().clear < 0.99) continue;
         // Whether they are any size in the middle of it is reckoned first: a picture may take a second.
-        const [feet, head] = [0.05, 1.7 * p.height].map((y) => s.onScreen(p.x, y, p.z)); const [W, H] = [canvas.clientWidth, canvas.clientHeight]; const half = 0.22 * feet.metre;
-        const over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
-        if (!feet.ahead || !head.ahead || over(feet.x - half, feet.x + half, W * 0.36, W * 0.64) * over(head.y, feet.y, H * 0.3, H * 0.7) < 0.2 * W * 0.28 * H * 0.4) continue;
+        const [W, H] = [canvas.clientWidth, canvas.clientHeight]; const over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+        const share = (q) => { const [feet, head] = [0.05, 1.7 * q.height].map((y) => s.onScreen(q.x, y, q.z)); const half = 0.22 * feet.metre;
+          return feet.ahead && head.ahead ? (over(feet.x - half, feet.x + half, W * 0.36, W * 0.64) * over(head.y, feet.y, H * 0.3, H * 0.7)) / (W * 0.28 * H * 0.4) : 0; };
+        // Nor is anybody else to be much of it, who has no reason to step aside.
+        if (share(p) < 0.2 || s.khoniPeople().who.filter((q) => q.id !== p.id).reduce((n, q) => n + share(q), 0) > share(p) * 0.3) continue;
         /* Each beside one of nobody that is taken straight after it, since the lens is
            never quite still. Whoever says something to her does not step aside. */
         await still(); const inWay = await dots(); s.khoniPeopleOut(true); const nobody = await dots(); const moves = other(nobody, await dots()); s.khoniPeopleOut(false); s.inTheirWay(false);
@@ -215,6 +217,11 @@ for (const [name, level, some] of [['', 'simple', 3], [', with every hair on the
         const now = await settled(p.id); if (!now || now.says || Math.hypot(now.x - p.x, now.z - p.z) > 0.2) continue;
         const left = await dots(); s.khoniPeopleOut(true); const does = other(left, await dots()); s.khoniPeopleOut(false);
         const after = who(p.id); if (!after || after.says || after.here !== now.here) continue;
+        /* Whoever is with her stays. But of two who stand and talk the other one may be before
+           the lens; and a wall may have brought it up against the back of the one who is with
+           her, on a machine that is slow about it. Neither of those is what is asked here. */
+        const eye = s.cameraAt(); const others = s.khoniPeople().who.some((q) => q.id !== p.id && q.here < 1 && Math.hypot(q.x - at[0], q.z - at[1]) < 8);
+        if (back < 1 && (others || Math.hypot(eye.x - after.x, eye.z - after.z) < 2.15)) continue;
         out.push({ back, here: now.here, would, does, moves }); break;
       }
     }
