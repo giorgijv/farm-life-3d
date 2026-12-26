@@ -111,7 +111,7 @@
   body.whole.sheet .to-settings { display: block; width: 100%; min-height: 48px; margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
 
   /* What is played with is for when it is played. */
-  body.whole.sheet :is(.drive-stick, .action-prompt, .seed-hand, .menu-btn, .whole-btn, .town-map, .errand-note, .street-name, .first-steps, #farmTab .seed-bar, #farmTab .farmer-strip, .welcome-banner, .clock-card) { visibility: hidden; }
+  body.whole.sheet :is(.drive-stick, .action-prompt, .seed-hand, .menu-btn, .whole-btn, .town-map, .errand-note, .street-name, .first-steps, .first-dot, #farmTab .seed-bar, #farmTab .farmer-strip, .welcome-banner, .clock-card) { visibility: hidden; }
   body.whole.sheet .toast { top: calc(max(8px, env(safe-area-inset-top)) + 46px); bottom: auto; z-index: 12; }
 
   /* Held on its side, or wide. */

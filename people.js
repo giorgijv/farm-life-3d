@@ -240,7 +240,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   for (const h of homes) if (h.bench) bench(h.bench, 'gate');
   const fronts = [];
   for (const s of centre.stalls) {
-    fronts.push(spot('buy', s.buyer.x, s.buyer.z, s.buyer.yaw));
+    fronts.push(spot('buy', s.buyer.x, s.buyer.z, s.buyer.yaw, { before: s }));
     spot('sell', s.seller.x, s.seller.z, s.seller.yaw, { stall: s });
   }
   for (const d of walks.doors.filter((k) => k.shop)) {

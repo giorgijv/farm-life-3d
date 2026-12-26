@@ -104,6 +104,24 @@ test.describe('The arrival', () => {
     }
   });
 
+  test('what is said is over when she has walked away from it, and not when she has only turned round', async ({ page }) => {
+    await load(page, { story: { at: 'way', first: true } });
+    await outside(page, 3);
+    await expect(page.locator('#actionPrompt')).toContainText('Talk to Tsiala', { timeout: 30_000 });
+    await page.locator('#actionPrompt').click();
+    // How far from the gate, and whether the camera is on it.
+    const got = await page.evaluate(async () => {
+      const s = window.Farm3DScene; const { x, z } = s.nino7().wicket; const [a, b] = s.nino7At(0, 60); const n = Math.hypot(a - x, b - z); const [u, v] = [(a - x) / n, (b - z) / n]; const out = [];
+      for (const [far, back] of [[6.8, true], [11, false], [11, true]]) {
+        const [p, q] = [x + u * far, z + v * far]; const yaw = Math.atan2(u, v) + (back ? 0 : Math.PI);
+        const stood = s.putHerAt(p, q, yaw); s.khoniStandBehind(p, q, yaw); for (let k = 0; k < 3; k += 1) await new Promise((r) => requestAnimationFrame(r));
+        out.push([stood, s.khoniLife().said?.name ?? null]);
+      }
+      return out;
+    });
+    expect(got).toEqual([[true, 'Tsiala'], [true, 'Tsiala'], [true, null]]);
+  });
+
   test('the gate is shut until the neighbour has given the key, and then it is her own', async ({ page }) => {
     await load(page, { story: { at: 'way', first: true } });
     await outside(page, 3);
@@ -388,4 +406,24 @@ test('and every other size, in the page and over the whole screen, and in wide l
       }
     }
   }
+});
+
+test('with something to sell she is sent to a stall with somebody at it, and not into whoever is buying there', async ({ page }) => {
+  test.slow();
+  await load(page, { story: { at: 'sell', first: true, picked: 3, earned: 0 }, onboarded: true, hour: 11, inventory: { wheat: 0, corn: 0, tomato: 3, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 } });
+  const got = await page.evaluate(async () => {
+    const s = window.Farm3DScene; window.Farm3DBridge.load.take(); const { stop } = s.khoniCentre(); const out = { seen: 0, round: 0, wrong: [] };
+    for (let k = 0; k < 90; k += 1) {
+      const a = k * 2.4; const r = 3 + (k % 5) * 2; if (!s.putHerAt(stop.x + Math.cos(a) * r, stop.z + Math.sin(a) * r, 0)) continue;
+      s.khoniPeopleRun(3, 0.25); const { mark } = s.arrival(); const her = s.farmerAt(); const spots = s.khoniSpots(); if (!mark?.stand) continue;
+      const by = (kind, p) => spots.find((q) => q.kind === kind && Math.hypot(q.x - p.x, q.z - p.z) < 0.05);
+      const stalls = spots.filter((q) => q.kind === 'sell' && q.by).map((q) => { const [front] = spots.filter((f) => f.kind === 'buy').sort((m, n) => Math.hypot(m.x - q.x, m.z - q.z) - Math.hypot(n.x - q.x, n.z - q.z)); return { front, free: !front.by && !front.coming, far: Math.hypot(front.x - her.x, front.z - her.z) }; }).sort((m, n) => m.far - n.far);
+      const to = by('buy', mark.stand); out.seen += 1;
+      if (!by('sell', mark)?.by) out.wrong.push('nobody sells there');
+      else if ((to.by || to.coming) && stalls.some((t) => t.free && t.far < Math.hypot(to.x - her.x, to.z - her.z) + 7.9)) out.wrong.push('there was a free one');
+      if (!stalls[0].free && to.id !== stalls[0].front.id) out.round += 1; // the nearest had somebody at it
+    }
+    return out;
+  });
+  expect(got.seen).toBeGreaterThan(30); expect(got.wrong).toEqual([]); expect(got.round).toBeGreaterThan(0);
 });

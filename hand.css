@@ -39,7 +39,7 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
     gap: 8px;
     min-width: var(--big);
     min-height: var(--big);
-    max-width: calc(100% - var(--safe-l) - var(--safe-r) - 92px);
+    max-width: calc(100% - var(--safe-l) - var(--safe-r) - 122px); /* and never over the ring */
     padding: 0;
     border: 0;
     border-radius: 999px;
@@ -151,7 +151,7 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
   body.hand .seed-btn.selected { border-color: var(--lit); background: rgb(255 217 122 / 0.28); }
   body.hand .seed-btn:disabled { opacity: 0.42; }
   body.hand .seed-btn:active { transform: scale(0.93); }
-  body.hand:is(.seeds, .menu) :is(.action-prompt, .seed-hand, .menu-btn, .first-steps), body.hand:has(.town-map.open) :is(.seed-hand, .menu-btn, .action-prompt, .errand-note, .drive-stick, .street-name) { visibility: hidden; }
+  body.hand:is(.seeds, .menu) :is(.action-prompt, .seed-hand, .menu-btn, .first-steps, .first-dot), body.hand:has(.town-map.open) :is(.seed-hand, .menu-btn, .action-prompt, .errand-note, .drive-stick, .street-name, .first-steps, .first-dot) { visibility: hidden; }
 
   /* Everything else there is, in the same corner. */
   body.hand.menu:has(#farmTab:not(.hidden)) #tabbar {
@@ -245,16 +245,19 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
   /* Her bed and her dinner, over the ring. */
   body.hand #farmTab .farmer-strip:is(.tired, .bedtime) { right: auto; left: var(--safe-l); bottom: calc(var(--safe-b) + 128px); }
   body.hand #farmTab .farmer-strip .farmer-feed-btn { border-radius: 999px; }
+  body.hand #farmTab .farmer-strip .full { display: none; } /* there is nothing to be done about it */
+
+  body.hand .speech { scroll-margin: calc(var(--safe-t) + 38px) var(--safe-r) 0 var(--safe-l); } /* for speech.js, as with the hint */
 
   /* What has just happened, between the thumbs and the sky and over neither. */
   body.hand .toast { top: calc(var(--safe-t) + 38%); bottom: auto; padding: 8px 16px; border-width: 2px; font-size: 0.86rem; pointer-events: none; }
-  body.hand .first-steps { top: auto; bottom: calc(var(--safe-b) + var(--big) + 86px); font-size: 0.9rem; max-width: min(320px, calc(100% - 48px)); }
+  body.hand .first-steps { scroll-margin: 0 var(--safe-r) 0 var(--safe-l); /* for showHow to ask what that comes to */ top: auto; bottom: calc(var(--safe-b) + var(--big) + 86px); font-size: 0.9rem; max-width: min(320px, calc(100% - 48px)); }
 
   /* On its side there is width and no height. */
   @media (max-height: 520px) {
     body.hand .errand-note, body.hand .errand-note.in-town { top: var(--safe-t); right: calc(var(--safe-r) + clamp(62px, calc(var(--side) * 0.18), 84px) + 8px); }
-    body.hand .first-steps { left: 50%; bottom: calc(var(--safe-b) + 6px); max-width: min(330px, calc(100% - 460px)); }
-    body.hand .toast { top: calc(var(--safe-t) + 44px); }
+    body.hand .first-steps { left: var(--safe-l); bottom: calc(var(--safe-b) + 128px); max-width: min(250px, 34%); transform: none; } /* over the ring: along the bottom is what the button says */
+    body.hand .toast { top: calc(var(--safe-t) + 72px); } /* under the slip */
     body.hand #farmTab .farmer-strip:is(.tired, .bedtime) { right: auto; bottom: calc(var(--safe-b) + 128px); }
     body.hand.at-home .street-name { left: var(--safe-l); max-width: 46%; }
   }

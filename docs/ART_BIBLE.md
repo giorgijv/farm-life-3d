@@ -9002,6 +9002,49 @@ What it took to find that out:
 
 Eighteen faults were put in on purpose; three were not noticed until those tests were made stricter.
 
+## 101. In the hand, step seven: the front door, and the whole walk
+
+The other six steps were each tried by going to the place where the new thing was and using it. This one begins where somebody begins, and is played through. That found more than it was meant to.
+
+**Three lessons, each where the thumb goes.** What there was to learn was written along the bottom: *walk with the ring, drag to look round*. Now there is a dot like a fingertip that does it, on the ring, then at the right where one looks round, then on the slip, with the few words by it. Each is over when it has been done; those that nobody has to do are over by themselves after nine seconds, or twelve. Then the seeds and the button, in the same way. With a mouse it is said as it was.
+
+**The slip takes her all the way.** It said *Pick what's ripe* and took her to the gate. It is for the bed now, or the garage, or a stall; and where what there is to do is on a sheet, it opens that. *Here* is said within two metres and not twelve, since at twelve there was no button yet and nothing to be done.
+
+| Said | It took her | It takes her |
+|---|---|---|
+| Sow a bed, Pick what's ripe | nowhere: "Here", from the gate on | to the nearest empty one, or ripe one |
+| Fetch it from the garage | the same | to where the button is |
+| Sell it at the bazaar | to the minibus stop there | to a stall with somebody at it, and nobody before it |
+| Make up the long house, Get a hen | nowhere | the sheet it is on |
+
+**Home to bed.** From eight in the evening there is a button to sleep, and away from home it said that she sleeps at home. It is *Home to bed* there now: she walks, and when she is at her own front steps it is morning. From nowhere that was tried in the town was that more than 53 seconds.
+
+**On the home screen** it opens held either way, with nothing of the browser round it: on an iPhone there is no other way to that, for Safari has no full screen to give. How to get it there is under Settings, as one button where the telephone lets a page ask and in words where it does not, and it is mentioned once, to somebody who has come back. An iPhone keeps what a page has put by apart from what is on the home screen, so the farm is not there when it is opened from there. It says so, and how to carry it over.
+
+**Six telephones.** `tests/firstday.spec.js` plays the whole of the first day on each: 320 × 568, 360 × 640, 390 × 844 with a notch, 412 × 915, 844 × 390 with the notch at the side, and 667 × 375. It touches what says what to do and nothing else, 22 times from the first question to the second morning. Fourteen times on the way everything over the picture is measured: out of reach, too small, over something else, under the notch.
+
+What that found, all of it there for anybody to walk into:
+
+- *She could not leave the yard*, and *the page could stand still*: both mended with step six (§100).
+- *At the garage there was no button.* She was sent to a place half a metre too far off for it.
+- *On the smallest one the letter could not be put away*: its button was 19 px under the edge of the glass, and there was nothing to say so.
+- *The words on the large button lay over the ring* if somebody at the bus station had a long name.
+- *Tsiala's name was behind the clock.* What is said went up to the edge of the picture, and that is where the coins are. It also went on being said, in the middle of the glass, to somebody who had long since walked off: from eight metres away it is over, unless whoever is speaking can still be seen.
+- *What has just happened was told over the slip*, with the telephone on its side. It is under it now.
+- *Behind the picture a sky was being painted.* The page has a sky of its own, that goes by degrees, and a sun. With the farm on the whole screen nobody can see it, and it was painted for nearly every picture all the same: 196 pieces in eight seconds, and 24 without. It is the right colour at once there now.
+- *A stall with somebody buying at it* is where she was sent, and stopped three metres short of. Now it is one with nobody before it, and she looks again when she gets there.
+
+Then the same day failed once in twenty times, on her way to bed, and that was two more. They were found by having her walk about the centre some two thousand times, from anywhere to anywhere, with everybody about; twelve times she did not get there.
+
+- *A cow in an alley.* They go about loose here, and one between the hedge and the wall behind the bazaar is as wide as the alley, for somebody who keeps clear of it. She stood before it for four seconds and that was as far as she got, and home to bed with it. Now whoever goes on walking into one gets by. With a cow put in her way on purpose it was 107 of 4,877 that stopped, and in 8,004 it is none.
+- *Along the western edge of the town one could be thrown to the other end of it.* The town is two rectangles, and whoever was pushed a hand's breadth out of the one, by a hedge will do, was put back into the other: 13 m off mostly, and as much as 232. It is the nearest place that is in the town now. That has been so since there was a bus station.
+
+Of 4,667 such walks all but seven get there, and those seven to within a metre, since a car was standing where they were to go.
+
+And of the test's own making: it ran her clock on and nobody else's, so that everyone in the street stood still for six seconds at a time, and she could not get past them.
+
+**What it came to** is in [MOBILE_PLAN.md](MOBILE_PLAN.md), next to what it was. No real telephone has been held for any of it.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

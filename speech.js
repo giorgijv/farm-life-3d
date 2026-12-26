@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 
 const PASSING = 3; // how many can be saying hello at once
+const LEFT = 8; // m: from further off than this nobody is heard who is not to be seen
 
 export function buildSpeech({ host, onDrop, onGo }) {
   const bubble = (cls) => {
@@ -87,11 +88,11 @@ export function buildSpeech({ host, onDrop, onGo }) {
     b.el.style.visibility = '';
     /* Its size is only asked for when what it says changes: to ask after
        moving it would have the page laid out again on every frame. */
-    if (!b.w) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; }
+    if (!b.w) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; const st = getComputedStyle(b.el); [b.roof, b.right, b.left] = [st.scrollMarginTop, st.scrollMarginRight, st.scrollMarginLeft].map((v) => Math.max(8, parseFloat(v) || 0)); }
     const x = away ? w / 2 : s.x;
     const y = away ? h * 0.42 : s.y;
-    const left = Math.max(8, Math.min(w - b.w - 8, x - b.w / 2));
-    const top = Math.max(8, Math.min(h - b.h - 8, y - b.h - 12));
+    const left = Math.max(b.left, Math.min(w - b.w - b.right, x - b.w / 2));
+    const top = Math.max(b.roof, Math.min(h - b.h - 8, y - b.h - 12)); // and under the coins and the clock, where those are
     b.el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
     b.el.style.setProperty('--tail', `${Math.max(16, Math.min(b.w - 16, x - left)).toFixed(1)}px`);
     b.el.classList.toggle('adrift', away);
@@ -142,8 +143,8 @@ export function buildSpeech({ host, onDrop, onGo }) {
       noteText.disabled = !inTown;
       drop.setAttribute('aria-label', `Give up the errand: ${errand.what} for ${errand.who}`);
     },
-    /** Once a frame. */
-    draw(camera, now) {
+    /** Once a frame. `her` is where she is, on the ground. */
+    draw(camera, now, her) {
       const w = host.clientWidth;
       const h = host.clientHeight;
       if (!w || !h) return;
@@ -157,7 +158,11 @@ export function buildSpeech({ host, onDrop, onGo }) {
         mark.el.classList.toggle('under', !!main.at);
         put(mark, camera, w, h, false);
       }
-      if (main.at) put(main, camera, w, h, true);
+      if (!main.at) return;
+      put(main, camera, w, h, true);
+      // Whoever she has walked away from, and has behind her, is not listened to any more.
+      const from = main.at();
+      if (main.el.classList.contains('adrift') && Math.hypot(from.x - her.x, from.z - her.z) > LEFT) hush(main);
     },
     /** Nobody is saying anything. */
     quiet() { for (const b of [main, mark, ...passing]) if (b.at) hush(b); },

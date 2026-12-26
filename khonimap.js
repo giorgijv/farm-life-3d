@@ -406,12 +406,13 @@ function network(N, E, EXITS, west) {
   const outOf = (b, x, z) => Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ, 0);
   const side = west && { ...west, maxX: core.minX + 1 };
   const past = (x, z) => (side ? Math.min(outOf(core, x, z), outOf(side, x, z)) : outOf(core, x, z));
-  /** Where a step from `x` is stopped, if it would be out of town: `to` is put right. */
-  function keepIn(x, to) {
-    const there = side && x < core.minX ? side : core;
-    to.z = Math.max(there.minZ, Math.min(there.maxZ, to.z));
-    const open = side && to.z >= side.minZ && to.z <= side.maxZ;
-    to.x = Math.max(open ? side.minX : core.minX, Math.min(core.maxX, to.x));
+  /** Where a step that would be out of town is stopped: `to` is put right, to the
+      nearest there is of the town. */
+  function keepIn(to) {
+    if (past(to.x, to.z) <= 0) return to;
+    const b = side && outOf(side, to.x, to.z) < outOf(core, to.x, to.z) ? side : core;
+    to.x = Math.max(b.minX, Math.min(b.maxX, to.x));
+    to.z = Math.max(b.minZ, Math.min(b.maxZ, to.z));
     return to;
   }
   /** Which way is out, from a place on the edge. */

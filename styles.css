@@ -1305,6 +1305,7 @@ body {
 }
 
 .animal-list p {
+  grid-column: 1 / -1;
   margin: 0;
   padding: 10px 4px;
   font-size: 0.88rem;
@@ -3625,8 +3626,32 @@ body.whole .whole-btn .whole-in { display: inline; }
   text-wrap: balance;
   pointer-events: none;
 }
-.first-steps[hidden] { display: none; }
-body:not(.whole) .first-steps { display: none; }
+body.whole .first-steps.by { transform: none; bottom: auto; right: auto; max-width: min(250px, calc(100% - 24px)); }
+/* A finger, doing it. */
+.first-dot { position: absolute; z-index: 5; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgb(255 255 255 / 0.42); border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.35), 0 4px 14px rgb(0 0 0 / 0.35); pointer-events: none; animation: dot-tap 1.5s ease-in-out infinite; }
+.first-dot.push { animation-name: dot-push; animation-duration: 2s; }
+.first-dot.side { animation-name: dot-side; animation-duration: 2.2s; }
+@keyframes dot-tap {
+  0%, 100% { transform: scale(1.25); opacity: 0; }
+  30% { transform: scale(1.25); opacity: 1; }
+  50%, 65% { transform: scale(0.86); opacity: 1; }
+  85% { transform: scale(1.4); opacity: 0; }
+}
+@keyframes dot-push {
+  0% { transform: none; opacity: 0; }
+  18% { transform: none; opacity: 1; }
+  55%, 80% { transform: translateY(-40px); opacity: 1; }
+  100% { transform: translateY(-40px); opacity: 0; }
+}
+@keyframes dot-side {
+  0% { transform: translateX(34px); opacity: 0; }
+  18% { transform: translateX(34px); opacity: 1; }
+  70% { transform: translateX(-46px); opacity: 1; }
+  100% { transform: translateX(-46px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .first-dot { animation: none; } }
+.first-steps[hidden], .first-dot[hidden] { display: none; }
+body:not(.whole) :is(.first-steps, .first-dot) { display: none; }
 @media (max-height: 520px) { .first-steps { top: calc(max(8px, env(safe-area-inset-top)) + 4px); left: 54%; max-width: min(320px, calc(100% - 420px)); } }
 
 /* The "the browser took the canvas away" panel. Covers the scene box rather
@@ -3901,6 +3926,7 @@ body:not(.whole) .first-steps { display: none; }
 .letter-plan .way { stroke: #c23a48; stroke-width: 2; stroke-dasharray: 5 5; }
 .letter-plan text { fill: var(--ink); font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #f3e58c; stroke-width: 3; }
 @media (max-height: 700px) and (max-width: 619px) { .letter-sheet { padding: 13px 24px 12px 26px; font-size: 0.95rem; --line: 23px; } }
+@media (max-height: 610px) and (max-width: 619px) { .letter-sheet { margin: 0 auto; } .letter-plan { width: 205px; } .letter-doing { position: sticky; bottom: 0; } }
 /* On its side a telephone has room for the drawing next to the words, and not under them. */
 @media (max-height: 520px) and (min-width: 620px) {
   .letter-sheet { width: min(760px, 100%); padding: 14px 24px 12px 30px; font-size: 0.96rem; --line: 24px; }
@@ -4198,7 +4224,7 @@ body:not(.whole) .first-steps { display: none; }
     overflow: auto;
   }
   body.whole:has(#farmTab:not(.hidden)) .welcome-banner:not(.hidden) ~ .clock-card { display: none; }
-  body.whole:has(:is(.welcome-banner, .clock-card):not(.hidden)) .first-steps { display: none; }
+  body.whole:has(:is(.welcome-banner, .clock-card):not(.hidden)) :is(.first-steps, .first-dot) { display: none; }
   body.whole.at-door :is(.welcome-banner, .clock-card) { visibility: hidden; }
   @media (max-height: 520px) {
     body.whole:has(#farmTab:not(.hidden)) :is(.welcome-banner, .clock-card):not(.hidden) { top: calc(max(8px, env(safe-area-inset-top)) + 48px); max-height: calc(100% - 60px); }
@@ -4230,6 +4256,10 @@ body:not(.whole) .first-steps { display: none; }
     border-radius: 0;
     box-shadow: none;
   }
+  /* The page's own sky is behind the picture then. It goes on being the right
+     colour for the hour, but not by degrees: that was the whole of the glass
+     painted again for every picture, and nobody to see it. */
+  body.whole, body.whole :is(.celestial-body, .scene-shade) { transition: none; }
   body.whole #farmTab .night-veil { display: none; }
 
   /* The name of the street under the coins, and the thumbs clear of the bar
@@ -4310,7 +4340,7 @@ body:not(.whole) .first-steps { display: none; }
     border-radius: 18px;
     background: rgb(24 26 22 / 0.6);
   }
-  body.whole.menu :is(.town-map, #farmTab .seed-bar, .errand-note, .first-steps, .street-name) { visibility: hidden; }
+  body.whole.menu :is(.town-map, #farmTab .seed-bar, .errand-note, .first-steps, .first-dot, .street-name) { visibility: hidden; }
 
   /* Nobody is out there yet to be steered about. */
   body.at-door :is(.topbar, #farmTab .seed-bar, .drive-stick, .action-prompt, .whole-btn, .town-map, .errand-note, .street-name, #farmTab .farmer-strip) { visibility: hidden; }

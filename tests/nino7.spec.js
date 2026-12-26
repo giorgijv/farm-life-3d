@@ -1056,10 +1056,12 @@ test.describe('Number 7: to market', () => {
     await page.evaluate(() => window.Farm3DBridge.load.take());
     const [mark, ...more] = await marks();
     expect(more).toEqual([]);
+    // It is a stall, and to be stood before.
+    const stalls = await page.evaluate(() => window.Farm3DScene.khoniCentre().stalls);
+    const [stall] = stalls.filter((s) => Math.hypot(s.seller.x - mark.x, s.seller.z - mark.z) < 0.01);
+    expect(stall).toBeTruthy(); expect(Math.hypot(stall.buyer.x - mark.stand.x, stall.buyer.z - mark.stand.z)).toBeLessThan(0.01);
     const stop = await page.evaluate(() => window.Farm3DScene.khoniCentre().stop);
-    expect(Math.hypot(mark.x - stop.x, mark.z - stop.z)).toBeLessThan(0.01);
-    const stalls = await page.evaluate(() => window.Farm3DScene.khoniCentre().stalls.map((s) => s.buyer));
-    expect(Math.min(...stalls.map((s) => Math.hypot(s.x - mark.x, s.z - mark.z)))).toBeLessThan(16);
+    expect(Math.hypot(mark.x - stop.x, mark.z - stop.z)).toBeLessThan(24);
   });
 });
 

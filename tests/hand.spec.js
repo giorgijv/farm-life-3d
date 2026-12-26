@@ -1,6 +1,7 @@
 /* What lies over the picture where the farm is held in a hand (hand.css): that it
    is within reach, out of the way, big enough and no more than there need be. */
 import { test, expect } from '@playwright/test';
+import { layout } from './layout.js';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
@@ -41,32 +42,7 @@ test('a telephone gives all of itself to the farm, with a layout for thumbs; a m
 test('nothing played with is out of reach, too small, over anything else or more than it need be', async ({ page }) => {
   test.slow();
   await load(page);
-  const look = () => page.evaluate(() => {
-    const [W, H] = [innerWidth, innerHeight]; const m = new Uint8Array(W * H);
-    const seen = (e) => !!e && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 0;
-    /* What it hides, round where it is round. */
-    const paint = (e, inset = 0) => {
-      const b = e.getBoundingClientRect(); const [w, h, l, t] = [b.width - inset * 2, b.height - inset * 2, b.left + inset, b.top + inset]; const by = getComputedStyle(e).borderTopLeftRadius;
-      const r = inset ? w / 2 : Math.min(parseFloat(by) * (by.endsWith('%') ? w / 100 : 1) || 0, w / 2, h / 2);
-      for (let y = Math.max(0, Math.floor(t)); y < Math.min(H, t + h); y += 1) for (let x = Math.max(0, Math.floor(l)); x < Math.min(W, l + w); x += 1) { const [dx, dy] = [Math.max(l + r - x, x - (l + w - r), 0), Math.max(t + r - y, y - (t + h - r), 0)]; if (dx * dx + dy * dy <= r * r) m[y * W + x] = 1; }
-    };
-    const all = (qs) => qs.flatMap((q) => [...document.querySelectorAll(q)]).filter(seen);
-    all(['.stats', '#townMap', '.ap-face', '.ap-say', '#seedHand', '#menuBtn', '.errand-note', '.street-name']).forEach((e) => paint(e)); all(['#driveStick']).forEach((e) => paint(e, 32));
-    const far = (e) => { const b = (e.querySelector('.ap-face') ?? e).getBoundingClientRect(); const [x, y] = [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; return Math.min(Math.hypot(x, H - y), Math.hypot(W - x, H - y)); };
-    const played = all(['#driveStick', '#actionPrompt', '#seedHand', '#menuBtn']); const others = all(['#townMap', '.errand-note:not(.here)', '#wholeBtn', '.seed-btn', '.tab-btn', '.farmer-feed-btn']);
-    const wrong = [];
-    for (const e of played) if (far(e) > 200) wrong.push(`${e.id} is ${far(e).toFixed(0)} px off`);
-    for (const e of [...played, ...others]) { const b = e.getBoundingClientRect(); if (Math.min(b.width, b.height) < 44) wrong.push(`${e.id || e.className} is ${b.width.toFixed(0)} by ${b.height.toFixed(0)}`); }
-    if (played.length + others.length > 5) wrong.push(`there are ${played.length + others.length} of them`);
-    const walk = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) { const p = walk.currentNode.parentElement; const b = p.getBoundingClientRect(); if (!walk.currentNode.textContent.trim() || !seen(p) || b.width < 2 || b.bottom < 0 || b.top > H || getComputedStyle(p).clipPath !== 'none') continue; const f = parseFloat(getComputedStyle(p).fontSize); if (f < 12) wrong.push(`letters of ${f} px in ${p.id || p.className}`); }
-    const boxes = all(['.stats', '#townMap', '#actionPrompt', '#seedHand', '#menuBtn', '.errand-note', '.street-name', '#driveStick']).map((e) => [e.id || e.className, e.getBoundingClientRect()]);
-    boxes.forEach(([p, a], i) => {
-      if (a.left < -0.5 || a.right > W + 0.5 || a.top < -0.5 || a.bottom > H + 0.5) wrong.push(`${p} is off the screen`);
-      for (const [q, b] of boxes.slice(i + 1)) if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) wrong.push(`${p} is over ${q}`);
-    });
-    return { covered: (100 * m.reduce((a, b) => a + b, 0)) / (W * H), there: [...played, ...others].map((e) => e.id || e.className), wrong };
-  });
+  const look = () => layout(page);
   for (const state of ['bed', 'street', 'way']) {
     await byTheBed(page); // where the beds are is asked while they are to be asked about
     await page.evaluate((what) => {
@@ -89,6 +65,18 @@ test('nothing played with is out of reach, too small, over anything else or more
     }
     await page.setViewportSize({ width: 390, height: 780 });
   }
+});
+
+test('behind the picture nothing is being painted that nobody can see', async ({ page }) => {
+  await load(page);
+  const moving = () => page.evaluate(async () => {
+    const seen = new Set(); window.Farm3DBridge.getState().hour = 17.5; const from = performance.now();
+    while (performance.now() - from < 1500) { await new Promise((r) => requestAnimationFrame(r)); for (const a of document.getAnimations()) { const e = a.effect.target; if (a.playState === 'running' && (e === document.body || e.closest('.celestial') || e.matches('.scene-shade'))) seen.add(`${a.transitionProperty ?? a.animationName} of ${e.id || e.className}`); } window.Farm3DBridge.getState().hour += 0.02; }
+    return [...seen];
+  });
+  await expect(page.locator('body')).toHaveClass(/whole/); expect(await moving()).toEqual([]);
+  // In the page that is the sky there is, and it does change by degrees.
+  await page.evaluate(() => document.getElementById('wholeBtn').click()); expect((await moving()).length).toBeGreaterThan(0);
 });
 
 test('whatever the button can be about has a drawing of its own, and what can only be told is no button', async ({ page }) => {
@@ -158,7 +146,7 @@ test('the slip is a way there from far off, and by it only something to read', a
   await page.evaluate(() => { const s = window.Farm3DScene; const c = s.khoniCentre().station; s.putHerAt(c.x + 14, c.z, 0); });
   const note = page.locator('#storyNote'); await expect(note).toBeVisible(); await expect(note).not.toHaveClass(/here/);
   await page.locator('#storyGo').tap(); await expect.poll(() => page.evaluate(() => window.Farm3DScene.going().on)).toBe(true);
-  await page.evaluate(() => { const s = window.Farm3DScene; s.halt(); s.putHerAt(...s.nino7At(-3, 14), 0); });
+  await page.evaluate(() => { const s = window.Farm3DScene; s.halt(); const { mark } = s.arrival(); s.putHerAt(mark.x + 1.2, mark.z, 0); });
   await expect(note).toHaveClass(/here/, { timeout: 15_000 });
   const b = await note.boundingBox(); expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [b.x + b.width / 2, b.y + b.height / 2])).toBe('farmCanvas');
 });

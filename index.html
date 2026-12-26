@@ -9,6 +9,12 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚜</text></svg>">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<!-- From an iPhone's home screen: with nothing of the browser's round it, and the
+     picture up behind the clock as well. -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Farm Life 3D">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="hand.css">
   <link rel="stylesheet" href="sheets.css">
@@ -368,6 +374,12 @@
         </div>
         <p>It is for you to read. Nothing here is sent to anybody.</p>
       </details>
+
+      <div id="homeScreen" hidden>
+        <h2 class="group-title">On your home screen</h2>
+        <div class="story-choice"><button id="homeScreenBtn" type="button" hidden>📲 Put it there</button></div>
+        <p class="sky-today" id="homeScreenHow"></p>
+      </div>
 
       <h2 class="group-title">The arrival</h2>
       <div class="story-choice">

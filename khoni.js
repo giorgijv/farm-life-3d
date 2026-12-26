@@ -891,7 +891,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     for (let i = 0; i < pieces; i += 1) {
       step.x = x + dx / pieces;
       step.z = z + dz / pieces;
-      streets.keepIn(x, step);
+      streets.keepIn(step);
       solids.push(step.x, step.z, r, step, extra);
       /* Pushed into a corner with nowhere to go: stay put. Unless she was
          already in something, when moving is the only way out. */

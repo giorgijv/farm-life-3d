@@ -617,11 +617,13 @@ dream home — because there is no undo.
 
 ## On a phone
 
-The game is built to be played on a phone. Open the link in Chrome on Android
-and use **Add to Home screen** — the manifest and service worker make it launch
-full-screen and run with no network connection. (As usual for service workers,
-the first visit loads from the network and the offline cache takes effect from
-the next load onwards.)
+The game is built to be played on a phone. In the menu, under **Settings**, it says how
+to put it on your home screen: on Android that is one button there, on an iPhone **Share**
+and then **Add to Home Screen**. From there it opens held either way, with nothing of the
+browser round it, and runs with no network connection. (As usual for service workers,
+the first visit loads from the network and the offline cache takes effect from the next
+load onwards.) An iPhone keeps a farm of its own on the home screen: to take yours along,
+**Download Save** in the browser and **Load Save** where you have opened it from there.
 
 The farm has the whole screen there, held either way. What there is to do is one large
 button under your right thumb, with a drawing on it of what it is about; beside it are the
@@ -1093,6 +1095,14 @@ seven sizes of screen and in wide letters: nothing one plays with further than 2
 from a thumb, nothing under 44 px, no letter under 12, never more than five controls, under
 a tenth of the picture covered, and nothing over anything else. Also that the seeds and all
 the rest are behind the two small buttons, and that what is pressed can be felt.
+
+`tests/firstday.spec.js` plays the first day on six telephones with nothing but a finger,
+from off the minibus to the next morning, by touching what says what to do; and at every
+turn of it has `tests/layout.js` look at what is over the picture, on glass with a notch
+where that telephone has one.
+
+`tests/homescreen.spec.js` holds the game to opening from a home screen either way up, and to
+saying how it gets there in the words for the telephone it is on, and only once.
 
 `tests/wheel.spec.js` drives with two thumbs, by a hand that is late and out by some: from
 number 7 to the bazaar and back in traffic, every corner in the town asked for too soon or

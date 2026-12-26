@@ -67,7 +67,7 @@ What is taken is how a thing is worked. Nothing here looks like any of them.
 | 4 ✓ | **The work.** Hold the button until its ring is full and she goes from bed to bed: the picking, then the sowing; the feeding, then the milking. | Sixteen beds picked and sown with two presses, where it was thirty-two |
 | 5 ✓ | **The wheel.** Turning under the left thumb, going and stopping under the right, and the car runs true down a street by itself. | From number 7 to the bazaar and back without a wheel off the road, by a hand that is out by as much as a hand is |
 | 6 ✓ | **The picture in the hand.** Nearer to her; a mark on the very thing the button is about, and one over where she is wanted; no more drawn than can be seen on it; and a choice to spare the battery. | She is a fifth of the picture, upright; the mark is on the right thing from everywhere; the worst view is a tenth less to draw |
-| 7 | **The front door, and the whole walk.** Both ways up on the home screen; the first things there are to do, told for thumbs; a day played through on six telephones, and the reckoning. | A day from bed to bed on each of the six, with nothing over anything else and nothing out of reach |
+| 7 ✓ | **The front door, and the whole walk.** Both ways up on the home screen; the first things there are to do, told for thumbs; a day played through on six telephones, and the reckoning. | A day from bed to bed on each of the six, with nothing over anything else and nothing out of reach |
 
 *Done, step 1:* from the gate all sixteen beds, the cow, the hen, the sheep, the
 toilet, the car and the storehouse are got to and seen to by touch alone, held
@@ -104,8 +104,42 @@ over an animal, a bench, somebody and the car. The ten worst views have 17 % les
 draw and the middle one 10. What *Easy on the battery* saves has not been measured,
 for there is no battery here: it is a third fewer pictures with little more than half the dots in each.
 
+*Done, step 7:* the first day, from off the minibus to the next morning, on all six
+telephones, two of them with a notch and one of those on its side: 22 touches on every
+one, with nothing over anything else at any of fourteen turns of it. It opens from a home
+screen either way up, and says how to get it there.
+
 Each step is finished, tested, written up and on the page before the next is
 begun.
+
+## What it came to
+
+The same things measured in the same way on the same three telephones as at the start:
+
+| | 390 × 780 | 360 × 640 | 844 × 390 |
+|---|---|---|---|
+| Of the picture, covered in play | 15.6 → 7.5 % | 20.6 → 9.3 % | 14.7 → 6.7 % |
+| The menu, from the nearer thumb | 774 → 136 px | 631 → 130 px | 499 → 136 px |
+| The eight seeds | 330–659 → 75–227 px | 191–519 → 75–227 px | 181–329 → 75–227 px |
+| The smallest letters | 9.9 → 12 px and up | 9.9 → 12 px and up | 9.9 → 12 px and up |
+
+| What was wrong | What it is now |
+|---|---|
+| Laid out for a mouse | Two groups for two thumbs, and never more than five things to press while it is played |
+| The stick is where it is | The ring comes up where the thumb lands |
+| No hurrying, and one way to go | Stroll, walk, run and keep going; or touch where to, or the slip, and she goes there and does it |
+| To do anything is to leave | Sheets over the farm, two touches away and one stroke to put away |
+| Thirty-two presses for sixteen beds | Two |
+| One thumb drives | The wheel under one and the pedals under the other: 24 of 25 trips without a wheel off the road, where there was not one |
+| She is small, and what is the button about? | 22 % of the picture where she was 9 to 13, and corners round the very bed |
+| It cannot be felt | What is pressed is seen to go in, clicks, and buzzes where the telephone can |
+| Locked upright | Either way up |
+
+**What is not known.** All of this was played in a browser that says it is a telephone, by
+fingers that were put there by a program. No real one has been held. Three things in
+particular want one: whether a long session gets hot, what *Easy on the battery* saves, and
+how it is for a thumb that is not in a hurry to be measured. Under Settings, *How is it
+running?* says how fast it goes there.
 
 ## What stays as it is
 

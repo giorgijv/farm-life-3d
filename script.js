@@ -2083,6 +2083,7 @@ function renderFarmer() {
     ? 'Well fed'
     : `Eat (${FARMER_MEAL.amount} ${GOODS[FARMER_MEAL.good].emoji})`;
   btn.disabled = full || !canFeedFarmer();
+  btn.classList.toggle('full', full);
   btn.setAttribute(
     'aria-label',
     `Feed the farmer ${FARMER_MEAL.amount} ${GOODS[FARMER_MEAL.good].name}`,
@@ -2092,6 +2093,9 @@ function renderFarmer() {
   const bed = document.getElementById('sleepBtn');
   bed.hidden = !canSleep();
   strip.classList.toggle('bedtime', !bed.hidden);
+  const there = whereabouts.home || whereabouts.place !== 'khoni' || !!whereabouts.wheel;
+  bed.textContent = there ? '🛏️ Sleep' : '🛏️ Home to bed';
+  bed.setAttribute('aria-label', there ? 'Sleep until morning' : 'Home to bed, and sleep until morning');
   bed.onclick = sleepUntilMorning;
 }
 
@@ -2473,32 +2477,65 @@ function bindBack() {
   document.addEventListener('click', (e) => { if (e.target.closest?.('.town-map, .menu-btn, .seed-hand, .menu-more, #storyGo, #storyPost')) armBack(); });
 }
 
-/* The first three things there are to do, one at a time, for somebody who has
-   never done them. The page has its own way of saying it, above the seeds. */
-const FIRST = { told: '', until: 0 };
+/* The first things there are to do, one at a time, for somebody who has never done
+   them. With thumbs each is shown where the thumb goes, by a dot that does it, and is
+   over when it has been done. The page has its own way of saying it, above the seeds. */
+const FIRST = { told: '', until: 0, since: 0, by: '', dot: null, over: new Set() };
+/** What to say now: that, what it is about, and what the dot does there. */
+function whatFirst(thumbs) {
+  const told = onStory();
+  const { trod = 0, looked = 0, gone = 0, farm } = whereabouts;
+  if (state.onboarded) return [''];
+  if (!(trod >= 1.2)) return thumbs ? ['Put a thumb down here, and push to walk.', '#driveStick', 'push'] : ['Walk with the arrow keys or W A S D. Drag to look round.'];
+  if (thumbs && looked < 0.25 && !FIRST.over.has('look')) return ['Drag here to look round.', 'look', 'side', 9000];
+  const slip = thumbs && TOLD.far !== null && !TOLD.near && !document.getElementById('storyNote').hidden;
+  if (slip && ['way', 'vines'].includes(told) && gone < 1 && !FIRST.over.has('slip')) return ['Touch this, and she goes there by herself. Any place you touch, she goes to.', '#storyNote', 'tap', 12_000];
+  if (told === 'way' || told === 'vines') return ['']; // the slip says where to
+  if (!state.selectedSeed) return ['Pick a seed. Wheat is the quickest.', '#seedHand', 'tap'];
+  if (farm === false) return slip ? ['The beds are at the back. Touch this, and she goes there.', '#storyNote', 'tap'] : ['The beds are at the back. Go up the drive, and through under the grapes on the left of the garage.'];
+  if (!thumbs) return ['Walk up to an empty bed and press the button, or space.'];
+  return promptTarget?.intent === 'plant' ? ['Press, and it is sown.', '#actionPrompt', 'tap'] : ['Touch an empty bed, and she goes there.'];
+}
 function firstSteps() {
   const el = document.getElementById('firstSteps');
   const told = onStory();
   // By them: a bed that somebody kept for them is not one they have sown.
   const planted = state.plots.find((p) => p.crop && p.plantedAt && (!told || plotProgress(p) < 1));
-  const thumbs = window.matchMedia?.('(pointer: coarse)').matches;
-  let say = '';
+  let [say, by = '', does = '', most = 0] = [''];
   if (atDoor() || !document.body.classList.contains('whole') || told === 'letter') say = '';
   else if (!state.onboarded && planted) {
     if (FIRST.told) FIRST.until = Date.now() + 9000; // and not to somebody who knew
     dismissOnboarding();
     say = FIRST.told;
   } else if (Date.now() < FIRST.until && planted) say = `That is ${CROPS[planted.crop].name.toLowerCase()} in the ground. ${told ? 'It will be a little while.' : 'While it grows, the gate is open: the town is outside.'}`;
-  else if (state.onboarded) say = '';
-  else if (!(whereabouts.trod >= 1.2)) say = thumbs ? 'Put your left thumb down and push to walk, or touch where you want to go. Drag to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
-  else if (told === 'way' || told === 'vines') say = ''; // the note says where to
-  else if (!state.selectedSeed) say = 'Pick a seed. Wheat is the quickest.';
-  else if (whereabouts.farm === false) say = 'The beds are at the back. Go up the drive, and through under the grapes on the left of the garage.';
-  else say = `Walk up to an empty bed and press ${thumbs ? 'the button' : 'the button, or space'}.`;
-  if (say === FIRST.told) return;
-  FIRST.told = say;
-  el.hidden = !say;
-  el.textContent = say;
+  else [say, by = '', does = '', most = 0] = whatFirst(document.body.classList.contains('hand'));
+  if (say !== FIRST.told) {
+    FIRST.told = say; FIRST.by = by; FIRST.since = Date.now();
+    el.hidden = !say;
+    el.textContent = say;
+  } else if (most && Date.now() - FIRST.since > most) FIRST.over.add(by === 'look' ? 'look' : 'slip'); // nobody has to
+  showHow(say ? by : '', does);
+}
+/* The dot is a finger's, on what it is about, and what is said is by it: over what is
+   low down and under what is high up, clear of what else there is to press. */
+function showHow(by, does) {
+  const el = document.getElementById('firstSteps');
+  const dot = FIRST.dot ?? (FIRST.dot = el.parentElement.appendChild(Object.assign(document.createElement('div'), { className: 'first-dot', hidden: true })));
+  dot.setAttribute('aria-hidden', 'true');
+  const box = el.parentElement.getBoundingClientRect(); const [w, h] = [box.width, box.height];
+  const on = by && by !== 'look' ? document.querySelector(by) : null;
+  const at = by === 'look' ? { left: w * 0.7, right: w * 0.7, top: h * 0.42, bottom: h * 0.42 } : on?.checkVisibility?.() ? on.getBoundingClientRect() : null;
+  dot.hidden = !at; el.classList.toggle('by', !!at);
+  if (!at) { el.style.left = el.style.top = ''; return; }
+  const face = (by === '#actionPrompt' ? on.querySelector('.ap-face') : null)?.getBoundingClientRect() ?? at;
+  const [x, y] = [(face.left + face.right) / 2, (face.top + face.bottom) / 2];
+  dot.className = `first-dot ${does}`;
+  dot.style.left = `${x}px`; dot.style.top = `${y}px`;
+  const over = ['#seedHand', '#menuBtn', '#actionPrompt'].includes(by) ? ['#seedHand', '#menuBtn', '#actionPrompt'].map((q) => document.querySelector(q)).filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().top) : [at.top];
+  const { offsetWidth: wide, offsetHeight: high } = el;
+  const { scrollMarginLeft, scrollMarginRight } = getComputedStyle(el); const [l, r] = [scrollMarginLeft, scrollMarginRight].map((v) => Math.max(10, parseFloat(v) || 0)); // clear of a notch
+  el.style.left = `${Math.max(l, Math.min(w - wide - r, x - wide / 2))}px`;
+  el.style.top = `${y > h * 0.5 ? Math.max(10, Math.min(...over) - high - (by === '#driveStick' ? 34 : 14)) : at.bottom + (by === 'look' ? 44 : 14)}px`;
 }
 
 function bindWholeScreen() {
@@ -2624,6 +2661,44 @@ function watchBattery() {
     battery.addEventListener('levelchange', look);
     window.setTimeout(look, 20_000); // when they have looked round
   }).catch(() => { /* then not */ });
+}
+
+/* On the home screen. Opened from there it has the whole of the glass, and on an
+   iPhone that is the only way to it. An iPhone also keeps what a page has put by
+   apart from what is on its home screen: a farm begun here is not there, unless it
+   is carried over, and whoever is told the one thing has to be told the other. */
+const FROM_HOME = navigator.standalone === true || ['standalone', 'fullscreen'].some((how) => !!window.matchMedia?.(`(display-mode: ${how})`).matches);
+const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const HOME_TOLD_KEY = 'farmLife3dHomeTold';
+let putThere = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); putThere = e; renderHomeScreen(); });
+window.addEventListener('appinstalled', () => { putThere = null; renderHomeScreen(true); });
+function renderHomeScreen(done = false) {
+  const box = document.getElementById('homeScreen');
+  if (!box) return;
+  box.hidden = FROM_HOME || !(putThere || done || COARSE?.matches);
+  document.getElementById('homeScreenBtn').hidden = !putThere;
+  document.getElementById('homeScreenHow').textContent = done ? 'It is there now, and opens with nothing round it.'
+    : putThere ? 'It opens with nothing of the browser round it then, and without the net as well. Your farm comes with it.'
+      : APPLE ? 'Touch Share in the browser, then Add to Home Screen. It opens with nothing of the browser round it then. An iPhone keeps a farm of its own there: to take this one along, press Download Save further down, and Load Save when you have opened it from there.'
+        : 'In the browser’s own menu it says Install, or Add to Home screen. It opens with nothing of the browser round it then.';
+}
+async function toHomeScreen() {
+  const asked = putThere;
+  if (!asked) return;
+  putThere = null; // it can be asked with only once
+  await asked.prompt();
+  await asked.userChoice?.catch?.(() => null);
+  renderHomeScreen();
+}
+/** Said once, to somebody who has come back, that there is such a thing. */
+function offerHomeScreen(away) {
+  try { if (FROM_HOME || away < 30 * 60_000 || window.localStorage.getItem(HOME_TOLD_KEY)) return; } catch { return; }
+  window.setTimeout(() => {
+    if (!document.body.classList.contains('hand') || document.body.classList.contains('sheet') || !(putThere || APPLE)) return;
+    try { window.localStorage.setItem(HOME_TOLD_KEY, 'yes'); } catch { return; }
+    showToast('📲 From your home screen it has the whole of the glass. How is in the menu, under Settings.');
+  }, 25_000);
 }
 
 function renderPictureChoice() {
@@ -3635,6 +3710,12 @@ window.Farm3DBridge = {
     on: onStory,
     first: () => !!state.story?.first,
     get neighbour() { return NEIGHBOUR; },
+    /** Which beds it is about now, if it is about any. */
+    beds() {
+      const on = onStory();
+      const want = on === 'sow' ? 'plant' : on === 'pick' || (on === 'sell' && !withHer() && !inStore()) ? 'harvest' : null;
+      return want ? state.plots.map((_, i) => i).filter((i) => i < state.unlockedPlots && plotIntent(i) === want) : [];
+    },
     /** Whether they are to be put down at the bus station now: once each time. */
     due() {
       if (!BUS.due || atDoor() || !state.farmer) return false;
@@ -3644,7 +3725,7 @@ window.Farm3DBridge = {
     },
     key: takeKey,
     /** Whether they are in town, and how far off what the map marks is, or null. */
-    where(inTown, far) { TOLD.inTown = inTown; TOLD.far = far; },
+    where(inTown, far, near) { TOLD.inTown = inTown; TOLD.far = far; TOLD.near = near; },
   },
   /* Called by the scene when the car pulls up outside one of the two
      properties. Idempotent and cheap to call repeatedly: driving out to
@@ -4885,14 +4966,14 @@ const STORY = {
   pick: { task: () => ['🧺', 'Pick what’s ripe', `${NEIGHBOUR.name[0]} kept a bed of tomatoes going`], done: () => state.stats.totalHarvested > state.story.picked },
   sell: {
     // What she has picked is in the garage: it has to be fetched, and then taken there.
-    task: () => (sceneless() ? ['💰', 'Sell it', 'On the Market tab']
-      : withHer() ? ['💰', 'Sell it at the bazaar', 'It’s the green mark on the map']
+    task: () => (sceneless() ? ['💰', 'Sell it', 'On the Market tab', 'market']
+      : withHer() ? ['💰', 'Sell it at the bazaar', isOpen('bazaar') ? 'At any stall with somebody there' : `It opens at ${opensAt('bazaar')}`]
         : inStore() ? ['🏠', 'Fetch it from the garage', 'An armful, or all of it in the car']
           : ['🧺', 'Pick something to sell', 'What is ripe goes to the garage']),
     done: () => state.stats.totalCoinsEarned > state.story.earned,
   },
-  straw: { task: () => ['🌾', 'Make up the long house', 'On the Animals tab'], done: () => state.pasture },
-  hen: { task: () => ['🐔', 'Get the first hen', 'On the Animals tab'], done: () => state.chickens.length > 0 },
+  straw: { task: () => ['🌾', 'Make up the long house', 'On the Animals tab', 'animals'], done: () => state.pasture },
+  hen: { task: () => ['🐔', 'Get the first hen', 'On the Animals tab', 'animals'], done: () => state.chickens.length > 0 },
 };
 
 // Sieved like the rest of a save.
@@ -5004,7 +5085,7 @@ function openLetter() {
   renderLetter();
 }
 
-const TOLD = { what: '', far: null, inTown: false };
+const TOLD = { what: '', far: null, near: false, inTown: false };
 /** What there is to do next, over the picture. */
 function renderStory() {
   const on = onStory();
@@ -5025,10 +5106,12 @@ function renderStory() {
     }
   }
   if (!task) return;
-  document.getElementById('storyHow').textContent = task[2];
-  note.classList.toggle('here', TOLD.far !== null && TOLD.far < 15); // and then there is nowhere to go
-  document.getElementById('storyFar').textContent = TOLD.far === null ? '' : TOLD.far < 15 ? 'Here ·' : `${Math.round(TOLD.far / 10) * 10} m ·`;
-  document.getElementById('storyGo').setAttribute('aria-label', `What to do next: ${task[1]}. ${task[2]}. ${TOLD.far === null || !TOLD.inTown ? 'Read the letter.' : 'Go there.'}`);
+  // In a hand there are no tabs to be seen, and it goes there itself.
+  const how = task[3] && document.body.classList.contains('hand') ? 'Touch here for it' : task[2];
+  document.getElementById('storyHow').textContent = how;
+  note.classList.toggle('here', (TOLD.far !== null && TOLD.near) || (!!whereabouts.wheel && !task[3])); // and then there is nowhere to go, or no legs to go on
+  document.getElementById('storyFar').textContent = TOLD.far === null ? '' : TOLD.near ? 'Here ·' : `${TOLD.far < 15 ? Math.round(TOLD.far) : Math.round(TOLD.far / 10) * 10} m ·`;
+  document.getElementById('storyGo').setAttribute('aria-label', `What to do next: ${task[1]}. ${how}. ${task[3] ? 'Open it.' : TOLD.far === null || !TOLD.inTown ? 'Read the letter.' : 'Go there.'}`);
 }
 
 /* Asked once, of a farm from before there was a story, and not while there is
@@ -5052,8 +5135,9 @@ function bindStory() {
   const on = (id, f) => document.getElementById(id).addEventListener('click', f);
   on('letterGo', () => { SFX.click(); closeLetter(); });
   on('letterSkip', () => { SFX.click(); skipTheWay(); });
-  // There is a mark on the map as a rule, and she knows the way; if not, there is the letter.
-  on('storyGo', () => { if (window.Farm3DScene?.goToMark()) SFX.click(); else openLetter(); });
+  // There is a mark on the map as a rule, and she knows the way; or it is on one of the
+  // tabs; if neither, there is the letter.
+  on('storyGo', () => { const tab = STORY[onStory()]?.task()[3]; if (tab) { SFX.click(); setActiveTab(tab); } else if (window.Farm3DScene?.goToMark()) SFX.click(); else openLetter(); });
   on('storyPost', openLetter);
   on('storyYesBtn', arriveAgain);
   on('storyNoBtn', noStory);
@@ -5540,6 +5624,7 @@ let asleep = false;
 function sleepUntilMorning() {
   if (asleep || !canSleep()) return false;
   if (!whereabouts.home) {
+    if (window.Farm3DScene?.goToBed?.()) { SFX.click(); return true; }
     SFX.error();
     showToast(`🏠 ${FARMERS[state.farmer].emoji} sleeps at home. Go back to number 7 first.`);
     return false;
@@ -6079,6 +6164,7 @@ function handleVisibilityChange() {
 function init() {
   // Read the absence before anything overwrites lastSeenAt.
   const awayReport = buildAwayReport(state.lastSeenAt);
+  offerHomeScreen(Date.now() - state.lastSeenAt);
   catchTheBus();
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -6117,6 +6203,8 @@ function init() {
   });
 
   document.getElementById('downloadSaveBtn').addEventListener('click', downloadSave);
+  document.getElementById('homeScreenBtn').addEventListener('click', toHomeScreen);
+  renderHomeScreen();
   const loadInput = document.getElementById('loadSaveInput');
   document.getElementById('loadSaveBtn').addEventListener('click', () => loadInput.click());
   loadInput.addEventListener('change', () => {

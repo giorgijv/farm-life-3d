@@ -5777,9 +5777,23 @@ ${lit}`;
     return false;
   }
 
+  /* A cow in an alley fills it, from wall to wall as it seems to somebody keeping
+     clear of it. Who goes on walking into one all the same gets by: from then on, and
+     until it is left behind, it is as narrow as it is; and if that will not do, for
+     there are alleys no wider than a cow, it makes room. */
+  let leaning = 0; // m: how much further she would have been but for it
+  function cowsAbout(x, z) {
+    if (leaning > 2.6) return [];
+    const all = town.strays.near(x, z);
+    return leaning > 0.9 ? all.map((o) => ({ ...o, r: o.r * 0.4 })) : all;
+  }
+
   function moveWithCollision(fromX, fromZ, toX, toZ, out, avoidPond) {
     if (town) {
       town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, townMovers(toX, toZ));
+      const [want, got] = [Math.hypot(toX - fromX, toZ - fromZ), Math.hypot(out.x - fromX, out.z - fromZ)];
+      const by = town.strays.near(out.x, out.z, 1.6).length;
+      if (!by) leaning = 0; else if (got < want * 0.3) leaning += want - got;
       return;
     }
     const dx = toX - fromX;
@@ -6212,6 +6226,8 @@ ${lit}`;
     if (!way) return false;
     dropWork();
     going.set(way, { then, far: far > FAR });
+    going.mark = null;
+    going.bed = false;
     going.long = far > 7;
     const end = way[way.length - 1];
     showGoal(end.x, end.z, true);
@@ -6233,6 +6249,7 @@ ${lit}`;
       }
     }
     dropWork();
+    going.mark = null; going.bed = false; // or this would end where the one before it was to
     going.on(facing, node);
     going.long = true;
     if (node && !town.walks.clear(at, node, 0.26)) stepRound();
@@ -6241,12 +6258,30 @@ ${lit}`;
   /** To wherever it is she is wanted, which the map has a mark on. */
   function goToMark() {
     const [to] = town && !inCar ? errandMark() : [];
-    return !!to && goTo(to.x, to.z);
+    const p = to && (to.stand ?? to);
+    if (!p || !goTo(p.x, p.z)) return false;
+    going.mark = { x: p.x, z: p.z, asked: performance.now() };
+    return true;
+  }
+  /** Home, from wherever in the town that is, and when she is there to bed. */
+  function goToBed() {
+    if (!town || inCar || inside || !goTo(town.nino7.door.x, town.nino7.door.z)) return false;
+    going.bed = true;
+    return true;
+  }
+  /** And if that is somewhere else by now, there. */
+  function markMoved(there = false) {
+    const { mark } = going;
+    if (!mark || (!there && performance.now() - mark.asked < 1000)) return false;
+    mark.asked = performance.now();
+    const [to] = errandMark(); const p = to && (to.stand ?? to);
+    return !!p && Math.hypot(p.x - mark.x, p.z - mark.z) > 2 && goToMark();
   }
   function goStep(dt, corners = 0) {
     const then = going.then();
     if (then?.gone?.()) { halt(); return; }
     if (then && arrivedAt(then)) return;
+    if (markMoved()) return;
     const end = going.end();
     /* Whoever she is going to may not be waiting for her. */
     if (then?.p && end && Math.hypot(then.p.x - end.x, then.p.z - end.z) > 1.9 && going.state().gone > 0.4) {
@@ -6257,7 +6292,7 @@ ${lit}`;
     const step = legs(going.far()) * dt;
     const looked = draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS ? cameraYaw() + Math.PI : null;
     const to = going.aim(at, step, looked);
-    if (!to) { halt(); return; }
+    if (!to) { if (markMoved(true)) return; const { bed } = going; halt(); if (bed && atHome(at)) bridge.sleep(); return; }
     // Where there is no street to follow, she goes where it is looked.
     const { kind, stuck } = going.state();
     if (kind === 'on' && looked !== null && !town) going.on(looked);
@@ -6455,6 +6490,7 @@ ${lit}`;
   /** Is that behind the garage, where things grow? */
   const inTheFarm = ({ x, z }) => atHome() && z < inYard(PLAN.farm).z && x < inYard({ x: PLAN.fold.minX, z: 0 }).x;
   let trod = 0; // metres, with somebody's hand on the stick
+  let gone = 0; // and by herself, to where somebody touched
   function advanceFarmer(dt) {
     // She is in the car; the stick is steering, not walking.
     if (inCar) { halt(); return; }
@@ -6485,6 +6521,7 @@ ${lit}`;
       // In pieces, so that a slow machine takes the same corners as a quick one.
       for (let left = Math.min(dt, 0.6); left > 1e-4 && going.is(); left -= 0.1) goStep(Math.min(left, 0.1));
       trod += Math.hypot(at.x - x, at.z - z);
+      gone += Math.hypot(at.x - x, at.z - z);
       return;
     }
 
@@ -6611,7 +6648,7 @@ ${lit}`;
   }
 
   /* In Khoni, everything near a point that can move and be walked into. */
-  const townMovers = (x, z) => [carSolid(), ...town.traffic.near(x, z), ...town.strays.near(x, z), ...cowsInTheWay()];
+  const townMovers = (x, z) => [carSolid(), ...town.traffic.near(x, z), ...cowsAbout(x, z), ...cowsInTheWay()];
   /* Hers as well, if she is walking of her own accord. Sent to see to one, she is
      let past the others: there is no other way in to them. */
   function cowsInTheWay() {
@@ -6719,10 +6756,10 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), farm: inTheFarm(me()), trod, wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), farm: inTheFarm(me()), trod, gone, looked, wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
-    bridge.setWhereabouts?.({ home: false, trod, place: inside ? 'shop' : 'road', bell: 0.12 });
+    bridge.setWhereabouts?.({ home: false, trod, gone, looked, place: inside ? 'shop' : 'road', bell: 0.12 });
   }
 
   function syncShop() {
@@ -7302,9 +7339,12 @@ ${lit}`;
   const lookTmp = new THREE.Vector3();
   let draggingCamera = false;
   let lastDragAt = 0;
-  controls.addEventListener('start', () => { draggingCamera = true; });
+  let looked = 0; // how far round, with a finger, in all
+  let lookedFrom = 0;
+  controls.addEventListener('start', () => { draggingCamera = true; lookedFrom = cameraYaw(); });
   controls.addEventListener('end', () => {
     draggingCamera = false;
+    looked += Math.abs(wrapped(cameraYaw() - lookedFrom));
     lastDragAt = performance.now();
   });
 
@@ -8593,7 +8633,7 @@ ${lit}`;
     [at.x, at.z] = [to.x, to.z];
     facing = to.yaw;
     settleIn(place);
-    trod = 0;
+    trod = 0; gone = 0; looked = 0;
     const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
     controls.target.set(at.x, groundAt(at.x, at.z) + CAM_LOOK_Y, at.z);
     camera.position.set(at.x - dx * 4.4, groundAt(at.x, at.z) + 2.3, at.z - dz * 4.4);
@@ -8646,15 +8686,33 @@ ${lit}`;
     const [x, y, z] = figure ? figure.shoulders() : [0, 1.27, -0.05];
     bag.position.set(x, y, z);
   }
-  /* What the map marks for it, and how far off that is. */
+  /* What the map marks for it, and how far off that is. In the farm it is a bed, or the
+     garage; `stand` is where to go for it, if that is not where it is. */
+  const laden = () => armsFull() || bridge.load.car().length > 0;
+  /** Where to with that: on foot the nearest stall that has somebody at it, and
+      nobody before it, if there is one of those not much further. */
+  function toSell() {
+    const { stop, stalls } = town.centre;
+    if (inCar || !stalls.length) return { x: stop.x, z: stop.z };
+    // From further off nobody is there yet to be seen: then it is any of them, until she is near.
+    const kept = stalls.filter((s) => town.people.spots.some((k) => k.stall === s && k.by));
+    const off = (s) => Math.hypot(s.buyer.x - at.x, s.buyer.z - at.z) + (town.people.spots.some((k) => k.before === s && (k.by || k.coming)) ? 8 : 0);
+    const s = (kept.length ? kept : stalls).reduce((a, b) => (off(b) < off(a) ? b : a));
+    return { x: s.seller.x, z: s.seller.z, stand: { x: s.buyer.x, z: s.buyer.z } };
+  }
   function storyMark() {
     const on = bridge.story?.on();
     if (!on || !town) return null;
-    const { wicket } = town.nino7;
-    const to = on === 'letter' || on === 'way' ? wicket
-      : on === 'vines' ? (([x, z]) => ({ x, z }))(yardToTown(0, 0))
-        : on === 'sell' && (armsFull() || bridge.load.car().length) ? town.centre.stop : null;
-    return to && { x: to.x, z: to.z, far: Math.hypot(to.x - (inCar ? carAt : at).x, to.z - (inCar ? carAt : at).z) };
+    const from = inCar ? carAt : at;
+    const there = (x, z) => { const [a, b] = yardToTown(x, z); return { x: a, z: b }; };
+    const beds = bridge.story.beds().map((i) => { const p = tileWorldPos(i); return { ...there(p.x, p.z), stand: there(p.x, p.z - STAND_OFF) }; });
+    const to = on === 'letter' || on === 'way' ? town.nino7.wicket
+      : on === 'vines' ? there(0, 0)
+        : on === 'sell' && laden() ? toSell()
+          : beds.length ? beds.reduce((a, b) => (Math.hypot(b.x - from.x, b.z - from.z) < Math.hypot(a.x - from.x, a.z - from.z) ? b : a))
+            : on === 'sell' && bridge.load.home().length ? { ...there(GARAGE_DOOR.x, GARAGE_DOOR.z), stand: there(GARAGE_DOOR.x, GARAGE_DOOR.z + 0.5) } : null;
+    const far = to && Math.hypot(to.x - from.x, to.z - from.z);
+    return to && { x: to.x, z: to.z, stand: to.stand ?? null, far, near: far < (to.stand ? 2 : 4) };
   }
 
   /* What there is in the town that is not in the first picture, which is of a
@@ -9131,7 +9189,7 @@ ${lit}`;
     const errand = bridge.khoni.errand();
     speech?.note(errand && { emoji: errand.emoji, what: brief(errand), who: errand.who, where: errand.where, have: errand.have, qty: errand.qty }, !!town);
     syncBag();
-    bridge.story?.where(!!town, storyMark()?.far ?? null);
+    const mark = storyMark(); bridge.story?.where(!!town, mark?.far ?? null, !!mark?.near);
     const carried = !!town && !inCar && errand?.kind === 'carry';
     if (carried || parcel) {
       parcelBuilt().visible = carried;
@@ -9153,7 +9211,7 @@ ${lit}`;
     const w = wanted && people.waiting();
     speech.waiting(w && awayFrom(w) < 26 ? wanted : null, w && people.headOf(w));
     camera.updateMatrixWorld();
-    speech.draw(camera, now);
+    speech.draw(camera, now, inCar ? carAt : at);
   }
 
   /* And which thing it is that the button is about, and where she is wanted
@@ -9202,7 +9260,7 @@ ${lit}`;
     const [to] = whole && town && !inside ? errandMark() : [];
     const { x, z } = inCar ? carAt : at;
     const far = to ? Math.hypot(to.x - x, to.z - z) : 0;
-    marks.wanted(far > 5 ? { x: to.x, y: GROUND + 2.5, z: to.z, ink: to.ink, far } : null);
+    marks.wanted(to && far > (to.stand ? 2 : 4) ? { x: to.x, y: GROUND + 2.5, z: to.z, ink: to.ink, far } : null);
     marks.draw(camera);
   }
 
@@ -9359,12 +9417,11 @@ ${lit}`;
     const errand = bridge.khoni.errand();
     const place = errand && talk.placeOf(errand.place);
     const story = storyMark();
-    if (story && bridge.story.on() !== 'sell') return [{ x: story.x, z: story.z, ink: STORY_INK }];
+    if (story && !(bridge.story.on() === 'sell' && laden())) return [{ x: story.x, z: story.z, stand: story.stand, ink: STORY_INK }];
     const marks = place ? [{ x: place.x, z: place.z, ink: ERRAND_INK }] : [];
-    if (!armsFull() && !bridge.load.car().length) return marks;
+    if (!laden()) return marks;
     // And with something to sell, which way the bazaar is.
-    const { x, z } = town.centre.stop;
-    return [...marks, { x, z, ink: BAZAAR_INK }];
+    return [...marks, { ...toSell(), ink: BAZAAR_INK }];
   }
   const lifeNow = () => {
     const { hour, heaven } = bridge.daySkyState();
@@ -9771,6 +9828,7 @@ ${lit}`;
     keepOn: () => keepOn(),
     isHome: (x, z) => atHome({ x, z }),
     halt: () => halt(),
+    goToBed,
     /* So many seconds of her own two feet, at once: a test has not the time to
        watch her cross the town. */
     walkOn: (seconds, dt = 0.05) => { for (let t = 0; t < seconds && (going.is() || jobQueue.length || activeJob || round); t += dt) advanceFarmer(dt); return { ...at, facing }; },
