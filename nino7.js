@@ -812,7 +812,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   PLAN.climbers.forEach(([colour, x, z, turned, k], i) => rose(pen.from(x, z, turned), near.from(x, z, turned), k, colour, 790 + i, 'climber'));
 
   views.box(...pen.world((V.minX + V.maxX) / 2, (V.minZ + V.maxZ) / 2), V.maxX - V.minX + 0.6, V.maxZ - V.minZ + 0.6, LOT.yaw, V.h + 0.5, 'arbour').y0 = V.h - 0.1;
-  if (blocks.grove) vines(pen, V.minX - 0.3, V.minZ - 0.3, V.maxX + 0.3, V.maxZ + 0.3, V.h + 0.1, 31);
+  if (blocks.grove) vines(pen, V.minX - 0.3, V.minZ - 0.3, V.maxX + 0.3, V.maxZ + 0.3, V.h + 0.1, 31, true);
 
   /* Grass that has not been cut lately, along the foot of the wall and round
      the trees, outside it as well as in. */
@@ -863,6 +863,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   /* And the narrow one's, for somebody who has not got the key. */
   const bolt = solids.box(wx, wz, wicket.x1 - wicket.x0, 0.12, LOT.yaw, 1.8, 'wicket');
   bolt.x = 1e6;
+  const long = { how: null, on: null, table: null };
   const near7 = (p, x, z, r) => p && Math.hypot(p.x - x, p.z - z) < r;
 
   /** As the rest of the town knows a home (buildPlot in khonihomes.js). */
@@ -898,12 +899,12 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     /* They open by themselves for whoever is coming: the wide pair for a car,
        and stay open while there is one between them, and the narrow one for
        somebody on foot. Neither, while they are `locked`. */
-    update(dt, her, car, locked = false) {
+    update(dt, her, car, locked = false, guests = []) {
       bolt.x = locked ? wx : 1e6;
       for (const l of leaves) {
         const wanted = locked ? false : l.car
           ? (!her.foot && near7(her, gx, gz, 9.5)) || near7(car, gx, gz, 3.4)
-          : her.foot && near7(her, wx, wz, 3.2);
+          : (her.foot && near7(her, wx, wz, 3.2)) || guests.some((g) => near7(g, wx, wz, 2.2));
         l.open += ((wanted ? 1 : 0) - l.open) * (1 - Math.exp(-(l.car ? 4.2 : 6) * Math.min(dt, 0.25)));
         if (Math.abs((wanted ? 1 : 0) - l.open) < 0.002) l.open = wanted ? 1 : 0;
         // Inwards, off the drive.
@@ -912,5 +913,16 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
       bar.x = leaves[0].open > 0.5 ? 1e6 : gx;
     },
     gates: () => leaves.map((l) => ({ car: l.car, open: l.open })),
+    table: () => long.table?.is() ?? null,
+    /** The long table under the grapes: null, 'bare' or 'laid' (feast.js, which is
+        not fetched before there is to be one). */
+    async lay(how) {
+      if (how === long.how) return;
+      long.how = how;
+      if (!how && !long.table) return;
+      const { buildTable } = await (long.on ??= import('./feast.js'));
+      if (!long.table) { long.table = buildTable({ materials, solids }); swing.add(long.table.group); }
+      long.table.set(long.how); // which may be something else by now
+    },
   };
 }

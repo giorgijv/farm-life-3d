@@ -53,10 +53,12 @@ test.describe('The bus station: the ground', () => {
     expect(r.past[2]).toBeGreaterThan(1);
     expect(r.past.slice(3)).toEqual([0, 0]);
     /* Every house but one stands where it did, by a sum over all of them that
-       was taken before there was a station. */
+       was taken before there was a station; and Gela's, next door to number 7,
+       which has been turned round since to open on her street. */
     const old = r.homes.filter((h) => h.id < 1000);
     expect(old.length).toBe(116);
-    expect(old.reduce((a, k) => a + Math.round(k.x * 100) * (k.id + 1) + Math.round(k.z * 100) * (k.id + 7), 0)).toBe(17356254);
+    expect(old.filter((k) => k.moved).map((k) => k.who)).toEqual(['gela']);
+    expect(old.filter((k) => !k.moved).reduce((a, k) => a + Math.round(k.x * 100) * (k.id + 1) + Math.round(k.z * 100) * (k.id + 7), 0)).toBe(16203868);
     expect(r.homes.length - old.length).toBeGreaterThan(4);
   });
 

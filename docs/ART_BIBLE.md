@@ -9119,6 +9119,118 @@ After dark a bright square was seen round what was moving, on a telephone: eight
 
 **What was done.** The beam ends where it ends. Light that is no number, or less than none, is dark when it is read, before it is spread: one dot. And to find such sums there is a test now that makes every shader look half a dot past its edges, and tell when it is asked for a power or a root of less than nought, or for the direction of nothing at all. Before, that was one picture in four of a car after dark. Since, it was none in 800: by day, at night, at dawn, in rain and snow, in the town, the country and five of the rooms, at all three levels that have a glow.
 
+## 105. Four houses that are somebody's
+
+Every house in Khoni throws dice for its colour, its roof and what is in the yard, and so no house was anyone's. The four round number 7 are
+somebody's now (`nextdoor.js`), where a sketch by hand has them; and all four plots were there already, because the town was traced from the
+map. What tells one from another at a distance is the yard, and not the house:
+
+- *across the street, the soldier's:* whitewashed, a white picket fence, white stones along the path, two old tyres painted and planted, a
+  washing line, and an olive-green jeep of no make standing nose to the road. A swing, a ball and a small bicycle are not where they belong. No badge and no
+  number on anything;
+- *beside it, the one with the table:* an old wooden house, and in front of it vines over a table for ten with a cloth on it, barrels, demijohns,
+  and a gate off its hinge;
+- *next door, the one who mends cars:* a yard of concrete with stains on it, an open shed with a bench, a car up on ramps, a hoist, another
+  car under a sheet, and a lamp in the front of the shed;
+- *over the side street, hers:* two storeys behind a fence that cannot be seen over, and a gate that is shut. From the balcony she sees all of it.
+
+*One house has moved.* The one next door looked the other way, to the street behind, so his plot was laid again and opens on St. Nino Street. The
+other 115 are where they were to the last hundredth: the sum of all their places is the same before and after, and a test holds it there.
+
+*Three things were wrong in pictures* and right in numbers: a sheet over a car whose faces looked inwards, so that it was a tent; oil stains as round
+as plates; and a cypress in front of the one balcony that there is something to see on. And one in a test: strangers were coming out of these doors,
+because anybody may come out of any. Nobody does now who does not live there, nor sits on their bench, nor asks for anything to be brought to them.
+
+*What it costs.* From forty places and ways to look in the street round number 7, the middle one draws 71 things as it did, and 68,000 triangles for
+67,000, and the worst 97,500 for 102,700; with a graphics card 162,000 for 153,000 in the middle one. It was more, until a test that nobody had thought of
+said so: at the end of the street, on a wide screen, it was over the 100,000 there may be. And it had been before, now and then: by who happens to be about it
+came to between 98,000 and 102,000 there, and the test had looked at one moment of it. The budget was not changed, but what it went on was. The light of the
+street lamps lay on the ground at noon, 2,500 triangles of it and as dark as nothing. The arbour at number 7 had 1,150 leaves, where 760 larger ones cannot be
+told from them. Everybody's head had eight triangles underneath with nothing to them, and somebody eighty metres off had a neck. And on the plainest picture
+what is too thin to see is left out a little sooner: the bars of a fence forty metres away. Sixteen moments of it are between 93,900 and 97,600 now.
+
+## 106. The people in them
+
+*Always the same ones.* Whoever is met in Khoni is made when they come into sight and gone round the next corner. The eight round number 7 are not
+(`neighbours.js`): each has a look of their own, a home, and a timetable. The soldier is away from nine to five in the week and looking into his jeep on
+a Sunday; his children are on their swings when school is out; his mother is on the bench by the gate; the washing is hung out in the morning, unless it rains;
+she over the side street is on her balcony, and in the afternoon looking in over the farm's own fence; and the one next door is at his cars, whatever day it is.
+They come out at their own doors and go in at them again, and somebody who is looked at does not appear or vanish.
+
+*They remember.* What is said the first time is a question, and there are two or three things to say to it. The answer is kept in the save, one word of it, and
+comes up again days later. Until there has been an answer they have not met; to walk away is to have said nothing. What they talk of otherwise is what there
+is to see: the hour, the weather, the season, and the farm, over the fence.
+
+*The answers* are on buttons where the prompt is, or the keys 1 to 3. They were measured on eight screens, in the page and over the whole of the screen. On five of the
+small ones they lay on the map or the stick; the map waits for an answer there now. The bubble over somebody's head went up behind the
+clock and the menu, and always had: it keeps clear of both, and of the map.
+
+*Tsiala* was somebody called Tsiala with a key, whom nobody ever saw again. She is the soldier's mother now, and goes from the gate of number 7 home over the road.
+
+*What a picture showed and no test had:* all eight were grown men, Tsiala with a bald head. What sort of person somebody is had been left out of how they look,
+and whoever is of no sort is a man. There is a test now that says which figure each of them is.
+
+## 107. What comes of knowing them
+
+*A story is a list, and a question is what moves it on* (`tales.js`). Each house has its parts in order: who asks, how many days after the last one, what there
+is to say, and what is said to that. Beside every answer stands what it does, as data: a want, a gift, a week of fence, three days away. The words are in one
+file and nothing in it does anything; `script.js` does, and knows nine things to do. Besides the parts there is what comes round again: an offer, a complaint.
+
+*Nothing is in the way.* An answer can always be no, and then it is asked another day. What somebody is waiting for is in the note where an errand is, and on
+the map, and goes into the crate first; ✕ puts it off. Nobody has to be answered at all, but for one: who gives it five days and then tells the bazaar, which
+pays a tenth less for the rest of that day. She says so after three.
+
+*Merab comes over.* When he is told yes he walks across, in at the narrow gate, which opens for him, down the drive, under the grapes and to the end of each row
+that has something ripe in it, and there is less in the bed every time he has bent down to it. Whoever goes away meanwhile finds it done. To get there he had
+to be let through: the way-finder had never taken anybody across a yard that was somebody's, and now does where that is where they are going, or have been.
+
+*Measured by breaking it.* Sixteen things were broken on purpose, and fifteen were noticed. The sixteenth was the narrow gate, which could stay shut with him
+walking through it, and nothing said so. The test asks how far it is open now, as he goes by.
+
+## 108. Next door, and further on
+
+*Gela is heard before he is met.* A hammer on sheet metal, three or four strokes and a pause, from his yard and from no nearer: over the fence it is loud
+and at the corner it is gone. On Sundays, and on three nights of the week. Whoever goes to bed next to that sleeps an hour and a half longer for it, and is told
+why; asked to stop, he stops, for that night. The three things he wants for the car under the sheet are three small errands to people who have them, and one
+has to be bought in Farm City. It starts on a Sunday, at six in the morning, and that is said too.
+
+*Shalva is never refused anything, and minds nothing.* There are always three answers: a glass, a lemonade, not tonight. The first two are the same evening at the same
+table, which is over at eleven, on the clock too; only the glass is a slow morning after and no driving until then, and the car's own button says so.
+No child's figure is ever given a glass, and there is a test that asks each of them.
+
+*A bend in the way he goes in by.* The house was raised over its cellar after his way through the yard had been laid, and its back stair stood across it. Nobody noticed,
+for he simply was not there of a morning. There is a list of everybody who could not get where they were going, and it has to be empty.
+
+## 109. The table under the grapes
+
+*One evening, and it is the whole street's.* A cloth over four metres and a half of table, two benches, a chair at either end, what there is to eat here when somebody comes, and
+bulbs on a wire between the posts of the vines. `feast.js` makes it and is not sent for until there is to be one. It stands between two rows of posts,
+which is the only place under there that is long enough, and leaves the way to the back stair free.
+
+*Nine of them sit at it* and one place is empty, and that one has the best of it: beside the grandmother, with the lamps behind her and everybody else in view.
+All of them have something else to say that evening than on any other day, twice over, and nobody asks for anything. But for one question.
+
+*What the picture showed:* she sat down, and in the middle of it stood a post. Sitting down had always looked for a view with no wall in it, and had
+been told that nobody goes round a post for the sake of a camera. From a seat it does now; and it judges by where it will come to rest, and no longer by
+where it happened to be held just then, which in a yard is half as far off.
+
+*And nobody is late.* If not everybody has been told she sends a card instead, and it is next Sunday; if nobody comes to the table they sit there until eleven with one place free,
+and it is next Sunday again. Afterwards the table stays where it is without its cloth, somebody or other is sitting at it, and she takes the minibus when she likes.
+
+## 110. What the neighbours cost
+
+*It may not get slower*, the plan said of that stretch of St. Nino Street, since it is what is looked at most. At four places along it, at the end of an afternoon and with
+the finer of the two ways of drawing, what stands there took 289, 188, 271 and 298 thousand triangles before anybody lived next door, and 307, 197, 288 and 313 thousand after.
+A picture took four in a hundred longer, on a machine without a card, which is less than one can be sure of there; but four in a hundred is not nothing.
+
+*Ten thousand of them were grapes.* A bunch is nine berries, a berry had twenty sides, and there are vines over Shalva's table, over the farm's own and over a good many paths besides.
+They are there in the autumn. For the rest of the year they were sent to be drawn all the same, and folded away one at a time by the card. Now they are on a sheet of their own that is
+left out until there is something on it; and being on their own, it is known how far off they are, so that from the street in the autumn nearly all of them are too thin to be seen, as a
+fence's pickets are. Over somebody else's fence a berry has eight sides; over one's own head it has twenty, because with eight, looked at from a chair, it was a small green diamond.
+
+*After that* it is 292, 183, 272 and 300 thousand, and in the autumn 309, 194, 287 and 296 against 305, 200, 285 and 292. What moves comes on top, and is as it falls: who is
+walking by just then, and what is coming down the road.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

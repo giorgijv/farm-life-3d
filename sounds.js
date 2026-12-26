@@ -245,6 +245,10 @@ export function buildSounds(ctx, out = ctx.destination) {
       const f = range(430, 520); const throat = filter('bandpass', 1450, 0.9, to); let at = now;
       for (let k = 0, n = 1 + Math.floor(range(1, 3.6)); k < n; k += 1) { burst(throat, at, ['bandpass', 1700, 0.7, 0.16, 0.24], 1, 0.02); at = note(throat, at, [[f * 0.92, 0], [f, 0.05], [f * 0.80, 0.21]], { level: 0.80, tail: 0.04, rough: [range(62, 84), 0.9] }) + range(0.10, 0.24); }
     },
+    hammer(to, now) { // on something that was round once
+      let at = now; const f = range(1500, 2300);
+      for (let k = 0, n = 3 + Math.floor(range(0, 5)); k < n; k += 1) { thud(to, at, [170, 0.34, 0.06]); burst(to, at, ['bandpass', f, 14, 0.9, 0.22]); burst(to, at, ['bandpass', f * 2.41, 18, 0.5, 0.12]); at += range(0.30, 0.42) + (Math.random() < 0.15 ? 0.5 : 0); }
+    },
     wings(to, now) { let at = now; for (let k = 0; k < 7; k += 1) { burst(to, at, ['bandpass', range(480, 720), 0.7, 1.6 * (1 - k * 0.09), 0.08], 1, 0.02); at += range(0.10, 0.135); } },
     bark(to, now) {
       const f = range(290, 380); const throat = filter('lowpass', 1500, 1.1, to); let at = now;

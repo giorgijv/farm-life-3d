@@ -85,6 +85,9 @@
 <link rel="modulepreload" href="khonimap.js">
 <link rel="modulepreload" href="khonisites.js">
 <link rel="modulepreload" href="nino7.js">
+<link rel="modulepreload" href="nextdoor.js">
+<link rel="modulepreload" href="neighbours.js">
+<link rel="modulepreload" href="tales.js">
 <link rel="modulepreload" href="townmap.js">
 <link rel="modulepreload" href="marks.js">
 <link rel="modulepreload" href="talk.js">
@@ -223,6 +226,8 @@
              is tabbable and announced, rather than a label painted into the
              canvas. Hidden until something is in reach. -->
         <button class="action-prompt" id="actionPrompt" type="button" hidden><span class="ap-face" id="actionFace" aria-hidden="true"></span><svg class="ap-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100"/></svg><span class="ap-say" id="actionSay"></span></button>
+        <!-- What there is to say, when a neighbour has asked something. -->
+        <div class="answers" id="answers" role="group" aria-label="What you can say" hidden></div>
         <!-- What is in her other hand, where the farm is held in one: the seed
              there is, and the rest of them behind it. -->
         <button class="seed-hand" id="seedHand" type="button" aria-expanded="false" aria-controls="seedBar"><span id="seedHandFace" aria-hidden="true"></span><span class="seed-hand-cost" id="seedHandCost" aria-hidden="true"></span></button>
@@ -527,7 +532,7 @@
       <h2 id="letterHead"><span lang="ka">ჩემო კარგო,</span></h2>
       <div class="letter-front">
         <p>My dear, the house is yours now. I’ve gone to live with my sister by the sea, where there are fewer stairs.</p>
-        <p>It is <strong>St. Nino Street, number 7</strong>. You can walk it from the bus station. Ask anybody. Tsiala from next door has the key.</p>
+        <p>It is <strong>St. Nino Street, number 7</strong>. You can walk it from the bus station. Ask anybody. Tsiala from over the road has the key.</p>
         <p>I’ve drawn you the place. The way in to the beds is under the grapes.</p>
       <svg class="letter-plan" viewBox="0 0 280 274" role="img" aria-label="A drawing of number 7 from above. The farm is across the whole of the back. In front of it are the grapes, on the left, which are the way in, and beside them the garage. The house is in front of the grapes. Down the right-hand side is one long building: toilet, pig, cow, hens. The yard is in front, with trees and roses, and the gate is on the street, on the left.">
         <g fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -543,6 +548,11 @@
       <div class="letter-back">
         <p>P.S. If you’re reading the back, you’ve sold something at the bazaar. Good! I knew you would.</p>
         <p>There are <strong id="letterCoins"></strong> folded in here. They are for straw. Make up the long house, and get yourself a hen to start with. A yard isn’t a yard without one.</p>
+      </div>
+      <div class="letter-second">
+        <p>My dear, Tsiala writes that there’s a light in the window again, and that somebody’s been sweeping under the grapes.</p>
+        <p>I’ll come on <strong>Sunday</strong>, on the minibus, and have a look at what’s become of my house. Only a look! Don’t go to any trouble, and don’t tell anybody.</p>
+        <p>P.S. You’ll be going to tell them now. Merab, then, and Gela, and Shalva. And her over the side street. She’d never say so, but she’d mind.</p>
       </div>
       <p class="letter-from"><span lang="ka">შენი ბებია</span> <span>Your grandmother</span></p>
       <div class="letter-doing">

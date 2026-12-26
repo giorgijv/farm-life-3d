@@ -99,6 +99,11 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
   body.hand:has(#farmTab:not(.hidden)) .menu-btn { right: calc(var(--safe-r) + (var(--big) - 46px) / 2); bottom: calc(var(--safe-b) + var(--big) + 16px); width: 46px; height: 46px; padding: 10px; }
   body.hand .seed-hand { right: calc(var(--safe-r) + var(--big) * 0.5 + 46px); bottom: calc(var(--safe-b) + var(--big) + 4px); z-index: 5; width: 56px; height: 56px; }
   body.hand:not(.by-beds) .seed-hand { display: none; }
+  /* What there is to say to a neighbour: where the big button was, over whatever
+     else was there, and never over the ring. */
+  body.hand .answers { right: var(--safe-r); bottom: var(--safe-b); max-width: min(340px, calc(100% - var(--safe-l) - var(--safe-r) - 122px)); }
+  body.hand .answers button { min-height: 48px; font-size: 0.92rem; padding: 0.4rem 0.95rem; }
+  body.hand.asked :is(.seed-hand, .menu-btn, .first-steps, .first-dot) { visibility: hidden; }
   body.hand .seed-hand > span:first-child { width: 32px; height: 32px; }
   body.hand .seed-hand:not(.none) > span:first-child { margin-top: -10px; }
   body.hand .seed-hand-cost { position: absolute; bottom: 3px; left: 0; right: 0; font-size: 0.78rem; font-weight: 800; line-height: 1; text-align: center; text-shadow: 0 1px 2px #000; }

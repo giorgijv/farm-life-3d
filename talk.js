@@ -9,8 +9,8 @@
  * the rest of the game. The Georgian is short on purpose, a handful of
  * greetings and thanks that anyone would say, in place of anything longer
  * that might be wrong. The names are common ones and belong to nobody in
- * particular; but nobody here is Tsiala, who is next door to number 7 (NEIGHBOUR
- * in script.js).
+ * particular; but nobody here has the name of anybody who lives round number 7
+ * (neighbours.js).
  */
 
 import { asked, directions, wayTo } from './arrival.js';
@@ -18,7 +18,7 @@ import { asked, directions, wayTo } from './arrival.js';
 const NAMES = {
   woman: [['Nino', 'ნინო'], ['Ana', 'ანა'], ['Eka', 'ეკა'], ['Lela', 'ლელა'], ['Salome', 'სალომე'], ['Keti', 'ქეთი'], ['Maka', 'მაკა'], ['Tea', 'თეა'], ['Irma', 'ირმა'], ['Khatuna', 'ხათუნა']],
   man: [['Levan', 'ლევანი'], ['Davit', 'დავითი'], ['Irakli', 'ირაკლი'], ['Zurab', 'ზურაბი'], ['Luka', 'ლუკა'], ['Nika', 'ნიკა'], ['Lasha', 'ლაშა'], ['Beka', 'ბექა'], ['Temur', 'თემური'], ['Mamuka', 'მამუკა']],
-  bebia: [['Natela', 'ნათელა'], ['Lamara', 'ლამარა'], ['Eteri', 'ეთერი'], ['Manana', 'მანანა'], ['Nana', 'ნანა'], ['Guliko', 'გულიკო'], ['Venera', 'ვენერა'], ['Dodo', 'დოდო']],
+  bebia: [['Liana', 'ლიანა'], ['Lamara', 'ლამარა'], ['Eteri', 'ეთერი'], ['Manana', 'მანანა'], ['Nana', 'ნანა'], ['Guliko', 'გულიკო'], ['Venera', 'ვენერა'], ['Dodo', 'დოდო']],
   papa: [['Otar', 'ოთარი'], ['Shota', 'შოთა'], ['Vakhtang', 'ვახტანგი'], ['Guram', 'გურამი'], ['Omar', 'ომარი'], ['Valiko', 'ვალიკო'], ['Tengiz', 'თენგიზი'], ['Vazha', 'ვაჟა']],
   girl: [['Elene', 'ელენე'], ['Barbare', 'ბარბარე'], ['Lizi', 'ლიზი'], ['Nini', 'ნინი'], ['Anano', 'ანანო']],
   boy: [['Saba', 'საბა'], ['Sandro', 'სანდრო'], ['Dato', 'დათო'], ['Andria', 'ანდრია'], ['Rezi', 'რეზი']],
@@ -149,7 +149,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
     const near = town.centre.places.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
     const where = street?.en ? `the gate on ${street.en.replace('Khoni–Matkhoji–Martvili road', 'the main road')}`
       : Math.hypot(near.x - x, near.z - z) < 45 ? `a gate near ${NEAR_TO[near.id]}` : 'a gate out on the edge of town';
-    places.push({ id: `gate-${g.id}`, x, z, yaw: g.yaw, home: true, where });
+    places.push({ id: `gate-${g.id}`, x, z, yaw: g.yaw, home: true, where, theirs: !!g.who });
   }
   /* What anybody would say a road goes past. */
   const sights = (town.centre?.places ?? []).filter((p) => NEAR_TO[p.id]).map((p) => ({ x: p.x, z: p.z, words: NEAR_TO[p.id] }));
@@ -195,7 +195,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
     const kind = !minding && now.goods.length && random() < 0.6 ? 'fetch' : 'carry';
     const [least, most] = [28, 120];
     const far = (q) => Math.hypot(q.x - p.x, q.z - p.z);
-    const choice = places.filter((q) => far(q) > least && far(q) < most && !(kind === 'fetch' && !q.home));
+    const choice = places.filter((q) => !q.theirs && far(q) > least && far(q) < most && !(kind === 'fetch' && !q.home));
     if (!choice.length) return null;
     const place = pick(choice);
     if (kind === 'carry') {

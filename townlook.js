@@ -184,7 +184,7 @@ export function buildLook({ rich = false, surfaces = null } = {}) {
     spread,
     surfaces,
     sheets,
-    materials: { ground, solid, near: solid, ...(sheets && { panes: buildPanes(u) }) },
+    materials: { ground, solid, near: solid, ripe: solid, ...(sheets && { panes: buildPanes(u) }) },
     /** For what casts a shadow and is not there all the year round. */
     shade,
     uniforms: u,

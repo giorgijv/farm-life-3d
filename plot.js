@@ -101,6 +101,10 @@ export const PLAN = {
   morning: { x: -8.3, z: -7.95 },
 };
 
+/** The long table that there is one evening (feast.js): between two rows of the posts that hold the vines up, and as
+    long to the one side of the middle one as to the other. */
+export const LONG = { x: -9.45, z: -3.7, long: 4.4, deep: 1.25, top: 0.77, bench: 0.92 };
+
 const { x: YX, z: YZ } = PLAN.yard;
 /** From the plot's plan to the yard's, for a point and for a rectangle. */
 export const inYard = ({ x, z, ...more }) => ({ ...more, x: x - YX, z: z - YZ });

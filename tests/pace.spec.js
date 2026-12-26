@@ -102,7 +102,7 @@ test.describe('how fast it is', () => {
     // The rest is what the picture waits for, and it was 1.65 MB before anybody looked.
     const needed = before.filter((f) => !/^(people|beasts)\//.test(f));
     expect(weight(needed)).toBeGreaterThan(600_000);
-    expect(weight(needed)).toBeLessThan(1_010_000);
+    expect(weight(needed)).toBeLessThan(1_030_000); // 45 kB of it the neighbours, whose houses are in it
 
     await page.evaluate(() => window.Farm3DScene.peopled());
     await page.evaluate(() => window.Farm3DScene.solidsReady());

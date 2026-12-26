@@ -81,6 +81,15 @@ export function buildSpeech({ host, onDrop, onGo }) {
     return { x: (p.x * 0.5 + 0.5) * w, y: (0.5 - p.y * 0.5) * h };
   }
 
+  /* What lies over the top of the picture: the bar along it, where that is the
+     whole of the screen, and the map in its corner. */
+  function above() {
+    const box = host.getBoundingClientRect();
+    const of = (el) => { const r = el?.getBoundingClientRect(); return r?.width ? { left: r.left - box.left, bottom: r.bottom - box.top } : null; };
+    const bar = document.body.classList.contains('whole') ? of(document.querySelector('.topbar')) : null;
+    return { bar: bar ? Math.max(8, bar.bottom + 6) : 8, map: of(host.querySelector('.town-map:not(.open)')) };
+  }
+
   function put(b, camera, w, h, keep) {
     const s = onScreen(b.at(), camera, w, h);
     const away = !s || s.x < -40 || s.x > w + 40 || s.y < -40 || s.y > h + 40;
@@ -88,11 +97,20 @@ export function buildSpeech({ host, onDrop, onGo }) {
     b.el.style.visibility = '';
     /* Its size is only asked for when what it says changes: to ask after
        moving it would have the page laid out again on every frame. */
-    if (!b.w) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; const st = getComputedStyle(b.el); [b.roof, b.right, b.left] = [st.scrollMarginTop, st.scrollMarginRight, st.scrollMarginLeft].map((v) => Math.max(8, parseFloat(v) || 0)); }
+    if (!b.w) {
+      b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; if (keep) b.above = above();
+      const st = getComputedStyle(b.el); [b.roof, b.right, b.left] = [st.scrollMarginTop, st.scrollMarginRight, st.scrollMarginLeft].map((v) => Math.max(8, parseFloat(v) || 0));
+    }
     const x = away ? w / 2 : s.x;
     const y = away ? h * 0.42 : s.y;
-    const left = Math.max(b.left, Math.min(w - b.w - b.right, x - b.w / 2));
-    const top = Math.max(b.roof, Math.min(h - b.h - 8, y - b.h - 12)); // and under the coins and the clock, where those are
+    const { bar, map } = b.above ?? { bar: 8, map: null };
+    let left = Math.max(b.left, Math.min(w - b.w - b.right, x - b.w / 2));
+    let top = Math.max(b.roof, bar, Math.min(h - b.h - 8, y - b.h - 12)); // and under the coins and the clock, where those are
+    // Beside the map, or where there is no room for that, under it.
+    if (map && top < map.bottom && left + b.w > map.left - 6) {
+      if (map.left - 6 - b.w >= b.left) left = map.left - 6 - b.w;
+      else top = Math.min(h - b.h - 8, map.bottom + 6);
+    }
     b.el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
     b.el.style.setProperty('--tail', `${Math.max(16, Math.min(b.w - 16, x - left)).toFixed(1)}px`);
     b.el.classList.toggle('adrift', away);
@@ -158,6 +176,8 @@ export function buildSpeech({ host, onDrop, onGo }) {
         mark.el.classList.toggle('under', !!main.at);
         put(mark, camera, w, h, false);
       }
+      // On a narrow screen there is not room for what is said and the note as well.
+      note.classList.toggle('under', !!main.at && w < 560);
       if (!main.at) return;
       put(main, camera, w, h, true);
       // Whoever she has walked away from, and has behind her, is not listened to any more.

@@ -189,7 +189,10 @@ test('with the eyes shut, one can tell the town from the yard', async ({ page })
   // Where she is and what is about is the game's; and it is heard in the booth.
   await load(page); await touch(page);
   const kept = await page.evaluate(async () => {
-    const s = window.Farm3DScene; const o = {}; for (const [name, x, z] of [['beds', ...s.yardPoint(0, -1)], ['path', ...s.nino7At(2.8, 7)], ['bazaar', -66, -33], ['square', -58, -66], ['verge', -30, -45]]) { s.putHerAt(x, z, 0); await window.after(1400); const is = s.ears(); o[name] = { ...is, ears: { ...is.ears }, own: null, cars: is.cars.map((c, i) => ({ ...c, key: i })) }; }
+    const s = window.Farm3DScene; const o = {}; for (const [name, x, z] of [['beds', ...s.yardPoint(0, -1)], ['path', ...s.nino7At(2.8, 7)], ['bazaar', -66, -33], ['square', -58, -66], ['verge', -30, -45]]) { s.putHerAt(x, z, 0); await window.after(1400);
+      // She is there from one moment to the next, and those who are about come walking.
+      for (let i = 0; i < 100 && name === 'bazaar' && !(s.ears().crowd?.many > 4); i += 1) await window.after(100);
+      const is = s.ears(); o[name] = { ...is, ears: { ...is.ears }, own: null, cars: is.cars.map((c, i) => ({ ...c, key: i })) }; }
     return o;
   });
   await page.unrouteAll({ behavior: 'ignoreErrors' }); await booth(page);

@@ -25,6 +25,8 @@ import { madeOf } from './surfaces.js';
 import { buildLook } from './townlook.js';
 import { PARS as AIR_PARS } from './daylight.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
+import { buildNextDoor, settle, VISITS } from './nextdoor.js';
+import { NEIGHBOURS } from './neighbours.js';
 import { buildNino7 } from './nino7.js';
 import { LOT } from './plot.js';
 import { layShops, buildCentre } from './khonicentre.js';
@@ -74,6 +76,8 @@ madeOf('line', INK.line);
 export const HAZE = { near: 46, far: 122 };
 /* What is too thin to be drawn, a metre off: a line of a picture 512 high. */
 const THIN = (2 * Math.tan((48 / 2) * (Math.PI / 180))) / 512;
+// On the plainest picture a little sooner: the bars of a fence forty metres off, for six triangles in a hundred.
+const PLAIN_THIN = THIN * 1.28;
 
 /* What it fades to: the sky's own colour just over the hills, measured off
    the drawn sky all round the compass and averaged. The farm fogs to a bluer
@@ -135,6 +139,14 @@ export class Solids {
       }
     }
     return s;
+  }
+
+  /** Something that was only there for a while. */
+  drop(s) {
+    const i = this.all.indexOf(s);
+    if (i < 0) return;
+    this.all.splice(i, 1); this.count -= 1;
+    for (const c of this.cells.values()) { const k = c.indexOf(s); if (k >= 0) c.splice(k, 1); }
   }
 
   /** `w` across and `d` deep about (x, z), turned by `yaw`, `h` high. */
@@ -221,8 +233,10 @@ const asideOf = (s, x, z) => {
   return Math.hypot(Math.max(0, Math.abs(dx * s.c - dz * s.s) - s.hx), Math.max(0, Math.abs(dx * s.s + dz * s.c) - s.hz));
 };
 /** Is there a post between the two? From four metres off she is as wide as a
-    lamp-post is from a metre and a half, and it need not be all of her. */
-export function postBefore(filed, a, b) {
+    lamp-post is from a metre and a half, and it need not be all of her. With a
+    `wide` it need not be before her either: the nearer the lens, the more of the
+    picture it is. */
+export function postBefore(filed, a, b, wide = 0) {
   const [ux, uz] = [a.x - b.x, a.z - b.z];
   const long = Math.hypot(ux, uz) || 1;
   const far = long - 0.3;
@@ -234,7 +248,7 @@ export function postBefore(filed, a, b) {
       if (s.h < 1.5 || s.y0 !== undefined || inTheWay(s)) continue;
       const along = ((s.x - b.x) * ux + (s.z - b.z) * uz) / long;
       if (along < 0 || along > far) continue;
-      if (Math.abs((s.x - b.x) * uz - (s.z - b.z) * ux) / long < (s.r ?? 0.1) + 0.12) return true;
+      if (Math.abs((s.x - b.x) * uz - (s.z - b.z) * ux) / long < (s.r ?? 0.1) + 0.12 + wide * (long - along)) return true;
     }
   }
   return false;
@@ -813,8 +827,10 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const lots = layShops(streets.before);
   /* And clear of hers: number 7, St. Nino Street. */
   const spoken = [...lots, LOT];
-  const plots = layPlots(streets, boards, spoken);
-  const homes = plots.map((plot) => buildPlot(blocks, solids, views, plot));
+  const plots = settle(layPlots(streets, boards, spoken));
+  // Four of them are somebody's in particular: those round number 7.
+  const homes = plots.map((plot) => (plot.who ? buildNextDoor : buildPlot)(blocks, solids, views, plot));
+  const nextDoor = homes.filter((h) => h.who);
   const planted = plantGaps(blocks, solids, views, streets, homes, plots.before, boards, spoken);
 
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
@@ -824,13 +840,13 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   blocks.wares = wares;
   const centre = buildCentre({
     blocks, solids, views, streets, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
-    lamps: nino7.lamps,
+    lamps: [...nino7.lamps, ...nextDoor.flatMap((h) => h.lamps)],
   });
   const lights = air?.lamps ? air.lamps.plan([...centre.lamps.map(lampOf), ...centre.shops.map((s) => windowLamp(s.window))]) : null;
   if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
-  const parked = parkCars({ streets, solids, views, homes: gates, centre });
+  const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: nextDoor.flatMap((h) => h.cars) });
   // Laid last, since what is in the way is everything above.
-  const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD } });
+  const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD }, visits: { nino7: VISITS } });
   const stands = blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
@@ -906,9 +922,10 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   }
 
   const her = new THREE.Vector3(1e6, 0, 1e6); // where she stands, if she is on foot
-  function look(from, thin = THIN, camera = null) {
+  let ripe = season === 'autumn'; // and there are grapes on the vines
+  function look(from, thin = blocks.grained ? THIN : PLAIN_THIN, camera = null) {
     if (camera) { grove?.sort(camera, far); turf?.sort(camera, paintedFor, her); wares?.sort(camera, paintedFor); }
-    blocks.cull(from, far + 2, { near: far * 0.48 }, thin);
+    blocks.cull(from, far + 2, { near: far * 0.48, ripe: ripe ? far * 0.48 : 0 }, thin);
     beyond.at(from);
   }
 
@@ -963,7 +980,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
         and only the squares near the camera. */
     view: (a, b) => clearView(views, a, b, solids),
     past: (a, b) => clearOfCars(town.traffic?.near(a.x, a.z, 8) ?? [], a, b),
-    post: (a, b) => postBefore(solids, a, b) || postBefore(views, a, b),
+    post: (a, b, wide) => postBefore(solids, a, b, wide) || postBefore(views, a, b, wide),
     over: (a) => overhead(views, a),
     lampsOut(out) { scene.getObjectByName('lamplight').visible = !out && !lights; },
     /** What there is to see by after dark, where that can be worked out (lamps.js). */
@@ -985,8 +1002,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     lookState: () => Object.fromEntries(Object.entries(townLook.uniforms).map(([k, v]) => [k, v.value])),
     update({ season: now, hour, night, sunAlt, moonlight, camera, now: ms, wind, rain }) {
       paintGround(now);
-      townLook.update({ hour, night, season: now, now: ms, wind });
+      townLook.update({ hour, night, season: now, now: ms, wind }); ripe = now === 'autumn';
       centre.light(townLook.uniforms.uLamp.value);
+      // By day there is none on the ground. It is sent for all the same, with nothing in it, so that
+      // the card has it ready by the evening.
+      scene.getObjectByName('lamplight').geometry.setDrawRange(0, townLook.uniforms.uLamp.value > 0 ? Infinity : 0);
       centre.station.board.update(hour, townLook.uniforms.uLamp.value, Math.hypot(camera.position.x - centre.station.x, camera.position.z - centre.station.z) < 45);
       beyond.haze(sunAlt, moonlight, scene.fog.color);
       beyond.update({ season: now, night, rain, fog: scene.fog.color });
@@ -1005,13 +1025,14 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       ...centre.report,
       solids: solids.count,
       meshes: blocks.meshes.length,
+      grapes: blocks.meshes.reduce((n, m) => n + (m.userData.layer === 'ripe' && m.visible ? m.geometry.drawRange.count / 3 : 0), 0), // drawn just now
       triangles: blocks.triangles() + grassGeo.index.count / 3,
       ground: grassGeo.index.count / 3,
       bytes: blocks.bytes(),
       boards,
     }),
   };
-  town.people = buildPeople({ town, uniforms: townLook.uniforms, hours });
+  town.people = buildPeople({ town, uniforms: townLook.uniforms, hours, residents: NEIGHBOURS, visits: { nino7: VISITS } });
   if (lights) town.people.realLamps();
   town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
   town.strays = buildStrays({ town, uniforms: townLook.uniforms });

@@ -6,7 +6,7 @@ const LEGACY_KEY = 'farmLife3dSave_v0';
 const ACHIEVEMENT_IDS = [
   'first_harvest', 'green_thumb', 'master_farmer', 'rancher', 'poultry_farmer',
   'shepherd', 'full_barn', 'full_house', 'wealthy_farmer', 'week_one', 'big_business',
-  'good_neighbour',
+  'good_neighbour', 'whole_street',
 ];
 // On the quick clock, which every fixture is on: an hour a minute.
 const HOUR_MS = 60_000;
@@ -2588,7 +2588,7 @@ test.describe('achievements', () => {
     // "First Harvest" pays 10.
     await expect.poll(() => coins(page)).toBe(10);
     await expect(page.locator('.achievement-card.unlocked')).toHaveCount(1);
-    await expect(page.locator('#achievementsProgress')).toHaveText('1 / 12 unlocked');
+    await expect(page.locator('#achievementsProgress')).toHaveText('1 / 13 unlocked');
 
     // It must not pay again on subsequent ticks.
     await page.waitForTimeout(2200);

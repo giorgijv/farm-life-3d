@@ -312,9 +312,9 @@ export function oda(pen, near, solids, roll, o) {
   const wallH = 2.35;
   const deck = 1.45;
   const wood = roll.chance(0.55);
-  const wall = roll.pick(wood ? TIMBER : PLASTER);
-  const trim = roll.pick(TRIM);
-  const roof = roll.pick(ROOF);
+  const wall = o.wall ?? roll.pick(wood ? TIMBER : PLASTER);
+  const trim = o.trim ?? roll.pick(TRIM);
+  const roof = o.roof ?? roll.pick(ROOF);
   const bodyD = d - deck;
   const body = { w, d: bodyD, x: 0, z: -deck / 2 };
   pen.box(0, 0, body.z, w - 0.2, base, bodyD - 0.2, roll.pick(STONE), 't');
@@ -331,7 +331,7 @@ export function oda(pen, near, solids, roll, o) {
     }
   }
   const sw = 1.5;
-  const sx = roll.chance(0.6) ? 0 : roll.pick([-1, 1]) * (w / 2 - 1.1);
+  const sx = o.sx ?? (roll.chance(0.6) ? 0 : roll.pick([-1, 1]) * (w / 2 - 1.1));
   balcony(pen, near, { w, d: deck, z: d / 2 - deck / 2, y: base, h: wallH, posts, trim, floor: '#8d6b48', gap: [sx - sw / 2, sx + sw / 2] });
   const out = stair(pen, sx, d / 2, sw, base, '#b7b0a2');
   doorway(pen, body, 'f', sx, base, 0.95, 1.95, trim, roll.pick(DOOR));
@@ -359,10 +359,10 @@ export function twoStorey(pen, near, solids, roll, o) {
   const h0 = 2.35;
   const h1 = 2.45;
   const deck = 1.5;
-  const wall = roll.pick(PLASTER);
-  const lower = roll.chance(0.5) ? wall : roll.pick(STONE);
-  const trim = roll.pick(TRIM);
-  const roof = roll.pick(ROOF);
+  const wall = o.wall ?? roll.pick(PLASTER);
+  const lower = o.lower ?? (roll.chance(0.5) ? wall : roll.pick(STONE));
+  const trim = o.trim ?? roll.pick(TRIM);
+  const roof = o.roof ?? roll.pick(ROOF);
   const bodyD = d - deck;
   const body = { w, d: bodyD, x: 0, z: -deck / 2 };
   pen.box(0, 0, body.z, w, h0, bodyD, lower, 't');
@@ -371,7 +371,7 @@ export function twoStorey(pen, near, solids, roll, o) {
   for (let i = 0; i < posts; i += 1) {
     pen.box(-w / 2 + 0.16 + (i * (w - 0.32)) / (posts - 1), 0, d / 2 - 0.16, 0.26, h0 - 0.14, 0.26, lower, 't');
   }
-  const side = roll.pick([-1, 1]);
+  const side = o.side ?? roll.pick([-1, 1]);
   // The stair stands in front of the balcony's end and arrives at it.
   const sx = side * (w / 2 - 0.65);
   balcony(pen, near, { w, d: deck, z: d / 2 - deck / 2, y: h0, h: h1, posts, trim, floor: '#b9b3a6', gap: side > 0 ? [w / 2 - 1.25, w / 2 - 0.05] : [-w / 2 + 0.05, -w / 2 + 1.25] });
@@ -417,14 +417,14 @@ export function cottage(pen, near, solids, roll, o) {
   const { w, d } = o;
   const h = 2.45;
   const wall = o.wall ?? roll.pick(roll.chance(0.45) ? BRICK : PLASTER);
-  const trim = roll.pick(TRIM);
+  const trim = o.trim ?? roll.pick(TRIM);
   const roof = o.roof ?? roll.pick(ROOF);
   const porch = 1.2;
   const bodyD = d - porch;
   const body = { w, d: bodyD, x: 0, z: -porch / 2 };
   pen.box(0, 0, body.z, w + 0.1, 0.22, bodyD + 0.1, STONE[0], 't');
   pen.box(0, 0.22, body.z, w, h - 0.22, bodyD, wall, 't');
-  const sx = roll.range(-w * 0.2, w * 0.2);
+  const sx = o.sx ?? roll.range(-w * 0.2, w * 0.2);
   pen.box(sx, 0, d / 2 - porch / 2, 2.6, 0.22, porch, '#bdb7aa', 'k');
   for (const s of [-1, 1]) pen.box(sx + s * 1.15, 0.22, d / 2 - 0.12, 0.14, h - 0.4, 0.14, trim, 't');
   pen.roof(sx, h - 0.2, d / 2 - porch / 2 + 0.1, 2.9, porch + 0.4, 0.45, 2.9, roof, trim, 0.08);
@@ -533,8 +533,9 @@ export function tree(pen, kind, h, seed) {
     both, or whatever comes after it in the town would stand somewhere else. */
 export function thrown(roll, n) { for (let i = 0; i < n; i += 1) roll(); }
 
-/** Vines over whatever there is between two corners, `h` up (trees.js). */
-export function vines(pen, x0, z0, x1, z1, h, seed = 1) {
+/** Vines over whatever there is between two corners, `h` up (trees.js). `over`:
+    there is a table under them that the farmer sits at. */
+export function vines(pen, x0, z0, x1, z1, h, seed = 1, over = false) {
   const SQUARE = 1.7;
   const [nx, nz] = [Math.max(1, Math.round((x1 - x0) / SQUARE)), Math.max(1, Math.round((z1 - z0) / SQUARE))];
   const k = Math.max((x1 - x0) / nx, (z1 - z0) / nz);
@@ -542,16 +543,19 @@ export function vines(pen, x0, z0, x1, z1, h, seed = 1) {
     for (let j = 0; j < nz; j += 1) {
       const [x, z] = pen.world(x0 + ((x1 - x0) * (i + 0.5)) / nx, z0 + ((z1 - z0) * (j + 0.5)) / nz);
       pen.blocks.grove.plant('vines', [x, h, z], { h: k, yaw: pen.yaw + (((i + j * 2) % 4) * Math.PI) / 2, seed: seed + i * 5 + j });
-      bunches(pen, x0 + ((x1 - x0) * (i + 0.5)) / nx, z0 + ((z1 - z0) * (j + 0.5)) / nz, h, k, seed + i * 5 + j);
+      bunches(pen, x0 + ((x1 - x0) * (i + 0.5)) / nx, z0 + ((z1 - z0) * (j + 0.5)) / nz, h, k, seed + i * 5 + j, over);
     }
   }
 }
 
 /* And the grapes on them, from the end of the summer until they are picked:
-   two or three bunches to a square, hanging down through the leaves. */
-function bunches(pen, x, z, h, k, seed) {
+   two or three bunches to a square, hanging down through the leaves. A berry is
+   two fingers across, and nine to a bunch is a good many: over the fence it has
+   eight sides, and over one's own head twenty. They are on a sheet of their own, which nobody has to draw
+   while there is nothing on it to be seen. */
+function bunches(pen, x, z, h, k, seed, over) {
   const r = dice(seed * 13 + 7);
-  const near = pen.from(0, 0).on('near').of(KIND.autumn());
+  const near = pen.from(0, 0).on('ripe').of(KIND.autumn());
   const hex = ['#3a1c40', '#8f9a45', '#4a2038'][seed % 3];
   near.made('painted');
   for (let i = r.chance(0.5) ? 3 : 4; i > 0; i -= 1) {
@@ -559,7 +563,9 @@ function bunches(pen, x, z, h, k, seed) {
     for (let n = 0; n < 9; n += 1) {
       const t = n * 2.4;
       const wide = 0.036 * (1 - n / 10);
-      near.tone(r.range(0.8, 1.25)).ball(a + Math.cos(t) * wide, y - 0.02 - n * 0.019, b + Math.sin(t) * wide, 0.022, 0.024, 0.022, hex);
+      const at = [a + Math.cos(t) * wide, y - 0.02 - n * 0.019, b + Math.sin(t) * wide];
+      near.tone(r.range(0.8, 1.25));
+      if (over) near.ball(...at, 0.022, 0.024, 0.022, hex); else near.globe(...at, 0.024, 0.026, 0.024, hex, { sides: 4, rings: 2 });
     }
   }
 }
@@ -869,7 +875,7 @@ export function plantGaps(blocks, solids, views, streets, homes, before, signs =
   const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]];
   const freeOf = (list, x, z, r) => !list.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r && overlap(b.c, square(x, z, r)));
   const station = atStation();
-  const new_ = [...station.filter((s) => s.c), ...round(homes.filter((h) => h.id >= 1000), 0, 0)];
+  const new_ = [...station.filter((s) => s.c), ...round(homes.filter((h) => h.id >= 1000 || h.moved), 0, 0)];
   /* Is there still room for it, now? */
   const stays = (x, z, r) => streets.gap(x, z) > r + 0.4 && !station.some((s) => s.poly && inside(s.poly, x, z)) && freeOf(new_, x, z, r);
   let tea = 0;

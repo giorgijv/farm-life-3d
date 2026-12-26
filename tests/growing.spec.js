@@ -223,3 +223,23 @@ test('leaves turn, fall, and come after the flowers', async ({ page }) => {
   expect(seen.summer.flowers).toBeGreaterThan(seen.spring.flowers * 1.3); // the sun alone makes 1.1 of it
   expect(seen.winter.flowers).toBe(0);
 });
+
+test('the grapes are drawn in the autumn, near by, and are nobody\'s work the rest of the year', async ({ page }) => {
+  test.setTimeout(120_000);
+  await load(page, '/?graphics=medium', { day: 2 });
+  const seen = await page.evaluate(async () => {
+    const s = window.Farm3DScene; const st = window.Farm3DBridge.getState(); const out = {};
+    s.board(); s.travel('khoni'); s.alight();
+    for (const [where, x, z] of [['under', ...s.nino7At(-6.5, -4)], ['bazaar', -66, -33]]) {
+      s.putHerAt(x, z, 0);
+      for (const day of [2, 9, 16, 23]) {
+        st.day = day; for (let i = 0; i < 4; i += 1) await new Promise(requestAnimationFrame);
+        out[`${where} ${window.Farm3DBridge.currentSeason()}`] = s.khoni().grapes;
+      }
+    }
+    return out;
+  });
+  // Nine to a bunch and twenty sides to a berry: ten thousand triangles that nobody would have seen.
+  expect(seen['under autumn']).toBeGreaterThan(8000); expect(seen['bazaar autumn']).toBeLessThan(2000);
+  for (const season of ['spring', 'summer', 'winter']) expect([season, seen[`under ${season}`], seen[`bazaar ${season}`]]).toEqual([season, 0, 0]);
+});

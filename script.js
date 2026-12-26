@@ -60,6 +60,17 @@ const FIRST_HOUR = 8; // a new farm starts in the morning
 /* How the story goes, one thing after another: see "The story", further down.
    Here, because a save is read before that is. */
 const STORY_ORDER = ['letter', 'way', 'vines', 'sow', 'pick', 'sell', 'straw', 'hen', 'told'];
+// And whoever lives round number 7 (neighbours.js), who remember what they are told.
+const TALES_OF = ['merab', 'zhuzhuna', 'gela', 'shalva']; // and each house's story, from its first day (cleanTales)
+const taleFrom = (day) => ({ part: 0, on: day, at: {}, want: null, away: null });
+const PIECES = ['belt', 'hinge', 'plug']; // for the car under Gela's sheet
+const PLUG_COSTS = 12;
+const LOUD_ON = [0, 2, 5]; // the days of the week that he is at it at night: 0 is Sunday
+const WHO_IS_BY = ['merab', 'nestan', 'tako', 'vato', 'tsiala', 'zhuzhuna', 'gela', 'shalva', 'natela'];
+const FAR_ENOUGH = { merab: 4, zhuzhuna: 2, gela: 3, shalva: 2 }; // each house's own story, before the last of it (tales.js)
+const FEAST_AT = ['letter', 'coming', 'laid', 'over']; // how far the last of it has got (feastMoves)
+const TABLE_FROM = 17;
+const TABLE_TO = 23;
 
 /* When each place keeps its door open, from one hour to another, by the clock
    there is. The bazaar is a morning thing, as they are; the Restaurant does not
@@ -516,6 +527,11 @@ const ACHIEVEMENTS = [
     description: 'Run 5 errands for people in Khoni.',
     check: (s) => s.stats.errandsRun >= 5,
   },
+  {
+    id: 'whole_street', emoji: '🍇', name: 'The Whole Street', reward: 300,
+    description: 'Sit at one table with everybody.',
+    check: (s) => s.feast?.at === 'over',
+  },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -558,6 +574,15 @@ function freshState() {
     /* How far the story has got, and whether it is the first time: a farm that
        was here before there was one has null, until it has been asked. */
     story: { at: 'letter', first: true, picked: 0, earned: 0 },
+    /* Whoever of the neighbours has been spoken to, by who they are: the days
+       they first and last were, and what they were told (neighbours.js). */
+    neighbours: {},
+    /* And how far each house's story has got, by the house (tales.js). */
+    tales: {},
+    /* The evening they are all there for, once it has come to that (feastMoves). */
+    feast: null,
+    /* From when on they can drive again after a glass of wine, in hours from the first day. */
+    sober: 0,
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -1043,6 +1068,10 @@ function migrateSave(parsed) {
     || merged.plots.some((p) => p.crop) || Object.values(merged.inventory).some((n) => n > 0)
     || ANIMAL_ORDER.some((kind) => merged[ANIMALS[kind].stateKey].length > 0);
   merged.story = cleanStory(parsed.story) ?? (begun ? null : freshState().story);
+  merged.neighbours = cleanNeighbours(parsed.neighbours);
+  merged.tales = cleanTales(parsed.tales, merged.neighbours);
+  merged.feast = cleanFeast(parsed.feast, merged.day);
+  merged.sober = Number.isFinite(parsed.sober) && parsed.sober > 0 ? Math.min(merged.day * DAY_HOURS + 36, parsed.sober) : 0;
   if (!['nose', 'tail'].includes(merged.garaged)) merged.garaged = null;
 
   merged.seenHomes = {};
@@ -1654,6 +1683,7 @@ function restartGame() {
      up, so changing tier is one tap away if that is what they meant. */
   const key = state.difficulty;
   state = freshState();
+  helping = null;
   state.difficulty = key;
   state.coins = DIFFICULTIES[key].startCoins;
   saveState();
@@ -3234,19 +3264,26 @@ function clearRottenPlot(idx) {
   render();
 }
 
+/** Out of the bed and on to the shelf: so many of what is ripe in it. */
+function takeIn(idx, yielded) {
+  const { crop } = state.plots[idx];
+  state.inventory[crop] += yielded;
+  state.stats.totalHarvested += yielded;
+  SFX.harvest();
+  View.float({ plot: idx }, `+${yielded} ${CROPS[crop].emoji}`, 'gain');
+  state.plots[idx] = emptyPlot();
+  return yielded;
+}
+const isRipe = (plot) => Boolean(plot.crop) && !plot.rotten && plotProgress(plot) >= 1;
+
 function harvestPlot(idx) {
   const plot = state.plots[idx];
   if (!plot.crop || plot.rotten) return;
   const crop = CROPS[plot.crop];
   if (plotProgress(plot) < 1) return;
-  const yielded = cropYield(crop);
-  state.inventory[plot.crop] += yielded;
-  state.stats.totalHarvested += yielded;
-  SFX.harvest();
-  View.float({ plot: idx }, `+${yielded} ${crop.emoji}`, 'gain');
+  const yielded = takeIn(idx, cropYield(crop));
   quietly(`Harvested ${yielded}x ${crop.emoji} ${crop.name}`
     + (isFarmerTired() ? ' — halved, the farmer is exhausted. Eat a pumpkin!' : ''));
-  state.plots[idx] = emptyPlot();
   saveState();
   render();
 }
@@ -3341,7 +3378,7 @@ const PLOT_PROMPT = {
 function promptLabel(target) {
   if (!target) return '';
   // Khoni's say for themselves what they are (townTarget in scene.js), and so do her own doors.
-  if (target.label) return target.label;
+  if (target.label !== undefined) return target.label; // or that there are other buttons to press
   /* The two the car adds. `park` only ever appears once the car has stopped,
      so it never offers to put her out at speed. */
   if (target.type === 'car') {
@@ -3354,7 +3391,7 @@ function promptLabel(target) {
     return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
   }
   if (target.type === 'leave') return '🚪 Back out to High Street';
-  if (target.type === 'counter') return '🔧 See the tools for sale';
+  if (target.type === 'counter') return plugWanted() ? `🔌 Buy the plug for Gela, ${PLUG_COSTS}💰` : '🔧 See the tools for sale';
   if (target.type === 'store') return target.act === 'take' ? '🧺 Load up for the bazaar' : '🧺 Put it all back';
   if (target.type === 'privy') return target.act === 'in' ? '🚻 Use the toilet' : '🚪 Come out';
   if (target.type === 'bed') return '🛏️ Sleep until morning';
@@ -3560,6 +3597,7 @@ function showPrompt(target) {
 function runPrompt() {
   const target = promptTarget;
   if (!target) return false;
+  if (target.type === 'car' && notDriving()) { SFX.error(); showToast(`🍷 Not after a glass. The car stays where it is until ${clockText(state.sober % DAY_HOURS)}, and one can walk.`); return false; }
   if (target.type === 'car') return !!window.Farm3DScene?.board();
   if (target.type === 'park') return !!window.Farm3DScene?.alight();
   if (target.type === 'halt') return !!window.Farm3DScene?.halt();
@@ -3567,6 +3605,7 @@ function runPrompt() {
   if (target.type === 'leave') return !!window.Farm3DScene?.leave(target.id);
   /* At Hardware & Feed's counter: the tools are on the Farm City tab, and
      standing here is what opens it for buying. */
+  if (target.type === 'counter' && plugWanted()) return buyPlug();
   if (target.type === 'counter') { setActiveTab('city'); return true; }
   if (target.type === 'bed') return sleepUntilMorning();
   if (target.type === 'shelves') { setActiveTab('market'); return true; }
@@ -3604,6 +3643,34 @@ function runPrompt() {
   });
   btn?.addEventListener('contextmenu', (e) => e.preventDefault()); // which is what holding on to something is to a telephone
 }
+
+/* What there is to say to a neighbour who has asked something: a button to each,
+   and a number to each button. Whoever cannot see them is told what they are. */
+let answersShown = null;
+function showAnswers(answers) {
+  if (answers === answersShown) return;
+  answersShown = answers;
+  const box = document.getElementById('answers');
+  box.hidden = !answers;
+  document.body.classList.toggle('asked', !!answers); // and in the hand, what is round them makes room
+  box.replaceChildren(...(answers ?? []).map(({ key, label }, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = key;
+    const n = document.createElement('kbd');
+    n.textContent = i + 1;
+    n.setAttribute('aria-hidden', 'true');
+    b.append(n, label);
+    b.addEventListener('click', () => window.Farm3DScene?.answer(key));
+    return b;
+  }));
+  if (answers) document.getElementById('reachStatus').textContent = `You can say: ${answers.map(({ label }, i) => `${i + 1}, ${label}`).join('. ')}.`;
+}
+document.addEventListener('keydown', (e) => {
+  if (!answersShown || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const a = answersShown[Number(e.key) - 1];
+  if (a) { e.preventDefault(); window.Farm3DScene?.answer(a.key); }
+});
 
 /* ------------------------------------------------------------------ */
 /* Farm3D bridge — the seam scene.js reads through                       */
@@ -3710,11 +3777,60 @@ window.Farm3DBridge = {
     finish: finishErrand,
     run: () => state.stats.errandsRun,
   },
+  /* Whoever lives round number 7, as far as it is kept. */
+  neighbours: {
+    about: () => ({ day: state.day, weekday: weekday(), tales: state.tales, feast: state.feast, helping, loud: gelaIsAtIt() }),
+    /** What stands under the grapes. */
+    table: tableNow,
+    /** All of it; and `carIsBy`, for what the farmer has along. */
+    now: (carIsBy) => ({
+      ...window.Farm3DBridge.neighbours.about(), farm: farmSeen(),
+      has: Object.fromEntries(broughtTo(carIsBy).map((g) => [g.key, g.qty])),
+    }),
+    memory: (id) => state.neighbours[id] ?? null,
+    /** They have spoken. Met is when there was an answer, or nothing to answer. */
+    spoke(id) {
+      const m = state.neighbours[id];
+      if (!m || m.last === state.day) return;
+      m.last = state.day;
+      saveState();
+    },
+    /** An answer to something: whose house it is, and what comes of it. */
+    told(id, ask, key, home = id, deed = {}) {
+      if (!WHO_IS_BY.includes(id)) return;
+      const m = state.neighbours[id] ??= { met: state.day, last: state.day, told: {} };
+      m.told[ask] = key;
+      if (id === home) state.tales[home] ??= { ...taleFrom(state.day), at: { fault: state.day } };
+      const t = state.tales[home];
+      if (t && ask !== 'first') t.at[ask] = state.day;
+      carryOut(home, deed);
+      saveState();
+      render();
+    },
+    /** What was wanted has been handed over. */
+    brought(home, deed) {
+      const { want } = state.tales[home];
+      for (const [key, qty] of Object.entries(want ?? {})) state.inventory[key] = Math.max(0, state.inventory[key] - qty);
+      state.stats.errandsRun += 1;
+      carryOut(home, deed);
+      saveState();
+      render();
+    },
+    /** Not going to be brought after all: they ask again another day. */
+    giveUp(home) { if (state.tales[home]) { state.tales[home].want = null; saveState(); } },
+    listOf: (want) => listOf(Object.entries(want).map(([key, qty]) => ({ emoji: GOODS[key].emoji, qty }))),
+    have: (want) => Object.entries(want).map(([key, qty]) => `${GOODS[key].emoji} ${Math.min(qty, state.inventory[key])}/${qty}`).join(' '),
+    helpPicks,
+    /** Somebody has come to the gate, and it is said once. */
+    called(home, text) { const t = state.tales[home]; if (!t || t.called === state.day) return; t.called = state.day; saveState(); showToast(text); },
+  },
   /* The story, as far as the town has anything to do with it. */
   story: {
     on: onStory,
     first: () => !!state.story?.first,
     get neighbour() { return NEIGHBOUR; },
+    /** And after it: which houses are to be told of something, or where they all are. */
+    then: () => (onStory() || !state.feast ? null : notTold().length ? { who: notTold() } : state.feast.at === 'laid' ? { table: true } : null),
     /** Which beds it is about now, if it is about any. */
     beds() {
       const on = onStory();
@@ -3794,6 +3910,7 @@ window.Farm3DBridge = {
      would mean, the interface offers it, and Space or the button runs it. */
   animalIntent,
   showPrompt,
+  showAnswers,
   runPrompt, keyPressed, keyHeld, keyUp, roundOf, roundBegins, roundOver, meant,
   /* Which plot the keyboard is on, or null when the grid does not have focus
      — step 12's other half. The scene tints that tile where it really
@@ -4252,6 +4369,11 @@ function playRaidFx({ attacker, defender, targetEl }) {
 }
 
 function resolveWolfRaid() {
+  // A fence that somebody has seen to, while it holds (tales.js).
+  if (state.tales.merab?.fence >= state.day && herdSize() > 0) {
+    showToast('🔨 A wolf tried the fence. Merab’s boards held.');
+    return;
+  }
   const guarded = isOnDuty('dog');
   // Full cover always turns the wolf away; partial cover does so in
   // proportion, which is what makes a bigger herd need more dogs.
@@ -4270,6 +4392,11 @@ function resolveWolfRaid() {
     state[ANIMALS[kind].stateKey].forEach((animal) => herd.push({ kind, id: animal.id }));
   });
   if (herd.length === 0) return; // nothing out there to take
+  // And one who does not sleep, over the side street, and says so.
+  if (state.tales.zhuzhuna?.part >= 1 && (state.hour >= 21 || state.hour < 6) && Math.random() < 0.5) {
+    showToast('📣 “GET AWAY FROM THERE!” Zhuzhuna has seen a wolf off from her balcony. The whole street is awake.');
+    return;
+  }
 
   const taken = herd[Math.floor(Math.random() * herd.length)];
   const def = ANIMALS[taken.kind];
@@ -4666,7 +4793,8 @@ function renderBazaar() {
   const wish = GOODS[bazaarWish()];
   document.getElementById('bazaarSays').textContent = 'The bazaar in Khoni pays a quarter more than a buyer who '
     + `comes to the gate, and today three quarters more for ${wish.emoji} ${wish.name.toLowerCase()}. It is open from `
-    + `${opensAt('bazaar')} to ${shutsAt('bazaar')}. The farmer can carry ${ARMFUL} things there; the car takes the lot.`;
+    + `${opensAt('bazaar')} to ${shutsAt('bazaar')}. The farmer can carry ${ARMFUL} things there; the car takes the lot.`
+    + (talkedOf() ? ' Today it is a tenth less all round: Zhuzhuna has been telling them about number 7.' : '');
   const btn = document.getElementById('loadUpBtn');
   const arms = goodsAt('arms');
   btn.textContent = arms.length ? `🧺 On the way there: ${listOf(arms)}` : '🧺 Load up at the storehouse';
@@ -4808,6 +4936,7 @@ function takeArmful() {
     if (n > 0) { load.arms[key] = (load.arms[key] ?? 0) + n; room -= n; }
   };
   if (state.errand?.kind === 'fetch') put(state.errand.good, state.errand.qty);
+  for (const { want } of Object.values(state.tales)) for (const [key, qty] of Object.entries(want ?? {})) put(key, qty);
   for (const key of Object.keys(GOODS).sort((a, b) => bazaarPrice(b) - bazaarPrice(a))) put(key, ARMFUL);
   return goodsAt('arms');
 }
@@ -4833,7 +4962,10 @@ const bazaarWish = () => {
   const keys = Object.keys(GOODS);
   return keys[(state.day * 3 + 1) % keys.length];
 };
-const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS));
+// And a tenth less all round on a day when it has been told something about her.
+const TALKED_OF = 0.9;
+const talkedOf = () => state.tales.zhuzhuna?.gossip === state.day;
+const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1));
 
 /** What there is to sell there: in her arms, and in the car if that is by. */
 function broughtTo(carIsBy) {
@@ -4954,7 +5086,7 @@ function dismissOnboarding() {
    and what has been done already is passed over. Who is at the gate, the bag,
    the mark on the map and the way there are the town's (scene.js, arrival.js). */
 
-const NEIGHBOUR = { sort: 'bebia', name: ['Tsiala', 'ციალა'] };
+const NEIGHBOUR = { name: ['Tsiala', 'ციალა'] }; // the rest of her is in neighbours.js
 const KEPT_GOING = 'tomato'; // what the neighbour kept a bed of
 const OPENED = Date.now();
 
@@ -4987,6 +5119,276 @@ function cleanStory(s) {
   const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   return { at: s.at, first: s.first === true, picked: count(s.picked), earned: count(s.earned) };
 }
+
+/* ---- Whoever lives round them ---------------------------------------- */
+
+/* What they say, and to what, is theirs (neighbours.js). This is what they
+   remember: that they have met, and what they were told, each of it a word. */
+function cleanNeighbours(all) {
+  const out = {};
+  const word = (w) => typeof w === 'string' && /^[a-z]{1,16}$/.test(w);
+  for (const id of WHO_IS_BY) {
+    const m = all && typeof all === 'object' && Object.hasOwn(all, id) ? all[id] : null;
+    if (!m || !Number.isFinite(m.met) || m.met < 1) continue;
+    const met = Math.floor(m.met);
+    out[id] = {
+      met, last: Number.isFinite(m.last) ? Math.max(met, Math.floor(m.last)) : met,
+      told: Object.fromEntries(Object.entries(m.told && typeof m.told === 'object' ? m.told : {}).filter(([k, v]) => word(k) && word(v)).slice(0, 24)),
+    };
+  }
+  return out;
+}
+/* How far a house's story has got: which part of it, since when, on which day each
+   question was last answered, what they are waiting for, and what has come of it.
+   A story begins when whoever it is about has been met. */
+function cleanTales(all, known) {
+  const out = {};
+  const day = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+  for (const home of TALES_OF) {
+    if (!known[home]) continue;
+    const t = all && typeof all === 'object' && Object.hasOwn(all, home) && all[home] && typeof all[home] === 'object' ? all[home] : {};
+    const want = Object.entries(t.want && typeof t.want === 'object' ? t.want : {}).filter(([k, q]) => Object.hasOwn(GOODS, k) && Number.isInteger(q) && q > 0 && q <= 12).slice(0, 4);
+    const [from, to] = [day(t.away?.from), day(t.away?.to)];
+    out[home] = {
+      ...taleFrom(known[home].met),
+      part: Number.isInteger(t.part) && t.part >= 0 && t.part <= 20 ? t.part : 0,
+      on: day(t.on) ?? known[home].met,
+      at: Object.fromEntries(Object.entries(t.at && typeof t.at === 'object' ? t.at : {}).filter(([k, v]) => /^[a-z]{1,16}$/.test(k) && day(v) !== null).map(([k, v]) => [k, day(v)]).slice(0, 24)),
+      want: want.length ? Object.fromEntries(want) : null,
+      away: from !== null && to !== null && to >= from ? { from, to } : null,
+    };
+    for (const k of ['fence', 'gossip', 'saved', 'nagged', 'tuned', 'hush', 'heard', 'started', 'table', 'late', 'jar', 'called']) if (day(t[k]) !== null) out[home][k] = day(t[k]);
+    if (home === 'gela' && t.seek && typeof t.seek === 'object') out[home].seek = Object.fromEntries(PIECES.map((k) => [k, t.seek[k] ? 1 : 0]));
+  }
+  return out;
+}
+
+/* ---- The table under the grapes --------------------------------------- */
+
+/* When all four houses have got far enough with theirs, there is another letter.
+   Their grandmother is coming on Sunday, to see what has become of her house.
+   Each of the four has to be told, and does something about it; and then it is a
+   Sunday, and there is a long table there that nobody has ever seen before.
+
+   `at` is 'letter', which has come and not been read; 'coming'; 'laid', which is
+   that Sunday, `day`, from the morning on; and 'over', when she has been told whose
+   house it is. Nobody is late for it: if they are not there, or somebody has not
+   been told, it is the Sunday after. */
+function cleanFeast(f, today) {
+  if (!f || typeof f !== 'object' || !FEAST_AT.includes(f.at)) return null;
+  const day = (v) => (Number.isFinite(v) && v >= 0 ? Math.min(today, Math.floor(v)) : null);
+  const on = day(f.on) ?? today; const that = day(f.day);
+  const told = Object.fromEntries(TALES_OF.filter((h) => f.told && Object.hasOwn(f.told, h) && f.told[h]).map((h) => [h, 1]));
+  if ((f.at === 'laid' || f.at === 'over') && that === null) return { at: 'coming', on, told };
+  return { at: f.at, on, told, ...(that !== null && { day: that }), ...(day(f.put) !== null && { put: day(f.put) }), ...(day(f.horn) !== null && { horn: day(f.horn) }) };
+}
+const NAMES = { merab: 'Merab', zhuzhuna: 'Zhuzhuna', gela: 'Gela', shalva: 'Shalva' };
+const notTold = () => (state.feast?.at === 'coming' ? TALES_OF.filter((h) => !state.feast.told[h]) : []);
+const inWords = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? '');
+/** Whether they are all sitting there now. */
+const atTheTable = () => !!state.feast && ['laid', 'over'].includes(state.feast.at) && state.feast.day === state.day && state.hour >= TABLE_FROM && state.hour < TABLE_TO;
+/** What stands under the grapes: nothing, what was left there, or all of it. */
+function tableNow() {
+  const f = state.feast;
+  if (f?.at === 'laid' || (f?.at === 'over' && f.day === state.day)) return 'laid';
+  return f?.at === 'over' ? 'bare' : null;
+}
+function feastMoves() {
+  const { day, hour } = state; const f = state.feast;
+  if (state.gameOver || asleep) return;
+  const say = (text, so) => { if (so) Object.assign(f, so); SFX.unlockPlot(); showToast(text); saveState(); };
+  if (!f) {
+    if (onStory() || !TALES_OF.every((h) => state.tales[h] && state.tales[h].part >= FAR_ENOUGH[h] && state.tales[h].on < day)) return;
+    state.feast = { at: 'letter', on: day, told: {} };
+    say('✉️ There is a letter in the gate of number 7, and there is sand in it.');
+    return;
+  }
+  if (f.at === 'coming' && weekday() === 0 && day >= f.on + 3 && f.put !== day && hour >= 6 && hour < 20) {
+    const left = notTold();
+    if (!left.length) say('🍇 There is a long table under the grapes. It was not there yesterday.', { at: 'laid', day });
+    else say(`🚐 She was not on the minibus, but a card was. Next Sunday, then. ${inWords(left.map((h) => NAMES[h]))} ${left.length > 1 ? 'have' : 'has'} not been told yet.`, { put: day });
+  } else if (f.at === 'laid') {
+    if (day !== f.day || hour >= TABLE_TO) say('🌙 They sat there until eleven, with one place free. Next Sunday again, says Shalva, and he is not taking that table away.', { at: 'coming', on: f.day, horn: 0 });
+    else if (hour >= TABLE_FROM && f.horn !== day) say('🚗 There is a horn in St. Nino Street, and it does not stop. Gela is back from the bus station, with somebody in the front seat.', { horn: day });
+  }
+}
+/** What there is to do about it next, as the story has it. */
+function feastTask() {
+  const f = state.feast;
+  if (!f || onStory()) return null;
+  if (f.at === 'letter') return ['✉️', 'A letter from the sea', 'It is in the gate'];
+  const left = notTold();
+  if (left.length) return ['🗣️', 'She’s coming on Sunday', `Tell ${inWords(left.map((h) => NAMES[h]))}`];
+  if (f.at === 'laid') return state.hour < TABLE_FROM ? ['🍇', 'This evening, at five', 'Under the grapes'] : ['🍇', 'They are all there', 'Under the grapes'];
+  return null;
+}
+
+/* What an answer does (tales.js says what, beside the answer). */
+function carryOut(home, deed = {}) {
+  if (deed.with && state.feast) state.feast.told[home] = 1;
+  if (deed.over && state.feast?.at === 'laid') {
+    state.feast.at = 'over';
+    sitAWhile(TABLE_TO - state.hour, { until: TABLE_TO, says: '. There were seventeen toasts, and the last of them was to you' });
+  }
+  const t = state.tales[home];
+  if (!t) return;
+  const { day } = state;
+  if (deed.want) t.want = { ...deed.want };
+  if (deed.part !== undefined) Object.assign(t, { part: deed.part, on: day, want: null });
+  if (deed.away) t.away = { from: day + 1, to: day + deed.away };
+  if (deed.guard) t.fence = day + deed.guard;
+  if (deed.quiet) t.at.fault = day + deed.quiet;
+  if (deed.gossip) {
+    t.gossip = day;
+    SFX.error();
+    showToast('🗣️ Zhuzhuna has been to the bazaar before you. They pay a tenth less there today.');
+  }
+  if (deed.take?.coins) state.coins = Math.max(0, state.coins - deed.take.coins);
+  if (deed.take?.egg) state.inventory.egg = Math.max(0, state.inventory.egg - deed.take.egg);
+  if (deed.give?.coins) { state.coins += deed.give.coins; state.stats.totalCoinsEarned += deed.give.coins; SFX.sell(); }
+  if (deed.give?.compost) { state.compost += deed.give.compost; SFX.buy(); showToast(`${COMPOST.emoji} ${deed.give.compost} of compost, for the next ${deed.give.compost} beds.`); }
+  if (deed.give?.dog && state.pasture) {
+    // It comes having eaten.
+    state.dogs.push({ id: state.nextAnimalId++, state: 'producing', feedAt: Date.now(), starvesAt: null, starvingWarned: false, shiftHours: null });
+    SFX.buy();
+    showToast('🐕 A dog, and it is yours. It has eaten, and it is on watch.');
+  }
+  if (deed.give?.coins && deed.jar) t.jar = day;
+  if (deed.tune) { t.tuned = day; showToast('🚗 Gela has been at your car. It pulls like a young one.'); }
+  if (deed.seek) t.seek = { ...deed.seek };
+  if (deed.found) handOver(deed.found);
+  if (deed.hush) t.hush = day;
+  if (deed.wine) state.sober = Math.max(hoursSoFar(), day * DAY_HOURS + (deed.until ?? 0)) + deed.wine;
+  if (deed.wine && deed.until) t.late = day;
+  if (deed.until || deed.spend) {
+    t.table = day;
+    sitAWhile(deed.until ? Math.max(0, deed.until - state.hour) : deed.spend, deed);
+  }
+  if (deed.pick) helping = { by: home, since: Date.now(), row: 0, got: {} };
+  if (helping) nextRow();
+}
+
+/* One of the three pieces, got from whoever had it: it is Gela's story it is for. */
+function handOver(piece) {
+  const g = state.tales.gela;
+  if (!g?.seek || g.seek[piece]) return false;
+  g.seek[piece] = 1;
+  const left = PIECES.filter((k) => !g.seek[k]).length;
+  SFX.buy();
+  showToast(left ? `🔧 The ${piece}, for the car under the sheet. ${left} to go.` : '🔧 That was the last of the three. Gela is in his yard.');
+  return true;
+}
+const plugWanted = () => state.tales.gela?.seek && !state.tales.gela.seek.plug;
+function buyPlug() {
+  if (state.coins < PLUG_COSTS) { SFX.error(); showToast(`🔌 A plug is ${PLUG_COSTS}💰. There are ${state.coins}.`); return false; }
+  state.coins -= PLUG_COSTS;
+  handOver('plug');
+  saveState();
+  render();
+  return true;
+}
+
+/* Gela and his hammer, at night: once they know him, and unless he has been asked. */
+const GELA_FROM = 20;
+/** Whether it is one of his nights: the one that began on `day`. */
+function gelaIsAtIt() {
+  const late = state.hour < BED_TO;
+  if (!state.tales.gela || (state.hour < GELA_FROM && !late)) return false;
+  return LOUD_ON.includes((weekday() + (late ? 6 : 0)) % 7) && state.tales.gela.hush !== state.day - (late ? 1 : 0);
+}
+
+/* An evening at somebody's table, or a morning: so many hours of it, all at once.
+   Khoni's own clock cannot be put on. There, one only sits down for a while. */
+const hoursSoFar = () => state.day * DAY_HOURS + state.hour;
+/** Nobody drives after a glass (`wine`, in tales.js: for how many hours). */
+const notDriving = () => hoursSoFar() < state.sober;
+function sitAWhile(hours, { until = 0, says = null }) {
+  if (state.clock !== 'quick' || !(hours > 0) || asleep) return;
+  asleep = true;
+  const veil = document.getElementById('sleepVeil');
+  setTimeout(() => {
+    veil.classList.add('down');
+    setTimeout(() => {
+      const finished = passTheTime(hours);
+      asleep = false;
+      tick();
+      veil.classList.remove('down');
+      showToast(`${until ? '🌙' : '🕰️'} It is ${clockText()}${says ?? (until ? ', and it is not far home' : ' already')}.${finished ? ` ${finished[0].toUpperCase()}${finished.slice(1)}.` : ''}`);
+    }, reducedMotion() ? 0 : NIGHT_FADE_MS);
+  }, reducedMotion() ? 0 : 2600); // when they have said what there is to say to it
+}
+
+/* Somebody at work in the beds: a row at a time, and one bed after another as they
+   get to it (scene.js says when), or all at once if there is nobody to see it. */
+const HELP_MS = 90_000;
+let helping = null; // { by, since, row, got }
+function nextRow() {
+  const at = state.plots.findIndex(isRipe);
+  if (at < 0) return false;
+  if (!state.plots.some((p, i) => Math.floor(i / 4) === helping.row && isRipe(p))) helping.row = Math.floor(at / 4);
+  return true;
+}
+function helpPicks() {
+  if (!helping) return false;
+  const idx = state.plots.findIndex((p, i) => Math.floor(i / 4) === helping.row && isRipe(p));
+  if (idx >= 0) {
+    const { crop } = state.plots[idx];
+    helping.got[crop] = (helping.got[crop] ?? 0) + takeIn(idx, CROPS[crop].yield + upgradeLevel('fertiliser'));
+  }
+  if (nextRow()) return true;
+  const got = Object.entries(helping.got).map(([key, qty]) => ({ emoji: GOODS[key].emoji, qty }));
+  helping = null;
+  if (got.length) showToast(`🧺 Merab has picked it all: ${listOf(got)}. It is on your shelves.`);
+  saveState();
+  render();
+  return false;
+}
+
+/* What the neighbours do without being asked. */
+function updateNeighbours() {
+  if (helping && Date.now() - helping.since > HELP_MS) while (helpPicks());
+  const g = state.tales.gela;
+  if (g && !state.gameOver && !asleep) {
+    if (gelaIsAtIt() && state.hour >= GELA_FROM && g.heard !== state.day) {
+      g.heard = state.day;
+      showToast('🔨 That is Gela, next door but one, and he has only just begun. He would stop for tonight, if he were asked.');
+      saveState();
+    }
+    // Eleven years, and then on a Sunday, at six.
+    if (g.part === 2 && weekday() === 0 && state.day > g.on && state.hour >= 6 && state.hour < 9 && !g.started) {
+      g.started = state.day;
+      SFX.achievement?.();
+      showToast('🚗💨 Six in the morning, on a Sunday, and the whole street is at its windows. The one under the sheet has started.');
+      saveState();
+    }
+  }
+  /* She over the side street gives it three days, and says so; and if nobody
+     comes to hear it, two more. Not to somebody who was not there to be told. */
+  const z = state.tales.zhuzhuna;
+  if (!z || state.gameOver || state.day - (z.at.fault ?? z.on) < 3) return;
+  const nagged = z.nagged >= (z.at.fault ?? z.on) + 3 ? state.day - z.nagged : null;
+  if (nagged === null || nagged > 2) {
+    z.nagged = state.day;
+    showToast('📣 Zhuzhuna has something to say about number 7. She is at her gate over the side street early, and after lunch.');
+  } else if (nagged === 2) {
+    z.at.fault = state.day;
+    carryOut('zhuzhuna', { gossip: true });
+  } else return;
+  saveState();
+}
+
+/** What there is to see of the farm from over a fence. */
+function farmSeen() {
+  const beds = state.plots.filter((p) => p.crop);
+  return {
+    hens: state.chickens.length, cows: state.cows.length, sheep: state.sheep.length, pigs: state.pigs.length, dogs: state.dogs.length, cats: state.cats.length,
+    rotten: beds.filter((p) => p.rotten).length, ripe: beds.filter(isRipe).length, coins: state.coins,
+    eggs: state.inventory.egg, can: canBring(), home: Boolean(state.pasture),
+  };
+}
+/** The day of the week: Khoni's own, on its clock; and on the quick one the
+    first day is a Monday. */
+const weekday = () => (state.clock === 'khoni' ? new Date(Date.now() + KHONI_UTC_HOURS * 3_600_000).getUTCDay() : state.day % 7);
 
 /* Whether they are to be put down at the bus station the next time a picture is
    drawn, and when they last were. The scene asks (`story.due`): there may not be
@@ -5065,6 +5467,7 @@ function renderLetter() {
   const el = document.getElementById('letter');
   el.classList.toggle('hidden', !shown);
   el.classList.toggle('over', side === 'back');
+  el.classList.toggle('second', side === 'second');
   LETTER.shown = shown;
   LETTER.last = side;
   if (!shown) return;
@@ -5079,13 +5482,14 @@ function closeLetter() {
   if (!LETTER.shown && !LETTER.side) return;
   LETTER.side = null;
   if (onStory() === 'letter') storyTo('way');
+  if (!onStory() && state.feast?.at === 'letter') { state.feast.at = 'coming'; saveState(); }
   renderLetter();
   renderStory();
   const note = document.getElementById('storyNote');
   if (!note.hidden) document.getElementById('storyGo').focus({ preventScroll: true });
 }
 function openLetter() {
-  LETTER.side = ['straw', 'hen'].includes(onStory()) ? 'back' : 'front';
+  LETTER.side = !onStory() && state.feast ? 'second' : ['straw', 'hen'].includes(onStory()) ? 'back' : 'front';
   SFX.click();
   renderLetter();
 }
@@ -5095,7 +5499,7 @@ const TOLD = { what: '', far: null, near: false, inTown: false };
 function renderStory() {
   const on = onStory();
   const note = document.getElementById('storyNote');
-  const task = on && on !== 'letter' && state.farmer && !atDoor() && !state.gameOver ? STORY[on].task() : null;
+  const task = on === 'letter' || !state.farmer || atDoor() || state.gameOver ? null : on ? STORY[on].task() : feastTask();
   note.hidden = !task;
   document.getElementById('moreLetter').hidden = !task;
   note.classList.toggle('in-town', TOLD.inTown);
@@ -5133,6 +5537,7 @@ function noStory() {
 }
 function storyMoves() {
   tellStory();
+  feastMoves();
   renderLetter();
   renderStory();
 }
@@ -5598,14 +6003,24 @@ function canSleep() {
     && (state.hour >= BED_FROM || state.hour < BED_TO);
 }
 
+/** Why she will not be up with the sun tomorrow, if there is anything: { late, why }. */
+function badNight() {
+  if (state.tales.shalva?.late === state.day - (state.hour < BED_TO ? 1 : 0)) return { late: 3, why: 'The wine was good, and there was a lot of it' };
+  if (gelaIsAtIt()) return { late: 1.5, why: 'Gela was at it until two' };
+  return null;
+}
+
 /** Puts the farm on by the hours from now until she gets up. */
 function passTheNight() {
-  const up = wakeHour();
-  const hours = (up - state.hour + DAY_HOURS) % DAY_HOURS;
+  return passTheTime((wakeHour() + (badNight()?.late ?? 0) - state.hour + DAY_HOURS) % DAY_HOURS);
+}
+
+/** And by so many hours. What would have died meanwhile is only nearly dead. */
+function passTheTime(hours) {
   const ms = hours * hourMs();
   const now = Date.now();
-  if (state.hour > up) state.day += 1;
-  state.hour = up;
+  if (state.hour + hours >= DAY_HOURS) state.day += 1;
+  state.hour = (state.hour + hours) % DAY_HOURS;
   moveClocks(state, (at) => at - ms);
   const spared = (at, windowMs) => Math.max(at, now + windowMs * LOOKED_IN_FRACTION);
   state.plots.forEach((plot) => {
@@ -5639,12 +6054,14 @@ function sleepUntilMorning() {
   const veil = document.getElementById('sleepVeil');
   veil.classList.add('down');
   setTimeout(() => {
+    const bad = badNight();
     const finished = passTheNight();
     asleep = false;
     window.Farm3DScene?.abed?.(false);
     tick();
     veil.classList.remove('down');
-    showToast(`🌅 Good morning! It is ${clockText()}, day ${state.day}${finished ? ` — ${finished}` : ''}.`);
+    showToast(bad ? `🥱 ${bad.why}. It is ${clockText()}, day ${state.day}${finished ? ` — ${finished}` : ''}.`
+      : `🌅 Good morning! It is ${clockText()}, day ${state.day}${finished ? ` — ${finished}` : ''}.`);
   }, reducedMotion() ? 0 : NIGHT_FADE_MS);
   return true;
 }
@@ -5787,11 +6204,18 @@ function resolveHurricane() {
 
   // Stores go the same way as the field unless there is a loft over them.
   let spoiled = 0;
+  // Or somebody over the road who runs across and gets hold of half of it.
+  const { merab } = state.tales;
+  const helped = Boolean(merab) && !(merab.away && state.day >= merab.away.from && state.day <= merab.away.to);
+  let saved = 0;
   if (!barnStoresProduce()) {
     Object.keys(state.inventory).forEach((key) => {
-      spoiled += state.inventory[key];
-      state.inventory[key] = 0;
+      const kept = helped ? Math.floor(state.inventory[key] / 2) : 0;
+      saved += kept;
+      spoiled += state.inventory[key] - kept;
+      state.inventory[key] = kept;
     });
+    if (saved > 0) state.tales.merab.saved = state.day;
   }
 
   /* The barn shelters the dearest animals first — what any farmer would do
@@ -5816,6 +6240,7 @@ function resolveHurricane() {
   const parts = [];
   if (flattened > 0) parts.push(`${flattened} ${flattened === 1 ? 'crop was' : 'crops were'} flattened`);
   if (spoiled > 0) parts.push(`${spoiled} ${spoiled === 1 ? 'item' : 'items'} blew out of your stores`);
+  if (saved > 0) parts.push(`Merab got ${saved} of them under his own roof in time`);
   if (lost > 0) parts.push(`${lost} ${lost === 1 ? 'animal was' : 'animals were'} lost`);
   if (sheltered.size > 0) parts.push(`${sheltered.size} sheltered in the ${BARNS[state.barn].name.toLowerCase()}`);
   if (barnStoresProduce()) parts.push('your stores held');
@@ -6114,6 +6539,7 @@ function tick() {
   updateStarvation();
   updateFarmerHealth();
   updateRaids();
+  updateNeighbours();
   render();
   state.lastSeenAt = Date.now();
   saveState();
@@ -6205,6 +6631,7 @@ function init() {
   document.addEventListener('visibilitychange', handleVisibilityChange);
   // pagehide is the one teardown event phones fire reliably; unload is not.
   window.addEventListener('pagehide', () => {
+    while (helpPicks()); // whoever was still at it gets it done
     state.lastSeenAt = Date.now();
     saveState();
   });

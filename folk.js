@@ -92,9 +92,10 @@ function shape(plain = false) {
     for (let j = 0; j < down; j += 1) {
       for (let i = 0; i < around; i += 1) {
         const [a, b, c, d] = [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)];
-        if (from > 0 || j > 0) quad(bone, tint, when, a, b, c, d);
-        else tri(bone, tint, when, a, b, d);
-        if (to === 1 && j === down - 1 && from === 0) continue;
+        // At the top and at the bottom of it the four corners are three.
+        if (from === 0 && j === 0) tri(bone, tint, when, a, b, d);
+        else if (to === 1 && j === down - 1) tri(bone, tint, when, a, c, d);
+        else quad(bone, tint, when, a, b, c, d);
       }
     }
   };
@@ -113,7 +114,7 @@ function shape(plain = false) {
   prism(hips, TINT.bottom, 0, { y: 0.3 * HU, top: 0.58 * HU, bottom: 0.54 * HU, length: 0.98 * HU, sides: 6, depth: 0.72, twist: Math.PI / 6, foot: true });
   prism(chest, TINT.top, 0, { y: NECK_UP, top: 0.78 * HU, bottom: 0.55 * HU, length: CHEST_UP * 0.95, sides: 4, depth: 0.62, twist: q, cap: true });
   prism(chest, TINT.top, -STYLE.coat, { y: NECK_UP - CHEST_UP * 0.95, top: 0.55 * HU, bottom: 0.84 * HU, length: CHEST_UP * 0.6, sides: 4, depth: 0.76, twist: q });
-  prism(chest, TINT.skin, 0, { y: NECK_UP + 0.34 * HU, top: 0.2 * HU, bottom: 0.25 * HU, length: 0.36 * HU, sides: 5 });
+  if (!plain) prism(chest, TINT.skin, 0, { y: NECK_UP + 0.34 * HU, top: 0.2 * HU, bottom: 0.25 * HU, length: 0.36 * HU, sides: 5 });
   // The head: skull, two eyes, a brow over each, a nose.
   ball(head, TINT.skin, 0, { z: 0.03 * HU, rx: 0.47 * HU, ry: 0.54 * HU, rz: 0.5 * HU, around: 8 });
   for (const s of plain ? [] : [-1, 1]) {
@@ -130,7 +131,7 @@ function shape(plain = false) {
   prism(head, TINT.extra, STYLE.scarf, { y: 0.1 * HU, z: -0.16 * HU, top: 0.5 * HU, bottom: 0.34 * HU, length: 0.75 * HU, sides: 6, depth: 0.75 });
   // A flat cap.
   prism(head, TINT.extra, STYLE.cap, { y: 0.58 * HU, z: 0.03 * HU, top: 0.42 * HU, bottom: 0.58 * HU, length: 0.24 * HU, sides: 8, cap: true, depth: 1.08 });
-  box(head, TINT.extra, STYLE.cap, 0, 0.33 * HU, 0.62 * HU, 0.62 * HU, 0.05 * HU, 0.34 * HU, 'frlt');
+  box(head, TINT.extra, STYLE.cap, 0, 0.33 * HU, 0.62 * HU, 0.62 * HU, 0.05 * HU, 0.34 * HU, plain ? 'ft' : 'frlt');
   ball(head, TINT.hair, STYLE.beard, { y: -0.08 * HU, z: 0.07 * HU, rx: 0.45 * HU, ry: 0.56 * HU, rz: 0.47 * HU, from: 0.6, to: 0.93, down: 2 });
   box(head, TINT.hair, STYLE.moustache, 0, -0.17 * HU, 0.5 * HU, 0.3 * HU, 0.07 * HU, 0.06 * HU, 'ft');
   // A skirt to below the knee, or a robe to the ground, over the legs.
@@ -146,7 +147,7 @@ function shape(plain = false) {
 
   for (const side of [1, -1]) {
     const S = side > 0 ? 'L' : 'R';
-    prism(BONE[`arm${S}`], TINT.top, 0, { top: 0.24 * HU, bottom: 0.185 * HU, length: UPPER_ARM, cap: true });
+    prism(BONE[`arm${S}`], TINT.top, 0, { top: 0.24 * HU, bottom: 0.185 * HU, length: UPPER_ARM, cap: !plain });
     prism(BONE[`fore${S}`], TINT.top, 0, { y: 0.03 * HU, top: 0.19 * HU, bottom: 0.15 * HU, length: FOREARM * (plain ? 1.1 : 0.86) });
     if (!plain) prism(BONE[`fore${S}`], TINT.skin, 0, { y: -FOREARM * 0.82, top: 0.13 * HU, bottom: 0.15 * HU, length: 0.5 * HU, sides: 4, depth: 0.75, foot: true });
     prism(BONE[`thigh${S}`], TINT.bottom, 0, { y: 0.1 * HU, top: 0.32 * HU, bottom: 0.24 * HU, length: THIGH + 0.1 * HU });
@@ -154,7 +155,7 @@ function shape(plain = false) {
     box(BONE[`shin${S}`], TINT.shoe, 0, 0, -SHIN, 0.16 * HU, 0.42 * HU, BOOT_H, 0.88 * HU, plain ? 'ft' : undefined);
   }
   // A shopping bag, from the right hand.
-  box(BONE.foreR, TINT.extra, STYLE.bag, -0.04 * HU, -FOREARM - 0.75 * HU, 0, 0.28 * HU, 0.72 * HU, 0.62 * HU);
+  box(BONE.foreR, TINT.extra, STYLE.bag, -0.04 * HU, -FOREARM - 0.75 * HU, 0, 0.28 * HU, 0.72 * HU, 0.62 * HU, plain ? 'fkrl' : undefined);
 
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

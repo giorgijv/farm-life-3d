@@ -673,7 +673,9 @@ test.describe('Khoni: the houses', () => {
     await load(page);
     const shut = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      return s.khoniHomes().filter(({ gate, door }) => {
+      // One of the neighbours keeps hers shut, and one has a car on a hoist in the
+      // way: neighbours.spec.js goes all about theirs.
+      return s.khoniHomes().filter((h) => !h.who).filter(({ gate, door }) => {
         const n = Math.ceil(Math.hypot(door.x - gate.x, door.z - gate.z) / 0.1);
         for (let i = 0; i <= n; i += 1) {
           if (s.khoniHit(gate.x + ((door.x - gate.x) * i) / n, gate.z + ((door.z - gate.z) * i) / n)) return true;
@@ -915,6 +917,9 @@ test.describe('Khoni: the centre', () => {
     await page.evaluate(() => window.Farm3DScene.travel('khoni'));
     await frames(page, 3);
     expect((await page.evaluate(() => window.Farm3DScene.khoniLook())).uLamp).toBe(0);
+    // Nor is there any of it to draw on the ground, though it is ready for the evening.
+    const onTheGround = (at) => at.evaluate(() => { const m = window.Farm3DScene.khoniScene().getObjectByName('lamplight'); return m.visible && m.geometry.drawRange.count; });
+    expect(await onTheGround(page)).toBe(0);
 
     // Nowhere on any street is more than a dozen steps from a pool of light.
     const { lamps } = await page.evaluate(() => window.Farm3DScene.khoniCentre());
@@ -932,6 +937,7 @@ test.describe('Khoni: the centre', () => {
     await p.evaluate(() => window.Farm3DScene.travel('khoni'));
     await frames(p, 3);
     expect((await p.evaluate(() => window.Farm3DScene.khoniLook())).uLamp).toBe(1);
+    expect(await onTheGround(p)).toBe(Infinity);
     const l = lamps.at(-1);
     const bright = async () => (await pixels(p, [l.x, 4, l.z + 0.4], [l.x, 0, l.z])).low.reduce((x, y) => x + y, 0);
     const lit = await bright();
@@ -2186,7 +2192,7 @@ test.describe('Khoni: living there', () => {
     // As many days as there are goods: every one of them wished for, once.
     // With every award won already, or some of what comes in is prizes.
     const awards = [...fs.readFileSync('script.js', 'utf8').matchAll(/^    id: '(\w+)', emoji/gm)].map((m) => m[1]);
-    expect(awards.length).toBe(12);
+    expect(awards.length).toBe(13);
     await among(page, [-33, -5], { hour: 12, inventory: goods, coins: 0, unlockedAchievements: awards });
     const pays = await page.evaluate((all) => {
       const b = window.Farm3DBridge;

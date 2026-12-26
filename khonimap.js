@@ -523,7 +523,7 @@ export function mapLabels(streets, places = []) {
   const cx = park.reduce((a, p) => a + p[0], 0) / park.length;
   const cz = park.reduce((a, p) => a + p[1], 0) / park.length;
   out.push({ text: PARK_NAME.en, x: cx, z: cz, small: true });
-  for (const p of places) out.push({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true });
+  for (const p of places) out.push({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true, when: p.when });
   return out;
 }
 

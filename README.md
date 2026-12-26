@@ -364,10 +364,20 @@ take you home.
 
 **A new game begins at the bus station**, off the minibus, with a bag and a letter
 from a grandmother. In it is a drawing of the place, and the first thing to do:
-find number 7, and Tsiala next door, who has the key. Walk there, ask anybody the
+find number 7, and Tsiala from over the road, who has the key. Walk there, ask anybody the
 way, or wave for the minibus. Then comes the first day, one thing at a time, from
 the first bed to the first hen. A game that was going already is offered it once,
 keeps everything it has, and can have it later from the Market tab.
+
+**The four houses round it are somebody's**: a soldier's over the road, with a swing in the yard;
+beside it one with a long table under the vines; next door on the left a yard full of cars; and over the side street a gate that is shut.
+Eight people live in them, always the same ones, each where they would be at that hour of that day. They ask, you choose what to say, and they remember it.
+**And they have stories.** The soldier sees to the fence, goes away for three days and leaves his
+wife saying that they need nothing, and comes over to pick when there is plenty ripe; she over the
+side street finds fault, and what is not seen to is all over the bazaar by noon, at a tenth less
+that day. What somebody could do with is in the note and on the map, and can be put off (`tales.js`).
+
+`docs/STORY.md` is the story of the game looked at from end to end, and `docs/NEIGHBOURS_PLAN.md` what the neighbours are for, one step at a time.
 `docs/NINO7_PLAN.md` is the plan it was moved to, one step at a time.
 `docs/SECOND_LOOK.md` is what was wrong when it was all done, and what is being done about it.
 
@@ -602,6 +612,14 @@ under Market → The clock without anything on the farm noticing:
   rotted is waiting at its last warning instead, with a quarter of its time
   left.
 
+**The neighbours.** Round number 7 live the same people every day. Merab, a soldier,
+across the street, with his family; Zhuzhuna over the side street, who does not like it;
+Gela next door, who mends cars, on Sundays and at night too; and Shalva, whose table is
+never empty. They remember what is said to them. Each has a story of a few parts, and each
+is of some use on the farm, or in the way. A glass of wine is always asked and never
+assumed, a lemonade will do, and nobody drives after one. When all four know the farmer
+well enough there is another letter.
+
 **The night.** The bazaar in Khoni trades from seven until six, the market until
 eight, and the shops of Farm City keep hours of their own: a locked door says
 when it will be open. When it gets dark people go home and the animals lie down.
@@ -735,6 +753,11 @@ offline once loaded.
 - `khoni.js` — Khoni itself: the ground, the streets, what is solid in it
   and what is on the horizon
 - `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
+- `nextdoor.js` — the four houses round number 7, and what is in their yards
+- `neighbours.js` — whoever lives in them: how they look, where they are when, and what they say
+- `tales.js` — what comes of knowing them: the parts of each story, what comes round again, and
+  what each answer does, for `script.js` to do
+- `feast.js` — the long table under the grapes, for the evening they are all at it
 - `nino7.js` — number 7, St. Nino Street: its wall, gates, house, grapes and trees
 - `plot.js` — the ground plan of it: where everything stands, in one place, and the plan of the house
 - `indoors.js` — the inside of the house: a floor of it, with its walls, doors, windows and light
@@ -990,6 +1013,10 @@ asks for every file the game is made of.
 blue for the reasons they are, that each machine gets the level it can draw and a
 player the one they choose, that a picture that falls behind gives way and gets it
 back, and that sun and shade, noon, dusk and night come out in the right order.
+`tests/dots.spec.js` looks for light that is no number: every shader is made to look half a
+dot past the edges of a thing, as a real card does and this one does not, and one bad dot
+put into a picture on purpose has to stay one dot.
+
 `tests/surfaces.spec.js` covers what things are made of: that each surface is as
 bright as the paint it goes on and has no seam in it, that bricks lie level whichever
 way a house stands, and that it is all still there when a graphics card has been taken
@@ -1098,6 +1125,12 @@ neighbour has given the key, that the first day goes from one thing to the next 
 passes over what is done, that a game from before is asked once and loses nothing,
 that it holds without a town to do it in, and that the letter and the slip fit a
 phone both ways up.
+
+`tests/neighbours.spec.js` covers the four houses round number 7 and who lives in them: that
+everybody is where they would be at that hour and can get there on foot, that they remember
+what was said to them, and that what they say fits on a phone. `tests/tales.spec.js` plays the
+story of each of them, and what it does to the farm and to the night; `tests/feast.spec.js` the
+other letter, telling all four of them, and the evening under the grapes, missed and not missed.
 
 `tests/hand.spec.js` holds what lies over the picture on a telephone to its measures, on
 seven sizes of screen and in wide letters: nothing one plays with further than 200 px
