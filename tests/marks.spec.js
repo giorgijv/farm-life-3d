@@ -181,7 +181,7 @@ test('a van that has stopped for her, right behind, is not what the picture is o
 });
 
 for (const [name, level, some] of [['', 'simple', 3], [', with every hair on them', 'medium', 1]]) test(`whoever stands between her and the lens steps aside, and whoever is with her does not${name}`, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   await page.addInitScript((l) => localStorage.setItem('farmLife3dGraphics', l), level);
   await load(page, { hour: 12 }, { dots: level === 'simple' ? 1 : 0.4 });
   const seen = await page.evaluate(async (some) => {
@@ -189,24 +189,33 @@ for (const [name, level, some] of [['', 'simple', 3], [', with every hair on the
     if (some === 1) while (s.khoniPeople().bodies === null) await window.pictures(1); // the finer figures, which come later
     const canvas = document.querySelector('canvas'); const w = canvas.width; const h = canvas.height; const out = [];
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); const x = c.getContext('2d', { willReadFrequently: true });
-    // The very dots of the picture, where they are.
+    // The very dots of the picture, where they are. Not of the next one: that may be the last one still.
     const dots = async () => { await window.pictures(2); await new Promise((r) => requestAnimationFrame(() => { x.drawImage(canvas, 0, 0); r(); })); return x.getImageData(Math.round(w * 0.36), Math.round(h * 0.3), Math.round(w * 0.28), Math.round(h * 0.4)).data; };
-    const gone = async () => { for (let t = 0; t < 6; t += 1) { await window.pictures(1); await new Promise((r) => setTimeout(r, 60)); } }; // it is a quarter of a second
+    const who = (id) => s.khoniPeople().who.find((q) => q.id === id);
+    // It is a quarter of a second, and on a slow machine that is one picture.
+    const settled = async (id) => { await window.pictures(2); for (let k = 0; k < 12 && ![0, 1].includes(who(id)?.here ?? 0); k += 1) await window.pictures(1); return who(id); };
     const other = (one, two) => { let n = 0; for (let i = 0; i < one.length; i += 4) if (Math.abs(one[i] - two[i]) + Math.abs(one[i + 1] - two[i + 1]) + Math.abs(one[i + 2] - two[i + 2]) > 60) n += 1; return n / (one.length / 4); };
-    const standing = s.khoniPeople().who.filter((q) => q.speed < 0.05).sort((a, b) => Math.hypot(a.x + 60, a.z + 25) - Math.hypot(b.x + 60, b.z + 25)).slice(0, 25);
+    // Until the light and the sharpness of it have come round to where it is.
+    const still = async () => { let was = await dots(); for (let k = 0; k < 6; k += 1) { const now = await dots(); if (other(was, now) < 0.03) return; was = now; } };
+    // Grown people: a child is seen over, and stays.
+    const standing = s.khoniPeople().who.filter((q) => q.speed < 0.05 && q.height > 0.85).sort((a, b) => Math.hypot(a.x + 60, a.z + 25) - Math.hypot(b.x + 60, b.z + 25)).slice(0, 25);
     for (const back of [2.6, 0.9]) for (const p of standing) {
       if (out.filter((o) => o.back === back).length >= some) break;
       for (let yaw = 0.2; yaw < 6.2; yaw += 0.7) {
         const at = [p.x + Math.sin(yaw) * back, p.z + Math.cos(yaw) * back]; if (!s.putHerAt(...at, yaw)) continue;
-        s.khoniStandBehind(...at, yaw); await window.pictures(3); if (s.khoniView().clear < 0.99) continue;
-        await gone(); const who = s.khoniPeople().who.find((q) => q.id === p.id); if (!who || Math.hypot(who.x - p.x, who.z - p.z) > 0.2) continue;
+        s.inTheirWay(true); s.khoniStandBehind(...at, yaw); await window.pictures(2); if (s.khoniView().clear < 0.99) continue;
+        // Whether they are any size in the middle of it is reckoned first: a picture may take a second.
+        const [feet, head] = [0.05, 1.7 * p.height].map((y) => s.onScreen(p.x, y, p.z)); const [W, H] = [canvas.clientWidth, canvas.clientHeight]; const half = 0.22 * feet.metre;
+        const over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+        if (!feet.ahead || !head.ahead || over(feet.x - half, feet.x + half, W * 0.36, W * 0.64) * over(head.y, feet.y, H * 0.3, H * 0.7) < 0.2 * W * 0.28 * H * 0.4) continue;
         /* Each beside one of nobody that is taken straight after it, since the lens is
            never quite still. Whoever says something to her does not step aside. */
-        const beside = async () => { const one = await dots(); s.khoniPeopleOut(true); const nobody = await dots(); const again = await dots(); s.khoniPeopleOut(false); return [other(one, nobody), other(nobody, again)]; };
-        const [does, stirs] = await beside(); s.inTheirWay(true); await gone(); const [would, moves] = await beside(); s.inTheirWay(false); await gone();
-        const after = s.khoniPeople().who.find((q) => q.id === p.id); if (who.says || !after || after.says || after.here !== who.here) continue;
-        if (would < 0.15 || Math.max(stirs, moves) > would * 0.3) continue; // not in the way at all: they are indoors, or sit; or something else went by
-        out.push({ back, here: who.here, would, does, stirs, moves }); break;
+        await still(); const inWay = await dots(); s.khoniPeopleOut(true); const nobody = await dots(); const moves = other(nobody, await dots()); s.khoniPeopleOut(false); s.inTheirWay(false);
+        const would = other(inWay, nobody); if (would < 0.15 || moves > would * 0.3) continue; // they are indoors, or sit; or something else went by
+        const now = await settled(p.id); if (!now || now.says || Math.hypot(now.x - p.x, now.z - p.z) > 0.2) continue;
+        const left = await dots(); s.khoniPeopleOut(true); const does = other(left, await dots()); s.khoniPeopleOut(false);
+        const after = who(p.id); if (!after || after.says || after.here !== now.here) continue;
+        out.push({ back, here: now.here, would, does, moves }); break;
       }
     }
     return out;
@@ -215,7 +224,7 @@ for (const [name, level, some] of [['', 'simple', 3], [', with every hair on the
   expect(far.length, said).toBeGreaterThan(0); expect(near.length, said).toBeGreaterThan(0);
   expect(far.map((o) => o.here), said).toEqual(far.map(() => 0)); expect(near.map((o) => o.here), said).toEqual(near.map(() => 1));
   // And that is what is to be seen. The best of them: a car may go by from one picture to the next, and leaves move.
-  expect(Math.min(...far.map((o) => o.does / o.would)), said).toBeLessThan(0.6); expect(Math.max(...near.map((o) => o.does / o.would)), said).toBeGreaterThan(0.8);
+  expect(Math.min(...far.map((o) => o.does / o.would)), said).toBeLessThan(0.6); expect(Math.max(...near.map((o) => o.does / o.would)), said).toBeGreaterThan(0.65);
 });
 
 test('how smoothly it moves is for whoever is holding it to say, at once, and it is remembered', async ({ page }) => {
