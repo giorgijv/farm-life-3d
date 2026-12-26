@@ -312,9 +312,9 @@ export function oda(pen, near, solids, roll, o) {
   const wallH = 2.35;
   const deck = 1.45;
   const wood = roll.chance(0.55);
-  const wall = roll.pick(wood ? TIMBER : PLASTER);
-  const trim = roll.pick(TRIM);
-  const roof = roll.pick(ROOF);
+  const wall = o.wall ?? roll.pick(wood ? TIMBER : PLASTER);
+  const trim = o.trim ?? roll.pick(TRIM);
+  const roof = o.roof ?? roll.pick(ROOF);
   const bodyD = d - deck;
   const body = { w, d: bodyD, x: 0, z: -deck / 2 };
   pen.box(0, 0, body.z, w - 0.2, base, bodyD - 0.2, roll.pick(STONE), 't');
@@ -331,7 +331,7 @@ export function oda(pen, near, solids, roll, o) {
     }
   }
   const sw = 1.5;
-  const sx = roll.chance(0.6) ? 0 : roll.pick([-1, 1]) * (w / 2 - 1.1);
+  const sx = o.sx ?? (roll.chance(0.6) ? 0 : roll.pick([-1, 1]) * (w / 2 - 1.1));
   balcony(pen, near, { w, d: deck, z: d / 2 - deck / 2, y: base, h: wallH, posts, trim, floor: '#8d6b48', gap: [sx - sw / 2, sx + sw / 2] });
   const out = stair(pen, sx, d / 2, sw, base, '#b7b0a2');
   doorway(pen, body, 'f', sx, base, 0.95, 1.95, trim, roll.pick(DOOR));
@@ -359,10 +359,10 @@ export function twoStorey(pen, near, solids, roll, o) {
   const h0 = 2.35;
   const h1 = 2.45;
   const deck = 1.5;
-  const wall = roll.pick(PLASTER);
-  const lower = roll.chance(0.5) ? wall : roll.pick(STONE);
-  const trim = roll.pick(TRIM);
-  const roof = roll.pick(ROOF);
+  const wall = o.wall ?? roll.pick(PLASTER);
+  const lower = o.lower ?? (roll.chance(0.5) ? wall : roll.pick(STONE));
+  const trim = o.trim ?? roll.pick(TRIM);
+  const roof = o.roof ?? roll.pick(ROOF);
   const bodyD = d - deck;
   const body = { w, d: bodyD, x: 0, z: -deck / 2 };
   pen.box(0, 0, body.z, w, h0, bodyD, lower, 't');
@@ -371,7 +371,7 @@ export function twoStorey(pen, near, solids, roll, o) {
   for (let i = 0; i < posts; i += 1) {
     pen.box(-w / 2 + 0.16 + (i * (w - 0.32)) / (posts - 1), 0, d / 2 - 0.16, 0.26, h0 - 0.14, 0.26, lower, 't');
   }
-  const side = roll.pick([-1, 1]);
+  const side = o.side ?? roll.pick([-1, 1]);
   // The stair stands in front of the balcony's end and arrives at it.
   const sx = side * (w / 2 - 0.65);
   balcony(pen, near, { w, d: deck, z: d / 2 - deck / 2, y: h0, h: h1, posts, trim, floor: '#b9b3a6', gap: side > 0 ? [w / 2 - 1.25, w / 2 - 0.05] : [-w / 2 + 0.05, -w / 2 + 1.25] });
@@ -417,14 +417,14 @@ export function cottage(pen, near, solids, roll, o) {
   const { w, d } = o;
   const h = 2.45;
   const wall = o.wall ?? roll.pick(roll.chance(0.45) ? BRICK : PLASTER);
-  const trim = roll.pick(TRIM);
+  const trim = o.trim ?? roll.pick(TRIM);
   const roof = o.roof ?? roll.pick(ROOF);
   const porch = 1.2;
   const bodyD = d - porch;
   const body = { w, d: bodyD, x: 0, z: -porch / 2 };
   pen.box(0, 0, body.z, w + 0.1, 0.22, bodyD + 0.1, STONE[0], 't');
   pen.box(0, 0.22, body.z, w, h - 0.22, bodyD, wall, 't');
-  const sx = roll.range(-w * 0.2, w * 0.2);
+  const sx = o.sx ?? roll.range(-w * 0.2, w * 0.2);
   pen.box(sx, 0, d / 2 - porch / 2, 2.6, 0.22, porch, '#bdb7aa', 'k');
   for (const s of [-1, 1]) pen.box(sx + s * 1.15, 0.22, d / 2 - 0.12, 0.14, h - 0.4, 0.14, trim, 't');
   pen.roof(sx, h - 0.2, d / 2 - porch / 2 + 0.1, 2.9, porch + 0.4, 0.45, 2.9, roof, trim, 0.08);
@@ -869,7 +869,7 @@ export function plantGaps(blocks, solids, views, streets, homes, before, signs =
   const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]];
   const freeOf = (list, x, z, r) => !list.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r && overlap(b.c, square(x, z, r)));
   const station = atStation();
-  const new_ = [...station.filter((s) => s.c), ...round(homes.filter((h) => h.id >= 1000), 0, 0)];
+  const new_ = [...station.filter((s) => s.c), ...round(homes.filter((h) => h.id >= 1000 || h.moved), 0, 0)];
   /* Is there still room for it, now? */
   const stays = (x, z, r) => streets.gap(x, z) > r + 0.4 && !station.some((s) => s.poly && inside(s.poly, x, z)) && freeOf(new_, x, z, r);
   let tea = 0;

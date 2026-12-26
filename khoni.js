@@ -25,6 +25,7 @@ import { madeOf } from './surfaces.js';
 import { buildLook } from './townlook.js';
 import { PARS as AIR_PARS } from './daylight.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
+import { buildNextDoor, settle } from './nextdoor.js';
 import { buildNino7 } from './nino7.js';
 import { LOT } from './plot.js';
 import { layShops, buildCentre } from './khonicentre.js';
@@ -795,8 +796,10 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const lots = layShops(streets.before);
   /* And clear of hers: number 7, St. Nino Street. */
   const spoken = [...lots, LOT];
-  const plots = layPlots(streets, boards, spoken);
-  const homes = plots.map((plot) => buildPlot(blocks, solids, views, plot));
+  const plots = settle(layPlots(streets, boards, spoken));
+  // Four of them are somebody's in particular: those round number 7.
+  const homes = plots.map((plot) => (plot.who ? buildNextDoor : buildPlot)(blocks, solids, views, plot));
+  const nextDoor = homes.filter((h) => h.who);
   const planted = plantGaps(blocks, solids, views, streets, homes, plots.before, boards, spoken);
 
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
@@ -806,11 +809,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   blocks.wares = wares;
   const centre = buildCentre({
     blocks, solids, views, streets, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
-    lamps: nino7.lamps,
+    lamps: [...nino7.lamps, ...nextDoor.flatMap((h) => h.lamps)],
   });
   const lights = air?.lamps ? air.lamps.plan([...centre.lamps.map(lampOf), ...centre.shops.map((s) => windowLamp(s.window))]) : null;
   if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
-  const parked = parkCars({ streets, solids, views, homes: gates, centre });
+  const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: nextDoor.flatMap((h) => h.cars) });
   // Laid last, since what is in the way is everything above.
   const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD } });
   const stands = blocks.build(townLook.materials, (mesh, layer) => {
@@ -968,6 +971,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       paintGround(now);
       townLook.update({ hour, night, season: now, now: ms, wind });
       centre.light(townLook.uniforms.uLamp.value);
+      // By day there is none on the ground. It is sent for all the same, with nothing in it, so that
+      // the card has it ready by the evening.
+      scene.getObjectByName('lamplight').geometry.setDrawRange(0, townLook.uniforms.uLamp.value > 0 ? Infinity : 0);
       centre.station.board.update(hour, townLook.uniforms.uLamp.value, Math.hypot(camera.position.x - centre.station.x, camera.position.z - centre.station.z) < 45);
       beyond.haze(sunAlt, moonlight, scene.fog.color);
       beyond.update({ season: now, night, rain, fog: scene.fog.color });

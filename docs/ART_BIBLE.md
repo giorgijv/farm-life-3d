@@ -8754,6 +8754,34 @@ key, the ripe bed, the crate to the bazaar, and the back of the letter. Nothing 
 Of the 700 tests 699 passed the first time. The other one had found something old: a hurricane within four seconds of the last was cleared away
 by the last one's timer. No calendar does that, and now the timer does not either.
 
+## 95. Four houses that are somebody's
+
+Every house in Khoni throws dice for its colour, its roof and what is in the yard, and so no house was anyone's. The four round number 7 are
+somebody's now (`nextdoor.js`), where a sketch by hand has them; and all four plots were there already, because the town was traced from the
+map. What tells one from another at a distance is the yard, and not the house:
+
+- *across the street, the soldier's:* whitewashed, a white picket fence, white stones along the path, two old tyres painted and planted, a
+  washing line, and an olive-green jeep of no make standing nose to the road. A swing, a ball and a small bicycle are not where they belong. No badge and no
+  number on anything;
+- *beside it, the one with the table:* an old wooden house, and in front of it vines over a table for ten with a cloth on it, barrels, demijohns,
+  and a gate off its hinge;
+- *next door, the one who mends cars:* a yard of concrete with stains on it, an open shed with a bench, a car up on ramps, a hoist, another
+  car under a sheet, and a lamp in the front of the shed;
+- *over the side street, hers:* two storeys behind a fence that cannot be seen over, and a gate that is shut. From the balcony she sees all of it.
+
+*One house has moved.* The one next door looked the other way, to the street behind, so his plot was laid again and opens on St. Nino Street. The
+other 115 are where they were to the last hundredth: the sum of all their places is the same before and after, and a test holds it there.
+
+*Three things were wrong in pictures* and right in numbers: a sheet over a car whose faces looked inwards, so that it was a tent; oil stains as round
+as plates; and a cypress in front of the one balcony that there is something to see on. And one in a test: strangers were coming out of these doors,
+because anybody may come out of any. Nobody does now who does not live there, nor sits on their bench, nor asks for anything to be brought to them.
+
+*What it costs.* From forty places and ways to look in the street round number 7, the middle one draws 72 things as it did, and 70,000 triangles for
+67,000, and the worst 102,000 for 103,000; with a graphics card 162,000 for 153,000 in the middle one. It was more, until a test that nobody had thought of
+said so: at the end of the street, on a wide screen, it was over the 100,000 there may be. Not the budget was changed but what it went on. The light of the
+street lamps lay on the ground at noon, 2,500 triangles of it and as dark as nothing; the arbour at number 7 had 1,150 leaves where 760 larger ones cannot be
+told from them; and the tyres in a pile each had an inside. At the end of the street it is 97,600 now, and was 98,000 before there were any neighbours.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -225,10 +225,14 @@ export function layWalks({ streets, solids, homes, centre }) {
   }
   const gates = homes.map((h) => {
     const g = reach(h.gate.x, h.gate.z, { gate: h.id });
-    const door = add(h.door.x, h.door.z, { door: h.id });
-    if (!tie(g, door)) lost.push({ door: h.id });
-    return { id: h.id, gate: g, door, yaw: h.house.yaw, often: h.often };
+    // Where the gate is kept shut, that is as far as anybody gets.
+    const door = h.shut ? g : add(h.door.x, h.door.z, { door: h.id });
+    if (!h.shut && !tie(g, door)) lost.push({ door: h.id });
+    return { id: h.id, gate: g, door, yaw: h.house.yaw, often: h.often, who: h.who };
   });
+  /* A yard that is somebody's in particular is no place for anybody else to
+     have come from. */
+  for (const h of homes) if (h.who) for (const n of nodes) if (n.gate === undefined && inside(h.yard, n.x, n.z)) n.theirs = h.who;
   const doors = [...centre.shops.map((s) => ({ ...s, shop: true })), ...centre.places.filter((p) => p.id !== 'market')]
     .map((p) => ({ id: p.id, shop: !!p.shop, yaw: p.door.yaw, node: reach(p.door.x, p.door.z, { place: p.id }) }));
 

@@ -149,7 +149,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
     const near = town.centre.places.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
     const where = street?.en ? `the gate on ${street.en.replace('Khoni–Matkhoji–Martvili road', 'the main road')}`
       : Math.hypot(near.x - x, near.z - z) < 45 ? `a gate near ${NEAR_TO[near.id]}` : 'a gate out on the edge of town';
-    places.push({ id: `gate-${g.id}`, x, z, yaw: g.yaw, home: true, where });
+    places.push({ id: `gate-${g.id}`, x, z, yaw: g.yaw, home: true, where, theirs: !!g.who });
   }
   /* What anybody would say a road goes past. */
   const sights = (town.centre?.places ?? []).filter((p) => NEAR_TO[p.id]).map((p) => ({ x: p.x, z: p.z, words: NEAR_TO[p.id] }));
@@ -195,7 +195,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
     const kind = !minding && now.goods.length && random() < 0.6 ? 'fetch' : 'carry';
     const [least, most] = [28, 120];
     const far = (q) => Math.hypot(q.x - p.x, q.z - p.z);
-    const choice = places.filter((q) => far(q) > least && far(q) < most && !(kind === 'fetch' && !q.home));
+    const choice = places.filter((q) => !q.theirs && far(q) > least && far(q) < most && !(kind === 'fetch' && !q.home));
     if (!choice.length) return null;
     const place = pick(choice);
     if (kind === 'carry') {

@@ -540,13 +540,13 @@ function arbour(pen, roll, leaves) {
   }
   // The leaves: a rough roof of them, thin enough to see the sky through.
   const greens = ['#6f9f45', '#7dad4e', '#5f8f3c', '#8aba58'];
-  for (let i = 0; i < (leaves ? 1150 : 0); i += 1) {
+  for (let i = 0; i < (leaves ? 760 : 0); i += 1) {
     const over = i % 5 !== 0;
     const x = roll.range(minX - 0.35, maxX + 0.35);
     const z = over ? roll.range(minZ - 0.35, maxZ + 0.35) : (i % 2 ? minZ - 0.25 : maxZ + 0.25);
     const y = over ? h + roll.range(0.08, 0.34) : h + roll.range(-0.35, 0.15);
     const a = roll() * Math.PI * 2;
-    const k = roll.range(0.24, 0.4);
+    const k = roll.range(0.3, 0.48);
     const tip = [x + Math.sin(a) * k, y - k * roll.range(0.1, 0.55), z + Math.cos(a) * k];
     const [c, s] = [Math.cos(a) * k * 0.62, -Math.sin(a) * k * 0.62];
     const [l, r] = [[x + c, y, z + s], [x - c, y, z - s]];

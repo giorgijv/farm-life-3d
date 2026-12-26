@@ -189,9 +189,9 @@ export function layLanes(streets, back = BACK) {
 /** Parked cars: half up on the verge or the pavement, where there is room
     for one and nothing for it to be in the way of. Laid before the people's
     ways are, so that those go round. */
-export function parkCars({ streets, solids, views, homes, centre }) {
+export function parkCars({ streets, solids, views, homes, centre, besides = [] }) {
   const roll = rolling(91);
-  const out = [...centre.station.parked]; // some are where they are for a reason
+  const out = [...centre.station.parked, ...besides]; // some are where they are for a reason
   for (const { kind, x, z, yaw } of out) {
     const k = KINDS[kind];
     solids.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
@@ -934,7 +934,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         .sort((a, b) => a[0] - b[0]).slice(0, beaming).map(([, c]) => c) : [];
       beams = lamps.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, long: c.k.long }));
       if (hers?.shows ?? hers) look.shade(hers.x, hers.z, hers.heading, hers.wide, hers.long);
-      for (const c of parked) show(c, {});
+      for (const c of parked) show(c, c.pitch ? { pitch: c.pitch } : {});
       for (const c of cars) show(c, { roll: c.roll, steer: c.steer, lights: c.lights, beams: !lamps.includes(c), brake: c.brake, blink: flash * c.blink, pitch: c.pitch });
       look.end(); coaches?.end(); crowd?.end();
     },

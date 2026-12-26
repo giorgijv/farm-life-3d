@@ -257,7 +257,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   {
     const chosen = [];
     for (const n of walks.nodes) {
-      if (!n.on || (!n.open && !n.edge)) continue;
+      if (!n.on || n.theirs || (!n.open && !n.edge)) continue;
       if (!n.open && !n.edge.pave && !roll.chance(0.25)) continue;
       if (busy && busy(n.x, n.z) < 0.7) continue;
       if (!roll.chance(0.3) || chosen.some((k) => Math.hypot(k.x - n.x, k.z - n.z) < 13)) continue;
@@ -295,7 +295,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     ...walks.doors.filter((d) => d.deep < 3).map((d) => ({ node: d.node, yaw: d.yaw, deep: d.deep, enter: true, weight: d.shop ? 3 : 1.5, id: d.id })),
     ...walks.gates.map((g) => ({ node: g.door, gate: g.gate, yaw: g.yaw, home: true, weight: g.often ?? 0.6, id: g.id })),
     ...fronts.filter((s) => s.node).map((s) => ({ node: s.node, spot: s, weight: 1.6, id: 'stall' })),
-  ].filter((g) => g.node.on);
+  ].filter((g) => g.node.on && g.weight > 0);
 
   /* ---- What she can see --------------------------------------------- */
 
@@ -457,7 +457,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     for (let k = 0; k < 14; k += 1) {
       const n = roll.pick(walks.nodes);
       const d = Math.hypot(n.x - x, n.z - z);
-      if (!n.on || d < least || d > most || !likely(n)) continue;
+      if (!n.on || n.theirs || d < least || d > most || !likely(n)) continue;
       if (Math.hypot(n.x - her.x, n.z - her.z) > FAR - 6 || seen(n.x, n.z)) continue;
       return n;
     }
@@ -549,7 +549,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     }
     if (!start) {
       if (filling) {
-        const list = walks.nodes.filter((n) => n.on && n.door === undefined && Math.hypot(n.x - her.x, n.z - her.z) < 50 && Math.hypot(n.x - her.x, n.z - her.z) > 4 && likely(n));
+        const list = walks.nodes.filter((n) => n.on && !n.theirs && n.door === undefined && Math.hypot(n.x - her.x, n.z - her.z) < 50 && Math.hypot(n.x - her.x, n.z - her.z) > 4 && likely(n));
         start = list.length ? roll.pick(list) : null;
       } else start = hiding(her.x, her.z, 9, 46);
     }
