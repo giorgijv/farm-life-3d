@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="hand.css">
 <!-- Vendored, not linked to a CDN: the game loads zero external requests
      and works with the network off, and a <script src> to a CDN would break
      that. See vendor/README.md. The import map lets scene.js write a bare
@@ -33,6 +34,7 @@
      two thirds of a second later on a telephone. -->
 <link rel="preload" as="script" href="almanac.js">
 <link rel="preload" as="script" href="ambience.js">
+<link rel="preload" as="script" href="icons.js">
 <link rel="preload" as="script" href="script.js">
 <link rel="modulepreload" href="shoulder.js">
 <link rel="modulepreload" href="scene.js">
@@ -143,6 +145,12 @@
       <button class="tab-btn" data-tab="city"><span class="tab-icon">🏙️</span> Farm City</button>
       <button class="tab-btn" data-tab="achievements"><span class="tab-icon">🏆</span> Awards</button>
       <button class="tab-btn" data-tab="dream"><span class="tab-icon">🏡</span> Dream</button>
+      <!-- What is on the page elsewhere, for where the picture is all there is and it is held in a hand. -->
+      <button class="menu-more" data-more="map" type="button" id="moreMap"><span class="tab-icon">🗺️</span> The map</button>
+      <button class="menu-more" data-more="help" type="button"><span class="tab-icon">❓</span> How to play</button>
+      <button class="menu-more" data-more="sound" type="button"><span class="tab-icon">🔊</span> <span id="moreSound">Sound</span></button>
+      <button class="menu-more" data-more="letter" type="button" id="moreLetter" hidden><span class="tab-icon">✉️</span> The letter</button>
+      <button class="menu-more" data-more="page" type="button"><span class="tab-icon">📄</span> Leave full screen</button>
     </nav>
 
     <div class="welcome-banner hidden" id="welcomeBack" role="status">
@@ -201,7 +209,10 @@
         <!-- What she can do from where she is standing. A real button, so it
              is tabbable and announced, rather than a label painted into the
              canvas. Hidden until something is in reach. -->
-        <button class="action-prompt" id="actionPrompt" type="button" hidden></button>
+        <button class="action-prompt" id="actionPrompt" type="button" hidden><span class="ap-face" id="actionFace" aria-hidden="true"></span><span class="ap-say" id="actionSay"></span></button>
+        <!-- What is in her other hand, where the farm is held in one: the seed
+             there is, and the rest of them behind it. -->
+        <button class="seed-hand" id="seedHand" type="button" aria-expanded="false" aria-controls="seedBar"><span id="seedHandFace" aria-hidden="true"></span><span class="seed-hand-cost" id="seedHandCost" aria-hidden="true"></span></button>
         <!-- The picture and nothing else, and back again (wholeScreen in script.js). -->
         <p class="pace-now" id="paceNow" aria-hidden="true" hidden></p>
         <button class="whole-btn" id="wholeBtn" type="button" aria-pressed="false" aria-label="Fill the screen with the farm">
@@ -514,6 +525,7 @@
 
 <script src="almanac.js"></script>
 <script src="ambience.js"></script>
+<script src="icons.js"></script>
 <script src="script.js"></script>
 <script type="module" src="scene.js"></script>
 </body>

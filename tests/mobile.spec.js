@@ -52,6 +52,7 @@ async function load(page, save = makeSave()) {
     if (sessionStorage.getItem(n)) return;
     localStorage.clear();
     localStorage.setItem(k, JSON.stringify(v));
+    localStorage.setItem('farmLife3dWhole', 'no'); // the page is what is looked at here; what a telephone opens with is in hand.spec.js
     sessionStorage.setItem(n, '1');
   }, [SAVE_KEY, save, nonce]);
   await page.goto('/');
@@ -361,6 +362,7 @@ test.describe('phone portrait', () => {
         tops: els.map((el) => Math.round(el.getBoundingClientRect().top)),
         high: Math.min(...els.map((el) => el.getBoundingClientRect().height)),
         spill: els.flatMap((el) => [...el.children].filter((c) => {
+          if (!c.checkVisibility()) return false; // what is drawn there where it is held in a hand
           const text = document.createRange();
           text.selectNodeContents(c);
           const [a, b] = [text.getBoundingClientRect(), el.getBoundingClientRect()];

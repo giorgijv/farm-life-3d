@@ -8798,6 +8798,47 @@ What was wrong, that this found:
 All 711 tests passed, the first time each. Of twelve faults put in on purpose to see whether the new ones notice, they noticed eight: four of
 them asked too little, and do not any more.
 
+## 96. In the hand, step two: what lies over the picture
+
+A telephone gives all of itself to the farm now, whatever it can draw, and what lies over that has a layout for two thumbs (`hand.css`,
+`body.hand`). It is there where the picture fills the screen and what points at it is a finger. A mouse has the one it always had.
+
+*One large button* in the right-hand corner, with a drawing on it of what it is about, and the words beside it. There are 30 drawings and one
+for each of the eight crops (`icons.js`): lines, 24 by 24, the same on every telephone, where an emoji is whatever its maker thought of. To sow,
+it is the crop that is drawn. If all there is to it is something to be told, that a shop is shut or that she is too far off, it is small and
+dark and nothing to press.
+
+*About it*, for the same thumb: the menu, and by the beds the seed that is in her hand with what it costs. Touched, that opens the eight, three
+across, with the furthest place left empty. Behind the menu is everything else, the map and the letter and the sound with it, so the envelope,
+the question mark and the button to leave the full screen are gone from the picture.
+
+*Only to be read*, and so at the top and small: coins and clock in one pill, the map round, the slip under it. By what it speaks of the slip
+is no more than paper, and a finger goes through it to the ground.
+
+*It answers.* What is pressed goes in and is lit round the finger, there is a small sound, and a tap to be felt, 14 ms for the large button and 8 for
+the rest. Whoever has asked for less movement has none of it. An iPhone has no such tap to give.
+
+| | before | now |
+|---|---|---|
+| Covered, 390 × 780 | 15.6 % | 7.9 % |
+| 360 × 640 | 20.6 % | 9.9 % |
+| 844 × 390 | 14.7 % | 7.1 % |
+| The menu, from the nearer thumb | 499–774 px | 127–145 px |
+| A seed | 181–659 px | 163–180 px, and the furthest of the eight 227 |
+| The smallest letters | 9.9 px | 12.2 px |
+| Controls, at most | 14 | 5 |
+
+On the two smallest there are, 320 × 568 and 568 × 320, it is 11 to 13 %: a button cannot be less than 44 px on them either.
+
+*What it found:* Escape did two things at once. With the map up it put that away and left the full screen with it. It is one thing at a time
+now, the topmost.
+
+*And one from step one.* A touch was timed by when the page got round to it. On a telephone that is busy for a third of a second a quick touch took too long, and
+nothing came of it. Now it goes by the time that is written on it, which is when the finger was there.
+
+Of 717 tests three failed at first: `icons.js` was not in the list of what is sent for early, and two asked for the letter where it no longer is. Of twelve faults put in on purpose the tests noticed
+ten: the price on the seed in hand, and the menu going away when one touches beside it, were looked at by none. Now they are.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

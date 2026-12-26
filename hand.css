@@ -1,0 +1,227 @@
+/* ==================================================================
+   In the hand
+   ==================================================================
+
+   What lies over the picture where that is all there is on the screen and it is
+   played with two thumbs: body.hand (inTheHand in script.js). A mouse on a table
+   has the rules in styles.css and none of these.
+
+   A thumb whose hand holds the telephone reaches about 200 px from its corner.
+   So everything that is played with is in one of the two at the bottom, and what
+   is only to be read is at the top and small. Sizes go by the short side, and
+   nothing pressed is under 44 px, nor any letter under 12. */
+body.hand {
+  --side: min(100vw, 100vh);
+  --safe-r: max(12px, env(safe-area-inset-right));
+  --safe-l: max(12px, env(safe-area-inset-left));
+  --safe-b: max(14px, env(safe-area-inset-bottom));
+  --safe-t: max(8px, env(safe-area-inset-top));
+  --big: clamp(66px, calc(var(--side) * 0.19), 84px);
+  --ink: rgb(22 26 20 / 0.62);
+  --lit: #ffd97a;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+body.hand .line-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100%; }
+.ap-face, .seed-drawn, .seed-hand, .menu-more { display: none; }
+
+@media screen {
+  /* The one thing there is to do, under the right thumb: what it is drawn, on
+     the button, and said, beside it. All of it can be pressed. */
+  body.hand .action-prompt {
+    right: var(--safe-r);
+    bottom: var(--safe-b);
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 8px;
+    min-width: var(--big);
+    min-height: var(--big);
+    max-width: calc(100% - var(--safe-l) - var(--safe-r) - 92px);
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    box-shadow: none;
+    font-size: 0.88rem;
+    line-height: 1.2;
+    touch-action: manipulation;
+  }
+  body.hand .action-prompt[hidden] { display: none; }
+  body.hand .ap-face {
+    display: block;
+    flex: none;
+    width: var(--big);
+    height: var(--big);
+    padding: calc(var(--big) * 0.22);
+    border: 2px solid rgb(255 255 255 / 0.9);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 28%, #f0a148, #d47a1c 62%, #b9640f);
+    color: #fff;
+    box-shadow: 0 3px 12px rgb(0 0 0 / 0.38);
+    transition: transform 0.09s ease-out, box-shadow 0.09s;
+    animation: come-up 0.16s ease-out;
+  }
+  body.hand .ap-face .crop-icon { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45)); }
+  body.hand .ap-say { padding: 5px 11px 6px; border-radius: 14px; background: var(--ink); text-align: right; text-wrap: balance; }
+  body.hand .ap-little { display: none; }
+  body.hand .action-prompt:active .ap-face { transform: scale(0.9); box-shadow: 0 0 0 7px rgb(255 217 122 / 0.5); }
+  body.hand .action-prompt:focus-visible { outline-offset: 2px; }
+  /* What can only be told is told, and is not a button to look at. */
+  body.hand .action-prompt.told .ap-face { width: 44px; height: 44px; margin: calc((var(--big) - 44px) / 2) 0; padding: 10px; border-color: rgb(255 255 255 / 0.4); background: var(--ink); box-shadow: none; }
+  @keyframes come-up { from { transform: scale(0.6); opacity: 0; } }
+
+  /* About it, in the reach of the same thumb: the seed there is in her other
+     hand, by the beds only; and the way to everything else. */
+  body.hand .seed-hand, body.hand:has(#farmTab:not(.hidden)) .menu-btn {
+    position: fixed;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    border: 2px solid rgb(255 255 255 / 0.6);
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.09s ease-out, box-shadow 0.09s;
+  }
+  body.hand:has(#farmTab:not(.hidden)) .menu-btn { right: calc(var(--safe-r) + (var(--big) - 46px) / 2); bottom: calc(var(--safe-b) + var(--big) + 16px); width: 46px; height: 46px; padding: 10px; }
+  body.hand .seed-hand { right: calc(var(--safe-r) + var(--big) * 0.5 + 46px); bottom: calc(var(--safe-b) + var(--big) + 4px); z-index: 5; width: 56px; height: 56px; }
+  body.hand:not(.by-beds) .seed-hand { display: none; }
+  body.hand .seed-hand > span:first-child { width: 32px; height: 32px; }
+  body.hand .seed-hand:not(.none) > span:first-child { margin-top: -10px; }
+  body.hand .seed-hand-cost { position: absolute; bottom: 3px; left: 0; right: 0; font-size: 0.78rem; font-weight: 800; line-height: 1; text-align: center; text-shadow: 0 1px 2px #000; }
+  body.hand .seed-hand.none { border-color: var(--lit); }
+  body.hand :is(.seed-hand, .menu-btn):active { transform: scale(0.9); box-shadow: 0 0 0 6px rgb(255 217 122 / 0.5); }
+
+  /* All the seeds there are, in the place of those for as long as one is being
+     picked. */
+  body.hand #farmTab .seed-bar, body.hand.at-home #farmTab .seed-bar { display: none; }
+  body.hand.seeds #farmTab .seed-bar {
+    position: fixed;
+    top: auto;
+    left: auto;
+    right: var(--safe-r);
+    bottom: var(--safe-b);
+    z-index: 7;
+    display: grid;
+    grid-template: none / repeat(3, 58px);
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 8px;
+    margin: 0;
+    padding: 10px;
+    border-radius: 22px;
+    background: var(--ink);
+    pointer-events: auto;
+    animation: come-up 0.14s ease-out;
+    transform-origin: 100% 100%;
+  }
+  body.hand .seed-btn {
+    position: relative;
+    display: block;
+    width: 58px;
+    height: 62px;
+    min-height: 62px;
+    padding: 4px 0 0;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.14);
+    box-shadow: none;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  body.hand .seed-btn:first-child { grid-column-start: 2; } /* the place that would be furthest off is the one that is empty */
+  body.hand .seed-btn .seed-emoji { display: none; }
+  body.hand .seed-btn .seed-drawn { position: absolute; top: 5px; left: 50%; display: block; width: 34px; height: 34px; margin: 0 0 0 -17px; }
+  body.hand .seed-btn > span:nth-child(3) { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; }
+  body.hand .seed-btn.selected { border-color: var(--lit); background: rgb(255 217 122 / 0.28); }
+  body.hand .seed-btn:disabled { opacity: 0.42; }
+  body.hand .seed-btn:active { transform: scale(0.93); }
+  body.hand:is(.seeds, .menu) :is(.action-prompt, .seed-hand, .menu-btn, .first-steps), body.hand:has(.town-map.open) :is(.seed-hand, .menu-btn, .action-prompt, .errand-note, .drive-stick, .street-name) { visibility: hidden; }
+
+  /* Everything else there is, in the same corner. */
+  body.hand.menu:has(#farmTab:not(.hidden)) #tabbar {
+    top: auto;
+    left: auto;
+    right: var(--safe-r);
+    bottom: var(--safe-b);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(348px, calc(100% - 24px));
+    background: rgb(22 26 20 / 0.78);
+    animation: come-up 0.14s ease-out;
+    transform-origin: 100% 100%;
+  }
+  body.hand.menu:has(#farmTab:not(.hidden)) #tabbar > button { min-height: 58px; font-size: 0.8rem; line-height: 1.15; }
+  body.hand.menu .menu-more:not([hidden]) {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    padding: 4px;
+    border: 0;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.13);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  body.hand.menu:has(#farmTab:not(.hidden)) :is(#helpBtn, #muteBtn) { display: none; }
+  body.hand #tabbar > button:active { transform: scale(0.95); }
+  body.hand .whole-btn { display: none; } /* it is in there */
+
+  /* What is only to be read. One small thing, for what she has and what time it is. */
+  body.hand:has(#farmTab:not(.hidden)) .topbar { top: var(--safe-t); left: var(--safe-l); }
+  body.hand .stats { gap: 0; max-width: calc(100vw - var(--safe-l) - var(--safe-r) - clamp(64px, calc(var(--side) * 0.19), 84px) - 10px); padding: 0 12px; overflow: hidden; border-radius: 999px; background: var(--ink); }
+  body.hand .stats :is(.coin-badge, .day-badge) { display: block; width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; font-size: clamp(0.76rem, 3.8vw, 0.88rem); font-weight: 800; line-height: 30px; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); animation: none; }
+  body.hand .stats .coin-badge { margin-right: 11px; color: #ffe08a; }
+  body.hand .day-badge > * { display: inline; font: inherit; }
+  body.hand .day-badge > .day-who { display: none; }
+
+  /* The map, round, and a size that leaves room for the sky. */
+  body.hand .town-map:not(.open) { top: var(--safe-t); right: var(--safe-r); width: clamp(64px, calc(var(--side) * 0.19), 84px); height: clamp(64px, calc(var(--side) * 0.19), 84px); border-width: 2px; border-radius: 50%; }
+
+  /* The ring is where a thumb puts it. Left alone it only says which side. */
+  body.hand .drive-stick { left: calc(var(--safe-l) + 2px); bottom: calc(var(--safe-b) + 4px); }
+  body.hand .drive-stick:not(.held) { background: none; border-color: transparent; backdrop-filter: none; }
+  body.hand .drive-stick:not(.held)::after { content: ''; position: absolute; inset: 27px; border: 2px solid rgb(255 255 255 / 0.5); border-radius: 50%; background: rgb(255 255 255 / 0.1); }
+  body.hand .drive-stick:not(.held) .drive-knob { width: 26px; height: 26px; background: rgb(255 255 255 / 0.5); border-color: rgb(255 255 255 / 0.6); }
+  body.hand.menu .drive-stick, body.hand.seeds .drive-stick { visibility: hidden; }
+
+  /* The slip under the map, and what street it is under the clock. */
+  body.hand .errand-note, body.hand .errand-note.in-town { top: calc(var(--safe-t) + clamp(64px, calc(var(--side) * 0.19), 84px) + 8px); right: var(--safe-r); max-width: min(210px, 56%); border-left-width: 4px; font-size: 0.8rem; }
+  body.hand .errand-note .story-text { padding: 5px 10px 6px 8px; font-size: 0.8rem; }
+  body.hand .errand-note strong { font-size: 0.86rem; }
+  body.hand .story-post { display: none; } /* in the menu */
+  body.hand .story-note.here { pointer-events: none; }
+  body.hand .street-name { top: calc(var(--safe-t) + 36px); left: var(--safe-l); max-width: calc(100% - 130px); padding: 4px 10px 5px; font-size: 0.8rem; }
+  body.hand .street-name span + span { font-size: 0.75rem; }
+
+  /* Her bed and her dinner, over the ring. */
+  body.hand #farmTab .farmer-strip:is(.tired, .bedtime) { right: auto; left: var(--safe-l); bottom: calc(var(--safe-b) + 128px); }
+  body.hand #farmTab .farmer-strip .farmer-feed-btn { border-radius: 999px; }
+
+  /* What has just happened, between the thumbs and the sky and over neither. */
+  body.hand .toast { top: calc(var(--safe-t) + 38%); bottom: auto; padding: 8px 16px; border-width: 2px; font-size: 0.86rem; pointer-events: none; }
+  body.hand .first-steps { top: auto; bottom: calc(var(--safe-b) + var(--big) + 86px); font-size: 0.9rem; max-width: min(320px, calc(100% - 48px)); }
+
+  /* On its side there is width and no height. */
+  @media (max-height: 520px) {
+    body.hand .errand-note, body.hand .errand-note.in-town { top: var(--safe-t); right: calc(var(--safe-r) + clamp(64px, calc(var(--side) * 0.19), 84px) + 8px); }
+    body.hand .first-steps { left: 50%; bottom: calc(var(--safe-b) + 6px); max-width: min(330px, calc(100% - 460px)); }
+    body.hand .toast { top: calc(var(--safe-t) + 44px); }
+    body.hand #farmTab .farmer-strip:is(.tired, .bedtime) { right: auto; bottom: calc(var(--safe-b) + 128px); }
+    body.hand.at-home .street-name { left: var(--safe-l); max-width: 46%; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.hand :is(.ap-face, .seed-hand, .menu-btn, .seed-bar, #tabbar) { animation: none !important; transition: none !important; }
+}

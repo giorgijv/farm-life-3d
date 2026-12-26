@@ -620,7 +620,13 @@ full-screen and run with no network connection. (As usual for service workers,
 the first visit loads from the network and the offline cache takes effect from
 the next load onwards.)
 
-Every control is sized to Material's 48dp touch target. Held sideways, the phone
+The farm has the whole screen there, held either way. What there is to do is one large
+button under your right thumb, with a drawing on it of what it is about; beside it are the
+menu and, by the beds, the seed that is in her hand. Everything else is behind the menu, in
+the same corner. The coins, the clock and the map are at the top, where they are only to be
+read. **Leave full screen**, in the menu, gives you the page instead.
+
+Every control is sized to Material's 48dp touch target. In the page, held sideways, the phone
 has a layout of its own: the farmer on the left, the farm in the middle, the
 seeds on the right, all of it on the screen as the game opens, with the driving
 stick and the action prompt where a thumb can reach them. Hover effects are suppressed on touch so they cannot stick after a
@@ -1067,7 +1073,13 @@ passes over what is done, that a game from before is asked once and loses nothin
 that it holds without a town to do it in, and that the letter and the slip fit a
 phone both ways up.
 
-`tests/mobile.spec.js` runs the game at phone sizes — 360px, 393px and
+`tests/hand.spec.js` holds what lies over the picture on a telephone to its measures, on
+seven sizes of screen and in wide letters: nothing one plays with further than 200 px
+from a thumb, nothing under 44 px, no letter under 12, never more than five controls, under
+a tenth of the picture covered, and nothing over anything else. Also that the seeds and all
+the rest are behind the two small buttons, and that what is pressed can be felt.
+
+`tests/mobile.spec.js` runs the page at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below
 the 44px touch floor, that in landscape the whole farm is on the screen as the
 game opens with all there is to do beside it, that on thirteen sizes of screen

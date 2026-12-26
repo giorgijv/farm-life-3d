@@ -1371,6 +1371,7 @@ const SFX = {
     playTone(1046.5, 0.22, 'sine', 0.14, 0.3);
   },
   click: () => playTone(600, 0.04, 'square', 0.04),
+  press: () => playTone(330, 0.05, 'sine', 0.05), // a finger on something, before anything has come of it
 };
 
 /* ------------------------------------------------------------------ */
@@ -1382,7 +1383,13 @@ const SFX = {
 const LISTEN_MS = 250;
 let whereabouts = { home: true, place: 'farm', bell: 0.15 };
 /* On foot in her own yard: where there is something to plant, and somebody to plant it. */
-function showWhereabouts() { document.body.classList.toggle('at-home', !!whereabouts.home && !whereabouts.wheel); }
+function showWhereabouts() {
+  document.body.classList.toggle('at-home', !!whereabouts.home && !whereabouts.wheel);
+  // By the beds, which is where a seed is of any use.
+  const by = !!whereabouts.home && !whereabouts.wheel && whereabouts.farm === true;
+  document.body.classList.toggle('by-beds', by);
+  if (!by && document.body.classList.contains('seeds')) openSeeds(false);
+}
 
 function outOfDoors() {
   const { sun } = heavenNow();
@@ -2261,7 +2268,8 @@ function renderClockChoice(containerId) {
 const WHOLE_KEY = 'farmLife3dWhole';
 function wholeScreen(on, asked = false) {
   document.body.classList.toggle('whole', on);
-  if (!on) openMenu(false);
+  inTheHand();
+  if (!on) { openMenu(false); openSeeds(false); }
   const btn = document.getElementById('wholeBtn');
   btn.setAttribute('aria-pressed', String(on));
   btn.setAttribute('aria-label', on ? 'Back to the page' : 'Fill the screen with the farm');
@@ -2280,7 +2288,7 @@ function wholeScreen(on, asked = false) {
    mind in front of them the next time. */
 const DRAWN_KEY = 'farmLife3dDrawn';
 const drawnAt = () => { try { return window.localStorage.getItem(DRAWN_KEY); } catch { return null; } };
-const wholeByItself = (level) => !!level && level !== 'simple' && !new URLSearchParams(window.location.search).has('graphics');
+const wholeByItself = (level) => !!level && (level !== 'simple' || !!COARSE?.matches) && !new URLSearchParams(window.location.search).has('graphics');
 const wholeKept = () => { try { return window.localStorage.getItem(WHOLE_KEY); } catch { return null; } };
 function pictureUp(level) {
   try { window.localStorage.setItem(DRAWN_KEY, level); } catch { /* it will be told again */ }
@@ -2299,6 +2307,23 @@ function comeIn() {
 function feel(ms = 10) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   try { navigator.vibrate?.(ms); } catch { /* it is only a nicety */ }
+}
+
+/* Held in a hand, and played with two thumbs: what lies over the picture is laid
+   out for those (hand.css), and not for a mouse. */
+const COARSE = window.matchMedia?.('(pointer: coarse)');
+const inTheHand = () => document.body.classList.toggle('hand', !!COARSE?.matches && document.body.classList.contains('whole'));
+/* Whatever is pressed there answers: it is seen to go in, there is something to
+   be heard, and to be felt where the telephone can do that. */
+const PRESSED = '.action-prompt, .seed-hand, .seed-btn, .menu-btn, .tab-btn, .menu-more, .farmer-feed-btn, .errand-note button, .town-map';
+function answerFingers() {
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || !document.body.classList.contains('hand')) return;
+    const on = e.target.closest?.(PRESSED);
+    if (!on || on.disabled) return;
+    feel(on.id === 'actionPrompt' ? 14 : 8);
+    SFX.press();
+  }, { passive: true });
 }
 
 /* Everything else there is, over the picture: the tabs, and what is in the top bar. */
@@ -2339,17 +2364,38 @@ function firstSteps() {
 
 function bindWholeScreen() {
   const isWhole = () => document.body.classList.contains('whole');
-  document.getElementById('menuBtn').addEventListener('click', () => { SFX.click(); openMenu(!document.body.classList.contains('menu')); });
-  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) openMenu(false); }, true); // before a thumb is taken for the stick's: see thumbs.js
+  document.getElementById('menuBtn').addEventListener('click', () => { SFX.click(); openSeeds(false); openMenu(!document.body.classList.contains('menu')); });
+  document.getElementById('seedHand').addEventListener('click', () => { SFX.click(); openSeeds(!document.body.classList.contains('seeds')); });
+  for (const btn of document.querySelectorAll('.menu-more')) {
+    btn.addEventListener('click', () => {
+      const { more } = btn.dataset;
+      if (more === 'sound') { document.getElementById('muteBtn').click(); return; }
+      openMenu(false);
+      if (more === 'help') document.getElementById('helpBtn').click();
+      else if (more === 'map') document.getElementById('townMap')?.click();
+      else if (more === 'letter') document.getElementById('storyPost').click();
+      else document.getElementById('wholeBtn').click();
+    });
+  }
+  COARSE?.addEventListener?.('change', inTheHand);
+  answerFingers();
+  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) { openMenu(false); openSeeds(false); } }, true); // before a thumb is taken for the stick's: see thumbs.js
   document.getElementById('wholeBtn').addEventListener('click', () => { SFX.click(); wholeScreen(!isWhole(), true); });
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || activeTab !== 'farm' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (atDoor()) return;
     if (e.key === 'f' || e.key === 'F') wholeScreen(!isWhole(), true);
     else if (isWhole() && (e.key === 'm' || e.key === 'M')) openMenu(!document.body.classList.contains('menu'));
-    else if (e.key === 'Escape' && document.body.classList.contains('menu')) openMenu(false);
-    else if (e.key === 'Escape' && isWhole()) wholeScreen(false, true);
-  });
+    else if (e.key === 'Escape' && isWhole()) {
+      // Of all that is up, the one thing on top; and the page only from the farm itself.
+      const map = document.querySelector('.town-map.open');
+      if (LETTER.shown || !document.getElementById('helpPanel').classList.contains('hidden')) return; // which have their own
+      if (map) map.click();
+      else if (document.body.classList.contains('seeds')) openSeeds(false);
+      else if (document.body.classList.contains('menu')) openMenu(false);
+      else wholeScreen(false, true);
+    }
+  }, true); // before what it closes hears of it, and is no longer there to be asked about
   // Left by the browser's own way out of it, which on a telephone is "back".
   let had = false;
   document.addEventListener('fullscreenchange', () => {
@@ -2575,11 +2621,12 @@ function renderSeedBar() {
       const crop = CROPS[key];
       const btn = document.createElement('button');
       btn.className = 'seed-btn';
-      btn.innerHTML = `<span class="seed-emoji">${crop.emoji}</span><span>${crop.name}</span><span>${crop.seedCost}💰</span>`;
+      btn.innerHTML = `<span class="seed-emoji">${crop.emoji}</span><span>${crop.name}</span><span>${crop.seedCost}💰</span><span class="seed-drawn" aria-hidden="true">${FarmIcons.crop(key)}</span>`;
       btn.addEventListener('click', () => {
         state.selectedSeed = state.selectedSeed === key ? null : key;
         SFX.click();
         renderSeedBar();
+        openSeeds(false);
       });
       bar.appendChild(btn);
     });
@@ -2591,6 +2638,27 @@ function renderSeedBar() {
     btn.classList.toggle('selected', state.selectedSeed === key);
     btn.disabled = state.coins < crop.seedCost;
   });
+  renderSeedHand();
+}
+
+/* The one that is in her hand, where there is only room to show that; and all of
+   them, for as long as another is being picked. */
+let handSeed = null;
+function renderSeedHand() {
+  const now = state.selectedSeed ?? '';
+  if (now === handSeed) return;
+  handSeed = now;
+  const crop = CROPS[now];
+  document.getElementById('seedHandFace').innerHTML = crop ? FarmIcons.crop(now) : FarmIcons.draw('seeds');
+  document.getElementById('seedHandCost').textContent = crop ? String(crop.seedCost) : '';
+  const btn = document.getElementById('seedHand');
+  btn.setAttribute('aria-label', crop ? `${crop.name} in hand, ${crop.seedCost} coins a bed. Another seed` : 'Pick a seed');
+  btn.classList.toggle('none', !crop);
+}
+function openSeeds(on) {
+  if (!on && document.body.classList.contains('seeds')) menuShut = performance.now(); // as with the menu
+  document.body.classList.toggle('seeds', on);
+  document.getElementById('seedHand').setAttribute('aria-expanded', String(on));
 }
 
 function plotUnlockCost() {
@@ -3034,6 +3102,25 @@ function promptLabel(target) {
     : `Feed the ${def.name.toLowerCase()}`;
 }
 
+/* What it says, and what is drawn on it where it is pressed with a thumb. The
+   telephone's own little pictures are in the words, and there they are hidden:
+   the drawing says it. What costs or brings something keeps its coin. */
+const LITTLE = /([\p{Extended_Pictographic}\u{FE0F}\u{200D}]+ ?)/u;
+function sayOnButton(target, label) {
+  const shut = target.type === 'enter' && !isOpen(target.id);
+  const said = document.getElementById('actionSay');
+  said.replaceChildren(...label.split(LITTLE).filter(Boolean).map((part) => {
+    const el = document.createElement('span');
+    if (LITTLE.test(part) && !part.includes('💰')) el.className = 'ap-little';
+    el.textContent = part;
+    return el;
+  }));
+  const face = target.type === 'plot' && target.intent === 'plant' && state.selectedSeed
+    ? FarmIcons.crop(state.selectedSeed) : FarmIcons.draw(FarmIcons.of({ ...target, shut }));
+  document.getElementById('actionFace').innerHTML = face;
+  document.getElementById('actionPrompt').classList.toggle('told', FarmIcons.told({ ...target, shut }) || (target.type === 'plot' && target.intent === 'plant' && !state.selectedSeed));
+}
+
 /* The scene hands this whatever is in reach on every drawn frame, so the
    guard against needless repainting lives here rather than there: what the
    button should say is the only thing that decides whether it has to be
@@ -3071,7 +3158,7 @@ function showPrompt(target) {
   if (reach && described) reach.textContent = described;
 
   if (!label) return;
-  btn.textContent = label;
+  sayOnButton(target, label);
   btn.setAttribute('aria-label', described);
 }
 
@@ -4589,6 +4676,7 @@ function renderStory() {
   const note = document.getElementById('storyNote');
   const task = on && on !== 'letter' && state.farmer && !atDoor() && !state.gameOver ? STORY[on].task() : null;
   note.hidden = !task;
+  document.getElementById('moreLetter').hidden = !task;
   note.classList.toggle('in-town', TOLD.inTown);
   const what = task ? `${task[0]} ${task[1]}` : '';
   if (what !== TOLD.what) {
@@ -4603,6 +4691,7 @@ function renderStory() {
   }
   if (!task) return;
   document.getElementById('storyHow').textContent = task[2];
+  note.classList.toggle('here', TOLD.far !== null && TOLD.far < 15); // and then there is nowhere to go
   document.getElementById('storyFar').textContent = TOLD.far === null ? '' : TOLD.far < 15 ? 'Here ·' : `${Math.round(TOLD.far / 10) * 10} m ·`;
   document.getElementById('storyGo').setAttribute('aria-label', `What to do next: ${task[1]}. ${task[2]}. ${TOLD.far === null || !TOLD.inTown ? 'Read the letter.' : 'Go there.'}`);
 }
@@ -4939,6 +5028,7 @@ function renderTopbar() {
   muteBtn.textContent = state.muted ? '🔇' : '🔊';
   muteBtn.setAttribute('aria-label', state.muted ? 'Unmute sound' : 'Mute sound');
   muteBtn.setAttribute('aria-pressed', String(state.muted));
+  document.getElementById('moreSound').textContent = state.muted ? 'Sound is off' : 'Sound is on';
 }
 
 function toggleMute() {

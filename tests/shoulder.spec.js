@@ -186,7 +186,7 @@ for (const [name, width, height] of SIZES) {
     await expect(page.locator('.tabbar')).toBeHidden();
     await expect(page.locator('#coinsLabel')).toBeVisible(); await expect(page.locator('#dayLabel')).toBeVisible();
     // Something to do, somewhere to go, and at home the seeds.
-    await page.evaluate(() => { const b = document.getElementById('actionPrompt'); b.hidden = false; b.textContent = 'Harvest'; });
+    await page.evaluate(() => { const b = document.getElementById('actionPrompt'); b.hidden = false; document.getElementById('actionSay').textContent = 'Harvest'; });
     const all = await clear(['#coinsLabel', '#dayLabel', '#seedBar', '#driveStick', '#actionPrompt', '#wholeBtn', '.town-map']);
     expect(all).toContain('#seedBar');
     for (const sel of ['#wholeBtn', '#seedBar .seed-btn:nth-child(1)', '#seedBar .seed-btn:nth-child(8)']) { await expect.poll(async () => { const b = await size(sel); return b && Math.min(b.w, b.h); }, { message: sel }).toBeGreaterThanOrEqual(44); }

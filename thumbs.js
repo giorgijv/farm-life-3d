@@ -67,6 +67,9 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
   let marked = false;
   let given = false; // while one is being handed to the camera
 
+  /* When it was, and not when one gets round to it: a telephone with its hands full
+     hears of a quick touch late, and it was a quick touch all the same. */
+  const when = (event) => event.timeStamp || performance.now();
   const spot = (event) => { const b = host.getBoundingClientRect(); return { x: event.clientX - b.left, y: event.clientY - b.top, w: b.width, h: b.height }; };
   const home = () => { const [b, k] = [host.getBoundingClientRect(), stick.getBoundingClientRect()]; return { x: k.left - b.left + k.width / 2 - moved.x, y: k.top - b.top + k.height / 2 - moved.y }; };
   const moved = { x: 0, y: 0 };
@@ -130,17 +133,17 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
     const finger = event.pointerType !== 'mouse';
     if (event.target !== canvas && !onRing) return;
     if (!thumb) {
-      const pair = looking && performance.now() - looking.since < TOGETHER;
+      const pair = looking && when(event) - looking.since < TOGETHER;
       if (onRing || (finger && !pair && forTheStick(at.x, at.y, at.w, at.h) && stick.checkVisibility?.({ visibilityProperty: true }) !== false)) {
         const h = home();
-        thumb = { id: event.pointerId, ...(finger ? { x: at.x, y: at.y } : h), home: h, floats: finger, since: performance.now(), from: at, sure: false, event };
+        thumb = { id: event.pointerId, ...(finger ? { x: at.x, y: at.y } : h), home: h, floats: finger, since: when(event), from: at, sure: false, event };
         /* A touch is implicitly captured by what it came down on; a mouse is not. */
-        if (!finger) { stick.setPointerCapture(event.pointerId); take(); push(at); } else thumb.wait = setTimeout(() => { if (thumb && !thumb.sure) take(); }, HELD);
+        if (!finger) { stick.setPointerCapture(event.pointerId); take(); push(at); } else thumb.wait = setTimeout(() => { if (thumb && !thumb.sure) { take(); thumb.still = true; } }, HELD);
         event.stopPropagation();
         event.preventDefault();
         return;
       }
-    } else if (!thumb.sure && finger && performance.now() - thumb.since < TOGETHER) {
+    } else if (!thumb.sure && finger && when(event) - thumb.since < TOGETHER) {
       /* Two at once are for looking closer: the first of them is given back. */
       const first = thumb;
       clearTimeout(first.wait);
@@ -151,14 +154,14 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
       touches.set(first.id, { ...first.from, since: first.since, alone: false });
       looking = { id: first.id, since: first.since };
     }
-    if (!looking) looking = { id: event.pointerId, since: performance.now() };
-    touches.set(event.pointerId, { ...at, since: performance.now(), alone: touches.size === 0 });
+    if (!looking) looking = { id: event.pointerId, since: when(event) };
+    touches.set(event.pointerId, { ...at, since: when(event), alone: touches.size === 0 });
     if (touches.size > 1) for (const t of touches.values()) t.alone = false;
   }
   function move(event) {
     if (thumb && event.pointerId === thumb.id) {
       const at = spot(event);
-      if (!thumb.sure && Math.hypot(at.x - thumb.from.x, at.y - thumb.from.y) > STILL) take();
+      if (!(thumb.sure && !thumb.still) && Math.hypot(at.x - thumb.from.x, at.y - thumb.from.y) > STILL) { thumb.still = false; if (!thumb.sure) take(); }
       if (thumb.sure) push(at);
       event.stopPropagation();
       return;
@@ -168,16 +171,16 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
   }
   function up(event) {
     if (thumb && event.pointerId === thumb.id) {
-      const { sure, from } = thumb;
+      const { sure, still, from, since } = thumb;
       letGo(event.type !== 'pointerup');
-      if (!sure && event.type === 'pointerup') tapped(from.x, from.y);
+      if ((!sure || (still && when(event) - since < HELD)) && event.type === 'pointerup') tapped(from.x, from.y);
       event.stopPropagation();
       return;
     }
     if (looking?.id === event.pointerId) looking = null;
     const t = touches.get(event.pointerId);
     touches.delete(event.pointerId);
-    if (t?.alone && event.type === 'pointerup' && performance.now() - t.since < SHORT) tapped(t.x, t.y);
+    if (t?.alone && event.type === 'pointerup' && when(event) - t.since < SHORT) tapped(t.x, t.y);
   }
 
   /* Before anything on the picture hears of it: a thumb for the stick is not a

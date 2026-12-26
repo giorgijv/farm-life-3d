@@ -210,6 +210,28 @@ test('beds are done in the order they are touched, and a cow is fed', async ({ p
   expect(cow).toEqual({ done: true, jobs: 1, state: 'producing' });
 });
 
+test('a telephone with its hands full hears late that the finger is up, and it was a touch all the same', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate(async () => { // by itself, on a sheet of nothing
+    const { buildThumbs } = await import('/thumbs.js');
+    const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0;z-index:99999';
+    const canvas = document.createElement('canvas'); canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    const stick = document.createElement('div'); stick.style.cssText = 'position:absolute;left:10px;bottom:10px;width:120px;height:120px'; const knob = document.createElement('div'); stick.append(knob); host.append(canvas, stick); document.body.append(host);
+    const touched = []; const pushed = [];
+    buildThumbs({ host, canvas, stick, knob, keepOn() {}, drive: (x, z) => pushed.push([x, z]), tapped: (x, y) => touched.push([x, y]) });
+    const ev = (type, x, at) => { const e = new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 7, button: 0, pointerType: 'touch', clientX: x, clientY: innerHeight - 150 }); Object.defineProperty(e, 'timeStamp', { value: at }); canvas.dispatchEvent(e); };
+    const out = {};
+    for (const [side, x] of [['stick', 90], ['camera', 300]]) for (const [what, long, moves] of [['short', 90, 0], ['long', 390, 0], ['stroke', 90, 40]]) {
+      touched.length = 0; // with the times written on it: up after 90 ms, of which it hears after 400
+      ev('pointerdown', x, 1000); await new Promise((r) => { setTimeout(r, 400); });
+      if (moves) ev('pointermove', x + moves, 1050);
+      ev('pointerup', x + moves, 1000 + long); out[`${side}, ${what}`] = touched.length;
+    }
+    host.remove(); return out;
+  });
+  expect(got).toEqual({ 'stick, short': 1, 'stick, long': 0, 'stick, stroke': 0, 'camera, short': 1, 'camera, long': 0, 'camera, stroke': 0 });
+});
+
 test('a touch on the ground is somewhere to go, and there is a way round', async ({ page }) => {
   await load(page); await inTheStreet(page); await still(page);
   const a = await her(page); await page.touchscreen.tap(290, 500);
@@ -220,9 +242,10 @@ test('a touch on the ground is somewhere to go, and there is a way round', async
   // Herself is a way of saying stop.
   await page.evaluate(() => { const s = window.Farm3DScene; const p = s.farmerAt(); s.goTo(p.x + 60, p.z + 20); });
   expect((await going(page)).on).toBe(true);
-  const me = await page.evaluate(() => { const s = window.Farm3DScene; const p = s.farmerAt(); s.khoniStandBehind(p.x, p.z, p.facing); return s.herOnScreen(); });
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.touchscreen.tap(me.x, me.y); expect((await going(page)).on).toBe(false);
+  await expect.poll(async () => { // she is walking, and may be out from under the finger by the time it is down
+    const me = await page.evaluate(() => window.Farm3DScene.herOnScreen());
+    await page.touchscreen.tap(me.x, me.y); return (await going(page)).on;
+  }).toBe(false);
   // From behind her house to the street, which is round it and out at the gate.
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene; const out = [];
@@ -300,7 +323,7 @@ test('somebody is gone up to and spoken to, a bench is sat on, and a bed is not 
   expect(said).toBeTruthy();
 });
 
-test('the slip goes there and the envelope is the letter, and in Farm City a door is gone in at', async ({ page }) => {
+test('the slip goes there and the letter is in the menu, and in Farm City a door is gone in at', async ({ page }) => {
   await load(page, { story: { at: 'way', first: true, picked: 0, earned: 0 } });
   await page.evaluate(() => { const s = window.Farm3DScene; const c = s.khoniCentre().station; s.putHerAt(c.x, c.z, 0); });
   const note = page.locator('#storyGo'); await expect(note).toBeVisible(); await expect(note).toHaveAccessibleName(/Go there/);
@@ -309,7 +332,7 @@ test('the slip goes there and the envelope is the letter, and in Farm City a doo
   // Somewhere there is to go to, by a touch: but not while the letter is being read.
   const touch = () => page.evaluate(() => { const s = window.Farm3DScene; const at = []; for (let x = 60; x < 380; x += 60) for (let y = 300; y < 760; y += 60) { if (s.touchAt(x, y)) at.push([x, y]); s.halt(); } return at.length; });
   expect(await touch()).toBeGreaterThan(5);
-  await page.locator('#storyPost').tap(); await expect(page.locator('#letter')).toBeVisible();
+  await page.locator('#menuBtn').tap(); await page.locator('#moreLetter').tap(); await expect(page.locator('#letter')).toBeVisible();
   expect(await touch()).toBe(0);
 });
 

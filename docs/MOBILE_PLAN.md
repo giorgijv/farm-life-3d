@@ -62,7 +62,7 @@ What is taken is how a thing is worked. Nothing here looks like any of them.
 | | Step | Done when |
 |---|---|---|
 | 1 ✓ | **The thumbs.** The ring comes up where the thumb lands and goes with it. A little is a stroll, all of it a walk, past the edge a run, and on to the mark she keeps going by herself. Touch the ground and she goes there, round what is in the way; touch a bed, an animal, a door, somebody, and she goes and does it. The camera comes round behind. | From the gate everything in the yard is got to and done by touch alone; and from number 7 to the bazaar with one stroke of a thumb and a hand free |
-| 2 | **What lies over the picture.** One large button in the right-hand corner with a drawing on it, the seed in hand and the menu about it, coins and clock in one small thing at the top, the map round. What cannot be used is not there. What is pressed is seen, heard and felt. | Nothing one plays with is further than 200 px from a thumb; under 10 % covered; no letter under 12 px; never more than five controls |
+| 2 ✓ | **What lies over the picture.** One large button in the right-hand corner with a drawing on it, the seed in hand and the menu about it, coins and clock in one small thing at the top, the map round. What cannot be used is not there. What is pressed is seen, heard and felt. | Nothing one plays with is further than 200 px from a thumb; under 10 % covered; no letter under 12 px; never more than five controls |
 | 3 | **Sheets, not pages.** The market, the animals, the tools and the rest come up over the farm, with their names along the bottom where the thumb is, and go down again with a stroke. On its side they come in from the right. | Never off the farm; anything there is in two touches; no cartoon sun |
 | 4 | **The work.** Keep the button down and she goes from bed to bed: the picking, then the sowing; the feeding, then the milking. | Sixteen beds picked and sown with two presses, where it was thirty-two |
 | 5 | **The wheel.** Turning under the left thumb, going and stopping under the right, and the car runs true down a street by itself. | From number 7 to the bazaar and back without a wheel off the road, by a hand that is out by as much as a hand is |
@@ -75,6 +75,12 @@ either way. Number 7 to the bazaar is one touch on the map: 209 m in 34 seconds,
 with both hands free. At a walk, with a thumb held down, it is 50. Of 84 ways
 across the town, picked by chance, 83 arrived. Making them found the garden by
 the fountain shut in by its own hedge since it was planted.
+
+*Done, step 2:* covered 7.9 %, 9.9 % and 7.1 % on the three telephones it was
+measured on, where it was 15.6, 20.6 and 14.7. The menu is 145 px from the thumb
+at most and the seed in hand 180. No letter is under 12 px and there are never
+more than five controls. On the very smallest screens, 320 px across, 11 to 13 %
+is covered: a button has to be a button there as well.
 
 Each step is finished, tested, written up and on the page before the next is
 begun.
