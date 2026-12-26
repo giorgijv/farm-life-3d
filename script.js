@@ -84,6 +84,14 @@ const OPENING = {
   cafe: { from: 8, to: 23 },
   restaurant: { from: 11, to: 24 },
   pharmacy: { from: 8, to: 22 },
+  // Khoni's main road: khonirooms.js. The baker is up before anybody, and gone by the evening.
+  'k-bread': { from: 6, to: 20 },
+  'k-khachapuri': { from: 9, to: 23 },
+  'k-cafe': { from: 8, to: 23 },
+  'k-sweets': { from: 9, to: 21 },
+  'k-meat': { from: 7, to: 19 },
+  'k-wine': { from: 10, to: 22 },
+  'k-shop': { from: 7, to: 22 },
 };
 function isOpen(place, hour = state.hour) {
   const h = OPENING[place];
@@ -395,11 +403,19 @@ const GOODS = {
 
 /* What is bought over a counter and not used there (counters.js says what there
    is and what it costs, and DOES, further down, what comes of it). It goes in
-   her bag. `feeds` is in whole meals, of which two pumpkins are one. */
+   her bag. `feeds` is in whole meals, of which two pumpkins are one. What feeds
+   nobody is a present, and one of the neighbours will ask about it (tales.js). */
 const BAG = {
   apple: { emoji: '🍎', name: 'apple', a: 'an apple', feeds: 0.4 },
-  loaf: { emoji: '🥖', name: 'loaf', a: 'a loaf', feeds: 1 },
+  loaf: { emoji: '🍞', name: 'loaf', a: 'a loaf', feeds: 1 },
   dinner: { emoji: '🥡', name: 'boxed dinner', a: 'a boxed dinner', feeds: 2 },
+  shoti: { emoji: '🥖', name: 'shoti', a: 'a shoti', feeds: 0.9 },
+  khachapuri: { emoji: '🫓', name: 'khachapuri', a: 'a khachapuri', feeds: 1.5 },
+  sausage: { emoji: '🌭', name: 'sausage', a: 'a sausage', feeds: 0.8 },
+  churchkhela: { emoji: '🍡', name: 'churchkhela', a: 'a churchkhela', feeds: 0.5 },
+  cakes: { emoji: '🎁', name: 'box of cakes' },
+  wine: { emoji: '🏺', name: 'jug of wine' },
+  oldwine: { emoji: '🍾', name: 'bottle from before' },
 };
 const BAG_HOLDS = 6;       // of each
 const SEED_BAG_HOLDS = 24; // beds' worth, of each
@@ -596,12 +612,13 @@ function freshState() {
     sober: 0,
     /* Bought over a counter: what is in the bag, seed that has been paid for
        already, how much quicker on their feet and until when, the last
-       night that no noise gets into, and the day of the last paper. */
+       night that no noise gets into, the day of the last paper, and a torch. */
     bag: {},
     seedBag: {},
     quick: null,
     quiet: 0,
     read: 0,
+    torch: false,
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -1257,6 +1274,7 @@ function cleanBought(save) {
   save.quick = by > 0 && Number.isFinite(until) ? { by: Math.min(0.3, by), until } : null;
   save.quiet = Number.isFinite(save.quiet) ? Math.floor(save.quiet) : 0;
   save.read = Number.isFinite(save.read) ? save.read : 0;
+  save.torch = save.torch === true;
 }
 
 /* One of these for the loading above, which runs before the helpers below it
@@ -1962,6 +1980,9 @@ function helpSections() {
         + 'The gates open for you.',
         'Whatever you ask for on the Farm and Animals tabs is seen to in the yard, so '
         + 'if you are out it waits until you are back.',
+        'Along the main road you can go in at the baker’s, for khachapuri, for coffee, for cakes, at the '
+        + 'butcher’s, down to the wine and at the general shop. They keep hours, and whoever is behind '
+        + 'the counter has a list. After dark a torch from the general shop lights the road before you.',
         'The rest of the town is there to be walked round. The highway north goes out '
         + 'to the market and to Farm City, and the minibus brings you home.',
       ],
@@ -1982,7 +2003,8 @@ function helpSections() {
         + 'hours, and the door says when it will be open.',
         'Up to the counter, the button shows what there is: what it costs, and what it does. '
         + 'A loaf, a coffee, seed by the bag, something for the animals. What is not used there '
-        + 'goes in your bag, and food from the bag is eaten by itself before you drop.',
+        + 'goes in your bag, and food from the bag is eaten by itself before you drop. What is not food '
+        + 'is a present: go and see one of the neighbours with it.',
       ],
     },
     {
@@ -2191,7 +2213,7 @@ function renderFarmer() {
   // Not twice: beside her bed the button that does things says it.
   bed.hidden = !canSleep() || promptTarget?.type === 'bed';
   strip.classList.toggle('bedtime', !bed.hidden);
-  const there = whereabouts.home || whereabouts.place !== 'khoni' || !!whereabouts.wheel;
+  const there = whereabouts.home || !(whereabouts.town || whereabouts.place === 'khoni') || !!whereabouts.wheel;
   bed.textContent = there ? '🛏️ Sleep' : '🛏️ Home to bed';
   bed.setAttribute('aria-label', there ? 'Sleep until morning' : 'Home to bed, and sleep until morning');
   bed.onclick = sleepUntilMorning;
@@ -3475,7 +3497,7 @@ function promptLabel(target) {
   if (target.type === 'enter') {
     return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
   }
-  if (target.type === 'leave') return '🚪 Back out to High Street';
+  if (target.type === 'leave') return `🚪 Back out to ${target.id.startsWith('k-') ? 'the street' : 'High Street'}`;
   if (target.type === 'counter' && target.sells === 'list') return '🛒 See what there is';
   if (target.type === 'counter') return plugWanted() ? `🔌 Buy the plug for Gela, ${PLUG_COSTS}💰` : '🔧 See the tools for sale';
   if (target.type === 'store') return target.act === 'take' ? '🧺 Load up for the bazaar' : '🧺 Put it all back';
@@ -3881,7 +3903,7 @@ window.Farm3DBridge = {
     table: tableNow,
     /** All of it; and `carIsBy`, for what the farmer has along. */
     now: (carIsBy) => ({
-      ...window.Farm3DBridge.neighbours.about(), farm: farmSeen(),
+      ...window.Farm3DBridge.neighbours.about(), farm: farmSeen(), bag: { ...state.bag },
       has: Object.fromEntries(broughtTo(carIsBy).map((g) => [g.key, g.qty])),
     }),
     memory: (id) => state.neighbours[id] ?? null,
@@ -5062,7 +5084,10 @@ const bazaarWish = (day = state.day) => {
 // And a tenth less all round on a day when it has been told something about her.
 const TALKED_OF = 0.9;
 const talkedOf = () => state.tales.zhuzhuna?.gossip === state.day;
-const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1));
+/* And a tenth more, for as long as Shalva goes on about a certain bottle there. */
+const WELL_SPOKEN_OF = 1.1;
+const wellSpokenOf = () => state.tales.shalva?.praise >= state.day;
+const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1));
 
 /** What there is to sell there: in her arms, and in the car if that is by. */
 function broughtTo(carIsBy) {
@@ -5254,7 +5279,7 @@ function cleanTales(all, known) {
       want: want.length ? Object.fromEntries(want) : null,
       away: from !== null && to !== null && to >= from ? { from, to } : null,
     };
-    for (const k of ['fence', 'gossip', 'saved', 'nagged', 'tuned', 'hush', 'heard', 'started', 'table', 'late', 'jar', 'called']) if (day(t[k]) !== null) out[home][k] = day(t[k]);
+    for (const k of ['fence', 'gossip', 'saved', 'nagged', 'tuned', 'hush', 'heard', 'started', 'table', 'late', 'jar', 'called', 'praise']) if (day(t[k]) !== null) out[home][k] = day(t[k]);
     if (home === 'gela' && t.seek && typeof t.seek === 'object') out[home].seek = Object.fromEntries(PIECES.map((k) => [k, t.seek[k] ? 1 : 0]));
   }
   return out;
@@ -5335,6 +5360,15 @@ function carryOut(home, deed = {}) {
   if (deed.away) t.away = { from: day + 1, to: day + deed.away };
   if (deed.guard) t.fence = day + deed.guard;
   if (deed.quiet) t.at.fault = day + deed.quiet;
+  // Something out of the bag, for them; and something back, for that.
+  if (deed.gift && state.bag[deed.gift]) { state.bag[deed.gift] -= 1; if (!state.bag[deed.gift]) delete state.bag[deed.gift]; }
+  if (deed.unsaid && t.gossip === day) delete t.gossip;
+  if (deed.praise) { t.praise = day + deed.praise - 1; showToast(`🍾 Shalva is telling the whole bazaar about you. They pay a tenth more there${deed.praise > 1 ? `, for ${deed.praise} days` : ' today'}.`); }
+  if (deed.give?.bag) {
+    for (const [key, n] of Object.entries(deed.give.bag)) state.bag[key] = Math.min(BAG_HOLDS, (state.bag[key] ?? 0) + n);
+    SFX.buy();
+    showToast(`${Object.entries(deed.give.bag).map(([key, n]) => `${BAG[key].emoji} ${n > 1 ? n : BAG[key].a}`).join(', ')}, into your bag.`);
+  }
   if (deed.gossip) {
     t.gossip = day;
     SFX.error();
@@ -5354,7 +5388,7 @@ function carryOut(home, deed = {}) {
   if (deed.tune) { t.tuned = day; showToast('🚗 Gela has been at your car. It pulls like a young one.'); }
   if (deed.seek) t.seek = { ...deed.seek };
   if (deed.found) handOver(deed.found);
-  if (deed.hush) t.hush = day;
+  if (deed.hush) t.hush = day + (deed.hush > 1 ? deed.hush - 1 : 0); // the last night of it
   if (deed.wine) state.sober = Math.max(hoursSoFar(), day * DAY_HOURS + (deed.until ?? 0)) + deed.wine;
   if (deed.wine && deed.until) t.late = day;
   if (deed.until || deed.spend) {
@@ -5391,7 +5425,7 @@ const GELA_FROM = 20;
 function gelaIsAtIt() {
   const late = state.hour < BED_TO;
   if (!state.tales.gela || (state.hour < GELA_FROM && !late)) return false;
-  return LOUD_ON.includes((weekday() + (late ? 6 : 0)) % 7) && state.tales.gela.hush !== state.day - (late ? 1 : 0);
+  return LOUD_ON.includes((weekday() + (late ? 6 : 0)) % 7) && !(state.tales.gela.hush >= state.day - (late ? 1 : 0));
 }
 
 /* An evening at somebody's table, or a morning: so many hours of it, all at once.
@@ -5439,6 +5473,9 @@ const waitingToEat = () => LIVESTOCK_ORDER.flatMap((kind) => state[ANIMALS[kind]
 const ripeBeds = () => state.plots.filter(isRipe);
 /* What is as good as new already is not made any better: under three quarters of its time, it is. */
 const running = (at, ms) => Number.isFinite(at) && at - Date.now() < ms * 0.75;
+
+/** How many hours of their watch they have before them still. */
+const dogHasLeft = (dog) => (dog.state === 'producing' ? Math.max(0, animalProduceTime(ANIMALS.dog, dog) - (nowSec() - dog.feedAt)) / hoursToSec(1) : 0);
 
 const DOES = {
   /** Eaten there and then: so many meals. */
@@ -5489,6 +5526,22 @@ const DOES = {
       SFX.feed();
     },
   },
+  /** Something for the dogs: so many hours on duty, and nothing slaughtered for it. */
+  bones: {
+    idle: (hours) => (!state.dogs.length ? 'You have no dog.' : state.dogs.some((d) => dogHasLeft(d) < hours * 0.75) ? '' : 'They have buried two already.'),
+    now: (hours) => {
+      for (const dog of state.dogs) {
+        const left = dogHasLeft(dog);
+        if (left < hours * 0.75) Object.assign(dog, { state: 'producing', feedAt: nowSec(), shiftHours: left + hours, starvesAt: null, starvingWarned: false });
+      }
+      SFX.feed();
+    },
+  },
+  /** A light for the road, for good. */
+  torch: {
+    idle: () => (state.torch ? 'You have one, and it has not gone out yet.' : ''),
+    now: () => { state.torch = true; },
+  },
   /** What the bazaar will be after tomorrow. */
   tells: {
     idle: () => (state.read === state.day ? 'You have read it from the front to the back.' : ''),
@@ -5519,6 +5572,7 @@ const atCounterNow = () => ({
   day: state.day, hour: state.hour, coins: state.coins, real: state.clock === 'khoni',
   mealDays: farmerMealMs() / dayMs(),
   hungry: waitingToEat().length,
+  dogs: state.dogs.length, sixth: Boolean(state.bag.oldwine || state.tales.shalva?.praise),
   fodder: waitingToEat().reduce((sum, { def }) => sum + def.feed.amount * GOODS[def.feed.good].sellPrice, 0),
   seed: (key) => ({ key, ...CROPS[key] }), seeds: CROP_ORDER,
   bag: Object.entries(state.bag).map(([key, n]) => ({ ...BAG[key], n })),

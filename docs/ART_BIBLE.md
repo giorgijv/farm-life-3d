@@ -8397,7 +8397,8 @@ service worker asked for all of it again, to put by, while the first picture was
    were in one file with the fourteen who live in the town (`people.bin`, 1,465 KB); they have one of
    their own now (`hers.bin`, 192 KB, and `theirs.bin`, 1,272).
 3. *When it is up*: `outthere.js`, which is Farm City, its shops, the signs and houses on the way
-   there, and the cars, drivers and pens; the animals; the town's people.
+   there, and the cars, drivers and pens; the animals; the town's people. (And since §112
+   `sounds.js`, 9 KB: nothing is to be heard before somebody has touched something.)
 4. *When she has been let in*: the service worker, which puts by what is left. It puts by
    the people and the animals as well, on a machine that draws them. It never used to, and a farm
    opened on an aeroplane had the old ones.
@@ -9243,6 +9244,22 @@ over by as much as is covered, so that she and whoever serves her stand in the m
 on a phone, the menu lay across a price.
 
 *What is grey says why.* "You could not eat another thing." "Nobody at home is hungry." A price that cannot be paid is red, and pressed all the same it says by how much. Nothing is taken for what would do nothing.
+
+## 112. Seven rooms along the main road
+
+*Wide, because the houses are.* A shop in Farm City is as deep as it is wide. In Khoni they are the ground floors of long houses, seven to nine metres by five, and so are their rooms:
+the counter is at the back, the tables are at the side, and what the shop is for is the one large thing one sees first. An oven to look down into. Six clay jars up to the neck in the floor. A piano nobody plays.
+
+*Each has a floor of its own.* Red tiles and a white line at the bread, hexagons at the khachapuri, boards in the café, pink and white at the cakes, grey and white at the butcher's, flagstones at the wine. The walls go with it
+and not the other way round, since from above a room is mostly floor.
+
+*Square to the map, whatever the street does.* No two houses on that road stand quite straight. From inside that is not to be seen, and a counter at eleven degrees is one that is bumped into. Which way the door looks is a matter for the street.
+
+*On a telephone the picture goes along.* All nine metres of it on a screen held upright would be a room for dolls. It is looked at from eleven and a half metres at the most, and moves with whoever is walked about in it.
+
+*What is written is written in Georgian,* on the doormat and on the board, and underneath it small in English. Prices are on the list and nowhere else.
+
+*A torch is a round light.* It is held at the height of a chest and pointed at the road some steps ahead, warm in the middle with a faint edge. The two of a car are flat and low, and were tried for it first: on foot one saw nothing of them at all.
 
 ## Verified, not assumed
 

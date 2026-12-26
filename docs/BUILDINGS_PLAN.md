@@ -85,8 +85,12 @@ Each is finished, tested and put up before the next is begun.
    not sold, and says why. Food out of the bag is eaten by itself before anybody drops, seed out of it is sown before
    any is paid for, and all of it does the same by the quick clock and by the one in Khoni. It is fetched at the first
    shop door, and is the same list on a phone of 320 by 568 as on a desk.*
-2. **The main road, to eat.** A door, a room and somebody behind the counter for the first seven in
+2. ✓ **The main road, to eat.** A door, a room and somebody behind the counter for the first seven in
    Khoni: bread, khachapuri, café, cakes, butcher, wine, the general shop.
+   *Done: seven rooms, each as wide as the shop is outside, twenty-three things between them, and three people at the
+   tables when it is time to eat. New among what things do: presents, which each of the four neighbours has something
+   to say to; bones that keep the dogs on duty; a torch. Found on the way: nobody might stand and talk in front of a
+   door any more, and the edge of the farm, which was being held to inside a café, kept the farmer from its door.*
 3. **The main road, to have done.** Pharmacy, salon, shoes, flowers, books, post office, bank.
 4. **The town's own.** Town hall, museum, theatre, St. George's, the covered bazaar, the ticket office
    and the kiosks, the guest house.

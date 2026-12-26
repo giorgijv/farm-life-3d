@@ -1,7 +1,8 @@
 /* outthere.js — what is not in the first picture: Farm City and its shops, the
  * signs on the road there, the houses along it and the people about; and for a
  * machine that can draw them the cars with a shape to them, who is in those, and
- * what is in her pens.
+ * what is in her pens; and what there is to hear, which is nothing before somebody has
+ * touched something.
  *
  * It is a good third of a million letters of the game, so scene.js sends for it all
  * in one go, when that picture is up. A door that is not there yet cannot be opened,
@@ -19,3 +20,4 @@ export { buildCitizens } from './citizens.js';
 export { buildCoaches } from './coachwork.js';
 export { buildRiders } from './riders.js';
 export { buildPens } from './pens.js';
+export { buildSounds, footOn } from './sounds.js';

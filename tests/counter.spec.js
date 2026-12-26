@@ -59,11 +59,11 @@ test('whatever is on a list does something, for those who need it; and is not so
     const { COUNTERS } = await import('./counters.js'); const { counter } = window.Farm3DBridge; const st = window.Farm3DBridge.getState(); const out = [];
     const need = () => {
       const now = Date.now();
-      Object.assign(st, { coins: 5000, bag: {}, seedBag: {}, quick: null, quiet: 0, read: 0, farmerFedUntil: now - 1000,
+      Object.assign(st, { coins: 5000, bag: {}, seedBag: {}, quick: null, quiet: 0, read: 0, torch: false, farmerFedUntil: now - 1000, dogs: [{ id: 2, state: 'hungry', feedAt: null, starvesAt: now + 5000, starvingWarned: false, shiftHours: null }],
         chickens: [{ id: 1, name: 'A', state: 'hungry', feedAt: null, starvesAt: now + 5000, starvingWarned: false, legacy: false }] });
       Object.assign(st.plots[0], { crop: 'carrot', plantedAt: now / 1000 - 1e6, spoilsAt: now + 5000, rotten: false });
     };
-    const seen = () => { const { coins, ...rest } = structuredClone({ coins: st.coins, bag: st.bag, seedBag: st.seedBag, quick: st.quick, quiet: st.quiet, read: st.read, fed: st.farmerFedUntil > Date.now(), hen: [st.chickens[0].state, st.chickens[0].starvesAt], bed: st.plots[0].spoilsAt }); return { coins, rest: JSON.stringify(rest) }; };
+    const seen = () => { const { coins, ...rest } = structuredClone({ coins: st.coins, bag: st.bag, seedBag: st.seedBag, quick: st.quick, quiet: st.quiet, read: st.read, torch: st.torch, dog: [st.dogs[0].state, st.dogs[0].shiftHours], fed: st.farmerFedUntil > Date.now(), hen: [st.chickens[0].state, st.chickens[0].starvesAt], bed: st.plots[0].spoilsAt }); return { coins, rest: JSON.stringify(rest) }; };
     for (const [id, c] of Object.entries(COUNTERS)) for (const line of c.has(counter.now()).map((l) => l.id)) {
       need(); const it = c.has(counter.now()).find((l) => l.id === line); const before = seen(); const said = counter.buy(it.price, it.does); const after = seen();
       const o = { of: `${id} ${line}`, done: said.done, paid: before.coins - after.coins === it.price, does: before.rest !== after.rest || said.says.length > 10, tells: it.tells.length > 20 };
@@ -74,7 +74,7 @@ test('whatever is on a list does something, for those who need it; and is not so
     }
     return out;
   });
-  expect(r.length).toBeGreaterThanOrEqual(15);
+  expect(r.length).toBeGreaterThanOrEqual(36); // five shops in Farm City, and seven in Khoni
   for (const o of r) expect(o).toEqual({ of: o.of, done: true, paid: true, does: true, tells: true, enough: true, poor: true });
 });
 
@@ -83,7 +83,7 @@ test('one touch buys a line of it, and it is said what came of it', async ({ pag
   const line = (what) => list(page).locator('.counter-line', { hasText: what });
   await expect(list(page).locator('.counter-purse')).toHaveText('60💰 in your purse');
   await line('One for the road').click();
-  await expect(list(page).locator('.counter-purse')).toHaveText('30💰 in your purse, and 1 🥖 in the bag');
+  await expect(list(page).locator('.counter-purse')).toHaveText('30💰 in your purse, and 1 🍞 in the bag');
   expect(await state(page, 'coins', 'bag')).toEqual({ coins: 30, bag: { loaf: 1 } });
   await line('A loaf, still warm').click(); expect((await state(page, 'coins')).coins).toBe(2);
   // Not enough for that; and it says so, in so many words, and to those who cannot see it.

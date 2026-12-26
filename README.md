@@ -361,6 +361,11 @@ say hello in Georgian and pass the time of day; some have an errand to ask,
 eggs for a grandmother's gate or a jar of something across town, and pay for
 it. The bazaar buys the harvest off her arms or out of her car. The benches can be sat on, and the minibus will
 take you home.
+Seven of the shops on the main road can be gone into: the baker with a round oven in the
+floor, khachapuri, a café with a piano, cakes, the butcher, a wine cellar and the general
+shop. Whoever is behind the counter has a list: something to eat there or to take along,
+coffee that makes for quicker feet, bones for the dogs, a torch for the way home at night,
+and a box of cakes or a jug of wine for the neighbours, who remember it.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
@@ -785,6 +790,8 @@ offline once loaded.
 - `strays.js` — the cows and dogs that are loose in its streets
 - `talk.js` — what its people are called, what they say and what they ask for
 - `speech.js` — the bubbles that is said in, and the slip an errand is on
+- `khonirooms.js` — the rooms behind the shop doors of Khoni, fetched when somebody comes
+  near one: what is in each of them, and what is painted on its walls
 - `counters.js` — what there is over the counters: who stands behind it, what it costs, what
   it does; `counter.js` and `counter.css` are the list it is read from
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
@@ -1051,6 +1058,12 @@ which drops is tried again, and that what the player reads about it is so.
 counter, that whatever is on a list does something and is not sold to those it would do nothing
 for, that what is in the bag is there when it is needed, and that all of it can be read and
 pressed on the smallest phone.
+
+`tests/khonirooms.spec.js` covers the rooms behind the shop doors in Khoni: that each is gone in
+at and out of again, with a touch and by walking on, that it fits into its house and all of its
+floor can be walked on, that the one behind the counter is within reach, who sits there and when,
+that nobody stands and talks in front of a door, that whoever is sent home to bed from beside a
+counter goes out first, and that a torch lights the road at night and not by day.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

@@ -7453,9 +7453,12 @@ test.describe('the edges of the world, and the car left in it', () => {
         // From the same place each time: seventeen metres on there is a wall, and up against that nobody runs.
         window.runsFrom ??= s.farmerAt(); s.putFarmerAt(window.runsFrom.x, window.runsFrom.z, Math.PI);
         s.drive(0, -1);
-        // Once she is under way: her legs go by how fast she is going, and not by how fast she could.
-        for (let i = 0, was = 0; i < 90 && !(s.onFoot().speed > s.walkSpeed() * 0.98 && Math.abs(s.walkClipRate() - was) < 0.01); i += 1) { was = s.walkClipRate(); await new Promise((r) => requestAnimationFrame(r)); }
-        const out = { speed: s.walkSpeed(), rate: s.walkClipRate() };
+        /* Once she is under way: her legs go by how fast she is going, and not by how fast she
+           could. By her own seconds, and not by the machine's: with two pictures in a second she
+           is at the wall before anybody has looked. */
+        s.pushOn(0, -1, 1.2); s.drive(0, -1);
+        for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r));
+        const out = { speed: s.walkSpeed(), rate: s.walkClipRate(), went: s.onFoot().speed };
         s.drive(0, 0);
         return out;
       });
@@ -7467,6 +7470,7 @@ test.describe('the edges of the world, and the car left in it', () => {
       expect(await page.evaluate(() => state.upgrades.tractor)).toBe(3);
       const after = await read();
 
+      for (const r of [before, after]) expect(r.went).toBeGreaterThan(r.speed * 0.95); // and not up against something
       // She is genuinely faster...
       expect(after.speed).toBeGreaterThan(before.speed * 1.4);
       /* ...and her legs go faster too, but not in proportion. The clip is

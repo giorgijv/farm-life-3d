@@ -1,0 +1,203 @@
+import { test, expect } from '@playwright/test';
+
+/* The shops along the main road of Khoni, from inside (khonirooms.js): in at the door
+   and out of it, up to whoever is behind the counter, and who else is there. What they
+   sell is in counter.spec.js, and what the neighbours say to it in tales.spec.js. */
+
+test.describe.configure({ timeout: 150_000 }); // a room is drawn at every step of it
+test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+const SAVE_KEY = 'farmLife3dSave_v1';
+const SHOPS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
+const IDS = Object.keys(SHOPS);
+const makeSave = (more = {}) => ({
+  coins: 900, day: 10, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
+  plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null, spoilsAt: null, rotten: false })), hurricanesSeen: 9,
+  pasture: true, cows: [], chickens: [], sheep: [], nextAnimalId: 50,
+  inventory: { wheat: 0, corn: 0, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+  stats: { totalHarvested: 0, totalCoinsEarned: 0 }, unlockedAchievements: ['first_harvest', 'rich', 'tycoon'], upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 },
+  nextWolfRaidAt: Date.now() + 9e8, nextPestRaidAt: Date.now() + 9e8,
+  muted: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: Date.now() + 9e8, lastSeenAt: Date.now(), ...more,
+});
+/** On the main road, at an hour that stands still until it is told to be another. */
+async function inKhoni(page, { hour = 12, level = 'simple', dots = 0.4, rooms = true, ...save } = {}) {
+  page.broke = []; page.on('pageerror', (e) => page.broke.push(e.message)); page.on('console', (m) => { if (m.type() === 'warning' && /farm:/.test(m.text())) page.broke.push(m.text()); });
+  await page.addInitScript(([k, v]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, [SAVE_KEY, makeSave({ hour, ...save })]);
+  await page.addInitScript((d) => { Object.defineProperty(window, 'devicePixelRatio', { get: () => d }); Element.prototype.requestFullscreen = () => Promise.resolve(); }, dots);
+  await page.goto(`/?graphics=${level}`);
+  await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
+  await page.evaluate(async ([h, all]) => {
+    const st = window.Farm3DBridge.getState(); window.itIs = h; Object.defineProperty(st, 'hour', { get: () => window.itIs, set() {}, enumerable: true, configurable: true });
+    if (!document.body.classList.contains('whole')) document.getElementById('wholeBtn').click();
+    const s = window.Farm3DScene; await s.solidsReady(); s.board(); s.travel('khoni'); s.alight(); s.khoniTrafficOut(true); s.khoniFolkOut(true); if (all) await s.roomsReady();
+    window.pictures = async (n) => { for (let k = 0; k < n; k += 1) await new Promise((r) => requestAnimationFrame(r)); };
+    /* In front of one of the doors, so far out from it, and turned to it. */
+    window.before = (id, out = 0.9) => { const d = s.shopDoors().find((q) => q.id === id); return s.putHerAt(d.x + d.out.x * out, d.z + d.out.z * out, Math.atan2(-d.out.x, -d.out.z)) && d; };
+  }, [hour, rooms]);
+}
+
+test('all seven are gone in at with a touch on the door, and out of again into the same street', async ({ page }) => {
+  await inKhoni(page);
+  const got = await page.evaluate(async (ids) => {
+    const s = window.Farm3DScene; const out = [];
+    for (const id of ids) {
+      const o = { id, seen: false }; let d = null;
+      // Whoever goes by in front of the door has the touch, and so it is tried again when they have.
+      for (let go = 0; go < 6 && !s.interior(); go += 1) {
+        if (go) s.khoniPeopleRun(6); d = window.before(id, 3); s.khoniStandBehind(d.x + d.out.x * 3, d.z + d.out.z * 3, Math.atan2(-d.out.x, -d.out.z)); await window.pictures(3);
+        const t = s.touchable().find((k) => k.is === 'enter' && k.id === id); o.seen = !!t?.ahead && t.seen; if (t) s.touchAt(t.x, t.y);
+        for (let k = 0; k < 50 && !s.interior(); k += 1) { s.walkOn(0.1); await window.pictures(1); }
+      }
+      o.in = s.interior()?.id ?? null; o.name = s.interior()?.name; await window.pictures(3); o.leave = document.getElementById('actionPrompt').textContent;
+      // The door again, from the inside; and what is out there is where it was.
+      const l = s.touchable().find((k) => k.is === 'leave'); if (l) s.touchAt(l.x, l.y);
+      for (let k = 0; k < 80 && s.interior(); k += 1) { s.walkOn(0.1); await window.pictures(1); }
+      const at = s.farmerAt(); o.out = !s.interior(); o.off = Math.hypot(at.x - d.outside.x, at.z - d.outside.z); o.faces = Math.cos(at.facing - Math.atan2(d.out.x, d.out.z)); o.free = s.khoniHit(at.x, at.z, 0.2) === null; out.push(o);
+    }
+    return out;
+  }, IDS);
+  for (const o of got) { expect({ ...o, off: 0, faces: 0 }).toEqual({ id: o.id, seen: true, in: o.id, name: expect.stringMatching(/^[A-Z]/), leave: '🚪 Back out to the street', out: true, off: 0, faces: 0, free: true }); expect(o.off, o.id).toBeLessThan(0.9); expect(o.faces, o.id).toBeGreaterThan(0.6); }
+  expect(page.broke).toEqual([]);
+});
+
+test('pushed on into the door she is in, and pushed on out of it she is out, and does not go straight back', async ({ page }) => {
+  await inKhoni(page);
+  const got = await page.evaluate(async (ids) => {
+    const s = window.Farm3DScene; const out = [];
+    for (const id of ids) {
+      await new Promise((r) => setTimeout(r, 650)); const d = window.before(id); s.khoniStandBehind(d.x + d.out.x * 0.9, d.z + d.out.z * 0.9, Math.atan2(-d.out.x, -d.out.z)); await window.pictures(2); const o = { id };
+      for (let k = 0; k < 12 && !s.interior(); k += 1) { s.pushOn(0, -1, 0.15); s.drive(0, -1); await window.pictures(2); } s.drive(0, 0); o.in = s.interior()?.id ?? null;
+      await new Promise((r) => setTimeout(r, 450)); // not twice through it in one push
+      for (let k = 0; k < 14 && s.interior(); k += 1) { s.pushOn(0, 1, 0.15); s.drive(0, 1); await window.pictures(2); } s.drive(0, 0); o.out = !s.interior();
+      const { x, z } = s.farmerAt(); s.pushOn(0, 1, 1); await window.pictures(2); const b = s.farmerAt(); o.on = Math.hypot(b.x - d.x, b.z - d.z) > Math.hypot(x - d.x, z - d.z) && !s.interior(); out.push(o);
+    }
+    return out;
+  }, IDS);
+  expect(got).toEqual(IDS.map((id) => ({ id, in: id, out: true, on: true })));
+});
+
+test('nobody has a place to stand and talk in front of a door', async ({ page }) => {
+  await inKhoni(page, { rooms: false });
+  const r = await page.evaluate(() => {
+    const s = window.Farm3DScene; const c = s.khoniCentre(); const doors = [...c.shops.map((k) => [k.id, k.door]), ...Object.entries(c.places).filter(([, p]) => p.door).map(([id, p]) => [id, p.door])]; const talk = s.khoniSpots().filter((k) => k.kind === 'talk');
+    return { doors: doors.length, talk: talk.length, before: doors.flatMap(([id, d]) => talk.filter((k) => { const [x, z] = [k.x - d.x, k.z - d.z]; const off = x * Math.sin(d.yaw) + z * Math.cos(d.yaw); return off > -0.3 && off < 3 && Math.abs(x * Math.cos(d.yaw) - z * Math.sin(d.yaw)) < 1; }).map((k) => `${k.id} at ${id}`)) };
+  });
+  expect(r.doors).toBeGreaterThan(20); expect(r.talk).toBeGreaterThan(20); expect(r.before).toEqual([]);
+});
+
+test('there is somebody behind every counter, who is gone up to with a touch and has a list', async ({ page }) => {
+  await inKhoni(page);
+  for (const [id, who] of Object.entries(SHOPS)) {
+    const r = await page.evaluate(async (shop) => {
+      const s = window.Farm3DScene; window.before(shop); if (!s.enter(shop)) return 'shut'; await window.pictures(3);
+      const k = s.touchable().find((q) => q.is === 'counter'); if (!k?.ahead) return 'not to be seen'; s.touchAt(k.x, k.y);
+      for (let i = 0; i < 120 && document.getElementById('counter')?.hidden !== false; i += 1) { s.walkOn(0.1); await window.pictures(1); }
+      const { keeper, at, counterZone: z } = s.interior(); return { near: Math.hypot(keeper.x - at.x, keeper.z - at.z) < 3.2, in: at.x > z.minX - 0.05 && at.x < z.maxX + 0.05 && at.z > z.minZ - 0.05 && at.z < z.maxZ + 0.05 };
+    }, id);
+    expect(r, id).toEqual({ near: true, in: true });
+    const list = page.locator('#counter'); await expect(list).toBeVisible(); await expect(list.locator('.counter-says')).toContainText(`${who}: “`);
+    // A line of it bought, there and then.
+    const before = await page.evaluate(() => window.Farm3DBridge.getState().coins); const line = list.locator('.counter-line:not(.no)').first(); const price = parseInt(await line.locator('.counter-price').textContent(), 10); await line.tap();
+    await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().coins)).toBe(before - price);
+    await list.getByRole('button', { name: 'Leave the counter' }).tap(); await expect(list).toBeHidden(); await page.evaluate(() => window.Farm3DScene.leave());
+  }
+  expect(page.broke).toEqual([]);
+});
+
+test('each room is inside its own four walls, and there is a way to all of the floor that is not stood on', async ({ page }) => {
+  await inKhoni(page);
+  const rooms = await page.evaluate(async (ids) => {
+    const s = window.Farm3DScene; const shops = s.khoniCentre().shops; const out = [];
+    for (const id of ids) {
+      window.before(id); s.enter(id); const r = s.interior(); const shop = shops.find((q) => `k-${q.trade}` === id); const { walk } = r; const own = Object.entries(r.pieces);
+      const cell = 0.1; const nx = Math.floor((walk.maxX - walk.minX) / cell); const nz = Math.floor((walk.maxZ - walk.minZ) / cell); const at = (i, j) => [walk.minX + (i + 0.5) * cell, walk.minZ + (j + 0.5) * cell];
+      const free = []; for (let j = 0; j < nz; j += 1) for (let i = 0; i < nx; i += 1) free.push(!s.blocked(...at(i, j)));
+      const first = Math.floor((r.door.inside.z - walk.minZ) / cell - 0.5) * nx + Math.floor((r.door.inside.x - walk.minX) / cell); const seen = new Set([first]); const todo = [first];
+      while (todo.length) { const k = todo.pop(); const [i, j] = [k % nx, Math.floor(k / nx)]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [p, q] = [i + a, j + b]; const n = q * nx + p; if (p >= 0 && p < nx && q >= 0 && q < nz && free[n] && !seen.has(n)) { seen.add(n); todo.push(n); } } }
+      const all = free.filter(Boolean).length; const z = r.counterZone; let served = 0; for (const k of seen) { const [x, y] = at(k % nx, Math.floor(k / nx)); if (x > z.minX && x < z.maxX && y > z.minZ && y < z.maxZ) served += 1; }
+      // And that it is walked on, and she is not put somewhere else by the first step of it.
+      const shoved = []; for (const u of [0.01, 0.25, 0.5, 0.75, 0.99]) for (const v of [0.01, 0.5, 0.99]) { const [x, y] = [walk.minX + (walk.maxX - walk.minX) * u, walk.minZ + (walk.maxZ - walk.minZ) * v]; if (s.blocked(x, y)) continue; s.putFarmerAt(x, y); const b = s.pushOn(0, -1, 0.02, 0.02); if (Math.hypot(b.x - x, b.z - y) > 0.1) shoved.push([u, v]); }
+      // Behind the counter is somewhere she has no business to be.
+      const behind = free.reduce((n, f, k) => n + (f && !seen.has(k) && at(k % nx, Math.floor(k / nx))[1] < z.minZ ? 1 : 0), 0);
+      out.push({ id, shoved, wide: r.floor.width <= shop.w, deep: r.floor.depth <= shop.d, lost: all - seen.size - behind, floor: +(seen.size * cell * cell).toFixed(1), served: +(served * cell * cell).toFixed(2), triangles: r.triangles, sticks: own.filter(([, b]) => b.minX < r.floor.minX - 0.05 || b.maxX > r.floor.maxX + 0.05 || b.minZ < r.floor.minZ - 0.05 || b.maxZ > r.floor.maxZ + 0.05).map(([n]) => n) });
+      s.leave();
+    }
+    return out;
+  }, IDS);
+  for (const r of rooms) { expect(r, r.id).toMatchObject({ shoved: [], wide: true, deep: true, sticks: [] }); expect(r.lost, r.id).toBeLessThan(8); expect(r.floor, r.id).toBeGreaterThan(5); expect(r.served, r.id).toBeGreaterThan(0.5); expect(r.triangles, r.id).toBeLessThan(20_000); }
+});
+
+test('they keep hours, and say when; and who sits there is there when they would be', async ({ page }) => {
+  await inKhoni(page, { level: 'medium' });
+  await page.waitForFunction(() => window.Farm3DScene.khoniPeople().bodies, null, { timeout: 60_000 });
+  const at = (id, hour) => page.evaluate(async ([shop, h]) => { const s = window.Farm3DScene; window.itIs = h; window.before(shop); const told = document.getElementById('toast'); told.textContent = ''; if (!s.enter(shop)) return told.textContent; await window.pictures(3); const { guests, real } = s.whoIsIn(); s.leave(); return real ? guests : 'not yet'; }, [id, hour]);
+  expect(await at('k-cafe', 12)).toBe(3); expect(await at('k-cafe', 21)).toBe(1); expect(await at('k-khachapuri', 12)).toBe(3); expect(await at('k-khachapuri', 18)).toBe(2); expect(await at('k-sweets', 11)).toBe(0); expect(await at('k-sweets', 16)).toBe(2); expect(await at('k-wine', 16)).toBe(0);
+  for (const [id, opens] of [['k-bread', '06:00'], ['k-khachapuri', '09:00'], ['k-cafe', '08:00'], ['k-sweets', '09:00'], ['k-meat', '07:00'], ['k-wine', '10:00'], ['k-shop', '07:00']]) { const said = await at(id, 2); if (id === 'k-bread') expect(said).toBe('🔒 Shut. The Bread Oven opens at 06:00.'); else expect(typeof said, id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); } // it is not said again at every door for some seconds
+  expect(await at('k-bread', 6.5)).toBe(0);
+});
+
+test('what is in them is not fetched before somebody is near a door, and then she is let in as soon as it is there', async ({ page }) => {
+  const got = []; page.on('request', (r) => { if (/khonirooms\.js/.test(r.url())) got.push(r.url()); });
+  let let_ = null; const held = new Promise((r) => { let_ = r; }); await page.route(/khonirooms\.js/, async (route) => { await held; await route.continue(); });
+  await inKhoni(page, { rooms: false });
+  await page.evaluate(async () => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-4, 17)); await window.pictures(4); }); expect(got).toEqual([]);
+  expect(await page.evaluate(async () => { const s = window.Farm3DScene; window.before('k-wine'); await window.pictures(4); return [s.enter('k-wine'), s.interior()]; })).toEqual([true, null]); expect(got).toHaveLength(1);
+  let_(); await page.waitForFunction(() => window.Farm3DScene.interior()?.id === 'k-wine');
+});
+
+test('sent home to bed, or somewhere on the map, from beside a counter: out of the door, and on the way', async ({ page }) => {
+  await inKhoni(page, { hour: 21 }); const inside = () => page.evaluate(() => window.Farm3DScene.interior()?.id ?? null);
+  const inTheCafe = () => page.evaluate(async () => { const s = window.Farm3DScene; window.before('k-cafe'); s.enter('k-cafe'); await window.pictures(4); });
+  await inTheCafe(); expect(await inside()).toBe('k-cafe'); const bed = page.locator('#sleepBtn'); await expect(bed).toHaveText(/Home to bed/); await bed.tap(); expect(await inside()).toBe(null);
+  const walked = () => page.evaluate(() => { const s = window.Farm3DScene; const a = s.farmerAt(); const d = s.shopDoors().find((k) => k.id === 'k-cafe'); s.walkOn(3); const b = s.farmerAt(); return { on: s.going().on || Math.hypot(b.x - d.x, b.z - d.z) > 4, far: Math.hypot(b.x - a.x, b.z - a.z) }; });
+  const home = await walked(); expect(home.on).toBe(true); expect(home.far).toBeGreaterThan(3);
+  // By the map, which lies open over the shop as it does over the street.
+  await inTheCafe(); await page.locator('#townMap').tap(); await expect(page.locator('#townMap')).toHaveClass(/open/); const box = await page.locator('#townMap').boundingBox(); await page.touchscreen.tap(box.x + box.width * 0.45, box.y + box.height * 0.3);
+  expect(await inside()).toBe(null); expect((await walked()).far).toBeGreaterThan(3); expect(page.broke).toEqual([]);
+});
+
+for (const [name, width, height] of [['a big phone', 393, 852], ['a small one', 320, 568], ['held sideways', 740, 360]]) {
+  test(`on ${name} she is to be seen wherever she stands in them, and clear of the thumbs`, async ({ browser }) => {
+    const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })).newPage(); await inKhoni(page);
+    const wrong = await page.evaluate(async (ids) => {
+      const s = window.Farm3DScene; const out = [];
+      for (const id of ids) {
+        window.before(id); s.enter(id); const { walk } = s.interior();
+        for (const u of [0.02, 0.5, 0.98]) for (const v of [0.02, 0.5, 0.98]) {
+          s.putFarmerAt(walk.minX + (walk.maxX - walk.minX) * u, walk.minZ + (walk.maxZ - walk.minZ) * v); await window.pictures(1); for (let k = 0; k < 40; k += 1) s.interiorFraming(); await window.pictures(2);
+          const [a, b] = [s.herOnScreen(0.05), s.herOnScreen(1.7)]; const host = document.getElementById('farmScene').getBoundingClientRect(); const x = host.left + a.x; const [foot, head] = [host.top + a.y, host.top + b.y]; const say = `${id} ${u} ${v}`;
+          if (x < 8 || x > innerWidth - 8 || head < 0 || foot > innerHeight - 4) out.push(`${say}: out of the picture at ${Math.round(x)}, ${Math.round(head)} to ${Math.round(foot)}`);
+          if (s.onScreen(s.farmerAt().x, 1, s.farmerAt().z).metre < (innerWidth > innerHeight ? 24 : 40)) out.push(`${say}: ${Math.round(foot - head)} px of her`);
+          for (const q of ['#actionPrompt', '#menuBtn', '#townMap', '.stats']) { const e = document.querySelector(q); const r = e && !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; if (r?.width && x > r.left && x < r.right && head + 6 > r.top && head + 6 < r.bottom) out.push(`${say}: her head is under ${q}`); }
+        }
+        s.leave();
+      }
+      return out;
+    }, IDS);
+    expect(wrong).toEqual([]); await page.context().close();
+  });
+}
+
+test('as far as the street knows she is a step inside the door, wherever she is in there', async ({ page }) => {
+  await inKhoni(page);
+  const got = await page.evaluate(async (ids) => { const s = window.Farm3DScene; const out = []; for (const id of ids) { const d = window.before(id); s.enter(id); const { walk } = s.interior(); s.putFarmerAt(walk.maxX, walk.minZ); await window.pictures(3); const m = s.whereabouts(); out.push([id, +Math.hypot(m.x - d.x, m.z - d.z).toFixed(2)]); s.leave(); } return out; }, IDS);
+  for (const [id, off] of got) expect(off, id).toBeCloseTo(1.2, 1); // and not out on the road, or in the house next door
+});
+
+for (const level of ['simple', 'medium']) test(`a torch lights the road in front of her after dark, and not by day (${level})`, async ({ page }) => {
+  await inKhoni(page, { level, hour: 23.5, dots: 0.5 });
+  const lit = await page.evaluate(async () => {
+    const s = window.Farm3DScene; const st = window.Farm3DBridge.getState(); const canvas = document.querySelector('#farmScene canvas');
+    // Somewhere out of the reach of every lamp, looking along the road.
+    s.putHerAt(...s.nino7At(38, 17), 1.5); s.khoniStandBehind(s.farmerAt().x, s.farmerAt().z, 1.5);
+    const c = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }); const g = c.getContext('2d', { willReadFrequently: true });
+    // How bright it is at each of some places before her: one or another is behind her, or a fence.
+    const look = async () => {
+      await window.pictures(10); const was = s.drawn(); while (s.drawn() === was) await window.pictures(1); const at = s.farmerAt(); const k = canvas.width / canvas.clientWidth; const out = []; g.drawImage(canvas, 0, 0, c.width, c.height);
+      for (const on of [1.8, 2.3, 2.8, 3.3]) for (const aside of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { const p = s.onScreen(at.x + Math.sin(1.5) * on - Math.cos(1.5) * aside, 0.05, at.z + Math.cos(1.5) * on + Math.sin(1.5) * aside); const d = g.getImageData(Math.round(p.x * k) - 1, Math.round(p.y * k) - 1, 3, 3).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; out.push(sum / 27); }
+      return out;
+    };
+    await new Promise((r) => setTimeout(r, 2500)); const before = await look(); st.torch = true; const night = await look(); st.torch = false; const after = await look(); st.torch = true; const dark = before.map((v, i) => Math.max(v, after[i])); window.itIs = 12; await new Promise((r) => setTimeout(r, 2500)); const day = await look(); st.torch = false; const plain = await look(); return { dark, night, day, plain };
+  });
+  const more = lit.night.map((v, i) => v / lit.dark[i]).sort((a, b) => b - a); expect(more[3], more.map((v) => v.toFixed(2)).join(' ')).toBeGreaterThan(2); // at four of them at the least
+  const mean = (l) => l.reduce((n, v) => n + v, 0) / l.length; expect(Math.abs(mean(lit.day) - mean(lit.plain))).toBeLessThan(4); // the grass moves
+});

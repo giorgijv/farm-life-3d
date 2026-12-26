@@ -119,6 +119,15 @@ if ( lampOn.w > 0.0 ) {
     vec3 lampTo = a.xyz - lampHere;
     float on = - dot( lampTo, beamWay[ i ].xyz );
     if ( on < 0.05 ) continue;
+    if ( beamWay[ i ].w > 0.5 ) { // one round one, that is held in a hand
+      float d2 = dot( lampTo, lampTo );
+      float round = on / sqrt( d2 );
+      float shed = a.w * ( 0.12 * smoothstep( 0.80, 0.92, round ) + smoothstep( 0.90, 0.985, round ) ) / ( d2 + 3.0 ) * ( 1.0 - smoothstep( 9.0, 22.0, on ) );
+      if ( shed < 0.002 ) continue;
+      directLight.color = vec3( 1.0, 0.94, 0.80 ) * shed * lampPast( lampHere, lampTo );
+      ${one}
+      continue;
+    }
     // Two lamps, a hand's width of dark between them close to, dipped: a line
     // above which there is hardly any.
     float side = dot( lampTo.xz, vec2( beamWay[ i ].z, - beamWay[ i ].x ) );
@@ -226,8 +235,10 @@ export function buildLamps({ each = 4, folk = 6, beams = 2 } = {}) {
       const c = cars[i];
       if (!c) { v.w = 0; return; }
       const [sx, sz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
-      v.set(c.x + sx * c.long, 0.68, c.z + sz * c.long, c.bright ?? 34);
-      uniforms.beamWay.value[i].set(sx, 0, sz, 0);
+      v.set(c.x + sx * c.long, c.high ?? 0.68, c.z + sz * c.long, c.bright ?? 34);
+      // How far a torch is pointed down; a car's two are level, and dipped by what they are.
+      const down = c.down ?? 0; const flat = Math.cos(down);
+      uniforms.beamWay.value[i].set(sx * flat, -Math.sin(down), sz * flat, down ? 1 : 0);
     });
   }
 

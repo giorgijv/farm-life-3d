@@ -257,6 +257,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
      the open places, two or three facing in, off the line others walk. */
   {
     const chosen = [];
+    // And not before a door: she wants to go in there, and so would anybody.
+    const inTheDoor = (p) => walks.doors.some(({ node, yaw }) => {
+      const [dx, dz, s, c] = [p.x - node.x, p.z - node.z, Math.sin(yaw), Math.cos(yaw)];
+      const off = dx * s + dz * c;
+      return off > -0.6 && off < 3 && Math.abs(dx * c - dz * s) < 1.4;
+    });
     for (const n of walks.nodes) {
       if (!n.on || n.theirs || (!n.open && !n.edge)) continue;
       if (!n.open && !n.edge.pave && !roll.chance(0.25)) continue;
@@ -271,6 +277,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       });
       if (at.some((p) => solids.hit(p.x, p.z, BODY) || streets.onRoad(p.x, p.z, -0.05))) continue;
       chosen.push(n);
+      if (at.some(inTheDoor)) continue;
       const group = [];
       for (const p of at) group.push(spot('talk', p.x, p.z, p.yaw, { group }));
     }

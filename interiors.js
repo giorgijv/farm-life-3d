@@ -1174,7 +1174,7 @@ function buildShell(kit, spec) {
   const W = kit.parts.wall;
   // Three full-height walls, inner faces only: from the camera's side of
   // the room nothing else of them can be seen. Each wound to face inwards.
-  const opening = OPENINGS[spec.kind]?.back;
+  const opening = OPENINGS[spec.kind]?.back; // Khoni's rooms have none
   if (opening) {
     const [o0, o1, oh, sill = 0] = opening;
     W.push(wallQuad(minX, back, o0, back, 0, height));
@@ -2470,7 +2470,7 @@ const DESIGNS = { grocer, hardware, bakery, cafe, restaurant, pharmacy };
 /* Good morning, by the farm's own clock: the day is ninety seconds long,
    and a shopkeeper who says morning at midnight has not been looking out
    of the window. */
-function hello(hour) {
+export function hello(hour) {
   if (hour >= 5 && hour < 12) return 'Morning';
   if (hour >= 12 && hour < 18) return 'Afternoon';
   return 'Evening';
@@ -2522,7 +2522,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   const A = makeAtlas(spec);
   const kit = makeKit(A);
   buildShell(kit, spec);
-  const design = DESIGNS[spec.kind](kit, spec);
+  const design = (spec.design ?? DESIGNS[spec.kind])(kit, spec);
 
   const group = new THREE.Group();
   group.name = `interior:${spec.id}`;
@@ -2539,13 +2539,13 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   atlasTex.colorSpace = THREE.SRGBColorSpace;
   atlasTex.anisotropy = anisotropy;
   const mats = {
-    wall: material('wall', { map: tiled(wallCanvas(spec.colours), anisotropy, false), roughness: 0.92 }),
+    wall: material('wall', { map: tiled(spec.walls?.() ?? wallCanvas(spec.colours), anisotropy, false), roughness: 0.92 }),
     floor: material('floor', {
-      map: tiled({
+      map: tiled(spec.ground?.() ?? {
         checker: () => checkerCanvas(spec.colours.tileA, spec.colours.tileB),
         carpet: () => carpetCanvas(spec.colours.carpet, spec.colours.carpetLine),
       }[spec.floor]?.() ?? floorCanvas(), anisotropy),
-      roughness: { checker: 0.5, carpet: 0.98 }[spec.floor] ?? 0.78,
+      roughness: { checker: 0.5, carpet: 0.98 }[spec.floor] ?? (spec.ground ? 0.7 : 0.78),
     }),
     pave: material('pave', { map: tiled(paveCanvas(), anisotropy), roughness: 0.95 }),
     atlas: material('atlas', { map: atlasTex, roughness: 0.74, side: THREE.DoubleSide }),
@@ -2605,15 +2605,27 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   keeper.actions.idle?.play();
   /* Or somebody realer than that, once there is anybody (bodies.js). */
   let served = null;
+  /* And whoever is sitting there, in a shop where one sits: only as somebody real,
+     and only between the hours when they would be. */
+  const sitting = [];
   function embody(stock) {
     if (served) return;
-    const look = { ...design.keeper.look }; const woman = design.keeper.figure === 'female';
-    served = buildFigure(stock, dress({ sort: woman ? 'woman' : 'man', figure: woman ? 'lali' : 'keeper', style: 0, tall: woman ? 1.64 : 1.76, build: 1.02, beat: spec.id.length * 0.9, skin: '#d9a57e', hair: look.hair ?? 0x35271a, top: look.shirt ?? 0xe9e1cf, bottom: look.trousers ?? 0x3a3a3e, extra: look.apron ?? 0xe9e1cf, apron: look.apron, whiskers: look.beard }, {}), { toneMapped: false, beat: spec.id.length * 1.7 });
+    const { look, who } = design.keeper; const woman = design.keeper.figure === 'female';
+    served = buildFigure(stock, dress({ sort: woman ? 'woman' : 'man', figure: woman ? 'lali' : 'keeper', style: 0, tall: woman ? 1.64 : 1.76, build: 1.02, beat: spec.id.length * 0.9, skin: '#d9a57e', hair: look.hair ?? 0x35271a, top: look.shirt ?? 0xe9e1cf, bottom: look.trousers ?? 0x3a3a3e, extra: look.apron ?? 0xe9e1cf, apron: look.apron, whiskers: look.beard, ...who }, {}), { toneMapped: false, beat: spec.id.length * 1.7 });
     served.object.position.copy(keeper.object.position);
     served.object.rotation.copy(keeper.object.rotation);
     served.object.name = keeper.object.name;
     group.add(served.object);
     keeper.object.visible = false;
+    (design.guests ?? []).forEach(({ at: [x, z, side], sort, style, from, to }, i) => {
+      const body = buildFigure(stock, dress({ sort, style: 0, tall: { woman: 1.64, bebia: 1.58, papa: 1.7, girl: 1.3, boy: 1.3 }[sort] ?? 1.75, build: 1, beat: i * 1.3 + 0.4, skin: ['#d9a57e', '#c99468', '#e0b48e'][i % 3], ...style }, {}), { toneMapped: false, beat: i * 2.1 + 0.7 });
+      body.object.position.set(x, 0, z);
+      body.object.rotation.y = -side * Math.PI / 2; // across the table, with their back to `side`
+      body.object.name = `guest:${spec.id}:${i}`;
+      group.add(body.object);
+      sitting.push({ body, from, to, beat: i * 2.6 });
+    });
+    if (sitting.length) update(nightNow, 0, null, hourNow);
   }
 
   /* The light. A sky-and-floor fill for the whole room; daylight through
@@ -2631,9 +2643,10 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   if (shadows) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    const cam = sun.shadow.camera;
-    cam.left = -4; cam.right = 4; cam.top = 4; cam.bottom = -4; cam.near = 0.5; cam.far = 14;
-    sun.shadow.bias = -0.0008;
+    const cam = sun.shadow.camera; const wide = Math.max(4, (spec.room.maxX - spec.room.minX) / 2 + 0.9);
+    cam.left = -wide; cam.right = wide; cam.top = 4; cam.bottom = -4; cam.near = 0.5; cam.far = 14;
+    // The wider the room, the wider a dot of the shadow, and what lies flat would have stripes of its own.
+    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.012 * wide / 4;
   }
   const lamps = design.lamps.map(([x, y, z]) => {
     const l = new THREE.PointLight(design.lampColour ?? 0xffcf8a, 3, 8, 2);
@@ -2783,14 +2796,23 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
      whatever moment of their flicker the shutter happened on. */
   let steady = false;
   const flickerNow = (i) => (steady ? FLICKER_MEAN : flicker(clock, i));
-  /* night: 0 by day, 1 at midnight, the scene's skyNight. dt: seconds. */
-  function update(night, dt) {
+  let nightNow = 0; let hourNow = 12;
+  /* night: 0 by day, 1 at midnight, the scene's skyNight. dt: seconds. And the
+     hour, where there is somebody who goes home. */
+  function update(night, dt, season = null, hour = hourNow) {
+    nightNow = night; hourNow = hour;
     lit = lampsLit(night);
     sun.intensity = 0.25 + 1.45 * (1 - lit);
     hemi.intensity = 0.55 + 0.5 * (1 - lit);
     for (const l of lamps) l.intensity = (2.5 + 7 * lit) * (design.lampPower ?? 1);
     mats.glow.emissiveIntensity = 0.8 + 2.2 * lit;
     if (served) served.play(Math.min(dt, 0.1), { does: 'serve' }); else keeper.mixer.update(Math.min(dt, 0.1));
+    for (const g of sitting) {
+      g.body.object.visible = hour >= g.from && hour < g.to;
+      // They look at each other, and now and then at what is on the table, and take turns to talk.
+      const t = clock * 0.5 + g.beat;
+      if (g.body.object.visible) g.body.play(Math.min(dt, 0.1), { does: 'sit', sat: 1, seat: 0.46, turn: 0.22 * Math.sin(t * 0.7), talking: Math.sin(t) > 0.45 });
+    }
     clock += Math.min(dt, 0.25);
     /* Candles are lit at dusk, not before: a candle burning at noon is a
        restaurant that has forgotten it is open for lunch. And lit as the
@@ -2831,7 +2853,10 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
     stockShown: () => JSON.parse(JSON.stringify(shown)),
     embody,
     greeting: design.greeting, // (hour 0-24) => what the shopkeeper says
-    view: { box, centre: { x: centre.x, y: 0.9, z: centre.z }, out: door.out },
+    view: { box, centre: { x: centre.x, y: 0.9, z: centre.z }, out: door.out, wide: !!spec.wide },
+    /* Whoever is behind the counter, for a finger to be put on them. */
+    keeper: toWorld(design.keeper.x, design.keeper.z),
+    guests: () => sitting.filter((g) => g.body.object.visible).length,
     state: () => ({
       lit,
       sun: sun.intensity,
@@ -2844,7 +2869,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
     report: {
       id: spec.id,
       name: spec.name,
-      underfoot: { checker: 'tile', carpet: 'carpet' }[spec.floor] ?? 'wood',
+      underfoot: spec.underfoot ?? { checker: 'tile', carpet: 'carpet' }[spec.floor] ?? 'wood',
       floor: { width: maxX - minX, depth: front - back, ...worldRect([minX, maxX], [back, front]) },
       door,
       walk,
