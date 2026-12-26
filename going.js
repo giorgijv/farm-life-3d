@@ -36,11 +36,19 @@ export function across(a, b, blocked, also = null, most = 24) {
   return best;
 }
 
+/** Over her own ground, which has a net of its own that lies the way the plot does
+    (`home(a, b)`, null if either is not on it): the gaps in a yard are narrow, and
+    one that lies across it may have no knot in them. Null if it does not get there. */
+function overHome(a, b, home) {
+  const way = home?.(a, b);
+  return way?.length && apart(way[way.length - 1], b) < 0.6 ? way : null;
+}
+
 /** By the pavements. On to the web where it can be got on to and off it where it
     can be got off, which may not be where it is nearest: a park has a hedge round
     it, and the web knows where the gaps are. Along it there is no cutting across
     but at the two ends, and there only what is clear. */
-function byWeb(a, b, { blocked, also, walks, gate }) {
+function byWeb(a, b, { blocked, also, walks, gate, home }) {
   const reach = (p, by, out = false) => {
     for (const n of walks.near(p.x, p.z, 9, (k) => k.on).slice(0, 24)) {
       if (walks.clear(p, n, 0.26)) return [n, []];
@@ -49,7 +57,7 @@ function byWeb(a, b, { blocked, also, walks, gate }) {
     }
     // From the middle of a yard the way to the street is by the gate.
     const at = out ? null : gate?.(p);
-    const way = at && across(p, at, blocked, by);
+    const way = at && (overHome(p, at, home) ?? across(p, at, blocked, by));
     const on = way?.length && apart(way[way.length - 1], at) < 0.6 && reach(at, by, true);
     return on ? [on[0], [...way, ...on[1]]] : null;
   };
@@ -63,13 +71,15 @@ function byWeb(a, b, { blocked, also, walks, gate }) {
 }
 
 /** The way from `a` to `b` wherever they are, or null. `gate(p)`: if that is in a
-    yard, where one gets out of it. */
-export function wayTo(a, b, { blocked, also = null, walks = null, gate = null }) {
+    yard, where one gets out of it; `home` as above. */
+export function wayTo(a, b, { blocked, also = null, walks = null, gate = null, home = null }) {
+  const own = overHome(a, b, home);
+  if (own) return own;
   const far = walks && apart(a, b) >= NEAR;
-  const first = far ? byWeb(a, b, { blocked, also, walks, gate }) : across(a, b, blocked, also);
+  const first = far ? byWeb(a, b, { blocked, also, walks, gate, home }) : across(a, b, blocked, also);
   const ends = (way) => (way?.length ? apart(way[way.length - 1], b) : Infinity);
   if (!walks || ends(first) < 1) return first;
-  const other = far ? (apart(a, b) < NEAR * 2 ? across(a, b, blocked, also) : null) : byWeb(a, b, { blocked, also, walks, gate });
+  const other = far ? (apart(a, b) < NEAR * 2 ? across(a, b, blocked, also) : null) : byWeb(a, b, { blocked, also, walks, gate, home });
   return ends(other) < ends(first) - 0.5 ? other : first;
 }
 

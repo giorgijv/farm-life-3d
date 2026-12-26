@@ -26,6 +26,12 @@ hanging grapes, and through under them, across the whole of the back, the farm. 
 building goes down the right-hand side, in four parts. The town is all round, and it is a real one (see
 below): the game opens in the yard, and the gate is open.
 
+**The house can be gone into.** Up the stair and in at the front door, or by the one behind: a
+long room with a table for guests, a kitchen, a bedroom, and a hall at each end. Under it is a half cellar,
+50 cm in the ground, with a door of its own at the front and one at the back: wine, what is put by for the
+winter, and a workbench. There is no stair inside; the way from one to the other is
+outside. When it is late, *Home to bed* takes her to her own bed. `docs/HOUSE_PLAN.md` has the plan.
+
 **What's 3D:** the yard is, and you walk the farmer around it —
 on a telephone the stick comes up wherever your left thumb lands: a little is a
 stroll, all of it a walk, past the edge a run, and up on to the mark and let go she
@@ -729,7 +735,9 @@ offline once loaded.
   and what is on the horizon
 - `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
 - `nino7.js` — number 7, St. Nino Street: its wall, gates, house, grapes and trees
-- `plot.js` — the ground plan of it: where everything stands, in one place
+- `plot.js` — the ground plan of it: where everything stands, in one place, and the plan of the house
+- `indoors.js` — the inside of the house: a floor of it, with its walls, doors, windows and light
+- `furnish.js` — and what stands in its rooms, up there and in the cellar
 - `garage.js` — the garage, which is the storehouse
 - `longhouse.js` — the long house: toilet, sty, cows and hens
 - `privy.js` — the toilet's door, and going in and out at it

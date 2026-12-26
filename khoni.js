@@ -158,9 +158,11 @@ export class Solids {
     return this.cells.get(Math.floor(x / this.cell) * 4096 + Math.floor(z / this.cell)) ?? NONE;
   }
 
-  /** The first solid a circle at (x, z) overlaps, or null. */
-  hit(x, z, r) {
+  /** The first solid a circle at (x, z) overlaps, or null; `but` is a kind of
+      them that this one can get up on. */
+  hit(x, z, r, but = null) {
     for (const s of this.near(x, z)) {
+      if (but !== null && s.id === but) continue;
       const dx = x - s.x;
       const dz = z - s.z;
       if (s.r !== undefined) {
@@ -181,12 +183,12 @@ export class Solids {
       Three times round, since getting out of a wall can be getting into a
       post. `extra` is whatever else there is that is not filed here,
       because it moves: cars, and cows. */
-  push(x, z, r, out, extra = null) {
+  push(x, z, r, out, extra = null, but = null) {
     out.x = x;
     out.z = z;
     for (let turn = 0; turn < 3; turn += 1) {
       let moved = false;
-      for (const s of this.near(out.x, out.z)) if (pushOut(s, r, out)) moved = true;
+      for (const s of this.near(out.x, out.z)) if (s.id !== but && pushOut(s, r, out)) moved = true;
       if (extra) for (const s of extra) if (pushOut(s, r, out)) moved = true;
       if (!moved) return;
     }
@@ -882,7 +884,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const step = { x: 0, z: 0 };
   /** One walker's step from here to there: round what is in the way, along
       it if it is a wall, and never past the edge of town. */
-  function move(fromX, fromZ, toX, toZ, r, out, extra = null) {
+  function move(fromX, fromZ, toX, toZ, r, out, extra = null, but = null) {
     const dx = toX - fromX;
     const dz = toZ - fromZ;
     const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / PIECE));
@@ -892,10 +894,10 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       step.x = x + dx / pieces;
       step.z = z + dz / pieces;
       streets.keepIn(step);
-      solids.push(step.x, step.z, r, step, extra);
+      solids.push(step.x, step.z, r, step, extra, but);
       /* Pushed into a corner with nowhere to go: stay put. Unless she was
          already in something, when moving is the only way out. */
-      if (solids.hit(step.x, step.z, r - 0.01) && !solids.hit(x, z, r - 0.01)) break;
+      if (solids.hit(step.x, step.z, r - 0.01, but) && !solids.hit(x, z, r - 0.01, but)) break;
       x = step.x;
       z = step.z;
     }

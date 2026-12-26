@@ -22,6 +22,7 @@
     stop: 'M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6c-3 0-4.2-1.6-5.6-4.3L4 13c1.2-1.2 2.9-.8 4 1.2',
     door: 'M6.5 20V4h11v16M4 20h16M14 12h.01',
     out: 'M12 4h7v16h-7M15 12H4M8 8l-4 4 4 4',
+    bed: 'M3.5 19V6M3.5 16h17M20.5 19v-4.5a3 3 0 0 0-3-3H10V16M6.8 12.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z',
     tools: 'M15.5 3.8a5 5 0 0 0-5.3 6.9L4 17l3 3 6.3-6.2a5 5 0 0 0 6.9-5.3l-3 2.2-2.9-.9-.9-2.9z',
     load: 'M4 12h16v8H4zM9 12v8M15 12v8M12 8.5v-6M9.3 5L12 2.3 14.7 5',
     unload: 'M4 12h16v8H4zM9 12v8M15 12v8M12 2.3v6M9.3 5.8L12 8.5l2.7-2.7',
@@ -64,7 +65,7 @@
     if (t.type === 'animal') return t.intent === 'collect' ? GIVES[t.kind] ?? 'pick' : 'feed';
     if (t.type === 'store') return t.act === 'take' ? 'load' : 'unload';
     if (t.type === 'privy') return t.act === 'in' ? 'wash' : 'out';
-    return { car: 'car', park: 'park', halt: 'stop', enter: t.shut ? 'lock' : 'door', leave: 'out', counter: 'tools' }[t.type] ?? 'yes';
+    return { car: 'car', park: 'park', halt: 'stop', enter: t.shut ? 'lock' : 'door', leave: 'out', counter: 'tools', bed: 'bed', shelves: 'pick' }[t.type] ?? 'yes';
   }
   window.FarmIcons = {
     names: Object.keys(LINES),

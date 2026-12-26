@@ -173,7 +173,7 @@ const WALL_TILE = 1.2;  // world units across one repeat of the wall
 const FLOOR_TILE = 1.6;
 const PAVE_TILE = 1.5;
 
-function noise(seed) {
+export function noise(seed) {
   const s = Math.sin(seed * 12.9898) * 43758.5453;
   return s - Math.floor(s);
 }
@@ -182,7 +182,7 @@ function noise(seed) {
    dado rail at 1.0, white tongue-and-groove boarding below it, and a
    skirting board. One repeat is WALL_TILE across and the whole ROOM.height
    tall, so the boarding comes out a tenth of a unit to the board. */
-function wallCanvas(colours) {
+export function wallCanvas(colours) {
   const W = 256;
   const H = 576;
   const c = document.createElement('canvas');
@@ -252,7 +252,7 @@ function wallCanvas(colours) {
 
 /* Floorboards running back from the street, a little under a sixth of a
    unit wide, their ends staggered and each a shade of its own. */
-function floorCanvas() {
+export function floorCanvas() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
@@ -276,7 +276,7 @@ function floorCanvas() {
 }
 
 /* Square tiles, a quarter of FLOOR_TILE each, in two colours. */
-function checkerCanvas(a, b) {
+export function checkerCanvas(a, b) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
@@ -354,7 +354,7 @@ function paveCanvas() {
   return c;
 }
 
-function tiled(canvas, anisotropy, repeatT = true) {
+export function tiled(canvas, anisotropy, repeatT = true) {
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
@@ -902,13 +902,14 @@ const CELLS = {
    across and up — the same numbers place the gold pips on them. */
 const TAG_SOCKETS = [0.64, 0.76, 0.88].map((u) => ({ u, v: 0.3 }));
 
-function makeAtlas(spec) {
+export function makeAtlas(spec) {
   const cells = [
     { kind: 'mat', w: 256, h: 160 },
-    ...CELLS[spec.kind](spec),
+    ...(spec.cells ?? CELLS[spec.kind](spec)),
     ...Object.entries({
       ...PAINT, paint: spec.colours.paint, trim: spec.colours.trim,
       ...(spec.colours.shade ? { shade: spec.colours.shade } : {}),
+      ...(spec.paint ?? {}),
     })
       .map(([key, colour]) => ({ kind: 'swatch', key, colour, w: 16, h: 16 })),
   ];
@@ -936,7 +937,7 @@ function makeAtlas(spec) {
     ctx.rect(c.x, c.y, c.w, c.h);
     ctx.clip();
     if (c.kind === 'swatch') { ctx.fillStyle = c.colour; ctx.fillRect(c.x, c.y, c.w, c.h); }
-    else DRAW[c.kind](ctx, c, spec, c.arg);
+    else (spec.draw?.[c.kind] ?? DRAW[c.kind])(ctx, c, spec, c.arg);
     ctx.restore();
   }
   const uvOf = (c) => ({
@@ -959,7 +960,7 @@ function makeAtlas(spec) {
    it faces the viewer standing on the left of the line looking along it.
    UVs in world units along the wall over WALL_TILE, and up the wall over
    the room's whole height, so every wall's dado rail is at the same 1.0. */
-function wallQuad(x0, z0, x1, z1, y0, y1, along0 = 0) {
+export function wallQuad(x0, z0, x1, z1, y0, y1, along0 = 0) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const g = new THREE.BufferGeometry();
   const p = [
@@ -978,7 +979,7 @@ function wallQuad(x0, z0, x1, z1, y0, y1, along0 = 0) {
 }
 
 /* A horizontal quad at height y, its UVs in world units over `tile`. */
-function floorQuad(x0, x1, z0, z1, y, tile) {
+export function floorQuad(x0, x1, z0, z1, y, tile) {
   const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
   const uv = g.getAttribute('uv');
   const pos = g.getAttribute('position');
@@ -988,7 +989,7 @@ function floorQuad(x0, x1, z0, z1, y, tile) {
 
 /* A box with a picture on its top face — a doormat, a label lying flat.
    BoxGeometry's +y face is the third of its six. */
-function topLabelled(w, h, d, faceUV, edgeUV) {
+export function topLabelled(w, h, d, faceUV, edgeUV) {
   const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
   const attr = g.getAttribute('uv');
   for (let face = 0; face < 6; face += 1) {
@@ -1023,7 +1024,7 @@ const PRODUCE = {
 /* The kit a room is built with                                          */
 /* -------------------------------------------------------------------- */
 
-function makeKit(A) {
+export function makeKit(A) {
   /* `front` is the street wall and the pavement's kerb, on the atlas like
      everything else but a mesh of its own: the photograph a shop window
      shows is taken from across the road, through where that wall stands. */
@@ -2484,7 +2485,7 @@ const FEEL = {
   // how deep, how far from its own roughness, how coarse a grain
   floor: { deep: 1.6, shine: -0.3, grain: 26 }, wall: { deep: 0.9, shine: 0, grain: 60 }, pave: { deep: 1.4, shine: 0, grain: 40 }, atlas: { deep: 0, shine: -0.12, grain: 55 },
 };
-function handled(m, name) {
+export function handled(m, name) {
   const feel = FEEL[name];
   if (!feel) return;
   if (feel.deep && m.map) { m.bumpMap = m.map; m.bumpScale = feel.deep; }

@@ -64,7 +64,7 @@ import { meadow } from './meadow.js';
 import { inSquares } from './squares.js';
 import { mapLabels, MAP } from './khonimap.js';
 import { SITES } from './khonisites.js';
-import { BAYS, LOT, PLAN, WAYS_IN, inYard, lotToTown, townToLot } from './plot.js';
+import { BAYS, HOUSE as NO7, LOT, PLAN, WAYS_IN, houseToTown, inYard, lotToTown, townToHouse, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
 import { across, buildGoing, wayTo } from './going.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
@@ -5379,6 +5379,19 @@ ${lit}`;
     });
     return known;
   };
+  /* And for her when she is told where to go (goTo): that net and one thing more,
+     and one less. She can go up a stair; and the wide gate is for the car. In
+     the town's own numbers, or null if either end is not in the yard. */
+  let herNet = null;
+  function overTheYard(a, b) {
+    if (!atHome(a) || !atHome(b) || shutOut()) return null;
+    const { x: ox, z: oz } = PLAN.yard; const { x0, x1, z: line } = PLAN.gate; const r = BODY_RADIUS + 0.03;
+    herNet ??= buildWays({
+      area: { minX: -LOT.w / 2 - ox, maxX: LOT.w / 2 - ox, minZ: -LOT.d / 2 - oz, maxZ: LOT.d / 2 - oz },
+      blocked: (u, v, room) => (Math.abs(v + oz - line) < r + room && u + ox > x0 - r && u + ox < x1 + r) || khoni.solids.hit(...yardToTown(u, v), r + room, CLIMBS) !== null,
+    });
+    return herNet.find(townToYard(a.x, a.z), townToYard(b.x, b.z), standsAbout())?.map((p) => { const [x, z] = yardToTown(p.x, p.z); return { x, z }; }) ?? null;
+  }
   /** What is in the way today and may not be tomorrow: her car, and the cows. */
   function standsAbout() {
     const cows = pens ? pens.solids() : [];
@@ -5430,12 +5443,19 @@ ${lit}`;
      a bed, or the floor of one of the buildings. Taken in a stride and not in
      one picture. */
   let lift = 0;
+  /** And on one of the house's stairs, or the steps down into its cellar: how far
+      up that is, there. It slopes, so it is not eased as well. */
+  function raised({ x, z } = at) {
+    if (!town || inCar) return 0;
+    return inside ? inside.height?.(x, z) ?? 0 : town.nino7.rise(x, z);
+  }
   function stepUp(dt) {
+    if (inside) return raised();
     const { x, z } = me();
     const want = onBed(x, z) ? BED_HIGH : insideGarage(x, z) || insideLong(x, z) ? Math.max(0, garage.floorY - GROUND) : 0;
     lift += (want - lift) * (1 - Math.exp(-16 * dt));
     if (Math.abs(want - lift) < 0.002) lift = want;
-    return lift;
+    return lift + raised();
   }
   /* And on to the tarmac and the pavements in the country, as whoever else is
      on them is. */
@@ -5781,6 +5801,7 @@ ${lit}`;
      clear of it. Who goes on walking into one all the same gets by: from then on, and
      until it is left behind, it is as narrow as it is; and if that will not do, for
      there are alleys no wider than a cow, it makes room. */
+  const CLIMBS = 'stair'; // which is in everybody's way but hers
   let leaning = 0; // m: how much further she would have been but for it
   function cowsAbout(x, z) {
     if (leaning > 2.6) return [];
@@ -5789,8 +5810,9 @@ ${lit}`;
   }
 
   function moveWithCollision(fromX, fromZ, toX, toZ, out, avoidPond) {
+    if (inside?.house) { inside.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out); return; }
     if (town) {
-      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, townMovers(toX, toZ));
+      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, townMovers(toX, toZ), CLIMBS);
       const [want, got] = [Math.hypot(toX - fromX, toZ - fromZ), Math.hypot(out.x - fromX, out.z - fromZ)];
       const by = town.strays.near(out.x, out.z, 1.6).length;
       if (!by) leaning = 0; else if (got < want * 0.3) leaning += want - got;
@@ -6093,9 +6115,14 @@ ${lit}`;
      vector, read by the doors: pressing on into a shop's door goes in, and
      pressing on out through it comes back out. */
   const stickWant = { x: 0, z: 0 };
+  /* Behind the house she goes in at a door towards the camera, and it is not where
+     it was. What was the way in stays it until the stick is let go of or turned:
+     she would be out again before anybody had seen that she was in. */
+  let heldOn = null;
 
   function steer(dt) {
     const mag = Math.min(1, Math.hypot(drive.x, drive.z));
+    if (heldOn && Math.hypot(drive.x / mag - heldOn.x, drive.z / mag - heldOn.z) > 0.7) heldOn = null;
     const step = legs(drive.run) * mag * dt;
     const fromX = at.x;
     const fromZ = at.z;
@@ -6114,7 +6141,7 @@ ${lit}`;
        default shot the yaw is zero and this is the identity, which is why
        every test that drives her without touching the camera still describes
        the same walk. */
-    const yaw = cameraYaw();
+    const yaw = heldOn ? heldOn.yaw : cameraYaw();
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
     const wantX = drive.x * cos + drive.z * sin;
@@ -6150,17 +6177,19 @@ ${lit}`;
   const FAR = 24; // metres; further than that she runs, and can be told to stop
   let walkable = []; // out of the town: the ground there is to walk on from where she is
   function inTheWay(x, z, room) {
+    if (inside?.house) return inside.filed.hit(x, z, BODY_RADIUS + 0.03 + room) !== null;
     if (town) {
       if (town.streets.past(x, z) > 0) return true;
       /* Her own wide gate as well, while it is shut: that one is for the car,
          and the narrow one beside it is out of the way for whoever is on foot. */
-      return town.solids.hit(x, z, BODY_RADIUS + 0.03 + room) !== null;
+      return town.solids.hit(x, z, BODY_RADIUS + 0.03 + room, CLIMBS) !== null;
     }
     if (insideSolid(x, z) || (!inside && inPondFootprint(x, z, BODY_RADIUS + room))) return true;
     return Math.max(Math.abs(x), Math.abs(z)) > WORLD_EDGE || !walkable.some((s) => gapTo(s, x, z) <= 0.02);
   }
   /** And what may not be there tomorrow: her car, and the cows. */
   function andToday() {
+    if (inside) return () => false;
     const yard = atHome() ? standsAbout() : null;
     if (!yard) return (x, z) => insideCar(x, z);
     return (x, z) => { const p = townToYard(x, z); return yard(p.x, p.z); };
@@ -6215,16 +6244,34 @@ ${lit}`;
   }
   // As near as going.js will look for somewhere to stand, of its own accord.
   const waysHave = (x, z) => [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([a, b]) => !inTheWay(x + a, z + b, 0));
-  function goTo(x, z, then = null) {
+  /* In the house by a finer net: a doorway there is as wide as somebody and a
+     hand on either side, and one as coarse as the yard's has none of its knots
+     in it. Nothing in there moves but her, so it is made once for each floor. */
+  function roomWays() {
+    if (!inside?.house) return null;
+    const { x, z } = inside.middle;
+    inside.ways ??= buildWays({ area: { minX: x - 6, maxX: x + 6, minZ: z - 6, maxZ: z + 6 }, blocked: (a, b, room) => !inside.holds(a, b) || inTheWay(a, b, room), cell: 0.1 });
+    return inside.ways;
+  }
+  /** `floor`: that is in the house, up or down in it. `keep`: what there is to be
+      done is still to be done when she is there. */
+  function goTo(x, z, then = null, { floor = null, keep = false } = {}) {
     if (inCar || door.is || !bridge.getState().farmer) return false;
     if (seat && !seat.leaving) getUp();
     if (privy.on) privy.out();
+    const here = inside?.house ? inside.floor : null;
+    if ((floor ?? (here && inside.holds(x, z) ? here : null)) !== here) {
+      const d = doorBetween(here ?? floor, { x, z });
+      if (!d) return false;
+      const by = here ? d.in : d;
+      return goTo(by.x, by.z, { door: d.id, stand: { x: by.x, z: by.z }, x: d.at.x, z: d.at.z, next: [x, z, then, { floor, keep }] }, { floor: here, keep });
+    }
     const from = seat ? seat.spot.stand : at;
     [x, z] = standable(from, x, z);
     const far = Math.hypot(x - from.x, z - from.z);
-    const way = far < 0.12 ? [{ x, z }] : wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: town?.walks ?? null, gate: (p) => (atHome(p) ? town.nino7.wicket : null) });
+    const way = far < 0.12 ? [{ x, z }] : roomWays()?.find({ x: from.x, z: from.z }, { x, z }) ?? wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: inside ? null : town?.walks ?? null, gate: (p) => (!inside && atHome(p) ? town.nino7.wicket : null), home: inside ? null : overTheYard });
     if (!way) return false;
-    dropWork();
+    if (!keep) dropWork();
     going.set(way, { then, far: far > FAR });
     going.mark = null;
     going.bed = false;
@@ -6263,11 +6310,44 @@ ${lit}`;
     going.mark = { x: p.x, z: p.z, asked: performance.now() };
     return true;
   }
-  /** Home, from wherever in the town that is, and when she is there to bed. */
+  /** Home, from wherever in the town that is, up the stair and in, and when she is
+      there to bed. */
   function goToBed() {
-    if (!town || inCar || inside || !goTo(town.nino7.door.x, town.nino7.door.z)) return false;
+    if (!town || inCar) return false;
+    const [x, z] = floorOf('up') ? houseToTown(...NO7.bed.by) : [town.nino7.door.x, town.nino7.door.z];
+    if (!goTo(x, z, null, { floor: floorOf('up') ? 'up' : null })) return false;
     going.bed = true;
     return true;
+  }
+  /** Which door of that floor, for somebody going there: where she is may be on
+      either side of it. */
+  function doorBetween(floor, to) {
+    let best = null; let least = Infinity;
+    for (const d of floorOf(floor) ? town.nino7.doors : []) {
+      if (d.floor !== floor) continue;
+      const [near, far] = inside ? [d.in, d] : [d, d.in];
+      const long = Math.hypot(near.x - at.x, near.z - at.z) + Math.hypot(to.x - far.x, to.z - far.z);
+      if (long < least) { best = d; least = long; }
+    }
+    return best;
+  }
+  /** She is at it: through it, and on. */
+  function passDoor({ door: id, next = null }) {
+    const { mark, bed } = going;
+    going.stop();
+    stance = 'idle';
+    if (!(inside ? leaveHouse(id) : enterHouse(id))) return;
+    if (next && goTo(...next)) { going.mark = mark; going.bed = bed; }
+  }
+  /** What there is to be done is all down in the yard: out of the house to it,
+      and down the stair. */
+  function downFirst() {
+    const job = activeJob ?? jobQueue[0] ?? (round && nextOfRound());
+    if (!job || !(inside || raised() > 0.05)) return false;
+    const to = jobTarget(job);
+    if (goTo(...yardToTown(to.x, to.z), null, { keep: true })) return true;
+    dropWork();
+    return false;
   }
   /** And if that is somewhere else by now, there. */
   function markMoved(there = false) {
@@ -6280,7 +6360,8 @@ ${lit}`;
   function goStep(dt, corners = 0) {
     const then = going.then();
     if (then?.gone?.()) { halt(); return; }
-    if (then && arrivedAt(then)) return;
+    if (then?.door && Math.hypot(then.stand.x - at.x, then.stand.z - at.z) < 0.3) { passDoor(then); return; }
+    if (then && !then.door && arrivedAt(then)) return;
     if (markMoved()) return;
     const end = going.end();
     /* Whoever she is going to may not be waiting for her. */
@@ -6292,7 +6373,7 @@ ${lit}`;
     const step = legs(going.far()) * dt;
     const looked = draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS ? cameraYaw() + Math.PI : null;
     const to = going.aim(at, step, looked);
-    if (!to) { if (markMoved(true)) return; const { bed } = going; halt(); if (bed && atHome(at)) bridge.sleep(); return; }
+    if (!to) { if (then?.door) { passDoor(then); return; } if (markMoved(true)) return; const { bed } = going; halt(); if (bed && atHome(at)) bridge.sleep(); return; }
     // Where there is no street to follow, she goes where it is looked.
     const { kind, stuck } = going.state();
     if (kind === 'on' && looked !== null && !town) going.on(looked);
@@ -6311,7 +6392,7 @@ ${lit}`;
     if (!going.again()) { halt(); return; }
     stepRound();
   }
-  const stepRound = () => going.round(at, (a, b) => across(a, b, inTheWay, aboutHer(), 9));
+  const stepRound = () => going.round(at, (a, b) => roomWays()?.find(a, b) ?? across(a, b, inTheWay, aboutHer(), 9));
   function aboutHer() {
     const today = andToday();
     if (!town) return today;
@@ -6331,6 +6412,13 @@ ${lit}`;
   function touchables() {
     const out = [];
     const world = bridge.getState();
+    if (inside?.house) {
+      for (const d of inside.doors) out.push({ is: 'leave', door: d.id, x: d.at.x, z: d.at.z, low: 0, high: d.side > 0 ? 0.1 : 1.9, wide: 0.5, stand: d.inside });
+      const { bed, shelves } = inside;
+      if (bed) out.push({ is: 'bed', x: bed.in.x, z: bed.in.z, low: 0.2, high: 0.7, wide: 0.7, stand: bed, fits: bridge.canSleep() ? (t) => t.type === 'bed' : null });
+      if (shelves) out.push({ is: 'shelves', x: shelves.at.x, z: shelves.at.z, low: 0.3, high: 1.3, wide: 0.8, stand: shelves, fits: (t) => t.type === 'shelves' });
+      return out;
+    }
     if (inside) {
       const { door } = inside;
       out.push({ is: 'leave', x: (door.inside.x + door.outside.x) / 2, z: (door.inside.z + door.outside.z) / 2, low: 0, high: 2, wide: 0.6, stand: door.inside, fits: (t) => t.type === 'leave' });
@@ -6357,6 +6445,7 @@ ${lit}`;
         const [gx, gz] = yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z); const [fx, fz] = yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z + 1);
         out.push({ is: 'store', x: gx, z: gz, low: 0, high: 2, wide: 1.2, stand: { x: fx, z: fz }, fits: (t) => t.type === 'store' });
       }
+      if (mayGoIn()) for (const d of town.nino7.doors) out.push({ is: 'enter', id: d.id, door: d.id, x: d.at.x + d.out.x * 0.2, z: d.at.z + d.out.z * 0.2, low: d.up, high: d.up + (d.up ? 2 : 1.6), wide: d.half, stand: { x: d.x, z: d.z }, out: d.out });
       const [a, b] = yardToTown(PRIVY_FRONT.x, PRIVY_FRONT.z);
       if (!armsFull()) out.push({ is: 'privy', x: a, z: b, low: 0, high: 2, wide: 0.45, stand: { x: a, z: b }, fits: (t) => t.type === 'privy' });
     }
@@ -6389,11 +6478,14 @@ ${lit}`;
     touchTmp.project(camera);
     return { x: ((touchTmp.x + 1) / 2) * w, y: ((1 - touchTmp.y) / 2) * h, ahead: touchTmp.z < 1, away, metre: h / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.1, away)) };
   }
-  const inSight = (t) => !town || town.view(camera.position, new THREE.Vector3(t.x, (t.low + t.high) / 2 + 0.2, t.z)) > 0.94;
+  // The wall a door is in would hide it: that is to be seen from the side it opens to.
+  const facesUs = (t) => { const [x, z] = [camera.position.x - t.x, camera.position.z - t.z]; return x * t.out.x + z * t.out.z > 0.4 && Math.hypot(x, z) < 16; };
+  const inSight = (t) => !town || inside || (t.out ? facesUs(t) : town.view(camera.position, new THREE.Vector3(t.x, (t.low + t.high) / 2 + 0.2, t.z)) > 0.94);
   /** Where on the ground that is, or up against what stands before it. */
   function groundUnder(x, y) {
     const { clientWidth: w, clientHeight: h } = renderer.domElement;
     const way = touchTmp.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize().clone();
+    if (inside?.house) return inside.under(camera.position, way);
     const floor = town || inside ? (inside ? 0 : GROUND) : groundAt(at.x, at.z);
     const down = way.y < -0.004 ? (floor - camera.position.y) / way.y : Infinity;
     const end = camera.position.clone().addScaledVector(way, Math.min(down, 70));
@@ -6430,13 +6522,13 @@ ${lit}`;
   function touchAt(x, y) {
     if (door.is || door.since || inCar || contextLost || !bridge.getState().farmer || bridge.busy?.()) return false;
     const ground = groundUnder(x, y);
-    const mine = ground && atHome() ? townToYard(ground.x, ground.z) : null;
+    const mine = ground && atHome() && !inside ? townToYard(ground.x, ground.z) : null;
     // A bed is a piece of ground, and one looks at it from above.
     const list = touchables();
     const bed = mine && bedUnder(list, x, y);
     const t = touched(list.filter((k) => !k.bed && inSight(k)), x, y, onScreen) ?? bed ?? touched(list.filter((k) => k.bed && inSight(k)), x, y, onScreen);
-    const her = onScreen(at.x, 0.9, at.z);
-    if (!t && !inside && her.ahead && Math.abs(x - her.x) < 0.35 * her.metre && Math.abs(y - her.y) < 0.9 * her.metre) return halt();
+    const her = onScreen(at.x, 0.9 + raised(), at.z);
+    if (!t && (!inside || inside.house) && her.ahead && Math.abs(x - her.x) < 0.35 * her.metre && Math.abs(y - her.y) < 0.9 * her.metre) return halt();
     if (t?.job) {
       // One after another, as they are touched.
       halt();
@@ -6445,7 +6537,7 @@ ${lit}`;
       return true;
     }
     if (t?.bed) { const [a, b] = yardToTown(t.bed[0], t.bed[1] + 0.4); return goTo(a, b); }
-    if (t) return goTo(t.stand.x, t.stand.z, t.fits ? t : null);
+    if (t) return goTo(t.stand.x, t.stand.z, t.fits || t.door ? t : null);
     return !!ground && goTo(ground.x, ground.z);
   }
   let cameFor = null; // while it is asked whether she is there: what would be it
@@ -6473,14 +6565,14 @@ ${lit}`;
   scene.add(goal);
   const shown = { since: -1e9, stays: false };
   function showGoal(x, z, stays) {
-    goal.position.set(x, (town ? GROUND : groundAt(x, z)) + 0.05, z);
+    goal.position.set(x, (inside ? 0 : town ? GROUND + raised({ x, z }) : groundAt(x, z)) + 0.05, z);
     shown.since = performance.now();
     shown.stays = stays;
   }
   function syncGoal(now) {
     const t = (now - shown.since) / 1000;
     const on = shown.stays ? going.is() && going.end() !== null : t < 0.8;
-    goal.visible = on && !inside;
+    goal.visible = on && (!inside || !!inside.house);
     if (!goal.visible) return;
     const first = Math.min(1, t / 0.35);
     goal.scale.setScalar(2.1 - 1.1 * first * (2 - first) + (reducedMotion() ? 0 : 0.09 * Math.sin(t * 5)));
@@ -6515,6 +6607,7 @@ ${lit}`;
       throughDoor();
       return;
     }
+    heldOn = null;
 
     if (going.is()) {
       const [x, z] = [at.x, at.z];
@@ -6535,6 +6628,7 @@ ${lit}`;
       return;
     }
 
+    if (downFirst()) return;
     if (round && !activeJob && !jobQueue.length) {
       activeJob = nextOfRound();
       if (!activeJob) dropWork();
@@ -6756,7 +6850,7 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), farm: inTheFarm(me()), trod, gone, looked, wheel: inCar, place: 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), farm: inTheFarm(me()), trod, gone, looked, wheel: inCar, place: inside ? 'shop' : 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
     bridge.setWhereabouts?.({ home: false, trod, gone, looked, place: inside ? 'shop' : 'road', bell: 0.12 });
@@ -7416,6 +7510,7 @@ ${lit}`;
     if (going.far()) return { type: 'halt', distance: 0 };
     if (round) return { type: 'halt', distance: 0, left: bridge.roundOf(round)?.can ?? 0 };
 
+    if (inside?.house) return inReachIndoors();
     /* In a shop there is one thing to do, and it is to leave — offered on
        the mat inside the door. */
     if (inside) {
@@ -7447,7 +7542,13 @@ ${lit}`;
     /* At home, whatever there is to do in the yard; and then whatever there is
        to do in the town, which goes on round it. */
     if (town) {
-      if (atHome()) yardTarget(world, consider);
+      if (atHome()) {
+        yardTarget(world, consider);
+        for (const d of mayGoIn() ? town.nino7.doors : []) {
+          const far = Math.hypot(d.x - at.x, d.z - at.z);
+          if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.4 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : '🚪 Down into the cellar', distance: far };
+        }
+      }
       return best ?? townTarget();
     }
 
@@ -7471,6 +7572,17 @@ ${lit}`;
       const somebody = whoIsBy(citizens.people);
       if (somebody && somebody.score < (best?.distance ?? Infinity)) return inTown('talk', `💬 Talk to ${citizens.talk.nameOf(somebody.p)[0]}`, { p: somebody.p });
     }
+    return best;
+  }
+
+  /** In the house: the doors, the bed when it is time for it, and the shelves with
+      what is in store. */
+  function inReachIndoors() {
+    let best = null;
+    const near = (p, reach, what) => { const d = Math.hypot(p.x - at.x, p.z - at.z); if (d <= reach && (!best || d < best.distance)) best = { ...what, distance: d }; };
+    for (const d of inside.doors) near(d.inside, DOOR_REACH - 0.25, { type: 'leave', id: d.id, label: `🚪 ${inside.floor === 'up' ? 'Out' : 'Up and out'} at the ${d.side > 0 ? 'front' : 'back'}` });
+    if (inside.bed && bridge.canSleep()) near(inside.bed, 1.1, { type: 'bed' });
+    if (inside.shelves) near(inside.shelves, 0.9, { type: 'shelves' });
     return best;
   }
 
@@ -7553,7 +7665,7 @@ ${lit}`;
     const aim = hands.want ? aimFor(hands.near, camera.aspect) : { y: 1.1, right: 0 };
     const [ox, oz] = [camera.position.x - controls.target.x, camera.position.z - controls.target.z]; const o = Math.hypot(ox, oz) || 1;
     const who = followed();
-    followTmp.set(who.x + (oz / o) * aim.right, aim.y, who.z - (ox / o) * aim.right).sub(controls.target).multiplyScalar(shareNow(FOLLOW_EASE));
+    followTmp.set(who.x + (oz / o) * aim.right, aim.y + raised(who), who.z - (ox / o) * aim.right).sub(controls.target).multiplyScalar(shareNow(FOLLOW_EASE));
     controls.target.add(followTmp);
     camera.position.add(followTmp);
   }
@@ -7667,7 +7779,7 @@ ${lit}`;
       camera.rotateX(h.pitch); camera.rotateY(h.yaw); camera.rotateZ(h.roll);
     }
     camera.updateMatrixWorld();
-    chaseTmp.set(at.x, 1.15, at.z).applyMatrix4(camera.matrixWorldInverse);
+    chaseTmp.set(at.x, 1.15 + raised(), at.z).applyMatrix4(camera.matrixWorldInverse);
     HER.value.set(chaseTmp.x, chaseTmp.y, chaseTmp.z, hands.near);
   }
   const inFocus = () => (hands.want && hands.near > 0 && !sparing ? focused(camera.position.distanceTo(controls.target), hands.near, skyNight, speech?.talking() ? 1 : 0) : null);
@@ -7696,9 +7808,9 @@ ${lit}`;
      its own height it had its head in the leaves of the arbour. */
   function duckUnder(x, z, offset, high, near) {
     if (!(near > 0)) return 0;
-    let roof = Infinity;
-    for (const f of [0, 0.5, 1]) roof = Math.min(roof, town.over({ x: x + offset.x * f, y: 1.5, z: z + offset.z * f }));
-    return Math.max(0, high - Math.max(1.2, roof - 0.35)) * near;
+    let roof = Infinity; const up = raised({ x, z });
+    for (const f of [0, 0.5, 1]) roof = Math.min(roof, town.over({ x: x + offset.x * f, y: 1.5 + up, z: z + offset.z * f }));
+    return Math.max(0, high - Math.max(1.2 + up, roof - 0.35)) * near;
   }
   /** Where it would come to rest with her at (x, z) and going `yaw`; or where
       it is while she is still `going`, and it has not come round yet. */
@@ -7707,7 +7819,7 @@ ${lit}`;
     const near = nearness(want.away);
     const aim = aimFor(near, camera.aspect);
     const back = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
-    const target = new THREE.Vector3(x + back.z * aim.right, aim.y, z - back.x * aim.right);
+    const target = new THREE.Vector3(x + back.z * aim.right, aim.y + raised({ x, z }), z - back.x * aim.right);
     const offset = new THREE.Vector3(back.x * Math.cos(want.up), Math.sin(want.up), back.z * Math.cos(want.up)).multiplyScalar(want.away);
     const turn = going ? 0 : roomyTurn(target, offset, near);
     offset.applyAxisAngle(swingAxis, turn);
@@ -7715,7 +7827,7 @@ ${lit}`;
     end.y -= duckUnder(x, z, offset, end.y, near);
     const share = Math.max(leastArm(near) / want.away, town.view(target, end));
     const eye = new THREE.Vector3();
-    const look = alongArm(target, end, share, near, eye).clone();
+    const look = alongArm(target, end, share, near, eye, raised({ x, z })).clone();
     return { target, eye, look, share, turn };
   }
 
@@ -7724,14 +7836,14 @@ ${lit}`;
   /* Where that far along it is, into `eye`, and what is looked at from there.
      With no room behind her it is held up over her head, and looks past her. */
   const lookAhead = new THREE.Vector3();
-  function alongArm(target, end, share, near, eye) {
+  function alongArm(target, end, share, near, eye, up = 0) {
     eye.copy(end).sub(target);
     const flat = Math.hypot(eye.x, eye.z) || 1;
     const tight = near > 0.5 ? Math.max(0, 1 - (flat * share) / ARM_LEAST) : 0;
     lookAhead.set(-eye.x / flat, 0, -eye.z / flat).multiplyScalar(1.8 * tight).add(target);
     lookAhead.y -= 0.4 * tight;
     eye.multiplyScalar(share).add(target);
-    if (tight > 0) eye.y += (Math.min(2.25, town.over({ x: eye.x, y: 1.5, z: eye.z }) - 0.3) - eye.y) * tight;
+    if (tight > 0) eye.y += (Math.min(2.25 + up, town.over({ x: eye.x, y: 1.5 + up, z: eye.z }) - 0.3) - eye.y) * tight;
     return lookAhead;
   }
   /** How far round it would have to go to have room, and the way to go: 0 if
@@ -7775,7 +7887,7 @@ ${lit}`;
     if (Math.abs(arm.share - free) < 0.004) arm.share = free;
     arm.out = arm.share < 1 || arm.duck > 0;
     if (arm.out) {
-      const look = alongArm(controls.target, armEnd, arm.share, hands.near, camera.position);
+      const look = alongArm(controls.target, armEnd, arm.share, hands.near, camera.position, raised());
       /* Where the car is kept there is the house behind it, and as near as
          that is on its roof, among the crates. So it goes up instead. */
       if (inCar && rich) camera.position.y += Math.max(0, 7.4 - full * arm.share) * 0.95;
@@ -8373,8 +8485,8 @@ ${lit}`;
      same; this is for a player who walks up to a door expecting to walk
      through it, which is everyone. */
   function throughDoor() {
-    if (town) return;
     if (Math.hypot(stickWant.x, stickWant.z) < 0.5) return;
+    if (town) { throughHouseDoor(); return; }
     if (inside) {
       const { door } = inside;
       const l = inside.toLocal(at.x, at.z);
@@ -8403,6 +8515,113 @@ ${lit}`;
       return;
     }
   }
+
+  /* ---- Her own house (indoors.js) ----------------------------------------- */
+
+  /* Two floors, and neither has a way to the other but by the stairs outside, as
+     it was drawn. Each is a scene of its own as a shop's room is, and stands where
+     the house stands: she is at home while she is in it, and where she comes out
+     is where she would. The town stands still in the meantime, the clock does not. */
+  const floors = new Map();
+  function floorOf(id) {
+    if (floors.has(id)) return floors.get(id);
+    if (!outThere) return null;
+    let floor = null;
+    try {
+      floor = outThere.buildFloor(id, { anisotropy: textureAnisotropy(), shadows: shadowsAfforded, rich: !!rich });
+    } catch (err) {
+      console.warn('farm: the inside of the house did not build', err);
+    }
+    floors.set(id, floor);
+    return floor;
+  }
+  const mayGoIn = () => !!outThere && !!bridge.getState().farmer && !shutOut();
+  let outsideReach = null; // how far off the camera was, and how high
+  const lying = { on: false };
+  function enterHouse(id) {
+    const d = town && !inside && !inCar && mayGoIn() && town.nino7.doors.find((k) => k.id === id);
+    const floor = d && floorOf(d.floor);
+    if (!floor) return false;
+    armFull();
+    outsideReach = reach3();
+    stance = 'idle';
+    lift = 0;
+    inside = floor;
+    floor.scene.add(farmer, goal);
+    [at.x, at.z] = [d.in.x, d.in.z];
+    facing = Math.atan2(-d.out.x, -d.out.z);
+    setActiveScene(floor.scene);
+    controls.enabled = false;
+    lampOnHer(0);
+    houseEye.is = false;
+    frameHouse(1);
+    leftAt = performance.now();
+    fadeThrough();
+    if (!floor.told) bridge.announce(d.floor === 'up' ? '🏠 A bed, a kitchen, and a table for guests' : '🍷 Wine, the winter stores, and a workbench');
+    floor.told = true;
+    return true;
+  }
+  /** Out by that door, or whichever is the nearest. */
+  function leaveHouse(id = null) {
+    if (!inside?.house) return false;
+    const { floor } = inside;
+    const near = (d) => Math.hypot(d.in.x - at.x, d.in.z - at.z);
+    const d = town.nino7.doors.find((k) => k.id === id && k.floor === floor)
+      ?? town.nino7.doors.filter((k) => k.floor === floor).reduce((a, b) => (near(b) < near(a) ? b : a));
+    inside = null;
+    lying.on = false;
+    town.scene.add(farmer, goal);
+    [at.x, at.z] = [d.x, d.z];
+    facing = Math.atan2(d.out.x, d.out.z);
+    stance = 'idle';
+    setActiveScene(town.scene);
+    // From in front of the door, as at a shop's: behind her there is a house.
+    const { away, up } = outsideReach ?? AT_HOME;
+    controls.target.set(at.x, 1.1 + raised(), at.z);
+    camera.position.set(at.x + d.out.x * Math.cos(up) * away, controls.target.y + Math.sin(up) * away, at.z + d.out.z * Math.cos(up) * away);
+    controls.enabled = true;
+    controls.update();
+    arm.out = false; arm.share = 1; lastArmAt = 0;
+    hands.was = [at.x, at.z];
+    leftAt = performance.now();
+    fadeThrough();
+    return true;
+  }
+  /** Pressed on into one of its doors, from either side of it. */
+  function throughHouseDoor() {
+    if (inside ? !inside.house : !atHome() || !mayGoIn()) return;
+    if (performance.now() - leftAt < 350) return;
+    for (const d of town.nino7.doors) {
+      if (inside ? d.floor !== inside.floor : Math.abs(raised() - d.up) > 0.4) continue;
+      const [dx, dz] = [at.x - d.at.x, at.z - d.at.z];
+      const off = dx * d.out.x + dz * d.out.z;
+      if (Math.abs(dx * d.out.z - dz * d.out.x) > d.half || (inside ? off < -0.57 : off < 0 || off > d.off + 0.05)) continue;
+      if ((stickWant.x * d.out.x + stickWant.z * d.out.z) * (inside ? 1 : -1) < 0.6) continue;
+      const yaw = heldOn?.yaw ?? cameraYaw(); const mag = Math.hypot(drive.x, drive.z);
+      if (inside ? leaveHouse(d.id) : enterHouse(d.id)) heldOn = { yaw, x: drive.x / mag, z: drive.z / mag };
+      return;
+    }
+  }
+  /* The camera over it: from the street's side and up, and near enough to see her
+     by, so on a narrow picture there is not room for all of it and it goes with
+     her from side to side. */
+  const houseEye = { is: false, u: 0, v: 0 };
+  function frameHouse(dt) {
+    const [u, v] = townToHouse(at.x, at.z);
+    const { aspect } = camera;
+    const away = 12.4 - 4.1 * Math.min(1, Math.max(0, (aspect - 0.5) / 0.9)) + Math.max(0, 0.46 - aspect) * 14;
+    const wide = Math.tan((24 * Math.PI) / 180) * away * aspect;
+    const reach = Math.max(0, NO7.half.u + 0.5 - wide);
+    const want = { u: Math.min(reach, Math.max(-reach, u)), v: 0.25 + 0.16 * v + (aspect < 1 ? 0.5 : 0) };
+    const k = houseEye.is && !reducedMotion() ? 1 - Math.exp(-3.4 * Math.min(dt, 0.2)) : 1;
+    houseEye.is = true;
+    houseEye.u += (want.u - houseEye.u) * k; houseEye.v += (want.v - houseEye.v) * k;
+    const put = (to, a, y, b) => { const [x, z] = houseToTown(a, b); to.set(x, y, z); };
+    put(controls.target, houseEye.u, 0.5, houseEye.v);
+    put(camera.position, houseEye.u, 0.5 + Math.sin(HOUSE_UP) * away, houseEye.v + Math.cos(HOUSE_UP) * away);
+    camera.lookAt(controls.target);
+  }
+  const HOUSE_UP = 0.92; // about 53 degrees above the floor
 
   /* The camera in a shop: out over the pavement and up, looking down into
      the room through where its street wall was, as far back as it has to
@@ -8529,6 +8748,7 @@ ${lit}`;
   /* From one scene to the other, with the car on the road in the new one and
      the camera behind it. `place` is the town, or null for the farm. */
   function travelTo(place, { x, z, heading }) {
+    if (inside?.house) leaveHouse();
     town?.people.rise();
     seat = null;
     privy.stop();
@@ -8614,7 +8834,7 @@ ${lit}`;
   /* Out of whatever they are in, wherever they are: a new farm can be begun, and
      the arrival asked for, from anywhere there is. */
   function putDownTools() {
-    if (inside) leaveShop();
+    if (inside?.house) leaveHouse(); else if (inside) leaveShop();
     if (inCar) { inCar = false; carSpeed = 0; }
     dropWork();
     stance = 'idle';
@@ -9241,6 +9461,8 @@ ${lit}`;
     if (t.type === 'store') { const [a, b] = yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z); return over3(a, b, 1.9); }
     if (t.type === 'privy') { const [a, b] = yardToTown(PRIVY_FRONT.x, PRIVY_FRONT.z); return t.act === 'in' ? over3(a, b, 1.9) : null; }
     if (t.type === 'car') return over3(carAt.x, carAt.z, 1.45);
+    if (inside?.house) return null;
+    if (t.type === 'enter' && t.id in NO7.doors) { const d = town.nino7.doors.find((k) => k.id === t.id); return over3(d.at.x, d.at.z, d.up + (d.up ? 2.1 : 1.7)); }
     if (t.type === 'leave') return { x: inside.door.outside.x, y: 2.1, z: inside.door.outside.z };
     if (t.type === 'enter') { const d = doorOf(t.id); return d && over3(d.x, d.z, 2.1); }
     if (t.type !== 'town') return null;
@@ -9323,6 +9545,7 @@ ${lit}`;
   const underRoof = () => { const who = me(); return !!town && atHome(at) && (insideGarage(who.x, who.z) || insideLong(who.x, who.z)); };
   /** What her foot is on, as a foot knows it. */
   function underfoot(x = at.x, z = at.z) {
+    if (inside?.house) return inside.underfoot(x, z);
     if (inside) return inside.toLocal(x, z).z > 0 ? 'paving' : inside.report.underfoot;
     if (!town) return nearestOnAnyRoad(x, z).distance <= ROAD_WIDTH / 2 ? 'asphalt' : onPaving(x, z) ? 'paving' : 'grass';
     const who = townToYard(x, z); let on = null;
@@ -9380,11 +9603,11 @@ ${lit}`;
     hearing.sounds.frame(dt, hearing.is = {
       volume, under, rain, ears: { x: who.x, z: who.z, yaw: Math.atan2(looksTo.x, looksTo.z) },
       wind: 1 + Math.min(1, stormNear()) * 1.6 + gale.strength() * 2.4, leaves: hearing.leaves, among: hearing.built, behind: town && atHome(who) ? 1 : 0,
-      cars: town ? town.traffic.list().map((c) => ({ key: c.solid, x: c.x, z: c.z, v: Math.abs(c.speed), kind: c.kind })) : [],
+      cars: town && !inside ? town.traffic.list().map((c) => ({ key: c.solid, x: c.x, z: c.z, v: Math.abs(c.speed), kind: c.kind })) : [],
       own: inCar ? { v: Math.abs(carSpeed), push: Math.abs(drive.z), kind: 'jeep', loose: carOnRoad() && !(town && town.underfoot(carAt.x, carAt.z) === 'gravel') ? 0 : 1 } : null,
       crowd: around() ? hearing.crowd : null,
     });
-    beastsSay(now); dogSays(now);
+    if (!inside) { beastsSay(now); dogSays(now); }
     /* Her feet: as each comes down in the picture, where it is her figure that is
        walking, and as often as it would, where it is not. */
     const went = Math.hypot(at.x - hearing.x, at.z - hearing.z); hearing.x = at.x; hearing.z = at.z;
@@ -9454,13 +9677,14 @@ ${lit}`;
   }
   function syncTown(now) {
     const who = inCar ? carAt : at;
-    lampOnHer(inCar ? 0 : town.people.lampAt(at.x, at.z));
+    lampOnHer(inCar || inside ? 0 : town.people.lampAt(at.x, at.z));
     townLife(lastTownAt ? (now - lastTownAt) / 1000 : 0.016);
     lastTownAt = now;
     sky.position.copy(camera.position);
     rainMesh.position.set(who.x - VIEW_CX, 0, who.z);
-    if (inCar) town.her.set(1e6, 0, 1e6); else town.her.set(at.x, 0, at.z);
-    town.update({
+    if (inCar || inside) town.her.set(1e6, 0, 1e6); else town.her.set(at.x, 0, at.z);
+    // Indoors none of it is to be seen, so it waits; but she is still on the map.
+    if (!inside) town.update({
       season: bridge.currentSeason(),
       hour: bridge.daySkyState().hour,
       night: skyNight,
@@ -9476,7 +9700,7 @@ ${lit}`;
       townMap.built = true;
       townMap.drawSheet([...town.homes.map((h) => h.house), town.nino7.house, ...town.centre.shops, ...town.centre.places]);
     }
-    syncSpeech(now);
+    if (inside) speech?.quiet(); else syncSpeech(now);
     if (!townMap) return;
     townMap.name(town.placeName(who.x, who.z), now);
     townMap.draw({
@@ -9591,13 +9815,18 @@ ${lit}`;
     if (figure) poseFigure(poseDt, moving); else body.mixer.update(poseDt);
     /* Khoni's streets are laid a few centimetres up from the flat it stands
        on, and so are the feet of everybody in it. */
-    const feet = (town ? GROUND : groundAt(at.x, at.z) + kerb(poseDt)) + stepUp(poseDt);
+    const feet = (inside ? 0 : town ? GROUND : groundAt(at.x, at.z) + kerb(poseDt)) + stepUp(poseDt);
     farmer.position.set(at.x, seat && !figure ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
     // Sat down, her crates are on the ground by her knee.
     if (seat) armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
     else if (figure && armsFull()) { const [x, y, z] = figure.hands(); armful.position.set(x, y - CRATE_LOW - 0.02, z - 0.28); }
     else armful.position.set(0, 0, 0);
     farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0);
+    if (!lying.on) return;
+    // On her back, with her head on the pillow.
+    const [fx, fz] = houseToTown(NO7.bed.in[0], NO7.bed.in[1] + 0.86);
+    farmer.position.set(fx, 0.68, fz);
+    farmer.rotation.set(-Math.PI / 2, LOT.yaw, 0, 'YXZ');
   }
 
   /* Every material but the sky's opts out of the tone mapping the renderer
@@ -9812,6 +10041,8 @@ ${lit}`;
        straight on. */
     going: () => ({ ...going.state(), long: going.long, jobs: jobQueue.length + (activeJob ? 1 : 0), round: round && { ...round } }),
     touchAt: (x, y) => touchAt(x, y),
+    /** Where on the picture that is. */
+    onScreen: (x, y, z) => { const p = onScreen(x, y, z); return { x: p.x, y: p.y, ahead: p.ahead }; },
     touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
     goTo: (x, z) => goTo(x, z),
     isSat: () => !!seat && !seat.leaving,
@@ -9832,6 +10063,11 @@ ${lit}`;
     /* So many seconds of her own two feet, at once: a test has not the time to
        watch her cross the town. */
     walkOn: (seconds, dt = 0.05) => { for (let t = 0; t < seconds && (going.is() || jobQueue.length || activeJob || round); t += dt) advanceFarmer(dt); return { ...at, facing }; },
+    /* And so many of being pushed with the stick, which stays where the picture
+       has it for as long as that. */
+    pushOn: (x, z, seconds, dt = 0.05) => { setDrive(x, z); for (let t = 0; t < seconds; t += dt) advanceFarmer(dt); setDrive(0, 0); return { ...at, inside: inside?.report.id ?? null }; },
+    /** The house: how far up a stair she is, and in which of its rooms. */
+    house: () => ({ up: raised(), floor: inside?.house ? inside.floor : null, room: inside?.house ? inside.roomAt(at.x, at.z) : null, lying: lying.on, lights: inside?.house ? inside.state() : null }),
     thumbs: () => thumbs?.state() ?? null,
     /* The two the prompt button calls, and what a test drives the whole
        errand through. `driving()` already means "the stick is pushed" in
@@ -10117,7 +10353,7 @@ ${lit}`;
     },
     /* Puts her somewhere in Khoni on foot, if she could stand there. */
     putHerAt: (x, z, yaw = null) => {
-      if (!town || inCar || town.solids.hit(x, z, BODY_RADIUS)) return false;
+      if (!town || inCar || (inside?.house ? inside.filed.hit(x, z, BODY_RADIUS) : inside || town.solids.hit(x, z, BODY_RADIUS, CLIMBS))) return false;
       if (seat) { town.people.rise(); seat = null; }
       privy.stop();
       at.x = x;
@@ -10191,8 +10427,10 @@ ${lit}`;
     /* The shops she can go into: their doors as seen from the pavement,
        going in and coming out, and the room she is in. */
     shopDoors: () => Object.keys(ENTERABLE).map((id) => ({ id, ...doorOf(id) })),
-    enter: (id) => enterShop(id),
-    leave: () => leaveShop(),
+    enter: (id) => (id in NO7.doors ? enterHouse(id) : enterShop(id)),
+    leave: (id) => (inside?.house ? leaveHouse(id) : leaveShop()),
+    /** Into her bed and out of it, if it is there that she is going to sleep. */
+    abed: (on) => { lying.on = !!on && !!inside?.bed && Math.hypot(inside.bed.x - at.x, inside.bed.z - at.z) < 1.6; return lying.on; },
     interior: () => (inside ? { ...inside.report, at: { ...at } } : null),
     /* The shop windows that show their rooms: what each has photographed,
        and whether its glass is being drawn this frame. */
@@ -11059,7 +11297,7 @@ ${lit}`;
        of them cannot be seen from here is left alone. They have clocks of
        their own that pick up again. */
     if (!town) syncWater(now); // after syncSky: it reflects the sky that pass just set
-    const yardSeen = syncYard();
+    const yardSeen = !inside && syncYard();
     if (yardSeen) {
       syncPlots(now);
       syncAnimals(now);
@@ -11087,8 +11325,8 @@ ${lit}`;
     if (inCar) followCar(); // which drives controls.update() itself
     else if (inside) {
       // A shop's own camera, and its lamps, by the farm's own clock.
-      frameInterior();
-      inside.update(skyNight, lastInteriorDraw ? (now - lastInteriorDraw) / 1000 : 0);
+      if (inside.house) frameHouse(armDt); else frameInterior();
+      inside.update(skyNight, lastInteriorDraw ? (now - lastInteriorDraw) / 1000 : 0, bridge.currentSeason());
       inside.stock(bridge.getState().upgrades);
       lastInteriorDraw = now;
     } else if (!atTheDoor(now)) {
@@ -11096,7 +11334,7 @@ ${lit}`;
       if (town) { swingRound(armDt); swingBehind(armDt); swingToSeat(armDt); swingToRoom(armDt); comeDown(armDt); }
       controls.update();
     }
-    if (town && !door.is && !door.since) armToView(armDt);
+    if (town && !inside && !door.is && !door.since) armToView(armDt);
     inHand(now, armDt);
     moveOver(now);
     /* A frame that built a room or photographed one is not charged to the

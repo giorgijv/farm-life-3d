@@ -210,12 +210,13 @@ test.describe('Number 7, St. Nino Street', () => {
     test.slow(); // half a minute of it on CI, and more if she has to be waited for
     await atNumberSeven(page, -6.7, 18.5);
     expect(await open(page, 'narrow')).toBe(0);
-    const [[ax, az], [bx, bz], [cx, cz]] = await plan(page, [-6.7, 13.6], [-6.7, 10.8], [-4.3, 8.6]);
+    const [[ax, az], [bx, bz], [cx, cz]] = await plan(page, [-6.7, 13.6], [-6.7, 10.8], [-4, 8.4]);
+    const [[mx, mz]] = await plan(page, [-4, 10.5]); // round the foot of the stair
     expect((await walkTo(page, ax, az)).left).toBeLessThan(0.4);
     await expect.poll(() => open(page, 'narrow')).toBeGreaterThan(0.9);
     expect(await open(page, 'wide')).toBe(0);
     expect((await walkTo(page, bx, bz)).left).toBeLessThan(0.4);
-    expect((await walkTo(page, cx, cz)).left).toBeLessThan(0.4);
+    for (const [x, z] of [[mx, mz], [cx, cz]]) expect((await walkTo(page, x, z)).left).toBeLessThan(0.4);
     await expect.poll(() => open(page, 'narrow')).toBe(0);
     // Out again by the wide one: it is shut, and stays shut.
     const [[dx, dz], [ex, ez]] = await plan(page, [-4.3, 10.5], [-4.3, 15]);
@@ -226,12 +227,16 @@ test.describe('Number 7, St. Nino Street', () => {
   });
 
   test('the wide gate opens for the car, stays open while it is in the way, and shuts behind it', async ({ page }) => {
+    /* Driven in real time, and a machine that draws two pictures a second has the car
+       and the gate go at a fifth of their speed: so a small picture, and an empty road. */
+    test.slow();
+    await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.3 }));
     await load(page);
-    await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); });
+    await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('khoni'); s.khoniTrafficOut(true); s.khoniFolkOut(true); });
     const [[x, z], [u, v], [k, l]] = await plan(page, [-4.3, 19], [-4.3, 12.6], [-3.6, 8.6]);
     const heading = Math.atan2(u - x, v - z);
     await page.evaluate(([a, b, h]) => window.Farm3DScene.putCarAt(a, b, h), [x, z, heading]);
-    await expect.poll(() => open(page, 'wide')).toBeGreaterThan(0.95);
+    await expect.poll(() => open(page, 'wide'), { timeout: 30_000 }).toBeGreaterThan(0.95);
     expect(await open(page, 'narrow')).toBe(0);
     // Got out of in the gateway, the gate does not shut on it.
     await page.evaluate(([a, b, h]) => { window.Farm3DScene.putCarAt(a, b, h); window.Farm3DScene.alight(); }, [u, v, heading]);
@@ -239,19 +244,19 @@ test.describe('Number 7, St. Nino Street', () => {
     expect(await open(page, 'wide')).toBeGreaterThan(0.95);
     // Driven in off the road, and left on the drive.
     await page.evaluate(([a, b, h]) => { window.Farm3DScene.board(); window.Farm3DScene.putCarAt(a, b, h); }, [x, z, heading]);
-    const r = await driveAlong(page, [[u, v], [k, l]], null, 30_000);
-    expect(r.there).toBe(true);
+    const r = await driveAlong(page, [[u, v], [k, l]], null, 60_000);
+    expect(r.there, `${JSON.stringify(r.car)}`).toBe(true);
     expect((await onPlan(page, r.next)).z).toBeLessThan(12);
     // How far up the drive that was is a matter of its brakes. Parked:
     await page.evaluate(([a, b, h]) => { window.Farm3DScene.putCarAt(a, b, h); window.Farm3DScene.alight(); }, [k, l, heading]);
-    await expect.poll(() => open(page, 'wide'), { timeout: 10_000 }).toBe(0);
+    await expect.poll(() => open(page, 'wide'), { timeout: 30_000 }).toBe(0);
   });
 
   test('she can walk round the house to the back of it, and through no wall, fence or tree', async ({ page }) => {
     test.slow();
     await atNumberSeven(page, -2, 11);
-    // Up the drive, and between the back of the house and the grapes.
-    const round = await plan(page, [-2.4, 7.2], [-2.2, -1.3], [-7.6, -1.3], [-11.4, -1.3]);
+    // Up the drive, and between the stair behind the house and the grapes.
+    const round = await plan(page, [-2.4, 7.2], [-2.2, -1.95], [-7.6, -1.95], [-11.4, -1.95]);
     for (const [i, [x, z]] of round.entries()) expect((await walkTo(page, x, z)).left, `leg ${i}`).toBeLessThan(0.4);
     // The house itself; then the stone wall; then the wire at the back.
     const [[hx, hz], [ix, iz], [wx, wz], [ox, oz], [fx, fz], [bx, bz]] = await plan(page, [-2.4, 2.6], [-7.6, 2.6], [0.2, 12.4], [0.2, 16], [-5.3, -12], [-5.3, -17]);

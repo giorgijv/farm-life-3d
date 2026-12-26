@@ -12,6 +12,7 @@ export { buildCivic } from './civic.js';
 export { buildStreetscape } from './streetscape.js';
 export { buildSigns } from './signs.js';
 export { buildInterior, lampsLit, DISPLAY_LAYER } from './interiors.js';
+export { buildFloor } from './indoors.js';
 export { buildShopWindow, buildDarkroom, photoSizeFor, VANTAGE, VANTAGE_NEAR } from './windows.js';
 export { buildCountry } from './country.js';
 export { buildCitizens } from './citizens.js';

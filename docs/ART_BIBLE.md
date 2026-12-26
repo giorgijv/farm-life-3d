@@ -9045,6 +9045,34 @@ And of the test's own making: it ran her clock on and nobody else's, so that eve
 
 **What it came to** is in [MOBILE_PLAN.md](MOBILE_PLAN.md), next to what it was. No real telephone has been held for any of it.
 
+## 102. Into the house
+
+The house at Number 7 had been a front since the day it was put up. [HOUSE_PLAN.md](HOUSE_PLAN.md) has the plan that was drawn for the inside of it: a half cellar no more than 50 cm in the ground, a floor over it, and three rooms and two halls on each, with a door to the street and one to the grapes.
+
+**One plan, and everything asks it.** `HOUSE` in `plot.js` has the walls, the doorways, the four doors outside and both stairs. The house outside (`nino7.js`), the rooms (`indoors.js`), the furniture (`furnish.js`), where she can walk and what the tests expect all come from there. A door outside is where the door inside is because it is the same number.
+
+**It had a low floor already,** as the house in the photograph has, with a plank door in it and slits, and a stair up to the front door. So the cellar was half there. For somebody to stand up in it, with half a metre of it in the ground, the floor over it went up by a hand, to 1.95 m. The stair in front goes with that, and there is a second one along the wall behind. To everybody else a stair is something in the way. For her it is ground that rises (`stairAt`), with a rail down each side that is in the way.
+
+**Each floor is a doll's house.** The walls towards the camera are cut off at the knee and those behind stand. The camera is on the street's side, about 53 degrees up, and on a narrow screen it goes along with her, since there is no room for all of it. By day light comes in, by night there are lamps, and in the cellar there is a lamp at noon as well.
+
+**The stick means the same on both sides of a door.** The camera is somewhere else once she is in, so *up* would have been another way from one step to the next, and she would have gone out again at once. As long as the thumb stays where it was, so does what it means.
+
+**What went wrong on the way:**
+
+- *My own furniture shut three doors.* She was told to go from one room to another and stopped after a step or two. It looked like a fault in how she finds her way. A map of where she can stand, printed as letters, showed what it was: the foot of the bed closed the front room, the worktop reached into the kitchen door, the shelves did the same downstairs, and between the press and the table there were 70 cm. The bed has its head to the other wall now. The test goes from every room to every other, forty ways, and minds that it is by the doors.
+- *Her way was looked for with too wide a net.* In the yard it has a knot every 20 cm. A doorway leaves her 30 cm to be in, and at a slant there may be no knot in that. Indoors there is one every 10.
+- *A door was hidden by the wall it is in.* What can be touched has to be in sight, and that is asked with some room to spare. The wall used up the room. For a door it is asked now whether one looks at the side it opens to.
+- *The front door caught what was meant for the floor.* Seen from above, a door as high as a door lies over the hall behind it, though the wall it is in has been cut off. There it is as high as what is left.
+- *It was too tight behind the house.* Between the new stair and the posts of the grapes there were 70 cm, on the way to the beds. The grapes begin 25 cm further back now, and it is a good metre.
+- *From some places in the yard she could not be sent out of it.* Told to go into town, she stopped behind the house: the net a way is looked for with lies along the town's axes, the plot does not, and between the new stair and the garage there was no knot. It was ten places out of 434, and from two more it had been so before there was a stair. The yard has had a net of its own for the work in it, which lies as the plot does. She uses that at home now, for wherever she is sent.
+- *The wolf and the sheep ran through the stair.* Their way out was put down by hand, round a house with nothing behind it. It goes between the stair and the garage now.
+
+**Her own bed.** *Home to bed* ends in it: up the stair, through the hall, and she lies down, with her head on the pillow, before it goes dark. In the morning she is beside it.
+
+**What it does not do.** Nobody else comes in. The drawers do not open. There is no stair inside, as there was none on the drawing. While she is indoors the town outside stands still, as it does while she is in a shop. *Sleep*, pressed in the yard, is still done where she stands.
+
+Seventeen faults were put in on purpose, and the tests noticed all of them.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -1,0 +1,243 @@
+/* Her own house (indoors.js, furnish.js): up the stair and in at the front door, and
+   down the three steps into the half cellar under it. Points in it are in the house's
+   own frame, as plot.js has them: u to the right of whoever looks at it from the
+   street, v towards the street. Ways are walked with her own clock run on. */
+import { test, expect } from '@playwright/test';
+
+test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+const SAVE_KEY = 'farmLife3dSave_v1';
+const save = {
+  coins: 100, day: 3, hour: 11, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 16,
+  plots: Array.from({ length: 16 }, () => ({ crop: 'wheat', plantedAt: Date.now() / 1000 - 3e5, spoilsAt: null, rotten: false })),
+  pasture: true, cows: [], chickens: [], sheep: [], nextAnimalId: 1,
+  inventory: { wheat: 9, corn: 9, carrot: 0, pumpkin: 0, milk: 0, egg: 0, wool: 0 },
+  stats: { totalHarvested: 0, totalCoinsEarned: 0 }, unlockedAchievements: ['first_harvest', 'green_thumb'],
+  upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 },
+  muted: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: Date.now() + 9e8, lastSeenAt: Date.now(),
+};
+async function load(page, more = {}, whole = true) {
+  page.broke = []; page.on('pageerror', (e) => page.broke.push(e.message));
+  await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, [SAVE_KEY, { ...save, ...more, lastSeenAt: Date.now() }]);
+  await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.4 }));
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
+  await page.evaluate(async () => {
+    await window.Farm3DScene.solidsReady();
+    window.plan = await import('/plot.js');
+    const s = window.Farm3DScene;
+    window.at = () => { const a = s.farmerAt(); const [u, v] = window.plan.townToHouse(a.x, a.z); return { u, v, feet: s.farmerFeet(), ...s.house() }; };
+    window.put = (u, v, yaw = 0) => s.putHerAt(...window.plan.houseToTown(u, v), window.plan.LOT.yaw + yaw);
+    window.go = (u, v) => s.goTo(...window.plan.houseToTown(u, v));
+    /** The stick, by which way it is to be over the ground, for so many seconds. */
+    window.push = (u, v, seconds) => { const yaw = s.cameraYaw() - window.plan.LOT.yaw; return s.pushOn(u * Math.cos(yaw) - v * Math.sin(yaw), u * Math.sin(yaw) + v * Math.cos(yaw), seconds); };
+    window.said = []; const b = window.Farm3DBridge; const say = b.announce; b.announce = (t) => { window.said.push(t); say(t); };
+  });
+  if (whole) await page.evaluate(() => document.body.classList.contains('whole') || document.getElementById('wholeBtn').click());
+}
+const at = (page) => page.evaluate(() => window.at());
+const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => { let i = 0; const tick = () => { i += 1; if (i >= k) done(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }), n);
+const settled = (page) => page.waitForTimeout(400); // a door is not gone through twice in one push
+const prompt = (page) => page.locator('#actionPrompt');
+const stopClock = (page, hour) => page.evaluate((h) => { Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => h, set() {}, enumerable: true, configurable: true }); }, hour);
+
+test('the plan of it is the one that was drawn: a half cellar, a floor over it, three rooms and two halls on each', async ({ page }) => {
+  await load(page, {}, false);
+  const got = await page.evaluate(() => {
+    const { HOUSE, PLAN } = window.plan; const s = window.Farm3DScene; const out = { down: HOUSE.down, up: HOUSE.up, low: PLAN.house.low, high: PLAN.house.high, parts: Object.keys(HOUSE.parts), doors: HOUSE.doors, floors: {} };
+    // Whose room each piece of the floor is, and that it is somebody's, and one's only.
+    let none = 0; let two = 0;
+    for (let u = -HOUSE.half.u + 0.1; u < HOUSE.half.u; u += 0.1) for (let v = -HOUSE.half.v + 0.1; v < HOUSE.half.v; v += 0.1) {
+      const n = Object.values(HOUSE.parts).filter((all) => all.some(([a, b, c, d]) => u > a && u < b && v > c && v < d)).length;
+      if (!n) none += 1; else if (n > 1) two += 1;
+    }
+    out.none = none; out.two = two;
+    out.inner = HOUSE.walls.filter((w) => w.door).map((w) => w.id).sort();
+    for (const door of ['front', 'cellar']) { s.enter(door); out.floors[s.house().floor] = s.interior?.() ?? null; s.leave(door); }
+    return out;
+  });
+  // Half a metre under the ground and no more, and one can stand up in it.
+  expect(got.down).toBe(-0.5); expect(got.low).toBeGreaterThan(1.85);
+  expect(got.up).toBeGreaterThan(1.3); expect(got.high).toBeGreaterThan(2.5);
+  expect(got.parts.sort()).toEqual(['back', 'back hall', 'front', 'front hall', 'long']);
+  expect([got.none, got.two]).toEqual([expect.any(Number), 0]); expect(got.none).toBeLessThan(260); // the lines between them
+  // Each floor from the street's side and from the other, and both of the back ones to the right.
+  const by = (floor, side) => Object.values(got.doors).filter((d) => d.floor === floor && d.side === side);
+  for (const floor of ['up', 'low']) for (const side of [1, -1]) expect(by(floor, side), `${floor} ${side}`).toHaveLength(1);
+  expect(got.doors.front.u).toBeGreaterThan(1); expect(got.doors.back.u).toBeGreaterThan(2); expect(got.doors.under.u).toBeGreaterThan(2);
+  expect(got.inner).toEqual(['back hall', 'before', 'front hall', 'middle']);
+  expect(page.broke).toEqual([]);
+});
+
+test('up the stair with the stick, a step at a time and not over its side, in at the front door, and out again', async ({ page }) => {
+  await load(page);
+  await page.evaluate(() => window.put(1.75, 7.2, Math.PI)); await frames(page);
+  // Up it, and never more than a step in a step.
+  const up = await page.evaluate(() => { const all = []; for (let i = 0; i < 40 && window.at().v > 4.5; i += 1) { window.push(0, -1, 0.1); all.push([window.at().v, window.at().up]); } return all; });
+  expect(up.at(-1)[1]).toBeGreaterThan(1.5);
+  for (let i = 1; i < up.length; i += 1) { expect(up[i][1]).toBeGreaterThanOrEqual(up[i - 1][1] - 1e-6); expect(up[i][1] - up[i - 1][1]).toBeLessThan(0.45); }
+  // Nor over the rail, halfway up: she would be two metres in the air.
+  const side = await page.evaluate(() => { window.put(1.75, 5.2, 0); const all = []; for (const s of [-1, 1]) { window.put(1.75, 5.2, 0); window.push(s, 0, 0.8); all.push(window.at()); } window.put(1.75, 4.6, Math.PI); return all; });
+  for (const k of side) { expect(Math.abs(k.u - 1.75)).toBeLessThan(0.75); expect(k.up).toBeGreaterThan(0.6); }
+  await settled(page); await page.evaluate(() => window.push(0, -1, 0.7)); await frames(page);
+  let now = await at(page);
+  expect(now.floor).toBe('up'); expect(now.room).toBe('front hall'); expect(now.feet).toBeCloseTo(0, 2);
+  await expect(prompt(page)).toContainText('Out at the front');
+  expect(await page.evaluate(() => window.said.filter((t) => t.includes('A bed, a kitchen')).length)).toBe(1);
+  // Out by the same, and she is up on the landing and not on the ground before it.
+  await settled(page); await page.evaluate(() => window.push(0, 1, 0.25)); await frames(page);
+  now = await at(page);
+  expect(now.floor).toBeNull(); expect(now.up).toBeCloseTo(await page.evaluate(() => window.plan.HOUSE.up), 1); expect(now.v).toBeGreaterThan(3.3);
+  await expect(prompt(page)).toContainText('Go in');
+  expect(page.broke).toEqual([]);
+});
+
+test('by the back: along the wall, up, and in, and there is a way through to the front', async ({ page }) => {
+  await load(page);
+  await page.evaluate(() => window.put(0.2, -3.8, Math.PI / 2)); await frames(page);
+  await page.evaluate(() => window.push(1, 0, 1.4)); await frames(page);
+  let now = await at(page); expect(now.up).toBeGreaterThan(1.8); expect(now.floor).toBeNull();
+  await expect(prompt(page)).toContainText('Go in');
+  await settled(page); await page.evaluate(() => window.push(0, 1, 0.6)); await frames(page);
+  now = await at(page); expect([now.floor, now.room]).toEqual(['up', 'back hall']);
+  await expect(prompt(page)).toContainText('Out at the back');
+  // Sent to the front hall, and through three doors to it.
+  const rooms = await page.evaluate(() => { window.go(1.75, 2.6); const seen = [window.at().room]; for (let t = 0; t < 20 && window.Farm3DScene.going().on; t += 0.1) { window.Farm3DScene.walkOn(0.1); const { room } = window.at(); if (room && room !== seen.at(-1)) seen.push(room); } return seen; });
+  expect(rooms).toEqual(['back hall', 'back', 'long', 'front hall']);
+  expect(page.broke).toEqual([]);
+});
+
+test('down into the cellar and up again, at both ends of it, and there is no way from there to the floor over it', async ({ page }) => {
+  await load(page);
+  for (const [door, u, v, yaw, way] of [['cellar', 0.15, 4.7, Math.PI, -1], ['under', 3.4, -4.75, 0, 1]]) {
+    expect(await page.evaluate((p) => window.put(...p), [u, v, yaw])).toBe(true); await settled(page);
+    await page.evaluate((w) => window.push(0, w, 0.9), way); await frames(page);
+    const now = await at(page);
+    expect([door, now.floor, now.room]).toEqual([door, 'low', way < 0 ? 'front hall' : 'back hall']);
+    await expect(prompt(page)).toContainText(way < 0 ? 'Up and out at the front' : 'Up and out at the back');
+    await prompt(page).tap(); await frames(page);
+    const out = await at(page); expect(out.floor).toBeNull(); expect(out.up).toBe(0); expect(Math.sign(out.v)).toBe(-way);
+  }
+  expect(await page.evaluate(() => window.said.filter((t) => t.includes('Wine')).length)).toBe(1); // it is said the once
+  // Told to go from the one to the other she goes out, and round, and up.
+  const got = await page.evaluate(() => { const s = window.Farm3DScene; s.enter('cellar'); s.goToBed(); let out = 0; let high = 0; for (let t = 0; t < 40 && s.going().on; t += 0.1) { s.walkOn(0.1); const k = window.at(); if (!k.floor) { out += 0.1; high = Math.max(high, k.up); } } return { out, high, end: window.at() }; });
+  expect(got.out).toBeGreaterThan(1); expect(got.high).toBeGreaterThan(1.7); expect(got.end.floor).toBe('up');
+  expect(page.broke).toEqual([]);
+});
+
+test('every room is to be got to from every other, by herself, and never through a wall', async ({ page }) => {
+  await load(page, {}, false);
+  const wrong = await page.evaluate(() => {
+    const s = window.Farm3DScene; const { HOUSE } = window.plan; const out = []; let ways = 0;
+    const mids = { 'back hall': [0.5, -2.5], 'front hall': [0, 2.5], long: [1.2, -0.6], back: [-2.3, -0.9], front: [-1.5, 1.4] };
+    // Which two rooms have a door between them, as it was drawn.
+    const next = new Set(['back hall|back', 'back|long', 'front hall|long', 'front hall|front'].flatMap((k) => [k, k.split('|').reverse().join('|')]));
+    for (const door of ['front', 'under']) {
+      s.enter(door);
+      for (const a in mids) for (const b in mids) {
+        if (a === b) continue;
+        window.put(...mids[a]); ways += 1;
+        let was = s.house().room; const ok = window.go(...mids[b]);
+        for (let t = 0; t < 25 && s.going().on; t += 0.05) { s.walkOn(0.05); const { room } = s.house(); if (room && room !== was) { if (!next.has(`${was}|${room}`)) out.push(`${door}: ${was} to ${room}, where there is no door`); was = room; } }
+        if (!ok || was !== b) out.push(`${door}: from ${a} to ${b} she got to ${was}`);
+      }
+      // And in from outside each door of that floor is somewhere one can stand.
+      for (const [id, d] of Object.entries(HOUSE.doors)) if (d.floor === s.house().floor) { const [u, v] = [d.u, d.side * (HOUSE.half.v - 0.9)]; window.put(...mids.long); window.go(u, v); for (let t = 0; t < 25 && s.going().on; t += 0.1) s.walkOn(0.1); const k = window.at(); if (Math.hypot(k.u - u, k.v - v) > 0.5) out.push(`${id}: ${k.u.toFixed(2)} ${k.v.toFixed(2)}`); }
+      s.leave(door);
+    }
+    return { out, ways };
+  });
+  expect(wrong).toEqual({ out: [], ways: 40 });
+});
+
+test('with a finger: in at the door, over to a room, and out by touching the lawn', async ({ page }) => {
+  await load(page);
+  await page.evaluate(() => { window.put(1.3, 9, Math.PI); const [x, z] = window.plan.houseToTown(1.3, 9); window.Farm3DScene.khoniStandBehind(x, z, window.plan.LOT.yaw + Math.PI); });
+  await expect.poll(() => page.evaluate(() => { const t = window.Farm3DScene.touchable().find((k) => k.is === 'enter' && k.id === 'front'); return t.seen && t.x > 20 && t.x < 370 && t.y > 60 && t.y < 600; })).toBe(true);
+  const finger = async (find, arg) => { const [x, y] = await page.evaluate(find, arg); await page.touchscreen.tap(x, y); await expect.poll(() => page.evaluate(() => { window.Farm3DScene.walkOn(0.5); return window.Farm3DScene.going().on; }), { timeout: 20_000 }).toBe(false); };
+  // The camera has a look round first, and where the door is then is asked in the same breath.
+  await page.waitForTimeout(2500);
+  await finger(() => { const t = window.Farm3DScene.touchable().find((k) => k.is === 'enter' && k.id === 'front'); return [t.x, t.y]; });
+  expect((await at(page)).floor).toBe('up');
+  const floor = ([u, v]) => { const [x, z] = window.plan.houseToTown(u, v); const p = window.Farm3DScene.onScreen(x, 0.02, z); return [p.x, p.y]; };
+  await page.waitForTimeout(900); await finger(floor, [1.35, -0.6]);
+  let now = await at(page); expect(now.room).toBe('long'); expect(Math.hypot(now.u - 1.35, now.v + 0.6)).toBeLessThan(0.45);
+  await page.waitForTimeout(900); await finger(floor, [2.6, 2.4]);
+  now = await at(page); expect(now.room).toBe('front hall'); // the floor by the door, and not the door
+  await page.waitForTimeout(900); await finger(floor, [3.1, 4.6]);
+  expect((await at(page)).floor).toBeNull();
+  expect(page.broke).toEqual([]);
+});
+
+test('home to bed from the street is her own bed, and she gets up beside it', async ({ page }) => {
+  await load(page, { hour: 21.5 }); await stopClock(page, 21.5);
+  await page.evaluate(() => { const s = window.Farm3DScene; s.khoniTrafficOut(true); s.khoniFolkOut(true); s.putHerAt(...s.nino7At(9, 17), 0); }); await frames(page);
+  await expect(page.locator('#sleepBtn')).toHaveText(/Home to bed/);
+  await page.evaluate(() => { delete window.Farm3DBridge.getState().hour; window.Farm3DBridge.getState().hour = 21.5; });
+  await page.locator('#sleepBtn').tap();
+  // The veil comes down over somebody who is lying in it.
+  await expect.poll(() => page.evaluate(() => { const s = window.Farm3DScene; for (let t = 0; t < 1 && s.going().on; t += 0.25) s.walkOn(0.25); const { floor, room, lying, feet } = window.at(); return [floor, room, lying, lying && feet > 0.5]; }), { timeout: 40_000, intervals: [30] }).toEqual(['up', 'front', true, true]);
+  await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().day), { timeout: 15_000 }).toBe(4);
+  const now = await at(page);
+  expect([now.floor, now.room, now.lying]).toEqual(['up', 'front', false]); expect(now.feet).toBeCloseTo(0, 2);
+  // And one that is stood beside it at night is asked, once, and not by two buttons.
+  await stopClock(page, 22); await expect(prompt(page)).toContainText('Sleep until morning'); await expect(page.locator('#sleepBtn')).toBeHidden();
+  expect(page.broke).toEqual([]);
+});
+
+test('what there is to be done in the yard is gone out to, from up there or from the cellar', async ({ page }) => {
+  await load(page);
+  for (const door of ['front', 'cellar']) {
+    const got = await page.evaluate((id) => {
+      const s = window.Farm3DScene; const b = window.Farm3DBridge; window.put(1.75, 7.4); s.enter(id); const { room } = s.house();
+      const plot = b.getState().plots.findIndex((p) => p.crop); document.querySelectorAll('#plotsGrid .plot')[plot].click();
+      let t = 0; for (; t < 60 && s.going().jobs; t += 0.25) s.walkOn(0.25);
+      return { room, left: s.going().jobs, crop: b.getState().plots[plot].crop, end: window.at(), t };
+    }, door);
+    expect(got.room).toBe('front hall'); expect(got.left).toBe(0); expect(got.crop).toBeNull(); expect(got.end.floor).toBeNull(); expect(got.end.up).toBe(0); expect(got.end.v).toBeLessThan(-6);
+  }
+  expect(page.broke).toEqual([]);
+});
+
+test('she is in the picture in every corner of it, clear of the buttons, on any screen', async ({ page }) => {
+  test.slow();
+  await load(page);
+  for (const [w, h] of [[390, 780], [320, 568], [844, 390], [1280, 720]]) {
+    await page.setViewportSize({ width: w, height: h }); await frames(page, 2);
+    for (const door of ['front', 'cellar']) {
+      const wrong = await page.evaluate(async ([id, width]) => {
+        const s = window.Farm3DScene; s.enter(id); const out = [];
+        const box = (q) => { const e = document.querySelector(q); const b = e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; return b && b.width ? b : null; };
+        const pic = document.getElementById('farmCanvas').getBoundingClientRect();
+        for (const [u, v] of [[-2.4, -2.1], [-1.2, 1.2], [0, 2.5], [3.8, 2.65], [3.6, -2.5], [1.3, -0.6], [0, -2.4]]) {
+          if (!window.put(u, v)) { out.push(`${id} ${u} ${v}: nowhere to stand`); continue; }
+          for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => setTimeout(r, 30));
+          for (let i = 0, same = 0; i < 60 && same < 3; i += 1) { const x = () => s.onScreen(...((k) => [k[0], 0, k[1]])(window.plan.houseToTown(u, v))).x; const was = x(); await new Promise((r) => setTimeout(r, 110)); same = Math.abs(was - x()) < 0.4 ? same + 1 : 0; }
+          const a = window.plan.houseToTown(u, v); const [feet, head] = [s.onScreen(a[0], 0.05, a[1]), s.onScreen(a[0], 1.6, a[1])];
+          for (const p of [feet, head]) if (p.x < 8 || p.x > pic.width - 8 || p.y < 8 || p.y > pic.height - 8) out.push(`${id} ${u} ${v}: off the picture, ${Math.round(p.x)} ${Math.round(p.y)} on ${width}`);
+          for (const q of ['#driveStick', '#actionPrompt', '#menuBtn']) { const b = box(q); const y = feet.y + pic.top; const x = feet.x + pic.left; if (b && x > b.left && x < b.right && y > b.top && y < b.bottom) out.push(`${id} ${u} ${v}: under ${q} on ${width}`); }
+        }
+        s.leave(id); return out;
+      }, [door, w]);
+      expect(wrong).toEqual([]);
+    }
+  }
+});
+
+test('to everybody else the stair is something in the way, and in the house nothing of the town is drawn or said', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate(() => {
+    const s = window.Farm3DScene; const { houseToTown } = window.plan; const hit = (u, v) => s.khoniHit(...houseToTown(u, v), 0.3)?.id ?? null;
+    return { front: hit(1.75, 5), back: hit(2.2, -3.8), beside: hit(1.75, 7.6) };
+  });
+  expect(got.front).toBe('stair'); expect(got.back).toBe('stair'); expect(got.beside).toBeNull();
+  await page.evaluate(() => window.Farm3DScene.enter('front')); await frames(page, 4);
+  const inIt = await page.evaluate(() => ({ ...window.Farm3DScene.drawCost(), bubbles: [...document.querySelectorAll('.speech')].filter((e) => !e.hidden && e.getClientRects().length).length }));
+  expect(inIt.calls).toBeLessThan(60); expect(inIt.triangles).toBeLessThan(90_000); expect(inIt.bubbles).toBe(0);
+  // In and out as often as one likes, and there is no more of it than there was.
+  const grew = await page.evaluate(async () => {
+    const s = window.Farm3DScene; const turn = async () => { for (const d of ['front', 'cellar']) { if (s.house().floor) s.leave(); s.enter(d); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); s.leave(d); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } };
+    s.leave(); await turn(); const a = s.drawCost(); for (let i = 0; i < 5; i += 1) await turn(); const b = s.drawCost(); return [b.geometries - a.geometries, b.textures - a.textures];
+  });
+  expect(grew[0]).toBeLessThan(12); expect(grew[1]).toBeLessThan(4);
+  expect(page.broke).toEqual([]);
+});

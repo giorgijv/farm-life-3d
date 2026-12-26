@@ -199,10 +199,11 @@ const FIELD = [P(5.8, -20.6), P(5.6, -16), P(5.6, -12)];
 const ALLEY = [P(5.2, -9.4), P(4.9, -5.6)];
 /* And out by the front, for whatever has it behind it: from the long house over
    the lawn, between the apple tree and the roses; from the fold under the
-   grapes and down the drive; and through the gate. */
+   grapes, between the garage and the stair behind the house and down the drive;
+   and through the gate. */
 const GATE = [P(-4.3, 13.6), P(-4.3, 19.5)];
 const LAWN = [P(2.6, 7.2), P(0.2, 9.8), P(-1.6, 11.4), P(-3.6, 11.6), ...GATE];
-const ROUND = [P(4.4, -8.6), P(-4.4, -8.6), P(-5.3, -6.6), P(-5.3, -1.9), P(-2.4, -1.2), P(-2.2, 6), P(-3.3, 9.2), P(-4.3, 11), ...GATE];
+const ROUND = [P(4.4, -8.6), P(-4.4, -8.6), P(-5.3, -6.6), P(-5.2, -3), P(-4.4, -2.05), P(-3, -1.95), P(-2.3, -0.6), P(-2.2, 6), P(-3.3, 9.2), P(-4.3, 11), ...GATE];
 /** How high it is off the ground: over a fence, in the one place there is one. */
 const hop = (z, at) => 0.95 * Math.max(0, 1 - ((z - at) / 1.25) ** 2);
 const over = (x, z) => Math.max(hop(z, BACK), x > P(3.2, 0)[0] && x < P(6.7, 0)[0] ? hop(z, NEXT) : 0);

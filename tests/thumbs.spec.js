@@ -288,7 +288,7 @@ test('there is a way out of her own yard to anywhere, and home to the beds from 
   await load(page);
   const got = await page.evaluate(() => {
     const s = window.Farm3DScene; const c = s.khoniCentre(); const out = { from: 0, none: [], back: [] };
-    for (let a = -22; a <= 22; a += 2) for (let b = -26; b <= 14; b += 2) {
+    for (let a = -13; a <= 13; a += 1) for (let b = -16; b <= 14; b += 1) {
       const [x, z] = s.nino7At(a, b);
       // Not in the hand's breadth along a fence, where she never is.
       if (![[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].every(([i, k]) => s.isHome(x + i, z + k) && s.putHerAt(x + i, z + k, 0))) continue;
@@ -301,7 +301,7 @@ test('there is a way out of her own yard to anywhere, and home to the beds from 
     s.putHerAt(...beds[3], 0); s.goTo(c.stop.x, c.stop.z); for (let k = 0; k < 40 && s.isHome(s.farmerAt().x, s.farmerAt().z); k += 1) s.walkOn(1);
     return { ...out, still: s.isHome(s.farmerAt().x, s.farmerAt().z), on: s.going().on };
   });
-  expect(got.from).toBeGreaterThan(25); expect(got.none).toEqual([]); expect(got.back).toEqual([true, true, true, true]);
+  expect(got.from).toBeGreaterThan(150); expect(got.none).toEqual([]); expect(got.back).toEqual([true, true, true, true]);
   expect(got.still).toBe(false); expect(got.on).toBe(true);
 });
 

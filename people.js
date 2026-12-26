@@ -1300,7 +1300,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     state: () => people.map((p) => ({
       id: p.id, sort: p.who.sort, do: p.do, x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.speed, height: p.who.height, style: p.who.style,
       spot: p.spot?.id ?? null, seated: p.sat > 0.9, waiting: !!p.waiting, hello: p.hello > 0, fright: p.fright, look: p.look, lit: p.lit,
-      passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, here: p.here ?? 1, name: p.name?.[0] ?? null,
+      passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, says: p.saying > clock, here: p.here ?? 1, name: p.name?.[0] ?? null,
       onRoad: streets.onRoad(p.x, p.z, -0.4), crossing: streets.onRoad(p.x, p.z, -0.1),
     })),
     report: () => ({ drawn, bodies: crowd?.count() ?? null, patches: folk.patches(), people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),

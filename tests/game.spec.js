@@ -6284,7 +6284,7 @@ test.describe('walls she cannot walk through', () => {
           const d = Math.hypot(v.x - u.x, v.z - u.z); long += d;
           for (let k = 0.1; k < d; k += 0.1) {
             const [x, z] = s.yardPoint(u.x + ((v.x - u.x) * k) / d, u.z + ((v.z - u.z) * k) / d);
-            const hit = s.khoniHit(x, z, 0.3);
+            const hit = s.khoniHit(x, z, 0.27); // she is a quarter of a metre round, and is kept three centimetres off things
             if (hit && hit.id !== 'gate') bad.push(`${a} to ${b}: into ${hit.id}`);
           }
           u = v;

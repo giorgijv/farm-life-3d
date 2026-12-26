@@ -2091,7 +2091,8 @@ function renderFarmer() {
   btn.onclick = feedFarmer;
 
   const bed = document.getElementById('sleepBtn');
-  bed.hidden = !canSleep();
+  // Not twice: beside her bed the button that does things says it.
+  bed.hidden = !canSleep() || promptTarget?.type === 'bed';
   strip.classList.toggle('bedtime', !bed.hidden);
   const there = whereabouts.home || whereabouts.place !== 'khoni' || !!whereabouts.wheel;
   bed.textContent = there ? '🛏️ Sleep' : '🛏️ Home to bed';
@@ -3339,6 +3340,8 @@ const PLOT_PROMPT = {
 
 function promptLabel(target) {
   if (!target) return '';
+  // Khoni's say for themselves what they are (townTarget in scene.js), and so do her own doors.
+  if (target.label) return target.label;
   /* The two the car adds. `park` only ever appears once the car has stopped,
      so it never offers to put her out at speed. */
   if (target.type === 'car') {
@@ -3354,8 +3357,8 @@ function promptLabel(target) {
   if (target.type === 'counter') return '🔧 See the tools for sale';
   if (target.type === 'store') return target.act === 'take' ? '🧺 Load up for the bazaar' : '🧺 Put it all back';
   if (target.type === 'privy') return target.act === 'in' ? '🚻 Use the toilet' : '🚪 Come out';
-  // Khoni's say for themselves what they are: see townTarget in scene.js.
-  if (target.town) return target.label;
+  if (target.type === 'bed') return '🛏️ Sleep until morning';
+  if (target.type === 'shelves') return '🧺 See what there is in store';
   if (target.type === 'plot') return PLOT_PROMPT[target.intent]?.() ?? '';
   const def = ANIMALS[target.kind];
   return target.intent === 'collect'
@@ -3561,10 +3564,12 @@ function runPrompt() {
   if (target.type === 'park') return !!window.Farm3DScene?.alight();
   if (target.type === 'halt') return !!window.Farm3DScene?.halt();
   if (target.type === 'enter') return !!window.Farm3DScene?.enter(target.id);
-  if (target.type === 'leave') return !!window.Farm3DScene?.leave();
+  if (target.type === 'leave') return !!window.Farm3DScene?.leave(target.id);
   /* At Hardware & Feed's counter: the tools are on the Farm City tab, and
      standing here is what opens it for buying. */
   if (target.type === 'counter') { setActiveTab('city'); return true; }
+  if (target.type === 'bed') return sleepUntilMorning();
+  if (target.type === 'shelves') { setActiveTab('market'); return true; }
   if (target.type === 'store') return !!window.Farm3DScene?.store(target.act);
   if (target.type === 'privy') return !!window.Farm3DScene?.privy();
   if (target.town) return !!window.Farm3DScene?.townAct(target);
@@ -5630,11 +5635,13 @@ function sleepUntilMorning() {
     return false;
   }
   asleep = true;
+  window.Farm3DScene?.abed?.(true);
   const veil = document.getElementById('sleepVeil');
   veil.classList.add('down');
   setTimeout(() => {
     const finished = passTheNight();
     asleep = false;
+    window.Farm3DScene?.abed?.(false);
     tick();
     veil.classList.remove('down');
     showToast(`🌅 Good morning! It is ${clockText()}, day ${state.day}${finished ? ` — ${finished}` : ''}.`);

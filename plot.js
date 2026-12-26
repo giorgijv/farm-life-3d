@@ -47,12 +47,14 @@ export const PLAN = {
   wall: HD - 0.35, // the line of the wall on the street
   gate: { z: HD - 1.9, x0: -6, x1: -2.6 }, // set back, as the photograph has it
   wicket: { x0: -7.45, x1: -6 },
-  house: { x: -7.6, z: 2.8, w: 8.8, d: 6.6, low: 1.75, high: 2.85 },
+  /* Two floors: a half cellar, `down` under the ground and no more, and over it
+     the one that is lived on, `low` above the ground. See HOUSE, below. */
+  house: { x: -7.6, z: 2.8, w: 8.8, d: 6.6, low: 1.9, high: 2.85, down: 0.5 },
   door: 1.75, // along the front of the house, from its middle
   oak: { x: -10.7, z: 9.7, h: 9.4 },
   palm: { x: 6.9, z: 11.1, h: 8.6 },
   /* The grapes, over the whole of the yard behind the house. */
-  grapes: { minX: -12.4, maxX: -3.9, minZ: -6.85, maxZ: -2.3, h: 2.35 },
+  grapes: { minX: -12.4, maxX: -3.9, minZ: -6.85, maxZ: -2.55, h: 2.35 },
   garage: { x: -0.1, z: -4.75, w: 6.6, d: 4.9 },
   /* The long building: its middle, its size, and where each of its parts ends,
      going from the farm towards the street. */
@@ -87,7 +89,7 @@ export const PLAN = {
   roses: [
     ['red', -1.2, 12.9, 1.65], ['white', -0.1, 12.95, 1.5], ['pink', 1, 12.9, 1.75], ['red', 2.05, 12.95, 1.55], ['gold', 4.8, 12.9, 1.65], ['red', 5.9, 12.95, 1.75], ['pink', 7.8, 12.9, 1.6],
     ['pink', -8.5, 12.9, 1.65], ['red', -9.6, 12.95, 1.5],
-    ['white', -11.4, 6.7, 1.05], ['red', -10.3, 6.65, 1.15], ['pink', -9.2, 6.7, 1.05], ['red', -8.15, 6.65, 1.1], ['gold', -3.7, 6.6, 1],
+    ['white', -11.4, 6.7, 1.05], ['red', -10.3, 6.65, 1.15], ['pink', -9.45, 6.7, 1.05], ['red', -8.6, 6.65, 1.1], ['gold', -3.7, 6.6, 1],
     ['red', -1.9, 10.1, 1.05], ['pink', -1.1, 9.1, 1.1], ['white', -0.1, 8, 1], ['red', 0.9, 6.9, 1.1], ['gold', 1.5, 5.8, 1.05], ['pink', 1.8, 4.7, 1.1],
     ['red', 7.5, 5.45, 1.15], ['white', 8.6, 5.5, 1.05], ['pink', 10.8, 5.5, 1.15],
     // The round bed.
@@ -136,3 +138,88 @@ export const LEAVES = [
 export const WAYS_IN = Object.fromEntries(LEAVES.filter((l) => l.id !== 'farm').map((l) => [l.id, { x: l.x, z: l.z - l.w / 2 }]));
 WAYS_IN.cow = { x: front, z: (L.ends.pig + L.ends.cow) / 2 };
 WAYS_IN.farm = { x: (PLAN.farm.in.x0 + PLAN.farm.in.x1) / 2, z: PLAN.farm.z };
+
+/* The house, as it was drawn by hand: the same plan for both its floors. Three
+   rooms and two halls; a door in front and a door behind, both to the right.
+   Seen from above, the street at the bottom:
+
+        +--------------------------== door ==+
+        |      :        hall behind          |
+        |      :-----------------------------|
+        |   back room       |                |
+        |                 door   long room   |
+        |-------------------|                |
+        |   front room      |                |
+        |      :----------------- door ------|
+        |      :        hall in front        |
+        +-----------------------== door =====+
+
+   (The dotted ends of the halls have a door in them each.) In the house's own
+   frame: `u` along the front of it, to the right as it is looked at, `v` towards
+   the street, nought in the middle. */
+const { w: HOUSE_W, d: HOUSE_D, low: LOW, down: DOWN } = PLAN.house;
+const [HU, HV] = [HOUSE_W / 2, HOUSE_D / 2];
+const DECK = 0.05; // what lies on the top of a stair
+export const HOUSE = {
+  half: { u: HU, v: HV },
+  thick: 0.24, // the walls outside, and those inside
+  inner: 0.12,
+  up: LOW + DECK, // how high above the ground the upper floor is, and the lower
+  down: -DOWN,
+  /* The walls inside, by their middles: from, to, and the doorway in it, by how
+     far along it its middle is from the first end and how wide it is. */
+  walls: [
+    { id: 'back hall', a: [-1.76, -HV], b: [-1.76, -1.85], door: [0.78, 0.86] },
+    { id: 'behind', a: [-1.76, -1.85], b: [HU, -1.85] },
+    { id: 'middle', a: [0.6, -1.85], b: [0.6, 1.85], door: [0.95, 0.94] },
+    { id: 'between', a: [-HU, 0.2], b: [0.6, 0.2] },
+    { id: 'before', a: [-1.76, 1.85], b: [HU, 1.85], door: [3, 0.94] },
+    { id: 'front hall', a: [-1.76, 1.85], b: [-1.76, HV], door: [0.62, 0.86] },
+  ],
+  /* What each part of it is, by a piece or two of the plan: [u0, u1, v0, v1]. */
+  parts: {
+    'back hall': [[-1.76, HU, -HV, -1.85]],
+    'front hall': [[-1.76, HU, 1.85, HV]],
+    long: [[0.6, HU, -1.85, 1.85]],
+    back: [[-HU, -1.76, -HV, 0.2], [-1.76, 0.6, -1.85, 0.2]],
+    front: [[-HU, -1.76, 0.2, HV], [-1.76, 0.6, 0.2, 1.85]],
+  },
+  /* The doors outside: which floor, where along that side of the house, which
+     side (1 is the street's), how wide; and how far out one stands before it. */
+  doors: {
+    front: { floor: 'up', u: PLAN.door, side: 1, w: 1.1, off: 0.5 },
+    back: { floor: 'up', u: 3.5, side: -1, w: 0.94, off: 0.48 },
+    cellar: { floor: 'low', u: 0.15, side: 1, w: 0.94, off: 0.55 },
+    under: { floor: 'low', u: 3.5, side: -1, w: 0.94, off: 1.35 }, // below the back door's landing
+  },
+  bed: { by: [-2.4, 1.4], in: [-3.52, 1.28] }, // upstairs in the front room: beside it, and in it
+  /* The stairs outside. Each has a landing before its door, `deck` along the way
+     down from it, and `n` rises of `run`. The one in front comes straight down
+     towards the street; the one behind goes along the wall, to the left. */
+  stairs: {
+    front: { u: PLAN.door, w: 1.7, deck: 1.05, run: 0.26, n: 10 },
+    back: { u0: 2.95, u1: 4.1, w: 0.9, run: 0.27, n: 10 },
+  },
+};
+/** How far the stair in front comes out, and where the one behind ends. */
+export const STAIR_OUT = HOUSE.stairs.front.deck + (HOUSE.stairs.front.n - 1) * HOUSE.stairs.front.run;
+export const STAIR_END = HOUSE.stairs.back.u0 - (HOUSE.stairs.back.n - 1) * HOUSE.stairs.back.run;
+/** How far above the ground somebody is who stands there on one of them; nought
+    where there is no stair. */
+export function stairAt(u, v) {
+  const { front, back } = HOUSE.stairs;
+  const slope = (gone, long) => HOUSE.up * Math.max(0, Math.min(1, 1 - gone / long));
+  if (Math.abs(u - front.u) < front.w / 2 && v > HV - 0.01 && v < HV + STAIR_OUT) return slope(v - HV - front.deck, STAIR_OUT - front.deck);
+  if (v < 0.01 - HV && v > -HV - back.w && u > STAIR_END && u < back.u1) return slope(back.u0 - u, back.u0 - STAIR_END);
+  return 0;
+}
+/** From the house's own frame to the plot's, and to the town's. */
+export const houseToTown = (u, v) => lotToTown(PLAN.house.x + u, PLAN.house.z + v);
+export const townToHouse = (x, z) => { const [a, b] = townToLot(x, z); return [a - PLAN.house.x, b - PLAN.house.z]; };
+/** Where one stands outside a door, and just inside it, in the house's frame. */
+export function doorSteps(id) {
+  const { floor, u, side, off } = HOUSE.doors[id];
+  // In the cellar there are three steps down first.
+  const within = floor === 'low' ? 1.1 : 0.55;
+  return { out: [u, side * (HV + off)], in: [u, side * (HV - within)] };
+}

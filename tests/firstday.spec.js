@@ -53,6 +53,7 @@ for (const [name, width, height, safe] of PHONES) {
     for (const b of await page.locator('.farmer-option').all()) { const box = await b.boundingBox(); expect(box.x).toBeGreaterThanOrEqual(safe.left ?? 0); expect(box.y + box.height).toBeLessThanOrEqual(height - (safe.bottom ?? 0)); expect(box.height).toBeGreaterThan(44); }
     await page.locator('.farmer-option').first().tap();
     await expect(letter).toBeVisible({ timeout: 30_000 });
+    await still(); // it unfolds, and is smaller for as long as it does
     const away = await page.locator('#letterGo').boundingBox(); expect(away.y + away.height).toBeLessThanOrEqual(height - (safe.bottom ?? 0)); expect(away.height).toBeGreaterThanOrEqual(44);
     await page.locator('#letterGo').tap(); await expect(letter).toBeHidden();
 
