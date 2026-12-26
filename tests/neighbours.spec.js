@@ -452,6 +452,8 @@ test.describe('The neighbours: the people in them', () => {
 test.describe('The neighbours: what there is to say to them', () => {
   test('is clear of everything else on the screen, on any of them', async ({ page }) => {
     test.setTimeout(120_000);
+    // The browser's part of it is the browser's: over the whole screen for real, a window is not to be had in another size.
+    await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.resolve(); });
     await inTheStreet(page);
     const longest = await page.evaluate(async () => {
       const { NEIGHBOURS, speak } = await import('./neighbours.js');
@@ -471,7 +473,12 @@ test.describe('The neighbours: what there is to say to them', () => {
           await page.evaluate(() => { const s = window.Farm3DScene; s.townAct(s.reachable()); });
           await frames(page, 3);
           wrong.push(...await page.evaluate(([list, size]) => {
-            showAnswers([...list]);
+            /* The longest there are, whoever it is. While somebody waits for an answer the button is
+               for that and is put away; here nobody asked, and it may be about somebody else going by. */
+            const button = document.getElementById('actionPrompt'); const waits = window.Farm3DScene.khoniLife().target?.what === 'answer';
+            if (waits) window.waited = (window.waited ?? 0) + 1;
+            if (waits && !button.hidden) return [`${size} the button is there, and so is a question`];
+            window.Farm3DBridge.showPrompt(null); showAnswers([...list]);
             const seen = (el) => { if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return r.width && c.visibility !== 'hidden' && c.display !== 'none' ? r : null; };
             const over = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
             const host = document.querySelector('.farm-scene').getBoundingClientRect();
@@ -496,5 +503,6 @@ test.describe('The neighbours: what there is to say to them', () => {
       }
     }
     expect(wrong).toEqual([]);
+    expect(await page.evaluate(() => window.waited)).toBeGreaterThan(8); // and somebody did ask
   });
 });

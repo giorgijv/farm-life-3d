@@ -403,7 +403,8 @@ test('somebody is gone up to and spoken to, a bench is sat on, and a bed is not 
 
   const said = await page.evaluate(async () => {
     const s = window.Farm3DScene; s.halt(); const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    for (const w of s.khoniPeople().who.filter((p) => p.do === 'stand' || p.speed > 0.3 || p.do === 'walk')) {
+    // Whoever is about just now may all be round a corner, or in talk with somebody: then it is looked again a little later.
+    for (let t = 0; t < 6; t += 1) { if (t) s.khoniPeopleRun(20); for (const w of s.khoniPeople().who.filter((p) => p.do === 'stand' || p.speed > 0.3 || p.do === 'walk')) {
       for (const yaw of [0, 1.57, 3.14, 4.71]) {
         const at = [w.x - Math.sin(yaw) * 4, w.z - Math.cos(yaw) * 4]; if (s.khoniHit(...at, 0.4)) continue;
         s.putHerAt(...at, yaw); s.khoniStandBehind(...at, yaw); await frame();
@@ -412,7 +413,7 @@ test('somebody is gone up to and spoken to, a bench is sat on, and a bed is not 
         for (let i = 0; i < 40 && s.going().on; i += 1) { s.walkOn(0.25); s.khoniPeopleRun(0.25, 0.125); }
         const words = document.querySelector('.speech-said')?.textContent; if (words) return words;
       }
-    }
+    } }
     return null;
   });
   expect(said).toBeTruthy();

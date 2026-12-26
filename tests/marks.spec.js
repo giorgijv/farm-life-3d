@@ -33,6 +33,9 @@ async function load(page, more, { dots = 0.4 } = {}) {
   await page.goto('/');
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
   await page.evaluate(() => window.Farm3DScene.solidsReady());
+  /* Her clock is Khoni's own, and these are looked at whenever they are looked at: at
+     eleven at night there is nobody standing about. So it is stopped where it was asked to be. */
+  await page.evaluate((h) => Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => h, set() {}, enumerable: true, configurable: true }), more?.hour ?? 11);
 }
 /** How much of the picture's height she is, from her soles to the top of her head. */
 const share = (page) => page.evaluate(() => { const s = window.Farm3DScene; const [a, b] = [s.herOnScreen(0), s.herOnScreen(1.72)]; return (a.y - b.y) / innerHeight; });
