@@ -295,7 +295,7 @@ test('with another tab open she is held up by nobody, since nobody can get out o
 });
 
 test('where the card can draw them they are bodies, one lot of them for both places', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await outThere(page, { address: '/?graphics=medium' });
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;

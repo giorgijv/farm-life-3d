@@ -23,8 +23,14 @@ module.exports = defineConfig({
 
      The safety net is not this number any more, it is the shard timeout in
      the workflow: a genuinely hung test costs sixty seconds instead of
-     thirty, and a systemic hang still trips a twenty-minute job ceiling. */
-  timeout: 60_000,
+     thirty, and a systemic hang still trips a twenty-minute job ceiling.
+
+     And twice that in CI, where one machine is not like the next. The same
+     tests were timed on forty-eight of them, over three runs: the quickest took
+     0.7 of what they take here, and the slowest 2.8 times as long. Four in a
+     row that had nothing to do with what was changed were stopped at their
+     sixtieth second, and passed on the next machine. */
+  timeout: process.env.CI ? 120_000 : 60_000,
 
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

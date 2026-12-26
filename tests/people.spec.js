@@ -130,7 +130,7 @@ test('who somebody is, how old and what is on says which of them they are', asyn
 });
 
 test('they come when the town is up, hold what they carry, and are there when the card has been away', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const said = [];
   page.on('console', (m) => { if (/error|warning/.test(m.type()) && /GL_INVALID|INVALID_OP|shader error|program/i.test(m.text()) && !/CONTEXT_LOST|context lost/i.test(m.text())) said.push(m.text().slice(0, 300)); });
   await load(page, '/?graphics=medium');
@@ -176,7 +176,7 @@ test('they come when the town is up, hold what they carry, and are there when th
 });
 
 test('without the files the old ones stay, and a machine that cannot draw them never asks', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   let asked = 0;
   await page.route('**/people/*', (r) => { asked += 1; return r.abort(); });
   await load(page, '/?graphics=medium');

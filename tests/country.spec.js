@@ -148,7 +148,7 @@ test('the mountains are the same mountains, and are to the north of both', async
 });
 
 test('with a card there is grass, on the grass, and on nothing else', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await load(page, '/?graphics=medium');
   await page.evaluate(() => window.Farm3DScene.foliageReady());
   const r = await page.evaluate(() => {

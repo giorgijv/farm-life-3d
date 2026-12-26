@@ -1560,14 +1560,15 @@ test.describe('Khoni: the traffic', () => {
       const s = window.Farm3DScene;
       const id = s.khoniBus();
       const { stops } = s.khoniTraffic();
-      const seen = { id, start: null, stood: 0, where: null, gone: false };
+      const seen = { id, start: null, stood: 0, gone: false };
       // A minute and a half, as a rule; and more behind a cow.
       for (let t = 0; t < 240; t += 0.5) {
         s.khoniPeopleRun(0.49, 0.07);
         const b = s.khoniTraffic().cars.find((c) => c.id === id);
         if (!b) { seen.gone = true; break; }
         seen.start ??= [b.x, b.z];
-        if (b.v < 0.05 && b.stopped > 0.5) { seen.stood += 0.5; seen.where = Math.min(...stops.map((q) => Math.hypot(q.x - b.x, q.z - b.z))); }
+        // At the stop, and not wherever else it has had to wait for somebody.
+        if (b.v < 0.05 && b.stopped > 0.5 && Math.min(...stops.map((q) => Math.hypot(q.x - b.x, q.z - b.z))) < 3) seen.stood += 0.5;
       }
       return seen;
     });
@@ -1576,7 +1577,6 @@ test.describe('Khoni: the traffic', () => {
     expect(Math.hypot(r.start[0] + 46, r.start[1] + 30)).toBeGreaterThan(100);
     expect(r.stood).toBeGreaterThan(5);
     expect(r.stood).toBeLessThan(20);
-    expect(r.where).toBeLessThan(3);
     expect(r.gone).toBe(true);
   });
 
