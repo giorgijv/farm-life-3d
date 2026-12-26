@@ -57,7 +57,7 @@ test.describe('The neighbours: their houses', () => {
       const s = window.Farm3DScene;
       return s.khoniHomes().filter((h) => h.who).map((h) => {
         /* Everywhere that can be walked to from the gate without going more
-           than a step off the plot. */
+           than the verge outside it. */
         const [C, S, step] = [Math.cos(h.yaw), Math.sin(h.yaw), 0.2];
         const key = (x, z) => `${Math.round((x - h.gate.x) / step)},${Math.round((z - h.gate.z) / step)}`;
         const been = new Set([key(h.gate.x, h.gate.z)]);
@@ -67,15 +67,16 @@ test.describe('The neighbours: their houses', () => {
           for (const [a, b] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
             const [u, v] = [x + a, z + b];
             const [p, q] = [(u - h.x) * C - (v - h.z) * S, (u - h.x) * S + (v - h.z) * C];
-            if (Math.abs(p) > h.w / 2 + 0.4 || Math.abs(q) > h.d / 2 + 0.9 || been.has(key(u, v)) || s.khoniHit(u, v, 0.24)) continue;
+            if (Math.abs(p) > h.w / 2 + 0.4 || Math.abs(q) > h.d / 2 + 1.5 || been.has(key(u, v)) || s.khoniHit(u, v, 0.24)) continue;
             been.add(key(u, v)); todo.push([u, v]);
           }
         }
-        const near = ([x, z]) => [...Array(9)].some((_, i) => been.has(key(x + ((i % 3) - 1) * step, z + (Math.floor(i / 3) - 1) * step)));
+        const near = ({ x, z }) => [...Array(9)].some((_, i) => been.has(key(x + ((i % 3) - 1) * step, z + (Math.floor(i / 3) - 1) * step)));
         return {
-          who: h.who, room: been.size * step * step, door: near([h.door.x, h.door.z]),
-          reached: Object.fromEntries(Object.entries(h.places).filter(([, p]) => !p[3]).map(([k, p]) => [k, near(p)])),
-          stuck: Object.entries(h.places).filter(([, p]) => !p[3] && s.khoniHit(p[0], p[1], 0.24)).map(([k]) => k),
+          who: h.who, room: been.size * step * step, door: near(h.door),
+          // Where they stand, or get up to; and of hers, not the one that is at number 7.
+          reached: Object.fromEntries(Object.entries(h.places).filter(([k, p]) => !p.up && k !== 'fence').map(([k, p]) => [k, near(p.stand)])),
+          stuck: Object.entries(h.places).filter(([, p]) => !p.up && s.khoniHit(p.stand.x, p.stand.z, 0.24)).map(([k]) => k),
         };
       });
     });
@@ -86,8 +87,8 @@ test.describe('The neighbours: their houses', () => {
       expect(Object.entries(by[who].reached).filter(([, ok]) => !ok), who).toEqual([]);
       expect(by[who].room, who).toBeGreaterThan(40);
     }
-    expect(by.merab.reached).toHaveProperty('swing');
-    expect(by.shalva.reached).toHaveProperty('table');
+    expect(by.merab.reached).toHaveProperty('yellow');
+    expect(by.shalva.reached).toHaveProperty('seat7');
     expect(by.gela.reached).toHaveProperty('sheet');
     // At hers there is the strip outside the gate, and that is all there is.
     expect(by.zhuzhuna.door).toBe(false);
@@ -109,7 +110,7 @@ test.describe('The neighbours: their houses', () => {
             if (hit) found.add(hit.id);
           }
         }
-        out[h.who] = { found: [...found], cars: h.cars, lamps: h.lamps.length, seats: h.seats?.length ?? 0 };
+        out[h.who] = { found: [...found], cars: h.cars, lamps: h.lamps.length, seats: Object.values(h.places).filter((p) => p.guest).length };
       }
       return out;
     });
@@ -118,7 +119,7 @@ test.describe('The neighbours: their houses', () => {
     expect(r.gela.found).toEqual(expect.arrayContaining(['workbench', 'engine', 'covered', 'tyres', 'parked']));
     expect(r.zhuzhuna.found).toEqual(expect.arrayContaining(['woodpile', 'pots']));
     // One table with room at it for the whole street; two lamps to work and to sit under.
-    expect(r.shalva.seats).toBe(8);
+    expect(r.shalva.seats).toBe(9);
     expect([r.shalva.lamps, r.gela.lamps, r.zhuzhuna.lamps]).toEqual([1, 1, 0]);
     // The soldier's is a jeep. Of the other two, one has its front wheels up on something.
     expect(r.merab.cars.map((c) => c.kind)).toEqual(['jeep']);
@@ -146,7 +147,7 @@ test.describe('The neighbours: their houses', () => {
       const seen = new Set();
       let about = 0;
       for (let i = 0; i < 100; i += 1) {
-        for (const p of s.khoniPeopleRun(4)) { about += 1; for (const h of mine) if (inside(h, p) && from(h, p) > 0.5) seen.add(`${h.who}: ${p.do}`); }
+        for (const p of s.khoniPeopleRun(4).filter((q) => !q.own)) { about += 1; for (const h of mine) if (inside(h, p) && from(h, p) > 0.5) seen.add(`${h.who}: ${p.do}`); }
       }
       const { gates } = s.khoniWalks();
       const at = s.khoniPlaces().filter((p) => p.home);
@@ -161,5 +162,336 @@ test.describe('The neighbours: their houses', () => {
     expect(r.theirs).toEqual(r.ids);
     expect(r.all).toBeGreaterThan(100);
     expect(r.noFurther).toEqual(r.shut);
+  });
+});
+
+/* ------------------------------------------------------------------------ */
+
+const HOURS = { morning: 9.8, noon: 11.7, afternoon: 15.7, evening: 18.6, late: 23.8 };
+/** In the street in front of number 7, at an hour of a day: 9 is a Tuesday and 7 a
+    Sunday, and both of them dry. */
+async function inTheStreet(page, { hour = 15.7, day = 9, at = [-4, 17], ...save } = {}) {
+  await load(page, { hour, day, ...save });
+  await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('khoni'); s.alight(); });
+  expect(await page.evaluate((p) => { const s = window.Farm3DScene; return s.putHerAt(...s.nino7At(...p)); }, at)).toBe(true);
+  await page.evaluate(() => { window.Farm3DScene.khoniPeopleRun(30); });
+}
+const who = (page) => page.evaluate(() => Object.fromEntries(window.Farm3DScene.khoniPeopleRun(0.05).filter((p) => p.own).map((p) => [p.own, p])));
+const memory = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).neighbours, SAVE_KEY);
+/** Right up to one of them, turned to them. */
+const upTo = (page, id) => page.evaluate((k) => {
+  const s = window.Farm3DScene;
+  const p = s.khoniPeopleRun(0.05).find((q) => q.own === k);
+  if (!p) return false;
+  for (const r of [1.2, 1.5, 1.8, 2]) {
+    for (let i = 0; i < 16; i += 1) {
+      const a = p.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39;
+      const [x, z] = [p.x + Math.sin(a) * r, p.z + Math.cos(a) * r];
+      if (s.khoniHit(x, z, 0.3) || !s.putHerAt(x, z, Math.atan2(p.x - x, p.z - z))) continue;
+      if (s.khoniLife().target?.what === 'talk' && s.khoniLife().target.person === p.id) return true;
+    }
+  }
+  return false;
+}, id);
+const talk = async (page, id) => {
+  expect(await upTo(page, id), `up to ${id}`).toBe(true);
+  return page.evaluate(() => { const s = window.Farm3DScene; s.townAct(s.reachable()); return s.khoniLife().said; });
+};
+const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => { const tick = () => (k-- > 0 ? requestAnimationFrame(tick) : done()); tick(); }), n);
+
+test.describe('The neighbours: the people in them', () => {
+  test('are always the same ones, each where the hour and the day would have them', async ({ page }) => {
+    await inTheStreet(page);
+    const found = await page.evaluate((hours) => {
+      const s = window.Farm3DScene;
+      const st = window.Farm3DBridge.getState();
+      let [day, hour] = [9, 12];
+      Object.defineProperty(st, 'hour', { get: () => hour, set() {}, configurable: true });
+      Object.defineProperty(st, 'day', { get: () => day, set() {}, configurable: true });
+      const homes = Object.fromEntries(s.khoniHomes().filter((h) => h.who).map((h) => [h.who, h]));
+      const out = {};
+      for (const [name, d] of [['tuesday', 9], ['sunday', 7]]) {
+        for (const [when, h] of Object.entries(hours)) {
+          [day, hour] = [d, h];
+          out[`${name} ${when}`] = Object.fromEntries(s.khoniPeopleRun(45).filter((p) => p.own && p.do === 'own').map((p) => {
+            const at = Object.values(homes).flatMap((k) => Object.entries(k.places).map(([q, v]) => [`${k.who}.${q}`, Math.hypot(v.x - p.x, v.z - p.z)])).sort((a, b) => a[1] - b[1])[0];
+            return [p.own, at[1] < 0.3 ? at[0] : 'nowhere'];
+          }));
+        }
+      }
+      return out;
+    }, HOURS);
+    const line = { nestan: 'merab.line', tsiala: 'merab.bench' };
+    const swings = { tako: 'merab.yellow', vato: 'merab.red' };
+    // He is at work on a Tuesday, and the children at school; and on a Sunday the hammering goes on.
+    expect(found['tuesday morning']).toEqual({ ...line, gela: 'gela.under', zhuzhuna: 'zhuzhuna.balcony' });
+    expect(found['sunday morning']).toEqual({ ...line, merab: 'merab.jeep', gela: 'gela.under', zhuzhuna: 'zhuzhuna.balcony' });
+    expect(found['tuesday noon']).toEqual({ tsiala: 'merab.bench', gela: 'gela.hoist', zhuzhuna: 'zhuzhuna.balcony', shalva: 'shalva.gate' });
+    expect(found['sunday noon']).toEqual({ ...found['tuesday noon'], merab: 'merab.path', ...swings });
+    // Somebody is looking in over the fence.
+    expect(found['tuesday afternoon']).toEqual({ ...swings, tsiala: 'merab.bench', gela: 'gela.under', zhuzhuna: 'zhuzhuna.fence', shalva: 'shalva.head' });
+    expect(found['tuesday evening']).toMatchObject({ merab: 'merab.jeep', nestan: 'merab.lawn', shalva: 'shalva.grill', gela: 'gela.bench' });
+    for (const d of ['tuesday', 'sunday']) expect(found[`${d} late`]).toEqual({});
+  });
+
+  test('come out at their own doors and go in at them again, and never from nowhere while she looks', async ({ page }) => {
+    await inTheStreet(page, { hour: 14.2, at: [2, 16.4] });
+    // She looks over at their house, and the camera with her.
+    await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const { house } = s.khoniHomes().find((h) => h.who === 'merab');
+      const [x, z] = s.nino7At(2, 16.4);
+      s.putHerAt(x, z, Math.atan2(house.x - x, house.z - z));
+    });
+    await frames(page, 30);
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene;
+      const st = window.Farm3DBridge.getState();
+      let hour = 14.2;
+      Object.defineProperty(st, 'hour', { get: () => hour, set() {}, configurable: true });
+      const home = s.khoniHomes().find((h) => h.who === 'merab');
+      const out = { before: s.khoniPeopleRun(1).filter((p) => p.own === 'tsiala').length, from: null, sat: false, walked: 0, back: null };
+      hour = 15.6;
+      let was = null;
+      for (let i = 0; i < 1200 && !out.sat; i += 1) {
+        const p = s.khoniPeopleRun(0.05).find((q) => q.own === 'tsiala');
+        if (p && !out.from) out.from = Math.hypot(p.x - home.door.x, p.z - home.door.z);
+        if (p && was) out.walked = Math.max(out.walked, Math.hypot(p.x - was.x, p.z - was.z));
+        out.sat = !!p?.seated; was = p;
+      }
+      hour = 21;
+      for (let i = 0; i < 1600; i += 1) {
+        const p = s.khoniPeopleRun(0.05).find((q) => q.own === 'tsiala');
+        if (!p) { out.back = Math.hypot(was.x - home.door.x, was.z - home.door.z); break; }
+        out.walked = Math.max(out.walked, Math.hypot(p.x - was.x, p.z - was.z)); was = p;
+      }
+      return out;
+    });
+    expect(r.before).toBe(0);
+    expect(r.sat).toBe(true);
+    // Out through the doorway, there in steps, and in through it.
+    expect(r.from).toBeLessThan(1.6);
+    expect(r.walked).toBeLessThan(0.2);
+    expect(r.back).toBeLessThan(1.6);
+  });
+
+  test('ask something the first time, and it can be answered in more ways than yes', async ({ page }) => {
+    await inTheStreet(page);
+    const said = await talk(page, 'gela');
+    expect(said.name).toBe('Gela');
+    expect(said.text).toContain('Sorry about the noise');
+    await frames(page);
+    const box = page.locator('#answers');
+    await expect(box).toBeVisible();
+    await expect(box.getByRole('button')).toHaveCount(3);
+    // One thing at a time to press; and somebody who cannot see them is told what they are.
+    await expect(page.locator('#actionPrompt')).toBeHidden();
+    await expect(page.locator('#reachStatus')).toHaveText(/^You can say: 1, .* 2, .* 3, /);
+    expect(await memory(page)).toEqual({}); // not met until there has been an answer
+    await box.getByRole('button', { name: /under the sheet/ }).click();
+    expect((await page.evaluate(() => window.Farm3DScene.khoniLife().said)).text).toContain('Eleven years');
+    await frames(page);
+    await expect(box).toBeHidden();
+    expect((await memory(page)).gela).toEqual({ met: 9, last: 9, told: { first: 'sheet' } });
+
+    // The same with a key; and walked away from, it is as if it had not been asked.
+    await talk(page, 'tsiala');
+    await frames(page);
+    await expect(box).toBeVisible();
+    await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-8, 17)); });
+    await frames(page);
+    await expect(box).toBeHidden();
+    expect(await memory(page)).not.toHaveProperty('tsiala');
+    expect((await talk(page, 'tsiala')).text).toContain('found your bed');
+    await frames(page);
+    await page.keyboard.press('1');
+    expect((await memory(page)).tsiala.told).toEqual({ first: 'her' });
+  });
+
+  test('remember it the next day, and after a reload; and no two of them say the same', async ({ page }) => {
+    await inTheStreet(page, { day: 10, neighbours: { gela: { met: 9, last: 9, told: { first: 'sheet' } }, tsiala: { met: 9, last: 9, told: { first: 'thanks' } } } });
+    expect((await talk(page, 'gela')).text).toBe('You’ve been looking at the sheet again. Everybody does. It’s a good sheet.');
+    expect((await memory(page)).gela.last).toBe(10);
+    // Not the same thing twice in a row, and good morning only once.
+    const more = [];
+    for (let i = 0; i < 6; i += 1) more.push(await talk(page, 'gela'));
+    for (let i = 1; i < more.length; i += 1) expect(more[i].text).not.toBe(more[i - 1].text);
+    expect(more.every((w) => w.ka === null)).toBe(true);
+    expect((await talk(page, 'tsiala')).text).toContain('tomato bed');
+    await expect(page.locator('#answers')).toBeHidden();
+    // Somebody she has not met is still a stranger.
+    expect((await talk(page, 'shalva')).text).toContain('nothing in their hand');
+  });
+
+  test('look like who they are: a grandmother is one, and a child is a child', async ({ page }) => {
+    await load(page);
+    const figures = await page.evaluate(async () => {
+      const { NEIGHBOURS } = await import('./neighbours.js');
+      const { dress } = await import('./bodies.js');
+      const { STYLE } = await import('./folk.js');
+      const at = (now) => Object.fromEntries(Object.entries(NEIGHBOURS).map(([id, n]) => [id, dress(n.look(now), STYLE, now.season === 'winter').figure]));
+      return { summer: at({ hour: 12, weekday: 6, season: 'summer', rain: 0 }), winter: at({ hour: 8, weekday: 2, season: 'winter', rain: 0 }), sorts: Object.fromEntries(Object.entries(NEIGHBOURS).map(([id, n]) => [id, n.look({ hour: 12, weekday: 6, season: 'summer', rain: 0 }).sort === n.sort])) };
+    });
+    expect(figures.summer).toEqual({ merab: 'gio', nestan: 'ana', tako: 'gogo', vato: 'bichi', tsiala: 'bebia', zhuzhuna: 'bebia', gela: 'zaza', shalva: 'papa' });
+    expect(figures.winter).toMatchObject({ nestan: 'eka', tako: 'zurab', vato: 'zurab', tsiala: 'bebia', zhuzhuna: 'bebia', shalva: 'papa' });
+    expect(Object.values(figures.sorts)).toEqual(Array(8).fill(true));
+  });
+
+  test('have something to say on every kind of day, and nobody else has their names', async ({ page }) => {
+    await load(page);
+    const r = await page.evaluate(async () => {
+      const { NEIGHBOURS, speak, reply } = await import('./neighbours.js');
+      const { buildTalk } = await import('./talk.js');
+      const wrong = [];
+      const lines = new Set();
+      const farms = [{ hens: 0, cows: 0, sheep: 0, pigs: 0, dogs: 0, cats: 0, ripe: 0, rotten: 0, coins: 0 }, { hens: 3, cows: 1, sheep: 1, pigs: 1, dogs: 1, cats: 1, ripe: 6, rotten: 2, coins: 900 }];
+      for (const id of Object.keys(NEIGHBOURS)) {
+        const first = speak(id, { hour: 12, weekday: 2, season: 'summer', rain: 0, day: 3, farm: farms[0] }, null);
+        if (!(first.answers?.length >= 2 && first.answers.length <= 3)) wrong.push(`${id}: ${first.answers?.length} answers`);
+        for (const { key, label } of first.answers) {
+          if (!reply(id, 'first', key)?.en || !label) wrong.push(`${id}: no reply to ${key}`);
+          for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+            for (const hour of [8, 12, 19]) {
+              for (const weekday of [0, 3]) {
+                for (const rain of [0, 0.8]) {
+                  for (const farm of farms) {
+                    for (const last of [3, 2]) {
+                      const w = speak(id, { hour, weekday, season, rain, day: 3, farm }, { met: 1, last, told: { first: key } });
+                      if (!w?.en || /undefined|null|NaN/.test(w.en)) wrong.push(`${id} ${season} ${hour}: ${w?.en}`);
+                      lines.add(w.en);
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (reply(id, 'first', 'nonsense') !== null || reply(id, 'never', 'thanks') !== null) wrong.push(`${id} answers anything`);
+      }
+      const names = Object.values(NEIGHBOURS).map((n) => n.name[0]);
+      const said = new Set();
+      const talk = buildTalk({ town: { walks: { doors: [], gates: [] }, centre: { places: [] }, placeName: () => null } });
+      for (const sort of ['woman', 'man', 'bebia', 'papa', 'girl', 'boy']) for (let i = 1; i < 90; i += 1) said.add(talk.nameOf({ id: i, who: { sort } })[0]);
+      return { wrong, lines: lines.size, shared: names.filter((n) => said.has(n)), known: said.size, names: new Set(names).size };
+    });
+    expect(r.wrong).toEqual([]);
+    expect(r.lines).toBeGreaterThan(50);
+    expect(r.known).toBe(46);
+    expect(r.shared).toEqual([]);
+    expect(r.names).toBe(8);
+  });
+
+  test('it is Tsiala who has the key, and it is Tsiala who goes home to her bench with nothing more to carry', async ({ page }) => {
+    await load(page, { hour: 11, day: 1, story: { at: 'way', first: true } });
+    await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('khoni'); s.alight(); s.putHerAt(...s.nino7At(6, 16.6)); });
+    await frames(page, 4);
+    const waits = await page.evaluate(() => { const s = window.Farm3DScene; const all = s.khoniPeopleRun(12); const w = s.khoniLife().waiting; return { named: all.filter((p) => p.name === 'Tsiala').map((p) => p.id), w }; });
+    expect(waits.named).toEqual([waits.w]); // one of her, at the gate
+    await page.evaluate(() => { const s = window.Farm3DScene; const { waitingAt } = s.khoniLife(); for (const [a, b] of [[1.2, 0], [0, 1.2], [-1.2, 0], [0, -1.2]]) if (s.putHerAt(waitingAt.x + a, waitingAt.z + b)) break; });
+    await expect.poll(() => page.evaluate(() => window.Farm3DScene.khoniLife().target?.what)).toBe('key');
+    await page.evaluate(() => { const s = window.Farm3DScene; s.townAct(s.reachable()); });
+    const after = await page.evaluate((id) => {
+      const s = window.Farm3DScene;
+      const bench = s.khoniHomes().find((h) => h.who === 'merab').places.bench;
+      for (let i = 0; i < 90; i += 1) {
+        const all = s.khoniPeopleRun(1).filter((p) => p.name === 'Tsiala');
+        if (all.length !== 1) return { all: all.length, i };
+        if (all[0].seated) return { same: all[0].id === id, at: Math.hypot(all[0].x - bench.x, all[0].z - bench.z) };
+      }
+      return null;
+    }, waits.w);
+    expect(after?.same).toBe(true);
+    expect(after.at).toBeLessThan(0.3);
+  });
+
+  test('are on the map by name, once she knows whose house it is', async ({ page }) => {
+    await inTheStreet(page, { neighbours: { gela: { met: 9, last: 9, told: { first: 'sheet' } } } });
+    const written = () => page.evaluate(() => new Promise((done) => {
+      const all = new Set();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...at) { all.add(text); return fillText.call(this, text, ...at); };
+      let n = 6;
+      const tick = () => { n -= 1; if (n) requestAnimationFrame(tick); else { CanvasRenderingContext2D.prototype.fillText = fillText; done([...all]); } };
+      tick();
+    }));
+    await page.locator('.town-map').click();
+    const before = await written();
+    expect(before).toEqual(expect.arrayContaining(['No. 7', 'Gela']));
+    for (const name of ['Merab', 'Shalva', 'Zhuzhuna']) expect(before).not.toContain(name);
+    // Whoever is told by one of a family knows the house, and it has one name.
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { window.Farm3DBridge.neighbours.told('tsiala', 'first', 'thanks'); });
+    await page.locator('.town-map').click();
+    const after = await written();
+    expect(after).toContain('Merab');
+    expect(after).not.toContain('Tsiala');
+    expect(after).not.toContain('Shalva');
+  });
+
+  test('a save cannot make them remember what nobody could have said', async ({ page }) => {
+    await load(page);
+    const r = await page.evaluate(() => {
+      const { neighbours, ...save } = JSON.parse(JSON.stringify(window.Farm3DBridge.getState()));
+      const as = (n) => window.migrateSave({ ...save, neighbours: n }).neighbours;
+      return {
+        none: as(undefined), wrong: [as(null), as('gela'), as([1]), as({ gela: null }), as({ gela: { met: 'x' } }), as({ gela: { met: 0 } }), as({ stranger: { met: 2 } })],
+        kept: as({ gela: { met: 2, last: 5, told: { first: 'sheet' } } }),
+        cleaned: as({ gela: { met: 4.7, last: 1, told: { first: '<b>', 'a b': 'x', ok: 'yes', n: 3 }, more: 1 }, merab: { met: 1 } }),
+      };
+    });
+    expect(r.none).toEqual({});
+    for (const w of r.wrong) expect(w).toEqual({});
+    expect(r.kept).toEqual({ gela: { met: 2, last: 5, told: { first: 'sheet' } } });
+    expect(r.cleaned).toEqual({ gela: { met: 4, last: 4, told: { ok: 'yes' } }, merab: { met: 1, last: 1, told: {} } });
+  });
+});
+
+test.describe('The neighbours: what there is to say to them', () => {
+  test('is clear of everything else on the screen, on any of them', async ({ page }) => {
+    test.setTimeout(120_000);
+    await inTheStreet(page);
+    const longest = await page.evaluate(async () => {
+      const { NEIGHBOURS, speak } = await import('./neighbours.js');
+      const all = Object.keys(NEIGHBOURS).map((id) => speak(id, { hour: 12, weekday: 2, season: 'summer', rain: 0, day: 3, farm: {} }, null).answers);
+      return all.sort((a, b) => b.reduce((n, k) => n + k.label.length, 0) - a.reduce((n, k) => n + k.label.length, 0))[0];
+    });
+    expect(longest).toHaveLength(3);
+    const wrong = [];
+    for (const whole of [false, true]) {
+      if (whole) await page.evaluate(() => document.getElementById('wholeBtn').click());
+      for (const [width, height] of [[320, 568], [360, 740], [390, 844], [768, 1024], [568, 320], [740, 360], [844, 390], [1280, 720]]) {
+        await page.setViewportSize({ width, height });
+        await frames(page, 2);
+        // Somebody speaking, and from as high up in the picture as can be, each side of it.
+        for (const id of ['shalva', 'tsiala']) {
+          expect(await upTo(page, id)).toBe(true);
+          await page.evaluate(() => { const s = window.Farm3DScene; s.townAct(s.reachable()); });
+          await frames(page, 3);
+          wrong.push(...await page.evaluate(([list, size]) => {
+            showAnswers([...list]);
+            const seen = (el) => { if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return r.width && c.visibility !== 'hidden' && c.display !== 'none' ? r : null; };
+            const over = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+            const host = document.querySelector('.farm-scene').getBoundingClientRect();
+            const out = [];
+            const buttons = [...document.querySelectorAll('#answers button')];
+            const others = ['.drive-stick', '.whole-btn', '.town-map', '.action-prompt', '.errand-note:not([hidden])', ...(document.body.classList.contains('whole') ? ['.topbar'] : [])];
+            for (const [i, b] of buttons.entries()) {
+              const r = seen(b);
+              if (!r || r.height < 43.9) out.push(`${size} answer ${i + 1} is ${r?.height}`);
+              if (r.left < host.left || r.right > host.right || r.top < host.top || r.bottom > host.bottom) out.push(`${size} answer ${i + 1} sticks out`);
+              for (const o of others) for (const el of document.querySelectorAll(o)) if (over(r, seen(el))) out.push(`${size} answer ${i + 1} and ${o}`);
+              for (const c of buttons.slice(i + 1)) if (over(r, seen(c))) out.push(`${size} answers over each other`);
+            }
+            const said = seen(document.querySelector('.speech-said'));
+            if (!said) out.push(`${size} nothing is said`);
+            for (const o of ['.town-map', ...(document.body.classList.contains('whole') ? ['.topbar'] : [])]) if (over(said, seen(document.querySelector(o)))) out.push(`${size} what is said and ${o}`);
+            return out;
+          }, [longest, `${width}x${height}${whole ? ' whole' : ''}`]));
+          await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-8, 17)); });
+          await frames(page, 2);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });

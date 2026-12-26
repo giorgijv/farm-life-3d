@@ -131,6 +131,7 @@ export function buildTownMap({ host, streets, labels }) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (const l of labels) {
+          if (l.when && !l.when()) continue; // a house, once she knows whose it is
           ctx.font = `600 ${Math.round((l.small ? 9.5 : 11.5) * dpr)}px sans-serif`;
           ctx.fillStyle = l.place ? INK.place : INK.text;
           ctx.save();

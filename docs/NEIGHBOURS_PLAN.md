@@ -114,8 +114,10 @@ Each is finished, tested and put up before the next is begun.
    *Done: only Gela's house was moved, and the other 115 stand where they stood. The
    street takes no more draws than before, 5 % more triangles, and at its worst no more
    at all: what was too much was taken off elsewhere.*
-2. **The people in them.** Always the same ones, where they would be at that hour; what
+2. ✓ **The people in them.** Always the same ones, where they would be at that hour; what
    they say, and that they remember; answers to choose from. On the map.
+   *Done: eight people with a timetable each, by the hour, the day of the week and the
+   weather. What the farmer answers is kept, and comes up again days later.*
 3. **Merab and Zhuzhuna.** Help, and the lack of it.
 4. **Gela and Shalva.** The noise, the car, the table, the bottle, the morning after.
 5. **The table under the grapes.** What they have to do with each other, and the evening

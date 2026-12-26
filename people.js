@@ -195,9 +195,10 @@ const smooth = (v) => v * v * (3 - 2 * v);
 /* -------------------------------------------------------------------- */
 
 /** `ground` is how high it is under somebody, where it is not all one height;
-    `busy` how much of a town it is at a point, from 0 to 1; and `room` how many
-    people there may be, and what share of OUT are walking. */
-export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = null, busy = null, room = { all: MOST, posted: POSTED, drawn: DRAWN, out: 1 } }) {
+    `busy` how much of a town it is at a point, from 0 to 1; `room` how many
+    people there may be, and what share of OUT are walking; and `residents`
+    whoever is always the same one (neighbours.js). */
+export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = null, busy = null, residents = {}, room = { all: MOST, posted: POSTED, drawn: DRAWN, out: 1 } }) {
   /* The sellers keep the bazaar's hours, which are the game's to say. */
   const POSTS = { ...SPOTS, sell: { ...SPOTS.sell, ...hours.bazaar } };
   const { streets, solids, walks, homes, centre } = town;
@@ -284,6 +285,20 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   const meeting = { id: spots.length, kind: 'meet', off: true, x: 0, z: 0, yaw: 0, stand: null, by: null, coming: null, next: 0, node: null };
   spots.push(meeting);
 
+  /* And those that belong to somebody: the places in the yards of whoever lives
+     there (nextdoor.js), which nobody else ever has, by whose and which. */
+  const own = {};
+  for (const h of homes) {
+    for (const [k, q] of Object.entries((h.who && h.places) || {})) {
+      own[`${h.who}.${k}`] = { ...q, id: spots.length, kind: 'own', off: true, by: null, coming: null, next: 0, node: walks.posts[`${h.who}.${k}`] ?? null };
+      spots.push(own[`${h.who}.${k}`]);
+    }
+  }
+  const living = Object.entries(residents).map(([id, r]) => {
+    const h = homes.find((k) => k.who === r.home);
+    return { ...r, id, h, door: walks.gates.find((g) => g.id === h.id), p: null };
+  });
+
   /* How far in from the step a door leads, before whoever goes in at it is
      behind the wall. */
   for (const d of walks.doors) {
@@ -336,9 +351,9 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   let crowd = null; // bodies.js's, once they have come: until then folk.js draws them
   const her = { id: 'her', x: 0, z: 0, foot: true, spot: null };
 
-  function person(x, z, sort, door = false) {
-    if (people.length >= room.all) return null;
-    const who = somebody(roll, sort ?? roll.from(SORTS.filter(([k]) => !(k === 'girl' || k === 'boy') || (hour > 7 && hour < 21))), cold);
+  function person(x, z, sort, door = false, known = null) {
+    if (people.length >= room.all && !known) return null;
+    const who = known ?? somebody(roll, sort ?? roll.from(SORTS.filter(([k]) => !(k === 'girl' || k === 'boy') || (hour > 7 && hour < 21))), cold);
     const p = {
       id: nextId, who, inks: folk.inks(who), x, z, yaw: roll() * TAU, vx: 0, vz: 0, speed: 0,
       do: 'walk', way: null, leg: 0, spot: null, then: null, t: 0, until: 0, phase: roll() * TAU, stride: 0,
@@ -418,6 +433,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     s.by = p;
     s.coming = null;
     p.do = s.kind;
+    p.ghost = false;
     p.x = s.x; p.z = s.z;
     p.yaw = s.yaw;
     p.vx = p.vz = p.speed = 0;
@@ -494,8 +510,66 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     return false;
   }
 
+  /* ---- Whoever lives here --------------------------------------------- */
+
+  /* Off to a place of their own from wherever they are. Upstairs there is one way
+     along, and nothing on it. */
+  const straight = (p, x, z) => { p.way = [{ x, z, links: [] }]; p.leg = 0; p.stuck = 0; p.ghost = true; };
+  function goTo(r, p, s) {
+    if (!s.up) return sendToSpot(p, s);
+    p.do = 'walk'; p.goal = null; p.spot = s; s.coming = p;
+    straight(p, s.stand.x, s.stand.z);
+    return true;
+  }
+  /* Out into it: there already, if nobody is looking; or out at their door. */
+  function comeOut(r, s, filling) {
+    const known = r.look(day);
+    const make = (x, z, out) => {
+      const p = person(x, z, r.sort, out, known);
+      p.own = r.id; p.name = r.name; p.asked = true;
+      p.y = under(x, z) + (s.up ?? 0); p.floor = s.up ?? 0;
+      r.p = p;
+      return p;
+    };
+    if (filling || !seen(s.x, s.z)) { const p = make(s.x, s.z); settle(p, s); snap(p); return; }
+    const from = s.from ?? { ...r.door.door, yaw: r.door.yaw };
+    const deep = s.up ? 0.9 : r.h.door.deep;
+    if (!deep && (r.h.shut || seen(from.x, from.z))) return; // not while there is somebody watching the steps
+    const p = make(from.x - Math.sin(from.yaw) * deep, from.z - Math.cos(from.yaw) * deep, true);
+    p.yaw = from.yaw;
+    if (deep) p.exit = { x: from.x, z: from.z };
+    if (!goTo(r, p, s)) gone(p);
+    snap(p);
+  }
+  /* And in again. */
+  function goIn(r, p) {
+    const s = p.spot;
+    if (s?.up) {
+      leaveSpot(p);
+      p.do = 'walk'; p.goal = { enter: true, yaw: s.from.yaw, deep: 0.9 };
+      straight(p, s.from.x, s.from.z);
+    } else sendTo(p, { node: r.door.door, gate: r.door.gate, yaw: r.door.yaw, home: true, enter: !!r.h.door.deep, deep: r.h.door.deep });
+  }
+  function atHome(filling) {
+    for (const r of living) {
+      const p = r.p && !r.p.gone ? r.p : (r.p = null);
+      const to = day.elsewhere?.includes(r.id) ? null : r.where(day);
+      const s = to ? own[`${r.home}.${to}`] : null;
+      if (!p) {
+        if (s && !s.by && !s.coming && Math.hypot(s.x - her.x, s.z - her.z) < NEAR) comeOut(r, s, filling);
+      } else if (p.spot !== s && !(p.held > clock) && !p.rising && !p.enter && !p.exit && p.do !== 'sitting' && !(s && (s.by || s.coming))) {
+        // One floor to another is through the house, where nobody sees them.
+        if (s && !!s.up === !!p.floor) goTo(r, p, s);
+        else if (p.goal || p.do === 'linger') continue;
+        else goIn(r, p);
+      }
+    }
+  }
+
+  let day = { hour: 12, weekday: 1, rain: 0, season: 'summer' }; // as neighbours.js wants to know it
   let tidyAt = 0;
   function tend(filling = false) {
+    atHome(filling);
     const open = (kind) => hour >= POSTS[kind].from && hour < POSTS[kind].to;
     const wet = 1 - 0.75 * rain;
     const near = [];
@@ -748,7 +822,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     if (p.stuck > 5) {
       p.stuck = 0;
       if (!seen(p.x, p.z)) gone(p);
-      else if (!onward(p)) p.ghost = true;
+      else if (p.own || !onward(p)) p.ghost = true;
     }
   }
 
@@ -810,7 +884,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   function seatNear(x, z, yaw) {
     let best = null;
     for (const s of spots) {
-      if (!s.high || s.kind === 'game' || s.by || s.coming) continue;
+      if (!s.high || s.kind === 'game' || (s.kind === 'own' && !s.guest) || s.by || s.coming) continue;
       const [dx, dz] = [s.x - x, s.z - z];
       const d = Math.hypot(dx, dz);
       if (d > 1.35) continue;
@@ -879,7 +953,26 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     const sway = Math.sin(t * 0.9 + who.beat);
     const spotted = p.spot?.by === p ? p.spot : null;
     let sat = 0;
-    switch (p.do) {
+    /* What they do at a place of their own; and they leave off, to talk. */
+    const act = p.do !== 'own' ? p.do : spotted?.high ? 'sit' : p.held > clock && spotted?.how !== 'cross' ? 'stand' : spotted?.how;
+    switch (act) {
+      case 'work': // at a bench, a grill, an engine
+        w[P.lean] = 0.26; w[P.nod] = 0.32;
+        w[P.armL] = -0.9 + Math.sin(t * 1.9 + who.beat) * 0.1; w[P.armR] = -0.95 - Math.sin(t * 4.1 + who.beat) * 0.16 * (Math.sin(t * 0.6) > -0.3 ? 1 : 0);
+        w[P.elbowL] = -0.6; w[P.elbowR] = -0.55;
+        break;
+      case 'under': // under a bonnet, as far as they go
+        w[P.lean] = 0.82; w[P.nod] = 0.2;
+        w[P.armL] = -1.15; w[P.elbowL] = -0.3; w[P.armR] = -1.25 + Math.sin(t * 3.7) * 0.14; w[P.elbowR] = -0.35 + Math.sin(t * 3.7) * 0.2;
+        w[P.kneeL] = 0.12;
+        break;
+      case 'hang': { // the washing: up to the line, and down again for the next
+        const up = clamp(Math.sin(t * 0.55 + who.beat) * 2.2, -1, 1) * 0.5 + 0.5;
+        w[P.armL] = -0.7 - 1.6 * up; w[P.armR] = -0.7 - 1.65 * up;
+        w[P.elbowL] = -0.55 + 0.2 * up; w[P.elbowR] = -0.5 + 0.2 * up + Math.sin(t * 5) * 0.08 * up;
+        w[P.lean] = 0.22 * (1 - up); w[P.nod] = 0.25 - 0.5 * up;
+        break;
+      }
       case 'sit': case 'gate': case 'wait': case 'game': case 'cafe': {
         if (!spotted?.high) break;
         sat = 1;
@@ -917,7 +1010,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
         w[P.lean] = 0.16; w[P.nod] = 0.25;
         w[P.armR] = -0.95 + Math.sin(t * 2.3) * 0.2; w[P.elbowR] = -0.5;
         break;
-      case 'keep':
+      case 'keep': case 'cross':
         w[P.armL] = -0.5; w[P.armR] = -0.5; w[P.elbowL] = -1.75; w[P.elbowR] = -1.75; w[P.outL] = -0.18; w[P.outR] = -0.18; w[P.rollL] = 0.95; w[P.rollR] = 0.8;
         w[P.roll] = sway * 0.02;
         break;
@@ -933,7 +1026,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     }
     p.sat = sat;
 
-    if (speaking(p) && !p.sat && p.do !== 'sell') gesture(p, w, t);
+    if (speaking(p) && (!p.sat || p.own) && p.do !== 'sell') gesture(p, w, t);
     if (p.hello > 0) { // a hand up
       w[P.armR] = -2.55; w[P.elbowR] = -0.45 - 0.35 * Math.sin(t * 11); w[P.outR] = 0.3;
     }
@@ -1078,7 +1171,10 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
         p.yaw += wrap(to - p.yaw) * (1 - Math.exp(-6 * dt));
       }
       if (s === meeting && near < 17 && clock > (p.waved ?? 0) && her.foot) { p.waved = clock + roll.range(4, 7); p.hello = 1.5; }
-      if (p.do === 'linger') {
+      if (p.own) {
+        // Where they are next is for atHome() to say.
+        if (p.do === 'linger' && !seen(p.x, p.z)) { gone(p); return; }
+      } else if (p.do === 'linger') {
         // Home, and in at the door as soon as nobody is looking.
         if (p.home && !seen(p.x, p.z)) { gone(p); return; }
         if (clock > p.until && !(p.home && clock < p.until + 30 && hour > 20) && !onward(p)) p.until = clock + 5;
@@ -1140,7 +1236,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     const b = p.b ?? (p.b = { p: null });
     Object.assign(b, {
       x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.as.tall, girth: p.as.girth, p: p.out, phase: p.phase / TAU - 0.25, stride: p.sat ? 0 : p.stride, speed: p.speed,
-      sat: p.sat ?? 0, seat: (p.high ?? 0.45) - (p.y - GROUND), beat: p.who.beat, t: clock, apart: p.as.apart,
+      sat: p.sat ?? 0, seat: (p.high ?? 0.45) - (p.y - (p.floor ?? 0) - GROUND), beat: p.who.beat, t: clock, apart: p.as.apart,
     });
   }
 
@@ -1157,7 +1253,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       folk.meshes.push(it.group);
     },
     /** She has just come: the town is already going about its day. */
-    arrive() { filled = false; her.spot = null; people.length = 0; for (const s of spots) { s.by = s.coming = null; s.next = 0; } },
+    arrive() { filled = false; her.spot = null; people.length = 0; for (const s of spots) { s.by = s.coming = null; s.next = 0; } for (const r of living) r.p = null; },
     /** One frame. `cars` is everything on wheels: { x, z, heading, speed,
         long, wide, solid, wants }, half its length and half its width, and
         whether it is waiting for whoever is in front of it. */
@@ -1166,6 +1262,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       rain = now.rain ?? 0;
       dark = Math.min(1, Math.max(0, -(now.sunAlt ?? 0) / 9));
       cold = now.season === 'winter' || now.season === 'autumn';
+      day = { hour, rain, season: now.season, weekday: now.weekday ?? 1, elsewhere: now.elsewhere };
       Object.assign(her, now.her);
       cars = now.cars ?? [];
       eyeAt(now.camera);
@@ -1268,6 +1365,10 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     /** And the one who asked walks there from here, when they have said
         thank you. */
     goAndWait(p) { if (!meeting.off && !meeting.by && !p.gone) sendToSpot(p, meeting); },
+    /** Whoever lives here, by who they are, if they are out; and whether somebody
+        who is out already is one of them. */
+    resident: (id) => { const r = living.find((k) => k.id === id); return r?.p && !r.p.gone ? r.p : null; },
+    adopt(id, p) { const r = living.find((k) => k.id === id); if (r && p) { p.own = id; p.name = r.name; p.asked = true; r.p = p; p.goal = null; } },
     /** Whoever is waiting for her, once they are there. */
     waiting: () => (meeting.off ? null : meeting.by),
     waitingAt: () => (meeting.off ? null : { x: meeting.x, z: meeting.z }),
@@ -1277,7 +1378,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     state: () => people.map((p) => ({
       id: p.id, sort: p.who.sort, do: p.do, x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.speed, height: p.who.height, style: p.who.style,
       spot: p.spot?.id ?? null, seated: p.sat > 0.9, waiting: !!p.waiting, hello: p.hello > 0, fright: p.fright, look: p.look, lit: p.lit,
-      passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null,
+      passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null, own: p.own ?? null, how: p.do === 'own' ? p.spot?.how : null,
       onRoad: streets.onRoad(p.x, p.z, -0.4), crossing: streets.onRoad(p.x, p.z, -0.1),
     })),
     report: () => ({ drawn, bodies: crowd?.count() ?? null, patches: folk.patches(), people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),

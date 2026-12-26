@@ -44,6 +44,8 @@ madeOf('wood', '#7a5636', '#9a7148');
    is, and round it from the front left corner. The street behind takes a slice
    off the back. */
 const NEXT = { x: -22.6, z: 4.8, w: 19, d: 17.6 };
+/* And where whoever has something against number 7 would look in over the fence. */
+const NOSY = (([x, z]) => ({ x, z, yaw: LOT.yaw - 1.45, stand: { x, z } }))(lotToTown(14.15, 2.2));
 const ROUND = [[-10, 8.8], [-10, 1.2], [-5.4, -4.6], [-2.4, -8.8], [9, -8.8]];
 
 /** The four of them, picked out of everybody's plots, and the one next door
@@ -148,19 +150,29 @@ function put(blocks, solids, views, pen, near, make, x, z, o, seed, h = null) {
 }
 
 /** What the rest of the town knows a home by: see buildPlot in khonihomes.js. */
-function known(blocks, plot, pen, o, { house, built, top, doorX, foot }, gate, more) {
+function known(blocks, plot, pen, o, { house, built, top, doorX, foot, out }, gate, more) {
   const [gx, gz] = pen.world(...gate);
   const [dx, dz] = pen.world(doorX, foot + 0.35);
   return {
     id: plot.id, who: plot.who, moved: plot.moved, kind: o.kind, x: plot.x, z: plot.z, yaw: plot.yaw, w: plot.w, d: plot.d, street: plot.street,
     house: { x: house.x, z: house.z, w: o.w, d: o.d, yaw: plot.yaw, h: top },
-    gate: { x: gx, z: gz }, door: { x: dx, z: dz }, bench: more.bench ?? null,
+    gate: { x: gx, z: gz }, // Through a door on the ground they can be seen to go; up a flight of steps they are not.
+    door: { x: dx, z: dz, deep: o.kind === 'cottage' ? out + 0.8 : 0 }, bench: null,
     ...(blocks.grained && { drop: (() => { const [x, y, z] = dropAt(built, 1); const [a, b] = house.world(x, z); return [a, y, b]; })() }),
     // Nobody but their own goes in and out of it, and this is how far it goes.
     often: 0, yard: (more.ring ?? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [(a * plot.w) / 2, (b * plot.d) / 2])).map(([x, z]) => pen.world(x, z)),
-    cars: more.cars ?? [], lamps: more.lamps ?? [], seats: more.seats ?? [], places: more.places, shut: !!more.shut,
-    ...(more.head && { head: more.head, free: more.free }),
+    cars: more.cars ?? [], lamps: more.lamps ?? [], places: more.places, shut: !!more.shut,
   };
+}
+
+/** Somewhere for one of them to be, in a yard: which way they face there, from
+    the way the yard does; whether it is a seat, and how high; what they do there
+    (`how`, see poseFor in people.js); where they get up to, if it is one; and
+    whether anybody who comes by may have it (`guest`). */
+function post(pen, x, z, turn = 0, { stand = null, ...more } = {}) {
+  const [a, b] = pen.world(x, z);
+  const [u, v] = stand ? pen.world(...stand) : [a, b];
+  return { x: a, z: b, yaw: pen.yaw + turn, how: more.high ? 'sit' : 'stand', ...more, stand: { x: u, z: v } };
 }
 
 /** The bench by a gate, on the street. */
@@ -168,8 +180,6 @@ function roadside(pen, solids, x, z) {
   pen.box(x, 0.36, z, 1.5, 0.07, 0.36, '#a07448', 'B');
   for (const s of [-1, 1]) pen.box(x + s * 0.6, 0, z, 0.1, 0.36, 0.3, '#8a8f92', 't');
   solids.box(...pen.world(x, z), 1.5, 0.36, pen.yaw, 0.45, 'bench');
-  const [a, b] = pen.world(x, z);
-  return { x: a, z: b, yaw: pen.yaw, seats: 2 };
 }
 
 /** Grapes over a frame of iron, from corner to corner. */
@@ -267,11 +277,17 @@ function merabs(blocks, solids, views, plot) {
   else for (let i = 0; i < 6; i += 1) for (const f of ['f', 'k']) wet.panel(f, 0, 0, (f === 'f' ? 1 : -1) * (-1.5 + i * 0.6), 1.1, 0.42, 0.56, 0, ['#f4f4f0', '#c9574b', '#6c7350', '#e6c65a', '#6c7350', '#5b84b1'][i]);
 
   for (const [x, z, kind, h] of [[5.7, -5.2, 'fruit', 3.5], [-5.7, 5.2, 'fruit', 3]]) standing(solids, views, ...pen.world(x, z), tree(pen.from(x, z, x), kind, h, 7400 + h * 10), kind, h);
-  const bench = roadside(pen, solids, gx + 2.1, hd + 0.36);
+  roadside(pen, solids, gx + 2.1, hd + 0.36);
   const [cx, cz] = pen.world(drive, 1.7);
   return known(blocks, plot, pen, o, home, [gx, hd + 0.7], {
-    bench, cars: [{ kind: 'jeep', x: cx, z: cz, yaw: plot.yaw, paint: '#4b5345' }],
-    places: { gate: [...pen.world(gx + 0.5, hd + 0.9), plot.yaw], yard: [...pen.world(gx + 1.5, 2.2), plot.yaw], swing: [...pen.world(-3, 3.6), plot.yaw - 1.4], jeep: [...pen.world(drive - 1.6, 1.2), plot.yaw + 1.57] },
+    cars: [{ kind: 'jeep', x: cx, z: cz, yaw: plot.yaw, paint: '#4b5345' }],
+    places: {
+      gate: post(pen, gx - 0.95, hd + 0.62, 0.35), path: post(pen, gx + 1.5, 1.6, -0.4), jeep: post(pen, drive - 1.35, 1.9, 1.57, { how: 'work' }),
+      line: post(pen, -5.2, -2.2, -1.57, { how: 'hang' }), lawn: post(pen, -2.7, 3.5, -1.1),
+      red: post(sw, -0.55, 0, 0, { high: 0.5, stand: [-0.55, 0.8] }), yellow: post(sw, 0.55, 0, 0, { high: 0.38, stand: [0.55, 0.8] }),
+      // On the bench by the gate: hers is the end from which both ways can be seen.
+      bench: post(pen, gx + 1.79, hd + 0.42, 0, { high: 0.43, stand: [gx + 1.79, hd + 1.14] }), beside: post(pen, gx + 2.41, hd + 0.42, 0, { high: 0.43, guest: true, stand: [gx + 2.41, hd + 1.14] }),
+    },
   });
 }
 
@@ -330,13 +346,13 @@ function shalvas(blocks, solids, views, plot) {
   for (const s of ['l', 'r']) pen.from(T.x, T.z).panel(s, 0.99, T.long + 0.1, 0, top - 0.2, T.long + 0.1, 0.2, 0.004, '#f1ece0');
   plain(pen);
   solids.box(...pen.world(T.x, T.z), 1, T.long + 0.1, plot.yaw, 0.8, 'table');
-  const seats = [];
+  const seats = []; // four a side
   for (const s of [-1, 1]) {
     const x = T.x + s * 0.92;
     pen.box(x, 0.4, T.z, 0.3, 0.05, T.long - 0.4, '#9a7148', 'B');
     for (const e of [-1, 0, 1]) pen.box(x, 0, T.z + e * (T.long / 2 - 0.6), 0.24, 0.4, 0.08, '#7a5636', 't');
     solids.box(...pen.world(x, T.z), 0.3, T.long - 0.4, plot.yaw, 0.45, 'bench');
-    for (const e of [-1.35, -0.45, 0.45, 1.35]) seats.push([...pen.world(x, T.z + e), plot.yaw - s * (Math.PI / 2)]);
+    for (const e of [-1.35, -0.45, 0.45, 1.35]) seats.push(post(pen, x, T.z + e, -s * (Math.PI / 2), { high: 0.45, guest: true, stand: [x + s * 0.6, T.z + e] }));
   }
   // His own, at the head of it, from where the street can be seen; and one that is always free.
   chair(pen, solids, T.x, T.z - T.long / 2 - 0.42, 0, '#7a5636');
@@ -385,8 +401,12 @@ function shalvas(blocks, solids, views, plot) {
   const [lx, lz] = pen.world(T.x, T.z);
   return known(blocks, plot, pen, o, home, [gx, hd + 0.7], {
     lamps: [{ x: lx, z: lz, y: 2.2, r: 4.4, home: true }],
-    seats, head: [...pen.world(T.x, T.z - T.long / 2 - 0.42), plot.yaw], free: [...pen.world(T.x + 0.1, T.z + T.long / 2 + 0.5), plot.yaw + Math.PI],
-    places: { gate: [...pen.world(gx + 0.5, hd + 0.9), plot.yaw], table: [...pen.world(0.2, 4.4), plot.yaw + 1.57], grill: [...pen.world(-2.6, 7.5), plot.yaw + 2.6] },
+    places: {
+      gate: post(pen, gx + 0.95, hd + 0.62, -0.3), grill: post(pen, -1.72, 7.35, Math.PI + 0.2, { how: 'work' }),
+      head: post(pen, T.x, T.z - T.long / 2 - 0.4, 0, { high: 0.46, stand: [T.x + 0.2, T.z - T.long / 2 - 1.15] }),
+      free: post(pen, T.x + 0.1, T.z + T.long / 2 + 0.48, Math.PI - 0.3, { high: 0.46, guest: true, stand: [T.x + 0.1, T.z + T.long / 2 + 1.15] }),
+      ...Object.fromEntries(seats.map((s, i) => [`seat${i}`, s])),
+    },
   });
 }
 
@@ -499,7 +519,10 @@ function gelas(blocks, solids, views, plot) {
     ring: [...ROUND, [9, 8.8]],
     cars: [car('saloon', -6.05, 2.75, 0, '#5f6a44', { pitch: 0.085 }), car('hatch', 3.4, 4.4, 0.22, '#6e7f95')],
     lamps: [{ x: lx, z: lz, y: 2.1, r: 4.6, home: true, works: true }],
-    places: { gate: [...pen.world(1.4, 9.2), plot.yaw], bench: [...pen.world(-8.2, 3.4), plot.yaw - 1.57], under: [...pen.world(-6.05, 5.5), plot.yaw + Math.PI], hoist: [...pen.world(-0.7, 3.2), plot.yaw - 2.4], sheet: [...pen.world(5.6, 3.4), plot.yaw + 1.57] },
+    places: {
+      gate: post(pen, 1.4, 9.3), bench: post(pen, -8.28, 3.2, -1.57, { how: 'work' }), under: post(pen, -6.05, 5.42, Math.PI, { how: 'under' }),
+      hoist: post(pen, -0.86, 2.75, -2.2, { how: 'work' }), sheet: post(pen, 5.6, 3.4, 1.57),
+    },
   });
 }
 
@@ -580,10 +603,17 @@ function zhuzhunas(blocks, solids, views, plot) {
   solids.box(...pen.world(5.75, -4.6), 0.9, 4.5, plot.yaw, 1.6, 'woodpile');
 
   for (const [x, z, kind, h] of [[-5.6, 5.4, 'cypress', 6.6], [-5.7, 2.4, 'cypress', 6.1]]) standing(solids, views, ...pen.world(x, z), tree(pen.from(x, z, x), kind, h, 500 + h * 10), kind, h);
-  const upstairs = home.house.world(2.2, home.built.wallFront - 0.75);
+  /* Upstairs is not to be walked to by anybody: she comes out of the door up
+     there, along the balcony, and that is all the way there is. */
+  const deck = home.built.wallFront - 0.75;
   return known(blocks, plot, pen, o, home, [gx, hd + 0.7], {
     shut: true,
-    places: { gate: [...pen.world(gx + 0.4, hd + 0.75), plot.yaw], balcony: [...upstairs, plot.yaw + 0.5, 2.35] },
+    places: {
+      gate: post(pen, gx + 0.1, hd + 0.62, 0, { how: 'cross' }),
+      balcony: { ...post(home.house, 2.2, deck, 0.5, { high: 0.5, stand: [1.5, deck + 0.25] }), up: 2.35, from: { ...post(home.house, -(o.w / 2 - 1.5), home.built.wallFront - 1.2) } },
+      // By the side of number 7, where there is nothing to stop anybody looking in.
+      fence: { ...post(pen, 0, 0, 0, { how: 'cross' }), ...NOSY },
+    },
   });
 }
 

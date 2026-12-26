@@ -77,6 +77,7 @@
 <link rel="modulepreload" href="khonisites.js">
 <link rel="modulepreload" href="nino7.js">
 <link rel="modulepreload" href="nextdoor.js">
+<link rel="modulepreload" href="neighbours.js">
 <link rel="modulepreload" href="townmap.js">
 <link rel="modulepreload" href="talk.js">
 <link rel="modulepreload" href="speech.js">
@@ -201,6 +202,8 @@
              is tabbable and announced, rather than a label painted into the
              canvas. Hidden until something is in reach. -->
         <button class="action-prompt" id="actionPrompt" type="button" hidden></button>
+        <!-- What there is to say, when a neighbour has asked something. -->
+        <div class="answers" id="answers" role="group" aria-label="What you can say" hidden></div>
         <!-- The picture and nothing else, and back again (wholeScreen in script.js). -->
         <p class="pace-now" id="paceNow" aria-hidden="true" hidden></p>
         <button class="whole-btn" id="wholeBtn" type="button" aria-pressed="false" aria-label="Fill the screen with the farm">
@@ -480,7 +483,7 @@
       <h2 id="letterHead"><span lang="ka">ჩემო კარგო,</span></h2>
       <div class="letter-front">
         <p>My dear, the house is yours now. I’ve gone to live with my sister by the sea, where there are fewer stairs.</p>
-        <p>It is <strong>St. Nino Street, number 7</strong>. You can walk it from the bus station. Ask anybody. Tsiala from next door has the key.</p>
+        <p>It is <strong>St. Nino Street, number 7</strong>. You can walk it from the bus station. Ask anybody. Tsiala from over the road has the key.</p>
         <p>I’ve drawn you the place. The way in to the beds is under the grapes.</p>
       <svg class="letter-plan" viewBox="0 0 280 274" role="img" aria-label="A drawing of number 7 from above. The farm is across the whole of the back. In front of it are the grapes, on the left, which are the way in, and beside them the garage. The house is in front of the grapes. Down the right-hand side is one long building: toilet, pig, cow, hens. The yard is in front, with trees and roses, and the gate is on the street, on the left.">
         <g fill="none" stroke-linecap="round" stroke-linejoin="round">

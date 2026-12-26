@@ -60,6 +60,8 @@ const FIRST_HOUR = 8; // a new farm starts in the morning
 /* How the story goes, one thing after another: see "The story", further down.
    Here, because a save is read before that is. */
 const STORY_ORDER = ['letter', 'way', 'vines', 'sow', 'pick', 'sell', 'straw', 'hen', 'told'];
+// And whoever lives round number 7 (neighbours.js), who remember what they are told.
+const WHO_IS_BY = ['merab', 'nestan', 'tako', 'vato', 'tsiala', 'zhuzhuna', 'gela', 'shalva'];
 
 /* When each place keeps its door open, from one hour to another, by the clock
    there is. The bazaar is a morning thing, as they are; the Restaurant does not
@@ -558,6 +560,9 @@ function freshState() {
     /* How far the story has got, and whether it is the first time: a farm that
        was here before there was one has null, until it has been asked. */
     story: { at: 'letter', first: true, picked: 0, earned: 0 },
+    /* Whoever of the neighbours has been spoken to, by who they are: the days
+       they first and last were, and what they were told (neighbours.js). */
+    neighbours: {},
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -1043,6 +1048,7 @@ function migrateSave(parsed) {
     || merged.plots.some((p) => p.crop) || Object.values(merged.inventory).some((n) => n > 0)
     || ANIMAL_ORDER.some((kind) => merged[ANIMALS[kind].stateKey].length > 0);
   merged.story = cleanStory(parsed.story) ?? (begun ? null : freshState().story);
+  merged.neighbours = cleanNeighbours(parsed.neighbours);
   if (!['nose', 'tail'].includes(merged.garaged)) merged.garaged = null;
 
   merged.seenHomes = {};
@@ -3096,6 +3102,33 @@ function runPrompt() {
 
 document.getElementById('actionPrompt')?.addEventListener('click', runPrompt);
 
+/* What there is to say to a neighbour who has asked something: a button to each,
+   and a number to each button. Whoever cannot see them is told what they are. */
+let answersShown = null;
+function showAnswers(answers) {
+  if (answers === answersShown) return;
+  answersShown = answers;
+  const box = document.getElementById('answers');
+  box.hidden = !answers;
+  box.replaceChildren(...(answers ?? []).map(({ key, label }, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = key;
+    const n = document.createElement('kbd');
+    n.textContent = i + 1;
+    n.setAttribute('aria-hidden', 'true');
+    b.append(n, label);
+    b.addEventListener('click', () => window.Farm3DScene?.answer(key));
+    return b;
+  }));
+  if (answers) document.getElementById('reachStatus').textContent = `You can say: ${answers.map(({ label }, i) => `${i + 1}, ${label}`).join('. ')}.`;
+}
+document.addEventListener('keydown', (e) => {
+  if (!answersShown || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const a = answersShown[Number(e.key) - 1];
+  if (a) { e.preventDefault(); window.Farm3DScene?.answer(a.key); }
+});
+
 /* ------------------------------------------------------------------ */
 /* Farm3D bridge — the seam scene.js reads through                       */
 /* ------------------------------------------------------------------ */
@@ -3197,6 +3230,24 @@ window.Farm3DBridge = {
     finish: finishErrand,
     run: () => state.stats.errandsRun,
   },
+  /* Whoever lives round number 7, as far as it is kept. */
+  neighbours: {
+    now: () => ({ day: state.day, weekday: weekday(), farm: farmSeen() }),
+    memory: (id) => state.neighbours[id] ?? null,
+    /** They have spoken. Met is when there was an answer, or nothing to answer. */
+    spoke(id) {
+      const m = state.neighbours[id];
+      if (!m || m.last === state.day) return;
+      m.last = state.day;
+      saveState();
+    },
+    told(id, ask, key) {
+      if (!WHO_IS_BY.includes(id)) return;
+      const m = state.neighbours[id] ??= { met: state.day, last: state.day, told: {} };
+      m.told[ask] = key;
+      saveState();
+    },
+  },
   /* The story, as far as the town has anything to do with it. */
   story: {
     on: onStory,
@@ -3275,6 +3326,7 @@ window.Farm3DBridge = {
      would mean, the interface offers it, and Space or the button runs it. */
   animalIntent,
   showPrompt,
+  showAnswers,
   runPrompt,
   /* Which plot the keyboard is on, or null when the grid does not have focus
      — step 12's other half. The scene tints that tile where it really
@@ -4434,7 +4486,7 @@ function dismissOnboarding() {
    and what has been done already is passed over. Who is at the gate, the bag,
    the mark on the map and the way there are the town's (scene.js, arrival.js). */
 
-const NEIGHBOUR = { sort: 'bebia', name: ['Tsiala', 'ციალა'] };
+const NEIGHBOUR = { name: ['Tsiala', 'ციალა'] }; // the rest of her is in neighbours.js
 const KEPT_GOING = 'tomato'; // what the neighbour kept a bed of
 const OPENED = Date.now();
 
@@ -4467,6 +4519,36 @@ function cleanStory(s) {
   const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   return { at: s.at, first: s.first === true, picked: count(s.picked), earned: count(s.earned) };
 }
+
+/* ---- Whoever lives round them ---------------------------------------- */
+
+/* What they say, and to what, is theirs (neighbours.js). This is what they
+   remember: that they have met, and what they were told, each of it a word. */
+function cleanNeighbours(all) {
+  const out = {};
+  const word = (w) => typeof w === 'string' && /^[a-z]{1,16}$/.test(w);
+  for (const id of WHO_IS_BY) {
+    const m = all && typeof all === 'object' && Object.hasOwn(all, id) ? all[id] : null;
+    if (!m || !Number.isFinite(m.met) || m.met < 1) continue;
+    const met = Math.floor(m.met);
+    out[id] = {
+      met, last: Number.isFinite(m.last) ? Math.max(met, Math.floor(m.last)) : met,
+      told: Object.fromEntries(Object.entries(m.told && typeof m.told === 'object' ? m.told : {}).filter(([k, v]) => word(k) && word(v)).slice(0, 24)),
+    };
+  }
+  return out;
+}
+/** What there is to see of the farm from over a fence. */
+function farmSeen() {
+  const beds = state.plots.filter((p) => p.crop);
+  return {
+    hens: state.chickens.length, cows: state.cows.length, sheep: state.sheep.length, pigs: state.pigs.length, dogs: state.dogs.length, cats: state.cats.length,
+    rotten: beds.filter((p) => p.rotten).length, ripe: beds.filter((p) => !p.rotten && plotProgress(p) >= 1).length, coins: state.coins,
+  };
+}
+/** The day of the week: Khoni's own, on its clock; and on the quick one the
+    first day is a Monday. */
+const weekday = () => (state.clock === 'khoni' ? new Date(Date.now() + KHONI_UTC_HOURS * 3_600_000).getUTCDay() : state.day % 7);
 
 /* Whether they are to be put down at the bus station the next time a picture is
    drawn, and when they last were. The scene asks (`story.due`): there may not be

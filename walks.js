@@ -230,6 +230,19 @@ export function layWalks({ streets, solids, homes, centre }) {
     if (!h.shut && !tie(g, door)) lost.push({ door: h.id });
     return { id: h.id, gate: g, door, yaw: h.house.yaw, often: h.often, who: h.who };
   });
+  /* What there is to do in a yard, for whoever lives there; out in the street,
+     it is a place like any other. Nothing leads on from any of it. */
+  const posts = {};
+  for (const h of homes) {
+    for (const [k, p] of Object.entries((h.who && h.places) || {})) {
+      if (p.up) continue; // upstairs
+      const { x, z } = p.stand;
+      const id = { door: `${h.id}:${k}` };
+      const n = inside(h.yard, x, z) ? add(x, z, id) : reach(x, z, id);
+      if (!n.links.length && !tie(n, gates.find((g) => g.id === h.id).gate)) lost.push(id);
+      posts[`${h.who}.${k}`] = n;
+    }
+  }
   /* A yard that is somebody's in particular is no place for anybody else to
      have come from. */
   for (const h of homes) if (h.who) for (const n of nodes) if (n.gate === undefined && inside(h.yard, n.x, n.z)) n.theirs = h.who;
@@ -316,6 +329,7 @@ export function layWalks({ streets, solids, homes, centre }) {
   }
 
   return {
+    posts,
     nodes, near, way, clear, reach, gates, doors, lost,
     /* The nearest point someone standing here could set off from. */
     start(x, z) {

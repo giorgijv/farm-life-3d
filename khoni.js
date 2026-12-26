@@ -26,6 +26,7 @@ import { buildLook } from './townlook.js';
 import { PARS as AIR_PARS } from './daylight.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
 import { buildNextDoor, settle } from './nextdoor.js';
+import { NEIGHBOURS } from './neighbours.js';
 import { buildNino7 } from './nino7.js';
 import { LOT } from './plot.js';
 import { layShops, buildCentre } from './khonicentre.js';
@@ -998,7 +999,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       boards,
     }),
   };
-  town.people = buildPeople({ town, uniforms: townLook.uniforms, hours });
+  town.people = buildPeople({ town, uniforms: townLook.uniforms, hours, residents: NEIGHBOURS });
   if (lights) town.people.realLamps();
   town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
   town.strays = buildStrays({ town, uniforms: townLook.uniforms });

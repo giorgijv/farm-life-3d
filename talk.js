@@ -9,8 +9,8 @@
  * the rest of the game. The Georgian is short on purpose, a handful of
  * greetings and thanks that anyone would say, in place of anything longer
  * that might be wrong. The names are common ones and belong to nobody in
- * particular; but nobody here is Tsiala, who is next door to number 7 (NEIGHBOUR
- * in script.js).
+ * particular; but nobody here has the name of anybody who lives round number 7
+ * (neighbours.js).
  */
 
 import { asked, directions, wayTo } from './arrival.js';

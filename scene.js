@@ -70,6 +70,7 @@ import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
 import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
+import { NEIGHBOURS, reply, speak } from './neighbours.js';
 import { buildFields, hedgerows } from './land.js';
 import { buildPace } from './pace.js';
 import { buildTurf } from './turf.js';
@@ -6999,6 +7000,8 @@ ${lit}`;
      label is written — see showPrompt in script.js. */
   function syncPrompt() {
     bridge.showPrompt(nearestTarget());
+    if (asked && (inCar || !town)) asked = null;
+    bridge.showAnswers(asked?.answers ?? null);
     syncErrand();
     syncLoad();
   }
@@ -7963,7 +7966,7 @@ ${lit}`;
     talk = buildTalk({ town: khoni });
     if (canvas.parentElement) {
       townMap = buildTownMap({
-        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, [...khoni.centre.landmarks, { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
+        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, [...khoni.centre.landmarks, ...khoni.homes.filter((h) => h.who).map((h) => ({ label: NEIGHBOURS[h.who].name[0], x: h.house.x, z: h.house.z, when: () => Object.keys(NEIGHBOURS).some((k) => NEIGHBOURS[k].home === h.who && bridge.neighbours.memory(k)) })), { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
       });
     }
     return khoni;
@@ -8110,8 +8113,8 @@ ${lit}`;
   /* The neighbour, outside the narrow gate until they come. */
   function neighbourWaits() {
     const { wicket } = town.nino7;
-    const { sort, name } = bridge.story.neighbour;
-    town.people.await({ x: wicket.x + Math.sin(LOT.yaw) * 0.9, z: wicket.z + Math.cos(LOT.yaw) * 0.9, yaw: LOT.yaw }, { sort, name, who: null });
+    const { sort, name, look } = NEIGHBOURS.tsiala;
+    town.people.await({ x: wicket.x + Math.sin(LOT.yaw) * 0.9, z: wicket.z + Math.cos(LOT.yaw) * 0.9, yaw: LOT.yaw }, { sort, name, who: look() });
   }
   function takeTheKey() {
     const { people } = town;
@@ -8121,6 +8124,7 @@ ${lit}`;
     if (p && awayFrom(p) < 6) says(p, words);
     else speech?.say({ name: bridge.story.neighbour.name[0], ...words, at: () => ({ x: wicket.x, y: 1.7, z: wicket.z }), now: performance.now() });
     people.await(null);
+    people.adopt('tsiala', p); // and home, to her bench
     bridge.story.key();
     // And whoever was waiting for something before all this is waiting for it still.
     const errand = bridge.khoni.errand();
@@ -8316,6 +8320,8 @@ ${lit}`;
   const speech = canvas.parentElement ? buildSpeech({ host: canvas.parentElement, onDrop: dropErrand }) : null;
   let lastNear = null; // { p, at }: whoever the button last offered to talk to
   let offer = null; // { errand, p, until }: asked, and not yet answered
+  let asked = null; // { p, ask, answers, at, until }: a neighbour's question, likewise
+  const heard = {}; // the last few things each neighbour has said
   let seat = null; // { spot, t, from, leaving, share }
   let turnTo = null; // which way to turn to, to be polite
   let askedBy = null; // what whoever asked looked like, to know them again
@@ -8337,8 +8343,33 @@ ${lit}`;
     busy: !!offer || !!bridge.story?.on(),
     way: shutOut() ? { from: at, to: town.nino7.wicket } : null,
   });
+  const ANSWER_IN = 40; // seconds, before a question is let drop
   const awayFrom = (q) => Math.hypot(q.x - at.x, q.z - at.z);
   const inTown = (what, label, more) => ({ type: 'town', town: true, what, label, ...more });
+
+  /** One of the four houses' own, spoken to: what they say depends on what they
+      remember, and it may be a question (neighbours.js). */
+  function neighbourSays(p) {
+    const id = p.own;
+    const now = { ...townNow(), ...bridge.neighbours.now() };
+    const words = speak(id, now, { ...bridge.neighbours.memory(id), heard: heard[id] });
+    heard[id] = [words.en, ...(heard[id] ?? [])].slice(0, 3);
+    bridge.neighbours.spoke(id);
+    const seconds = says(p, words, words.answers ? ANSWER_IN : 0);
+    p.spokenAt = performance.now();
+    if (words.answers) asked = { p, ask: words.ask, answers: words.answers, at: performance.now(), until: performance.now() + seconds * 1000 };
+    return true;
+  }
+  /** And what she says to that: `key`, of the answers there were. */
+  function answer(key) {
+    const { p, ask, answers } = asked ?? {};
+    if (!p || !answers.some((a) => a.key === key)) return false;
+    asked = null;
+    bridge.neighbours.told(p.own, ask, key);
+    const words = reply(p.own, ask, key);
+    if (words) { heard[p.own] = [words.en, ...(heard[p.own] ?? [])].slice(0, 3); says(p, words); }
+    return true;
+  }
 
   /** Who there is to talk to. Somebody walking past is in reach for about as long
       as it takes to press the button, so whoever it last named stays in reach a
@@ -8359,6 +8390,9 @@ ${lit}`;
     const errand = shutOut() ? null : bridge.khoni.errand();
     const bus = traffic.boarding(at.x, at.z, seat ? 7 : 4.4);
 
+    // The answers are on buttons of their own; this one says the first of them.
+    if (asked && (performance.now() > asked.until || awayFrom(asked.p) > 3.6 || asked.p.gone)) dropQuestion();
+    if (asked) return inTown('answer', '');
     // Things that are only there for a moment come before things that stay.
     if (offer && (performance.now() > offer.until || awayFrom(offer.p) > 3.6 || offer.p.gone)) offer = null;
     if (offer) {
@@ -8421,8 +8455,14 @@ ${lit}`;
     return target;
   }
 
-  function says(p, words) {
-    const seconds = 2.4 + words.en.length * 0.055;
+  /* Walked away from, or waited out: it is asked again another time. */
+  function dropQuestion() {
+    if (speech?.state().said?.name === talk.nameOf(asked.p)[0]) speech.quiet();
+    asked = null;
+  }
+
+  function says(p, words, least = 0) {
+    const seconds = Math.max(least, 2.4 + words.en.length * 0.055);
     const { people } = around();
     people.hold(p, seconds);
     turnTo = Math.atan2(p.x - at.x, p.z - at.z);
@@ -8452,6 +8492,7 @@ ${lit}`;
     if (target.what === 'talk') {
       const { p } = target;
       if (p.gone) return false;
+      if (p.own && !shutOut()) return neighbourSays(p);
       // Nobody out here asks for anything: what is wanted, and where, is in Khoni.
       const words = town ? talk.speak(p, townNow()) : citizens.talk.speak(p, { ...townNow(), errand: null, busy: true });
       const seconds = says(p, words);
@@ -8460,6 +8501,8 @@ ${lit}`;
       return true;
     }
     if (target.what === 'key') return takeTheKey();
+    // Not with the press that asked for it.
+    if (target.what === 'answer') return performance.now() - asked.at > 700 && answer(asked.answers[0].key);
     if (target.what === 'accept') {
       const { errand, p } = offer ?? {};
       offer = null;
@@ -8813,6 +8856,9 @@ ${lit}`;
       hour,
       sunAlt: heaven.sun.alt,
       season: bridge.currentSeason(),
+      weekday: bridge.neighbours.now().weekday,
+      // She is at the gate of number 7 with the key, and not on her bench.
+      elsewhere: shutOut() ? ['tsiala'] : [],
       rain: Math.max(sky2.rain, Math.min(1, stormNear())),
       her: { x: inCar ? carAt.x : at.x, z: inCar ? carAt.z : at.z, foot: !inCar },
       cars: townCars(),
@@ -9322,6 +9368,7 @@ ${lit}`;
     /* What the action button does in Khoni, and how things stand there: what
        is being said, what she has been asked, and whether she is sitting. */
     townAct,
+    answer,
     khoniLife: () => {
       const t = around() ? nearestTarget() : null;
       return {

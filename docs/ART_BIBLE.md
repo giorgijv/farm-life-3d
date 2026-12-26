@@ -8782,6 +8782,27 @@ said so: at the end of the street, on a wide screen, it was over the 100,000 the
 street lamps lay on the ground at noon, 2,500 triangles of it and as dark as nothing; the arbour at number 7 had 1,150 leaves where 760 larger ones cannot be
 told from them; and the tyres in a pile each had an inside. At the end of the street it is 97,600 now, and was 98,000 before there were any neighbours.
 
+## 96. The people in them
+
+*Always the same ones.* Whoever is met in Khoni is made when they come into sight and gone round the next corner. The eight round number 7 are not
+(`neighbours.js`): each has a look of their own, a home, and a timetable. The soldier is away from nine to five in the week and looking into his jeep on
+a Sunday; his children are on their swings when school is out; his mother is on the bench by the gate; the washing is hung out in the morning, unless it rains;
+she over the side street is on her balcony, and in the afternoon looking in over the farm's own fence; and the one next door is at his cars, whatever day it is.
+They come out at their own doors and go in at them again, and somebody who is looked at does not appear or vanish.
+
+*They remember.* What is said the first time is a question, and there are two or three things to say to it. The answer is kept in the save, one word of it, and
+comes up again days later. Until there has been an answer they have not met; to walk away is to have said nothing. What they talk of otherwise is what there
+is to see: the hour, the weather, the season, and the farm, over the fence.
+
+*The answers* are on buttons where the prompt is, or the keys 1 to 3. They were measured on eight screens, in the page and over the whole of the screen. On five of the
+small ones they lay on the map or the stick; the map waits for an answer there now. The bubble over somebody's head went up behind the
+clock and the menu, and always had: it keeps clear of both, and of the map.
+
+*Tsiala* was somebody called Tsiala with a key, whom nobody ever saw again. She is the soldier's mother now, and goes from the gate of number 7 home over the road.
+
+*What a picture showed and no test had:* all eight were grown men, Tsiala with a bald head. What sort of person somebody is had been left out of how they look,
+and whoever is of no sort is a man. There is a test now that says which figure each of them is.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
