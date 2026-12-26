@@ -9103,6 +9103,8 @@ On top of that she leans into a bend and forwards as she sets off, and her head 
 
 **What went wrong on the way:** for one angle in two she crept along at 30 cm a second once she had turned. How much there was left to turn had not been brought back into one round, so 2 degrees could be 358. The test turns her from every side, and asks for it once and twice round as well.
 
+**On a slow machine** her legs were behind her. How fast they go is eased, and it was eased by no more than a tenth of a second for each picture, however long that had taken. At three pictures a second she ran for a second and a half at the steps of a stroll. It goes by the whole time now, and they are there in the second picture. A test on GitHub's own machines found it, which draw about that many.
+
 **What it does not do.** A foot is turned with her and not held against turning, so in a sharp bend it swivels. When she turns right round at full pace one foot scuffs, about 12 cm of it. The others in the street, the car and the animals are as they were.
 
 ## Verified, not assumed

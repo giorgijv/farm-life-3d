@@ -25,6 +25,8 @@ export function buildPace(most = KEPT) {
   let n = 0;
   return {
     took(ms) { last[n % most] = ms; n += 1; },
+    /** How many there have been. */
+    count: () => n,
     /** The last few of them, in ms. */
     last(few) { return Array.from({ length: Math.min(few, n, most) }, (_, i) => last[(n - 1 - i) % most]); },
     /** `often`: pictures a second, by the middle one; `slow`: how long in ms the

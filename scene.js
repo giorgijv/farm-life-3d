@@ -9805,7 +9805,8 @@ ${lit}`;
        feet as slide. A little slide at a sprint is what every locomotion
        system in the business accepts; windmilling legs is not. */
     const speed = moving && since > 0 ? Math.min(7, gone / since) : 0;
-    stepping += ((moving ? speed : 0) - stepping) * (1 - Math.exp(-14 * poseDt));
+    // By how long it really was: at three pictures a second her legs were a second behind her.
+    stepping += ((moving ? speed : 0) - stepping) * (1 - Math.exp(-14 * since));
     onFoot.seen(poseDt);
     const ratio = Math.max(0.3, stepping / WALK_SPEED);
     for (const name of [FARMER_CLIP.walking, FARMER_CLIP.lugging, FARMER_CLIP.bringing]) {
@@ -10058,6 +10059,8 @@ ${lit}`;
     khoniPeopleOut: (out) => { for (const m of khoniBuilt().people.meshes) m.traverse((o) => o.layers.set(out ? 31 : 0)); },
     /** How long it was between the last few pictures. */
     lastGaps: (n) => pace.last(n),
+    /** How many pictures there have been. */
+    drawn: () => pace.count(),
     goToMark: () => goToMark(),
     keepOn: () => keepOn(),
     isHome: (x, z) => atHome({ x, z }),

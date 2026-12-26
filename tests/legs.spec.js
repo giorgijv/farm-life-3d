@@ -167,7 +167,10 @@ test('in the game she sets off, turns and stops like that, and her legs go as fa
     const from = s.farmerAt(); for (let i = 0; i < 200 && s.onFoot().speed > 0; i += 1) await new Promise((r) => requestAnimationFrame(r));
     const on = Math.hypot(s.farmerAt().x - from.x, s.farmerAt().z - from.z);
     // Her legs, at half a push and at all of one.
-    const legs = async (much) => { s.putHerAt(...s.nino7At(4, 17), street); s.khoniStandBehind(...s.nino7At(4, 17), street); s.drive(0, -much); let was = 0; for (let i = 0; i < 60; i += 1) { await new Promise((r) => requestAnimationFrame(r)); const now = s.walkClipRate(); if (i > 6 && Math.abs(now - was) < 0.004) break; was = now; } s.drive(0, 0); return s.walkClipRate(); };
+    const legs = async (much) => { s.putHerAt(...s.nino7At(4, 17), street); s.khoniStandBehind(...s.nino7At(4, 17), street); s.drive(0, -much); let was = 0; let same = 0; const since = performance.now();
+      // Three pictures running, since two of them may be a hair's breadth apart; and time for it.
+      for (let i = 0; i < 90; i += 1) { await new Promise((r) => requestAnimationFrame(r)); const now = s.walkClipRate(); same = Math.abs(now - was) < 0.004 ? same + 1 : 0; if (i > 6 && same > 2 && performance.now() - since > 700) break; was = now; }
+      const rate = s.walkClipRate(); s.drive(0, 0); return rate; };
     return { first: v[0], full: v[v.length - 1], slid, on, half: await legs(0.5), all: await legs(1) };
   });
   expect(got.first).toBeLessThan(0.3); expect(got.full).toBeGreaterThan(4.1);

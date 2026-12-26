@@ -588,7 +588,7 @@ const standAt = (page, x, z) => page.evaluate(async ([px, pz]) => {
 }, [x, z]);
 
 /** Walks her at a point until she is there or the time is up. */
-const walkTo = (page, x, z, ms = 6000) => page.evaluate(([px, pz, limit]) => new Promise((done) => {
+const walkTo = (page, x, z, ms = 12000) => page.evaluate(([px, pz, limit]) => new Promise((done) => {
   const s = window.Farm3DScene;
   const t0 = performance.now();
   const tick = () => {
@@ -601,9 +601,12 @@ const walkTo = (page, x, z, ms = 6000) => page.evaluate(([px, pz, limit]) => new
       done({ x: p.x, z: p.z, left: d });
       return;
     }
-    // The stick is read across the screen, so the way there is turned by the camera.
+    /* The stick is read across the screen, so the way there is turned by the camera; and it
+       is pushed less when there is less to go. All the way, at three pictures a second she
+       is a metre and a half further on in the next one, past it and back again. */
     const yaw = s.cameraYaw();
-    s.drive((dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d, (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d);
+    const push = Math.min(1, Math.max(0.12, d / 2.2)) / d;
+    s.drive((dx * Math.cos(yaw) - dz * Math.sin(yaw)) * push, (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * push);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

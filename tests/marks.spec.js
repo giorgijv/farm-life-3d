@@ -184,16 +184,17 @@ for (const [name, level, some] of [['', 'simple', 2], [', with every hair on the
   test.setTimeout(420_000);
   await page.addInitScript((l) => localStorage.setItem('farmLife3dGraphics', l), level);
   await load(page, { hour: 12 }, { dots: level === 'simple' ? 1 : 0.4 });
-  const seen = await page.evaluate(async (some) => {
+  const { out: seen, no, took } = await page.evaluate(async (some) => {
     const s = window.Farm3DScene; s.khoniTrafficOut(true); s.putHerAt(-60, -25); s.khoniPeopleRun(5); await window.pictures(3);
     if (some === 1) while (s.khoniPeople().bodies === null) await window.pictures(1); // the finer figures, which come later
     const canvas = document.querySelector('canvas'); const w = canvas.width; const h = canvas.height; const out = [];
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); const x = c.getContext('2d', { willReadFrequently: true });
-    // The very dots of the picture, where they are. Not of the next one: that may be the last one still.
-    const dots = async () => { await window.pictures(2); await new Promise((r) => requestAnimationFrame(() => { x.drawImage(canvas, 0, 0); r(); })); return x.getImageData(Math.round(w * 0.36), Math.round(h * 0.3), Math.round(w * 0.28), Math.round(h * 0.4)).data; };
+    let bit = null; // of the picture: where whoever it is about is in it
+    // The very dots of the next picture there is, where they are. A frame of the browser's may be without one; and three of them for each took a slow machine seven minutes.
+    const dots = async () => { const was = s.drawn(); while (s.drawn() === was) await window.pictures(1); x.drawImage(canvas, 0, 0); return x.getImageData(...bit).data; };
     const who = (id) => s.khoniPeople().who.find((q) => q.id === id);
     // It is a quarter of a second, and on a slow machine that is one picture.
-    const settled = async (id) => { await window.pictures(2); for (let k = 0; k < 12 && ![0, 1].includes(who(id)?.here ?? 0); k += 1) await window.pictures(1); return who(id); };
+    const settled = async (id) => { await window.pictures(1); for (let k = 0; k < 12 && ![0, 1].includes(who(id)?.here ?? 0); k += 1) await window.pictures(1); return who(id); };
     const other = (one, two) => { let n = 0; for (let i = 0; i < one.length; i += 4) if (Math.abs(one[i] - two[i]) + Math.abs(one[i + 1] - two[i + 1]) + Math.abs(one[i + 2] - two[i + 2]) > 60) n += 1; return n / (one.length / 4); };
     // Until the light and the sharpness of it have come round to where it is.
     const still = async () => { let was = await dots(); for (let k = 0; k < 6; k += 1) { const now = await dots(); if (other(was, now) < 0.03) return; was = now; } };
@@ -202,36 +203,39 @@ for (const [name, level, some] of [['', 'simple', 2], [', with every hair on the
     const atRest = async () => { let was = s.cameraAt(); let since = performance.now(); for (let k = 0; k < 60 && performance.now() - since < 700; k += 1) { await window.pictures(1); const now = s.cameraAt(); if (moved(was, now) > 0.01) { was = now; since = performance.now(); } } return s.cameraAt(); };
     // Grown people: a child is seen over, and stays.
     const standing = s.khoniPeople().who.filter((q) => q.speed < 0.05 && q.height > 0.85).sort((a, b) => Math.hypot(a.x + 60, a.z + 25) - Math.hypot(b.x + 60, b.z + 25)).slice(0, 25);
+    const no = {}; const not = (why) => { no[why] = (no[why] ?? 0) + 1; }; // and why not the others
     const began = performance.now(); const late = () => performance.now() - began > 120_000;
     for (const back of [2.6, 0.9]) for (const p of standing) {
       const got = out.filter((o) => o.back === back).length; if (got >= some || (got && late())) break;
       for (let yaw = 0.2; yaw < 6.2; yaw += 0.7) {
         const at = [p.x + Math.sin(yaw) * back, p.z + Math.cos(yaw) * back]; if (!s.putHerAt(...at, yaw)) continue;
-        s.inTheirWay(true); s.khoniStandBehind(...at, yaw); if (s.khoniView().clear < 0.99) continue;
+        s.inTheirWay(true); s.khoniStandBehind(...at, yaw); if (s.khoniView().clear < 0.99) { not('wall'); continue; }
         /* Nobody is drawn but the one it is about: of three who stand and talk one may be with
            her and another before the lens, and whoever stands beyond her has no reason to go. */
         s.onlyThem(p.id); const eye = await atRest();
-        // Whether they are any size in the middle of it is reckoned first: a picture may take a second.
-        const [feet, head] = [0.05, 1.7 * p.height].map((y) => s.onScreen(p.x, y, p.z)); const [W, H] = [canvas.clientWidth, canvas.clientHeight]; const half = 0.22 * feet.metre;
-        const over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
-        if (!feet.ahead || !head.ahead || over(feet.x - half, feet.x + half, W * 0.36, W * 0.64) * over(head.y, feet.y, H * 0.3, H * 0.7) < 0.2 * W * 0.28 * H * 0.4) continue;
+        /* As much of the picture as they take up, reckoned first: a picture may take a second. It was
+           the middle of it, whoever they were, and a small grandmother is under that. */
+        const [feet, head] = [0.05, 1.7 * p.height].map((y) => s.onScreen(p.x, y, p.z)); const [W, H] = [canvas.clientWidth, canvas.clientHeight]; const half = 0.2 * feet.metre;
+        const [x0, x1, y0, y1] = [Math.max(0, feet.x - half) / W, Math.min(W, feet.x + half) / W, Math.max(0, head.y) / H, Math.min(H, feet.y) / H];
+        if (!feet.ahead || !head.ahead || x1 - x0 < 0.12 || y1 - y0 < 0.12) { not('small'); continue; }
+        bit = [Math.round(x0 * w), Math.round(y0 * h), Math.round((x1 - x0) * w), Math.round((y1 - y0) * h)];
         /* Each beside one of nobody that is taken straight after it, since the lens is
            never quite still. Whoever says something to her does not step aside. */
         await still(); const inWay = await dots(); s.onlyThem(-1); const nobody = await dots(); const moves = other(nobody, await dots()); s.onlyThem(p.id); s.inTheirWay(false);
-        const would = other(inWay, nobody); if (would < 0.12 || moves > would * 0.3) continue; // they are indoors, or sit; or something else went by
-        const now = await settled(p.id); if (!now || now.says || Math.hypot(now.x - p.x, now.z - p.z) > 0.2) continue;
+        const would = other(inWay, nobody); if (would < 0.12 || moves > would * 0.3) { not(would < 0.12 ? 'unseen' : 'restless'); continue; } // they are indoors, or sit; or something else went by
+        const now = await settled(p.id); if (!now || now.says || Math.hypot(now.x - p.x, now.z - p.z) > 0.2) { not('gone'); continue; }
         const left = await dots(); s.onlyThem(-1); const does = other(left, await dots());
-        const after = who(p.id); if (!after || after.says || after.here !== now.here) continue;
-        if (moved(eye, s.cameraAt()) > 0.1) continue; // from somewhere else it is another picture
+        const after = who(p.id); if (!after || after.says || after.here !== now.here) { not('changed'); continue; }
+        if (moved(eye, s.cameraAt()) > 0.1) { not('lens'); continue; } // from somewhere else it is another picture
         // With a wall behind it, it may have come up against the back of the one who is with her: then they do step aside.
-        if (back < 1 && Math.hypot(eye.x - after.x, eye.z - after.z) < 2.15) continue;
+        if (back < 1 && Math.hypot(eye.x - after.x, eye.z - after.z) < 2.15) { not('close'); continue; }
         out.push({ back, here: now.here, would, does, moves }); break;
       }
       s.onlyThem(null);
     }
-    return out;
+    return { out, no, took: Math.round((performance.now() - began) / 1000) };
   }, some);
-  const [far, near] = [2.6, 0.9].map((b) => seen.filter((o) => o.back === b)); const said = JSON.stringify(seen);
+  const [far, near] = [2.6, 0.9].map((b) => seen.filter((o) => o.back === b)); const said = JSON.stringify([seen, no, took]);
   expect(far.length, said).toBeGreaterThan(0); expect(near.length, said).toBeGreaterThan(0);
   expect(far.map((o) => o.here), said).toEqual(far.map(() => 0)); expect(near.map((o) => o.here), said).toEqual(near.map(() => 1));
   // And that is what is to be seen. The best of them: a car may go by from one picture to the next, and leaves move.
