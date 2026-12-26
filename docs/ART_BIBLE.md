@@ -8395,7 +8395,7 @@ service worker asked for all of it again, to put by, while the first picture was
    pictures at the door.
 2. *While it is being made*: her and him, and the two sheets that skin and clothes are on. They
    were in one file with the fourteen who live in the town (`people.bin`, 1,465 KB); they have one of
-   their own now (`hers.bin`, 192 KB, and `theirs.bin`, 1,272).
+   their own now (`hers.bin`, 195 KB, and `theirs.bin`, 1,306).
 3. *When it is up*: `outthere.js`, which is Farm City, its shops, the signs and houses on the way
    there, and the cars, drivers and pens; the animals; the town's people. (And since §112
    `sounds.js`, 9 KB: nothing is to be heard before somebody has touched something.)
@@ -9260,6 +9260,43 @@ and not the other way round, since from above a room is mostly floor.
 *What is written is written in Georgian,* on the doormat and on the board, and underneath it small in English. Prices are on the list and nowhere else.
 
 *A torch is a round light.* It is held at the height of a chest and pointed at the road some steps ahead, warm in the middle with a faint edge. The two of a car are flat and low, and were tried for it first: on foot one saw nothing of them at all.
+
+## 113. People who look like people, and walk like them
+
+*What was said:* the heads are rectangular, and nobody walks as one does, she least of all. Both were true, and neither was to be seen on the machine this is made on.
+
+**Where the box heads were.** There have been sixteen real figures since the fifth step of the graphics, and on every level but the simplest that is who one meets. But a telephone that cannot keep up is put down a level for a week (`tooMuch`), and the simplest level still had the dolls of `folk.js`, whose heads were cut like stones. And on all levels the dolls stood about until the real people had come, which was last, after the car, the animals and the coaches.
+
+*It is not the people a telephone could not draw.* It is the light, the shadows and the air. So who the people are no longer goes with the level (`peopleFor` in `graphics.js`): there are real ones wherever there is a card. Only a machine without one has dolls, and those have round heads now, with a jaw, a nose, ears and a mouth, and shoulders that are not a box.
+
+*Nobody stands in.* They come straight after her, and until they are there the street is empty; then they come up out of nothing. If they never do, or not for 25 seconds, the dolls are let in after all.
+
+**What was wrong with them close to.** A headscarf that stood off the face, with a tie that floated under the chin: it goes in under the skin now, and is knotted. Hair that came through the priest's hat in patches. Collars with ragged edges and daylight inside them. And boys with ponytails, in the cold nearly every second one, because one figure is both a boy and a girl and nobody asked which.
+
+*Bare shoulders and bald places, a little way off.* Each figure is made three times, with fewer and fewer triangles. A shirt of few lies closer to the body than one of many, and hair the same, so skin came through both: up to 3 in a hundred of the cloth, and up to 31 in a hundred of the hair (the shopkeeper's). What nobody sees from there is not in the lesser two at all now, and the least has hair enough. It is 2 in a hundred and 5. A test takes a picture of each of the sixteen from four sides and counts.
+
+*What it costs a slow telephone.* The street in the middle of the town, on the simplest level, was 60,000 triangles with 18,000 more for dolls. With real people it was 62,000 more, and is 54,000 since they are made of less from 3½ metres on there and of least from 9, where the other levels say 8 and 22. She herself is always whole.
+
+*Light specks in her hair, on the simplest level only.* There people are drawn straight on to the page, and where the edge of a lock is half there the page is seen through it, and the page is light. A lock is there or it is not, on that level.
+
+**The walk.** It was held against how people have been measured to walk: the bend of knee and hip and the slope of the foot, twenty times in two steps.
+
+| | off by, before | now |
+|---|---|---|
+| walking, knee | 12.9° | 6.9° |
+| walking, hip | 8.0° | 4.4° |
+| running, knee | 23.9° | 8.2° |
+| running, hip | 22° | 3.4° |
+| the knee of the leg that is stood on, walking | 16° | 5° |
+| the same, standing still | 17–23° | 5–7° |
+
+They went about on bent knees, all of them, as one does under a low ceiling. Now a heel comes down on a straight leg, the body goes up over it, and the foot leaves from the toe. Running went up and down the wrong way round, highest over the foot that was on the ground: it is lowest there now, on a knee that gives, and highest in the air with neither foot down.
+
+*Two gears.* A stick pushed by half was half a run, which nobody does: too fast to walk and too slow to run. Two thirds of the way out is a walk (`gear` in `legs.js`), then quickly into a jog, and past the ring a run as before. Sent somewhere less than five metres off she walks.
+
+*Everybody's feet stay down.* Only hers did. A foot in the street stays where it was put, too, until it is lifted.
+
+**What it does not do.** Up a stair they walk as on the flat, only higher. Hair is one piece and does not swing. The thigh of the leg behind goes back by eight degrees where sixteen were measured. Fourteen figures do for the whole town, and none of them is very fat, very thin or very tall.
 
 ## Verified, not assumed
 

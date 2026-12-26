@@ -73,12 +73,12 @@ class Somebody:
         # Of what is between the neck and the knees there is only what an open collar shows.
         low = self.J[AT['chest']][1]; mid = self.R[tri].mean(1); kid = spec['shape']['age'] < 0.6
         collar = (mid[:, 1] > low + (1.0 if kid else 0.35)) & (np.abs(mid[:, 0]) < (0.5 if kid else 0.62) + 0.55 * np.clip(mid[:, 1] - low - 1.3, 0, 2)) & (mid[:, 2] > self.J[AT['chest']][2])
-        collar |= mid[:, 1] > low + 1.7
+        collar |= (mid[:, 1] > low + 1.7) | ((mid[:, 1] > low + 1.15) & (np.abs(mid[:, 0]) < 1.15) & (not kid)) # a neck goes on down inside a collar that stands away from it
         knee = (reg[tri] == 7).any(1) & ~np.isin(reg[tri], (2, 3)).any(1) & (mid[:, 1] < self.J[AT['shinL']][1] + 1.5)
         ok &= ~(np.isin(reg[tri], (2, 3, 7)).any(1) & ~collar & ~(knee & (8 not in spec.get('bare_not', []))))
         b20 = (W @ C)[:13380]
         hd = (reg[tri] == 0).all(1); q = spec.get('fine', 1)
-        for nm, m, want in (('head', hd, (int(1150 * q), 430, 110)), ('skin', ~hd, (int(700 * q), 230, 80))): self.add(nm, self.R[:13380], tri[ok & m], tuv[ok & m], uv, spec['skin'], 'skin', b20, want=want, N=N, dens=1150, lock=True, prune=False)
+        for nm, m, want in (('head', hd, (int(1150 * q), 430, 170)), ('skin', ~hd, (int(700 * q), 230, 80))): self.add(nm, self.R[:13380], tri[ok & m], tuv[ok & m], uv, spec['skin'], 'skin', b20, want=want, N=N, dens=1150, lock=True, prune=False)
         for p, tex, tint, want in [('eyes_low-poly', 'eyes_%s.png' % spec.get('eyes', 'brown'), 'own', (172, 44, 0)), ('eyebrows_' + spec['brow'], 'eyebrows_%s.png' % spec['brow'], 'brow', (110, 36, 0)), ('eyelashes_eyelashes01', 'eyelashes_eyelashes01.png', 'own', (150, 0, 0))][:3 if spec['shape']['male'] < 0.6 else 2]:
             self.proxy(p, tex, tint, want=want, dens=1500, head=True)
             if p.startswith('eyebrows'): # as they come they make everybody cross
@@ -106,8 +106,11 @@ class Somebody:
         q = next(p for p in self.parts if p['name'] == 'skin'); hid = hidden(q, ('outfit', 'skirt', 'vest'), knee if loose else None) | hidden(q, ('shoes',))
         if loose: # a leg goes no further up than just inside the hem: more of it, and a stride puts a knee through the front
             legs = [AT[b + c] for b in ('thigh', 'shin') for c in 'LR']; hem = min(p['V'][np.unique(p['tri'])][:, 1].min() for p in self.parts if p['name'].startswith(('outfit', 'skirt')) and p['W'][:, legs].sum(1).max() > .5); hid |= (q['V'][:, 1] > hem + .35) & (q['W'][:, legs].sum(1) > .5)
+        q['far'] = np.where((q['V'][q['tri']][:, :, 1] > self.J[AT['neck']][1] - 2.5).all(1), hid[q['tri']].all(1), hid[q['tri']].sum(1) > 1) # from further off nobody does, and there a shirt of few triangles would let a shoulder through, and a hem a knee
+        hid &= q['V'][:, 1] < self.J[AT['neck']][1] - .75 # and one can see down inside a collar
+        if any(p['name'] == 'vest' for p in self.parts): hid |= hidden(q, ('vest',))
         feet = [AT['footL'], AT['footR']]; hid |= (q['W'][:, feet].sum(1) > .6) & (q['V'][:, 2] > self.J[feet][:, 2].mean() + .75) # toes, in a shoe
-        for p, h in [(q, hid)] + [(p, hidden(p, ('outfit', 'skirt'))) for p in self.parts if p['name'] == 'vest']: keep = ~h[p['tri']].all(1); p['tri'], p['tuv'] = p['tri'][keep], p['tuv'][keep]
+        for p, h in [(q, hid)] + [(p, hidden(p, ('outfit', 'skirt'))) for p in self.parts if p['name'] == 'vest']: keep = ~h[p['tri']].all(1); p['tri'], p['tuv'] = p['tri'][keep], p['tuv'][keep]; p['far'] = p['far'][keep] if 'far' in p else None
 
     def add(self, name, V, tri, tuv, uv, tex, tint, W, wear='always', want=(400, 120, 30), N=None, dens=430, sheet=None, loose=False, prune=True, lift=0, lock=False):
         if N is None: N = normals(V, tri)
@@ -116,6 +119,7 @@ class Somebody:
         return self.parts[-1]
 
     def proxy(self, p, tex, tint, piece=None, wear='always', want=(2200, 700, 180), dens=430, head=False, hair=False, skirt=False, white=(), only=None, lift=0, up=0):
+        if hair: want = (*want[:2], max(want[2], 260)) # any fewer, and there is a bald place in it
         px = K.proxy(p); V = K.fit(px, self.P); W = K.weights(px); V = self.rest.points(V, W); W = W @ C
         tri, tuv = px['tri'], px['tuv']; ps = pieces(tri)
         if head: W[:] = 0; W[:, AT['head']] = 1
@@ -193,15 +197,17 @@ class Somebody:
                 a0 = np.radians(40 if up > 0 else 0) * max(up, 0) ** 2 + np.radians(76) * max(-up, 0) ** 2 + np.radians(66) * side * side
                 a = a0 + (np.pi - a0) * t; d = np.array([side * np.sin(a), up * np.sin(a), 0]) + ax * np.cos(a); d = unit(d)
                 near = D @ d; r = (L * smooth(np.cos(0.34), np.cos(0.10), near)).max(); r = min(r, 1.62 * self.big)
-                V.append(c + d * (r + 0.13 + 0.05 * (t > 0) - (0.09 if i == 0 else 0)))
+                if i == 0: r = L[near > np.cos(0.07)].mean() - .20 if (near > np.cos(0.07)).any() else r - .2 # its edge goes in under the skin: seen from in front there was daylight between the two
+                V.append(c + d * (r + 0.13 + 0.05 * (t > 0)))
         V = np.array(V); G = V.reshape(rows, cols, 3)
         for _ in range(3): G[1:-1] = (G[1:-1] * 2 + G[:-2] + G[2:] + np.roll(G, 1, 1)[1:-1] + np.roll(G, -1, 1)[1:-1]) / 6
         G[:, :, 1] = np.maximum(G[:, :, 1], self.J[AT['neck']][1] - 0.15)
         self.plain('scarf', G, True, tint, 'scarf', want, lambda V: self.on('head', V, neck=True))
         # tied under the chin
-        k = np.array([0, H[:, 1].min() + 0.02 * self.big, 0]); f = A[(np.abs(A[:, 0]) < .25) & (np.abs(A[:, 1] - k[1] + .25) < .22)]; z = f[:, 2].max() + 0.14
+        k = H[:, 1].min() - .10; near = lambda x, y: max([p[2] for p in A if abs(p[0] - x) < .22 and abs(p[1] - y) < .22] or [-9]); on = lambda x, y: max(near(x, y), self.front(x, y, .22)) + .07
+        a = np.linspace(0, 2 * np.pi, 8, endpoint=False); G = np.array([[[np.sin(v) * .17 * r, k - .16 + np.cos(v) * .13 * r, on(0, k - .16) - .04 + h] for v in a] for r, h in ((1, 0), (.8, .09), (.01, .13))]); self.plain('knot', G, True, tint, 'scarf', (20, 8, 0), lambda V: self.on('head', V, neck=True))
         for s in (-1, 1):
-            g = np.array([[[s * (0.02 + 0.10 * t + w * .22 * (.4 + t)), k[1] - 0.05 - t * 0.7, z + 0.10 * t + .04 * w] for w in (-1, 0, 1)] for t in (0, .5, 1)]); self.plain('knot', g, False, tint, 'scarf', (8, 4, 0), lambda V: self.on('head', V, neck=True), two=True)
+            g = np.array([[[x := s * (.05 + .30 * t) + w * (.05 + .13 * t), y := k - .20 - t * .62 + .06 * s * w * t, on(x, y) + .03 * (1 - w * w)] for w in (-1, 0, 1)] for t in (0, .33, .66, 1)]); self.plain('knot', g, False, tint, 'scarf', (12, 6, 0), lambda V: self.on('neck', V), two=True)
 
     def on(self, bone, V, neck=False):
         W = np.zeros((len(V), len(MINE))); W[:, AT[bone]] = 1
@@ -228,6 +234,9 @@ class Somebody:
         rows = [(1.0, -.04), (1.03, .10), (1.12, .24), (1.17, .38), (1.09, .54), (.74, .70), (.36, .79), (.004, .80)] if kind == 'flat' else [(1.0, -.1), (1.02, .4), (1.05, .85), (1.03, .96), (.6, 1.0), (.004, 1.02)]
         G = np.array([[[np.sin(a) * hx * r, y + h * b + (-0.34 * h * b * np.cos(a) * r if kind == 'flat' and h > 0 else 0), cz + np.cos(a) * hz * r + (0.30 * h * b if kind == 'flat' and h > .0 else 0)] for a in np.linspace(0, 2 * np.pi, 20, endpoint=False)] for r, h in rows])
         self.plain('cap', G, True, tint, 'cap', (400, 120, 40), lambda V: self.on('head', V))
+        if kind == 'tall': # and what hair there is, is below it
+            for p in self.parts:
+                if p['name'].startswith('hair_'): keep = p['V'][p['tri']][:, :, 1].min(1) < y + .02 * b; p['tri'], p['tuv'] = p['tri'][keep], p['tuv'][keep]; over = p['V'][:, 1] > y; p['V'][over, 1] = y; c = np.array([0, cz]); p['V'][np.ix_(over, [0, 2])] = c + (p['V'][np.ix_(over, [0, 2])] - c) * .9
         if kind == 'flat':
             G = np.array([[[np.sin(a) * (hx * (1 + .02 * t)), y + (0.06 - 0.20 * t * np.cos(a) ** .5) * b, cz + np.cos(a) * hz * (1.02 + .40 * t)] for a in np.linspace(-1.2, 1.2, 9)] for t in (0, .5, 1)]); self.plain('peak', G, False, tint, 'cap', (40, 16, 6), lambda V: self.on('head', V), two=True)
 
@@ -254,8 +263,9 @@ class Somebody:
     def under(self, tint='white', deep=.7, wide=.16):
         """a vest: what an open collar shows, in cloth"""
         P = self.R[:13380]; tri, _, _ = K.body(); reg = K.base['regions'][:13380]; mid = P[tri].mean(1); J = self.J; N = normals(P, tri)
-        ok = (reg[tri] == 2).all(1) & (mid[:, 2] > J[AT['chest']][2] + .3) & (np.abs(mid[:, 0]) < wide + .36 * (mid[:, 1] - J[AT['chest']][1] - deep)) & (mid[:, 1] > J[AT['chest']][1] + deep) & (mid[:, 1] < J[AT['neck']][1] - .15)
-        uvv = np.stack([P[:, 0] * .12 + .5, (P[:, 1] - P[:, 1].min()) / 30 + .2], 1); self.add('vest', P - N * .04, tri[ok], tri[ok], uvv, 'plain', tint, (K.W @ C)[:13380], 'always', (70, 30, 14), N, dens=250)
+        line = J[AT['neck']][1] - .15; ok = np.isin(reg[tri], (1, 2)).all(1) & (mid[:, 2] > J[AT['chest']][2] + .3) & (np.abs(mid[:, 0]) < wide + .36 * (mid[:, 1] - J[AT['chest']][1] - deep)) & (mid[:, 1] > J[AT['chest']][1] + deep) & (P[tri][:, :, 1].min(1) < line)
+        P = P.copy(); P[:, 1] = np.minimum(P[:, 1], line) # its edge is a line, and not the teeth of a saw
+        uvv = np.stack([P[:, 0] * .12 + .5, (P[:, 1] - P[:, 1].min()) / 30 + .2], 1); self.add('vest', P + N * .06, tri[ok], tri[ok], uvv, 'plain', tint, (K.W @ C)[:13380], 'always', (70, 30, 14), N, dens=250)
     def apron(self, tint='extra'):
         J = self.J; y0 = J[AT['chest']][1] + 1.0; y1 = J[AT['shinL']][1] + 1.0; ww = J[AT['waist']][1]; G = []
         for t in np.linspace(0, 1, 12):
@@ -377,7 +387,8 @@ for p in parts:
     uv = (skin if p['sheet'] == 'skin' else cloth).uv(p); key = np.concatenate([p['tri'].reshape(-1, 1).astype(float), np.round(uv.reshape(-1, 2) * 16384)], 1)
     u, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = p['tri'].reshape(-1)[first]; p['o'] = dict(V=p['V'][vi] / 10, N=p['N'][vi], T=uv.reshape(-1, 2)[first], W=p['W'][vi], H=(HAIRY[vi] if p['name'] == 'head' else np.zeros((len(vi), 2), int)))
     att = np.concatenate([p['o']['N'], p['o']['T'] * 4], 1).astype(np.float32); idx = inv.reshape(-1).astype(np.uint32)
-    jobs.append(dict(n=len(vi), m=len(idx), pos=put(p['o']['V'].astype(np.float32)), att=put(att), idx=put(idx), want=p['want'], loose=p['loose'], prune=p['prune'], lock=p['lock'], face=p['name'] in ('head', 'skin')))
+    far = p.get('far'); keep = idx if far is None else inv.reshape(-1, 3)[~far].reshape(-1).astype(np.uint32)
+    jobs.append(dict(n=len(vi), m=len(idx), pos=put(p['o']['V'].astype(np.float32)), att=put(att), idx=put(idx), far=None if far is None else [put(keep), len(keep)], want=p['want'], loose=p['loose'], prune=p['prune'], lock=p['lock'], face=p['name'] in ('head', 'skin')))
 json.dump(jobs, open(WORK + '/jobs.json', 'w')); open(WORK + '/jobs.bin', 'wb').write(b''.join(blob))
 told = json.loads(subprocess.run(['node', HERE + '/thin.mjs', MESHOPT, WORK + '/jobs.json', WORK + '/jobs.bin', WORK + '/lods.bin'], check=True, capture_output=True, text=True).stdout)
 L = np.fromfile(WORK + '/lods.bin', np.uint32); at = 0

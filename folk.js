@@ -22,7 +22,7 @@ const { HU, HIP_Y, HIP_DROP, CHEST_UP, NECK_UP, HEAD_UP, SHIN, THIGH, UPPER_ARM,
 const BONE = { hips: 0, chest: 1, head: 2, armL: 3, armR: 4, foreL: 5, foreR: 6, thighL: 7, thighR: 8, shinL: 9, shinR: 10, lap: 11, hem: 12 };
 /* Which of a person's five colours a face takes. The two after them are the
    same for everybody. */
-const TINT = { skin: 0, hair: 1, top: 2, bottom: 3, extra: 4, dark: 5, shoe: 6 };
+const TINT = { skin: 0, hair: 1, top: 2, bottom: 3, extra: 4, dark: 5, shoe: 6, lip: 7 };
 
 /** What someone can have or not have. Each is a bit; add them up. */
 export const STYLE = {
@@ -44,7 +44,7 @@ function shape(plain = false) {
   /* One face, in the frame of the bone it hangs from. `when` is the style it
      belongs to: 0 for everybody, a bit for those who have it, and minus a bit
      for those who have not. */
-  const tri = (bone, tint, when, a, b, c) => {
+  const tri = (bone, tint, when, a, b, c, round = null) => {
     if (plain && SMALL.includes(when)) return;
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -52,36 +52,39 @@ function shape(plain = false) {
     const l = Math.hypot(...n) || 1;
     [a, b, c].forEach((p, i) => {
       pos.push(...p);
-      nor.push(n[0] / l, n[1] / l, n[2] / l);
+      nor.push(...(round?.[i] ?? [n[0] / l, n[1] / l, n[2] / l]));
       rig.push(Array.isArray(bone) ? bone[i] : bone, tint, when);
     });
   };
-  const quad = (bone, tint, when, a, b, c, d) => {
+  /* `round`: which way each corner faces, for what has no edges to it: a head, a
+     sleeve. Without that every face of it is flat, and a head is a cut stone. */
+  const quad = (bone, tint, when, a, b, c, d, round = null) => {
     const k = Array.isArray(bone) ? bone : [bone, bone, bone, bone];
-    tri([k[0], k[1], k[2]], tint, when, a, b, c);
-    tri([k[0], k[2], k[3]], tint, when, a, c, d);
+    tri([k[0], k[1], k[2]], tint, when, a, b, c, round && [round[0], round[1], round[2]]);
+    tri([k[0], k[2], k[3]], tint, when, a, c, d, round && [round[0], round[2], round[3]]);
   };
 
   /** A tapered prism hanging down from (x, y, z). */
-  const prism = (bone, tint, when, { x = 0, y = 0, z = 0, top, bottom, length, sides = 5, depth = 1, twist = 0, cap = false, foot = false, back = 0 }) => {
+  const prism = (bone, tint, when, { x = 0, y = 0, z = 0, top, bottom, length, sides = 6, depth = 1, twist = 0, cap = false, foot = false, back = 0 }) => {
     if (plain && sides !== 4) { sides = sides > 5 ? 4 : 3; twist = sides === 4 ? Math.PI / 4 : 0; }
     if (plain) { cap = cap && y > 0; foot = false; }
     const ring = (r, yy, dz) => Array.from({ length: sides }, (_, i) => {
       const t = (i / sides) * Math.PI * 2 + twist;
       return [x + Math.sin(t) * r, yy, z + dz + Math.cos(t) * r * depth];
     });
+    const out = (i) => { const t = (i / sides) * Math.PI * 2 + twist; const v = [Math.sin(t) * depth, (bottom - top) / length * depth, Math.cos(t)]; const l = Math.hypot(...v); return v.map((q) => q / l); };
     const up = ring(top, y, 0);
     const down = ring(bottom, y - length, back);
     for (let i = 0; i < sides; i += 1) {
       const j = (i + 1) % sides;
       // A bone for the top of it and another for the bottom, if it is cloth.
-      quad(Array.isArray(bone) ? [bone[1], bone[1], bone[0], bone[0]] : bone, tint, when, down[i], down[j], up[j], up[i]);
+      quad(Array.isArray(bone) ? [bone[1], bone[1], bone[0], bone[0]] : bone, tint, when, down[i], down[j], up[j], up[i], [out(i), out(j), out(j), out(i)]);
       if (cap) tri(bone, tint, when, up[i], up[j], [x, y, z]);
       if (foot) tri(bone, tint, when, down[j], down[i], [x, y - length, z + back]);
     }
   };
   /** A ball, or the part of one from `from` to `to` down it, in turns of pi. */
-  const ball = (bone, tint, when, { x = 0, y = 0, z = 0, rx, ry = rx, rz = rx, around = 7, down = 5, from = 0, to = 1, tip = 0 }) => {
+  const ball = (bone, tint, when, { x = 0, y = 0, z = 0, rx, ry = rx, rz = rx, around = 8, down = 5, from = 0, to = 1, tip = 0 }) => {
     if (plain) { around = 5; down = Math.max(2, down - 2); }
     const at = (i, j) => {
       const t = (i / around) * Math.PI * 2;
@@ -92,10 +95,16 @@ function shape(plain = false) {
     for (let j = 0; j < down; j += 1) {
       for (let i = 0; i < around; i += 1) {
         const [a, b, c, d] = [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)];
+        const out = ([px, py, pz]) => { // square to an egg, tipped as it is
+          const [u, v] = [py - y, pz - z]; const [cy, cz] = [u * Math.cos(tip) + v * Math.sin(tip), v * Math.cos(tip) - u * Math.sin(tip)];
+          const n = [(px - x) / rx ** 2, cy / ry ** 2, cz / rz ** 2]; const l = Math.hypot(...n) || 1;
+          return [n[0] / l, (n[1] * Math.cos(tip) - n[2] * Math.sin(tip)) / l, (n[1] * Math.sin(tip) + n[2] * Math.cos(tip)) / l];
+        };
+        const [oa, ob, oc, od] = [out(a), out(b), out(c), out(d)];
         // At the top and at the bottom of it the four corners are three.
-        if (from === 0 && j === 0) tri(bone, tint, when, a, b, d);
-        else if (to === 1 && j === down - 1) tri(bone, tint, when, a, c, d);
-        else quad(bone, tint, when, a, b, c, d);
+        if (from === 0 && j === 0) tri(bone, tint, when, a, b, d, [oa, ob, od]);
+        else if (to === 1 && j === down - 1) tri(bone, tint, when, a, c, d, [oa, oc, od]);
+        else quad(bone, tint, when, a, b, c, d, [oa, ob, oc, od]);
       }
     }
   };
@@ -112,28 +121,34 @@ function shape(plain = false) {
   const q = Math.PI / 4;
   // The body.
   prism(hips, TINT.bottom, 0, { y: 0.3 * HU, top: 0.58 * HU, bottom: 0.54 * HU, length: 0.98 * HU, sides: 6, depth: 0.72, twist: Math.PI / 6, foot: true });
-  prism(chest, TINT.top, 0, { y: NECK_UP, top: 0.78 * HU, bottom: 0.55 * HU, length: CHEST_UP * 0.95, sides: 4, depth: 0.62, twist: q, cap: true });
-  prism(chest, TINT.top, -STYLE.coat, { y: NECK_UP - CHEST_UP * 0.95, top: 0.55 * HU, bottom: 0.84 * HU, length: CHEST_UP * 0.6, sides: 4, depth: 0.76, twist: q });
-  if (!plain) prism(chest, TINT.skin, 0, { y: NECK_UP + 0.34 * HU, top: 0.2 * HU, bottom: 0.25 * HU, length: 0.36 * HU, sides: 5 });
-  // The head: skull, two eyes, a brow over each, a nose.
-  ball(head, TINT.skin, 0, { z: 0.03 * HU, rx: 0.47 * HU, ry: 0.54 * HU, rz: 0.5 * HU, around: 8 });
+  prism(chest, TINT.top, 0, { y: NECK_UP, top: 0.78 * HU, bottom: 0.55 * HU, length: CHEST_UP * 0.95, sides: 8, depth: 0.60, twist: q / 2, cap: true });
+  prism(chest, TINT.top, -STYLE.coat, { y: NECK_UP - CHEST_UP * 0.95, top: 0.55 * HU, bottom: 0.84 * HU, length: CHEST_UP * 0.6, sides: 8, depth: 0.74, twist: q / 2 });
+  if (!plain) prism(chest, TINT.skin, 0, { y: NECK_UP + 0.34 * HU, top: 0.2 * HU, bottom: 0.25 * HU, length: 0.36 * HU, sides: 6 });
+  /* The head: a skull and a jaw below it that is narrower, two eyes, a brow over
+     each, a nose, a mouth, and an ear on either side. */
+  ball(head, TINT.skin, 0, { y: 0.06 * HU, z: 0.0, rx: 0.42 * HU, ry: 0.49 * HU, rz: 0.49 * HU, around: 10, down: 6 });
+  if (!plain) {
+    ball(head, TINT.skin, 0, { y: -0.20 * HU, z: 0.10 * HU, rx: 0.31 * HU, ry: 0.36 * HU, rz: 0.36 * HU, around: 9, down: 5 });
+    ball(head, TINT.skin, 0, { y: -0.04 * HU, z: 0.48 * HU, rx: 0.055 * HU, ry: 0.12 * HU, rz: 0.09 * HU, around: 6, down: 4 });
+    ball(head, TINT.lip, 0, { y: -0.27 * HU, z: 0.425 * HU, rx: 0.105 * HU, ry: 0.032 * HU, rz: 0.04 * HU, around: 6, down: 3 });
+  }
   for (const s of plain ? [] : [-1, 1]) {
-    const x = s * 0.17 * HU;
-    box(head, TINT.dark, 0, x, 0.03 * HU, 0.47 * HU, 0.12 * HU, 0.09 * HU, 0.08 * HU, 'f');
-    box(head, TINT.hair, 0, x, 0.15 * HU, 0.47 * HU, 0.15 * HU, 0.035 * HU, 0.06 * HU, 'f');
+    ball(head, TINT.dark, 0, { x: s * 0.155 * HU, y: 0.045 * HU, z: 0.425 * HU, rx: 0.052 * HU, ry: 0.036 * HU, rz: 0.04 * HU, around: 6, down: 3 });
+    ball(head, TINT.hair, 0, { x: s * 0.165 * HU, y: 0.135 * HU, z: 0.425 * HU, rx: 0.085 * HU, ry: 0.016 * HU, rz: 0.03 * HU, around: 6, down: 3 });
+    ball(head, TINT.skin, 0, { x: s * 0.42 * HU, y: 0.0, z: -0.02 * HU, rx: 0.04 * HU, ry: 0.11 * HU, rz: 0.07 * HU, around: 6, down: 3 });
   }
   // Hair, on everyone who has any and nothing over it.
-  ball(head, TINT.hair, -(STYLE.scarf + STYLE.bald), { y: 0.06 * HU, rx: 0.52 * HU, ry: 0.56 * HU, rz: 0.55 * HU, to: 0.46, down: 3, tip: -0.3 });
-  prism(head, TINT.hair, STYLE.long, { y: 0.28 * HU, z: -0.2 * HU, top: 0.53 * HU, bottom: 0.42 * HU, length: 1.08 * HU, sides: 6, twist: Math.PI / 6, depth: 0.7, foot: true });
-  ball(head, TINT.hair, STYLE.bun, { y: 0.28 * HU, z: -0.52 * HU, rx: 0.22 * HU, around: 5, down: 3 });
+  ball(head, TINT.hair, -(STYLE.scarf + STYLE.bald), { y: 0.08 * HU, z: -0.02 * HU, rx: 0.455 * HU, ry: 0.52 * HU, rz: 0.53 * HU, to: 0.5, around: 10, down: 4, tip: -0.5 });
+  prism(head, TINT.hair, STYLE.long, { y: 0.24 * HU, z: -0.22 * HU, top: 0.47 * HU, bottom: 0.36 * HU, length: 1.02 * HU, sides: 8, twist: Math.PI / 8, depth: 0.62, foot: true });
+  ball(head, TINT.hair, STYLE.bun, { y: 0.28 * HU, z: -0.54 * HU, rx: 0.19 * HU, around: 7, down: 4 });
   // A headscarf, tied under the chin.
-  ball(head, TINT.extra, STYLE.scarf, { y: 0.05 * HU, rx: 0.55 * HU, ry: 0.59 * HU, rz: 0.57 * HU, to: 0.5, down: 3, tip: -0.42 });
-  prism(head, TINT.extra, STYLE.scarf, { y: 0.1 * HU, z: -0.16 * HU, top: 0.5 * HU, bottom: 0.34 * HU, length: 0.75 * HU, sides: 6, depth: 0.75 });
+  ball(head, TINT.extra, STYLE.scarf, { y: 0.06 * HU, z: -0.02 * HU, rx: 0.48 * HU, ry: 0.54 * HU, rz: 0.55 * HU, to: 0.54, around: 10, down: 4, tip: -0.5 });
+  prism(head, TINT.extra, STYLE.scarf, { y: 0.1 * HU, z: -0.13 * HU, top: 0.47 * HU, bottom: 0.33 * HU, length: 0.75 * HU, sides: 9, depth: 0.8 });
   // A flat cap.
-  prism(head, TINT.extra, STYLE.cap, { y: 0.58 * HU, z: 0.03 * HU, top: 0.42 * HU, bottom: 0.58 * HU, length: 0.24 * HU, sides: 8, cap: true, depth: 1.08 });
-  box(head, TINT.extra, STYLE.cap, 0, 0.33 * HU, 0.62 * HU, 0.62 * HU, 0.05 * HU, 0.34 * HU, plain ? 'ft' : 'frlt');
-  ball(head, TINT.hair, STYLE.beard, { y: -0.08 * HU, z: 0.07 * HU, rx: 0.45 * HU, ry: 0.56 * HU, rz: 0.47 * HU, from: 0.6, to: 0.93, down: 2 });
-  box(head, TINT.hair, STYLE.moustache, 0, -0.17 * HU, 0.5 * HU, 0.3 * HU, 0.07 * HU, 0.06 * HU, 'ft');
+  prism(head, TINT.extra, STYLE.cap, { y: 0.56 * HU, z: 0.0, top: 0.40 * HU, bottom: 0.52 * HU, length: 0.22 * HU, sides: 10, cap: true, depth: 1.1 });
+  ball(head, TINT.extra, STYLE.cap, { y: 0.33 * HU, z: 0.46 * HU, rx: 0.34 * HU, ry: 0.03 * HU, rz: 0.28 * HU, around: 8, down: 3, tip: 0.12 });
+  ball(head, TINT.hair, STYLE.beard, { y: -0.17 * HU, z: 0.10 * HU, rx: 0.34 * HU, ry: 0.43 * HU, rz: 0.385 * HU, from: 0.60, to: 1, around: 9, down: 3 });
+  ball(head, TINT.hair, STYLE.moustache, { y: -0.195 * HU, z: 0.445 * HU, rx: 0.15 * HU, ry: 0.032 * HU, rz: 0.05 * HU, around: 8, down: 3 });
   // A skirt to below the knee, or a robe to the ground, over the legs.
   const { lap, hem } = BONE;
   const knee = HIP_DROP + THIGH;
@@ -149,7 +164,7 @@ function shape(plain = false) {
     const S = side > 0 ? 'L' : 'R';
     prism(BONE[`arm${S}`], TINT.top, 0, { top: 0.24 * HU, bottom: 0.185 * HU, length: UPPER_ARM, cap: !plain });
     prism(BONE[`fore${S}`], TINT.top, 0, { y: 0.03 * HU, top: 0.19 * HU, bottom: 0.15 * HU, length: FOREARM * (plain ? 1.1 : 0.86) });
-    if (!plain) prism(BONE[`fore${S}`], TINT.skin, 0, { y: -FOREARM * 0.82, top: 0.13 * HU, bottom: 0.15 * HU, length: 0.5 * HU, sides: 4, depth: 0.75, foot: true });
+    if (!plain) prism(BONE[`fore${S}`], TINT.skin, 0, { y: -FOREARM * 0.82, top: 0.13 * HU, bottom: 0.12 * HU, length: 0.5 * HU, sides: 6, depth: 0.62, foot: true });
     prism(BONE[`thigh${S}`], TINT.bottom, 0, { y: 0.1 * HU, top: 0.32 * HU, bottom: 0.24 * HU, length: THIGH + 0.1 * HU });
     prism(BONE[`shin${S}`], TINT.bottom, 0, { y: 0.06 * HU, top: 0.235 * HU, bottom: 0.17 * HU, length: SHIN + 0.04 * HU });
     box(BONE[`shin${S}`], TINT.shoe, 0, 0, -SHIN, 0.16 * HU, 0.42 * HU, BOOT_H, 0.88 * HU, plain ? 'ft' : undefined);
@@ -297,7 +312,7 @@ export function buildFolk(most, uniforms) {
         vLamp = iBuild.w * smoothstep( - 0.6, 1.0, objectNormal.y + 0.5 );
         float t = floor( rig.y + 0.5 );
         vFolk = t < 0.5 ? iSkin.rgb : t < 1.5 ? iHair : t < 2.5 ? iTop : t < 3.5 ? iBottom : t < 4.5 ? iExtra
-          : t < 5.5 ? vec3( 0.02, 0.014, 0.01 ) : vec3( 0.045, 0.03, 0.022 );`)
+          : t < 5.5 ? vec3( 0.02, 0.014, 0.01 ) : t < 6.5 ? vec3( 0.045, 0.03, 0.022 ) : iSkin.rgb * vec3( 0.72, 0.44, 0.42 );`)
       .replace('#include <begin_vertex>', 'vec3 transformed = folkAt;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>

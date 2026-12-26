@@ -26,8 +26,9 @@
 import { buildFolk, STYLE } from './folk.js';
 import { BUILD } from './farmer.js';
 import { pushOut } from './khoni.js';
-import { dress } from './bodies.js';
-import { MORE, POSE, strideOf } from './gait.js';
+import { dress, swingArms } from './bodies.js';
+import { aheadOf, dutyOf, MORE, POSE, runOf, strideOf } from './gait.js';
+import { buildFeet } from './legs.js';
 
 const { THIGH, SHIN, HIP_Y } = BUILD;
 const TAU = Math.PI * 2;
@@ -382,7 +383,13 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   let clock = 0;
   // `spot` is the seat she has taken, if she has: she counts as company.
   let drawn = 0; // of everybody, in the last picture
-  let crowd = null; // bodies.js's, once they have come: until then folk.js draws them
+  let crowd = null; // bodies.js's, once they have come
+  /* Whether they are on their way. Until they are here nobody is to be seen, and
+     then they come up out of nothing as somebody does who has stood aside:
+     better a street that is empty for a moment than one that is full of
+     dolls. folk.js draws them where no others are to be had. */
+  let awaited = false;
+  const dollsShow = (so) => { for (const m of folk.meshes) if (m.name.startsWith('folk')) m.visible = so; };
   const her = { id: 'her', x: 0, z: 0, foot: true, spot: null };
 
   function person(x, z, sort, door = false, known = null) {
@@ -1116,10 +1123,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     const h = p.who.height;
     const speed = p.speed;
     const go = clamp(speed / 1.1, 0, 1);
+    // The first step is taken from where they stand: that foot under them, and the other on its way past it (legs.js).
+    if (crowd && p.stride < 0.05 && speed > 0.05) { const under = TAU * (dutyOf(0) * aheadOf(0) + 0.25); p.phase = Math.abs(p.phase - under - Math.PI) < Math.PI / 2 ? under + Math.PI : under; }
     p.stride += (go - p.stride) * (1 - Math.exp(-10 * dt));
     const long = crowd ? strideOf(speed, p.as?.tall ?? 1.7 * h) : (0.95 + 0.42 * speed) * h; // two steps
     p.phase = (p.phase + (speed / long) * TAU * dt) % TAU;
-    const run = clamp((speed - 1.9) / 1.6, 0, 1);
+    const run = crowd ? runOf(speed) : clamp((speed - 1.9) / 1.6, 0, 1);
     const A = (0.42 + 0.3 * run) * p.stride * (p.who.style & STYLE.skirt ? 0.75 : 1);
     const s = Math.sin(p.phase);
     const c1 = Math.cos(p.phase);
@@ -1127,11 +1136,17 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     const out = p.out ?? (p.out = new Float32Array(POSE));
     out.set(q);
     if (p.sat < 0.5) for (let i = 0; i < 4; i += 1) out[i] = q[i] + legs[i];
-    const swing = (p.who.behind || p.phone ? 0.05 : p.who.style & STYLE.bag ? 0.6 : 1) * (p.hello > 0 ? 0.3 : 1) * p.stride * (0.42 + 0.35 * run);
-    out[P.armL] += swing * s; out[P.armR] -= (p.who.style & STYLE.bag ? 0.35 : 1) * swing * s;
-    if (run) { out[P.elbowL] -= run * 1.0; out[P.elbowR] -= run * 1.0; }
-    out[P.lean] += 0.05 * p.stride + 0.12 * run;
-    out[P.twist] += 0.07 * s * p.stride;
+    const bag = (p.who.style & STYLE.bag) !== 0; const loose = p.who.behind ? 0.05 : p.hello > 0 ? 0.3 : 1;
+    if (crowd) {
+      swingArms(out, s, run, p.stride, loose * (bag ? 0.8 : 1), loose * (p.phone ? 0.05 : bag ? 0.3 : 1));
+      out[P.lean] += (0.02 + 0.10 * run) * p.stride;
+    } else {
+      const swing = loose * (p.phone ? 0.05 : bag ? 0.6 : 1) * p.stride * (0.42 + 0.35 * run);
+      out[P.armL] += swing * s; out[P.armR] -= (bag ? 0.35 : 1) * swing * s;
+      if (run) { out[P.elbowL] -= run * 1.0; out[P.elbowR] -= run * 1.0; }
+      out[P.lean] += 0.05 * p.stride + 0.12 * run;
+      out[P.twist] += 0.07 * s * p.stride;
+    }
 
     /* Down until the lower foot is on the ground, or the seat is under them. */
     const foot = (a, b) => THIGH * Math.cos(out[a]) + SHIN * Math.cos(out[a] + out[b]);
@@ -1269,13 +1284,15 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
 
   /* As bodies.js wants them. Who somebody is does not change, but what they
      have on may: an apron at a stall. */
-  function bodied(p) {
+  function bodied(p, dt) {
     if (p.asOf !== p.who || p.asIn !== p.who.style) { p.as = dress(p.who, STYLE, cold); p.asOf = p.who; p.asIn = p.who.style; }
     const b = p.b ?? (p.b = { p: null });
     Object.assign(b, {
       x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.as.tall, girth: p.as.girth, p: p.out, phase: p.phase / TAU - 0.25, stride: p.sat ? 0 : p.stride, speed: p.speed,
       sat: p.sat ?? 0, seat: (p.high ?? 0.45) - (p.y - (p.floor ?? 0) - GROUND), beat: p.who.beat, t: clock, apart: p.as.apart,
     });
+    // And their feet stay where they were put, as hers do.
+    b.feet ??= buildFeet(); b.feet.at(p.x, p.z, p.yaw, dt, (p.sat ?? 0) > 0.05);
   }
 
   let filled = false;
@@ -1287,8 +1304,16 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     /** Drawn as `it` draws them from here on: bodies.js's crowd. */
     embody(it) {
       crowd = it;
-      for (const m of folk.meshes) if (m.name.startsWith('folk')) m.visible = false;
+      if (awaited) for (const p of people) p.here = 0;
+      awaited = false;
+      dollsShow(false);
       folk.meshes.push(it.group);
+    },
+    /** Whether to wait for that, with nobody drawn till then. */
+    awaiting(so) {
+      if (crowd || so === awaited) return;
+      awaited = so;
+      dollsShow(!so);
     },
     /** She has just come: the town is already going about its day. */
     arrive() { filled = false; her.spot = null; people.length = 0; for (const s of spots) { s.by = s.coming = null; s.next = 0; } for (const r of living) r.p = null; },
@@ -1351,11 +1376,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       if (her.foot) folk.shade(her.x, under(her.x, her.z), her.z);
       if (crowd) {
         crowd.begin();
-        for (const [far, p] of list) if (p.out && (lone === null || p.id === lone)) { bodied(p); crowd.add(p.as, p.b, far, p.here); if (p.here > 0) folk.shade(p.x, p.y, p.z, p.who.height * p.here); }
+        for (const [far, p] of list) if (p.out && (lone === null || p.id === lone)) { bodied(p, dt); crowd.add(p.as, p.b, far, p.here); if (p.here > 0) folk.shade(p.x, p.y, p.z, p.who.height * p.here); }
         drawn = crowd.end();
         folk.end();
         return drawn;
       }
+      if (awaited) { folk.end(); drawn = 0; return drawn; }
       for (const [far, p] of list) if (p.out && (lone === null || p.id === lone)) folk.add(p.x, p.y, p.z, p.yaw, p.who.height, p.who.girth, p.who.style, p.lit, p.inks, p.out, far > PLAIN, p.here);
       drawn = folk.end();
       return drawn;

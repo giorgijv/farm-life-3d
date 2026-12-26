@@ -103,7 +103,7 @@ export function buildGoing() {
   return {
     /** Along `way`, and then `then` (whatever that is to whoever asked). `far` is
         for a long way, that is run and that can be stopped. */
-    set(way, { then = null, far = false, face = null } = {}) { to = way?.length ? { kind: 'way', way: way.map(({ x, z }) => ({ x, z })), then, far, face, stuck: 0, gone: 0 } : null; return !!to; },
+    set(way, { then = null, far = false, face = null, from = null } = {}) { to = way?.length ? { kind: 'way', way: way.map(({ x, z }) => ({ x, z })), then, far, face, stuck: 0, gone: 0 } : null; if (to) to.whole = to.way.reduce((sum, p, i, all) => (i ? sum + apart(all[i - 1], p) : 0), from ? apart(from, to.way[0]) : 0); return !!to; },
     /** Straight on, or along the web from `node`. */
     on(yaw, node = null, last = null) { to = { kind: 'on', yaw, node, last, far: true, stuck: 0, gone: 0 }; },
     stop() { const was = to; to = null; return was; },
@@ -111,6 +111,8 @@ export function buildGoing() {
     /** It is not far any more. */
     near() { if (to) to.far = false; },
     far: () => !!to?.far,
+    /** How long the whole way was when she set out on it. */
+    whole: () => to?.whole ?? Infinity,
     state: () => (to ? { on: true, kind: to.kind, left: to.way?.length ?? null, end: to.way ? { ...to.way[to.way.length - 1] } : null, far: to.far, gone: to.gone, stuck: to.stuck, then: to.then?.is ?? null } : none),
     then: () => to?.then ?? null,
     end: () => (to?.way ? to.way[to.way.length - 1] : null),

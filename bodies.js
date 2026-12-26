@@ -25,7 +25,7 @@ const INKS = 5;
 const BROW = 7;
 const ROW = BONES * 3 + INKS + 1;
 /* How far off a figure is made of fewer triangles, and then of very few. */
-const LEVELS = [8, 22];
+const LEVELS = [8, 22]; // unless graphics.js says that it is to be nearer
 /* What can be put on, by the number it has in the file. */
 const HAIR_A = 1; const HAIR_B = 2; const SCARF = 4; const CAP = 5; const MOUSTACHE = 7; const BAG = 8; const APRON = 9; const TIGHTS = 10;
 
@@ -110,7 +110,7 @@ let stock = null;
 /** The two farmers, once, and what everybody is covered with: `figures`. The rest
     of them come after, with `rest`; `send` has them sent for before they are
     wanted. Comes to nothing if they cannot be had. */
-export function fetchBodies({ size = 1024, lean = 4 } = {}) {
+export function fetchBodies({ size = 1024, lean = 4, light = 1, straight = false, near = LEVELS } = {}) {
   stock ??= (async () => {
     if (typeof DecompressionStream === 'undefined') return null;
     const [file, skin, cloth] = await Promise.all([
@@ -122,7 +122,7 @@ export function fetchBodies({ size = 1024, lean = 4 } = {}) {
     const { reach, middle } = await openOut(file, figures);
     let coming = null; let all = null;
     const send = () => { if (!coming) { coming = wound('theirs.bin'); coming.catch(() => {}); } return coming; };
-    return { figures, skin, cloth, reach, middle, size, send,
+    return { figures, skin, cloth, reach, middle, size, light, straight, near, send,
       rest: () => (all ??= send().then((more) => openOut(more, figures)).then(() => true, (err) => { console.warn('farm: the people did not come, so the old ones stay', err); return false; })),
       /** The card has been taken away, and the sheets with it; and it is back. */
       gone: () => { for (const t of [skin, cloth]) t.userData.gone(); },
@@ -172,7 +172,11 @@ export function dress(who, bits, cold = false) {
   if (on.robe) wear.add(CAP).add(HAIR_A);
   else if (on.cap) wear.add(CAP);
   else if (on.scarf || (figure === 'eka' && cold && other)) wear.add(SCARF);
-  else if (!on.bald) wear.add(second && (who.sort === 'girl' && figure === 'zurab' ? true : who.sort === 'woman' ? on.bun : other) ? HAIR_B : HAIR_A);
+  else if (!on.bald) {
+    // The one child's figure is a boy's or a girl's, and the ponytail is the girl's.
+    const tied = figure === 'zurab' ? who.sort === 'girl' : who.sort === 'woman' ? on.bun : other;
+    wear.add(second && tied ? HAIR_B : HAIR_A);
+  }
   if (on.moustache || (on.beard && !on.robe)) wear.add(MOUSTACHE);
   if (on.bag) wear.add(BAG);
   if (on.apron || who.apron) wear.add(APRON);
@@ -224,15 +228,16 @@ const COVER = /* glsl */`
 
 /** Room for `most` of them at once, drawn wherever `add` says they are.
     `flat` is for a room, whose colours are not squeezed (interiors.js). */
-export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, name = 'bodies', toneMapped = true, aside = false } = {}) {
+export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, straight = false, near = LEVELS }, { most = 1, name = 'bodies', toneMapped = true, aside = false } = {}) {
   const rows = new Float32Array(ROW * most * 4);
   const table = new THREE.DataTexture(rows, ROW, most, THREE.RGBAFormat, THREE.FloatType);
   table.needsUpdate = true;
   const uniforms = { stand: { value: table }, bodyReach: { value: new THREE.Vector2(reach, middle) }, skins: { value: skin }, cloths: { value: cloth } };
 
-  const paint = new THREE.MeshStandardMaterial({ name: 'bodies', roughness: 0.8, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, toneMapped });
+  const paint = new THREE.MeshStandardMaterial({ name: 'bodies', roughness: 0.8, metalness: 0, alphaTest: 0.5, alphaToCoverage: !straight, toneMapped });
+  paint.color.setScalar(light); // more than all of it, where the sky lights nobody's face (graphics.js)
   paint.defines = { ...paint.defines, FLESH: 1 };
-  paint.customProgramCacheKey = () => (aside ? 'bodies-aside' : 'bodies');
+  paint.customProgramCacheKey = () => `bodies${aside ? '-aside' : ''}${straight ? '-straight' : ''}`;
   paint.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -255,11 +260,11 @@ export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHEETS}`)
       .replace('#include <map_fragment>', `${COVER}
-        diffuseColor = vec4( covering.rgb * vPaint.rgb, covering.a );`)
+        diffuseColor = vec4( covering.rgb * vPaint.rgb * diffuse, covering.a );`)
       // Stepped aside, for the lens: all of them alike, a dot here and a dot there on the way (people.js).
       .replace('void main() {', aside ? `varying float vHere;\nvoid main() {\n  if ( vHere < 0.99 && vHere <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;` : 'void main() {')
       // A lock of hair is there or it is not; but a brow thins out into the skin it is on.
-      .replace('#include <alphatest_fragment>', `if ( vPaint.a > 0.5 ) { diffuseColor.a *= 0.9; if ( diffuseColor.a < 0.05 ) discard; }
+      .replace('#include <alphatest_fragment>', `if ( vPaint.a > 0.5 ) { diffuseColor.a *= 0.9; if ( diffuseColor.a < ${straight ? 0.42 : 0.05} ) discard; }
         else {\n#include <alphatest_fragment>\n}`)
       /* Skin has a little oil on it and an eye is wet. */
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
@@ -320,7 +325,7 @@ export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, 
       rows[o + 3] = here;
       for (const ink of as.inks) { rows[o] = ink[0]; rows[o + 1] = ink[1]; rows[o + 2] = ink[2]; o += 4; }
       rows[o] = as.wear; rows[o + 1] = as.scalp; rows[o + 2] = as.beard; rows[o + 3] = as.lip;
-      const set = setFor(figure, far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : 2);
+      const set = setFor(figure, far < near[0] ? 0 : far < near[1] ? 1 : 2);
       set.row.array[set.n] = row;
       set.n += 1; n += 1; triangles += set.triangles;
       return row;
@@ -363,7 +368,7 @@ const DOES = {
 /** The farmer, or whoever is behind a counter. Their own ground is nought, and
     they face the way the group they are in does. */
 export function buildFigure(stock, as, more = {}) {
-  const crowd = buildCrowd(stock, { most: 1, name: 'body', ...more });
+  const crowd = buildCrowd({ ...stock, near: LEVELS }, { most: 1, name: 'body', ...more }); // who is looked at is not to be stinted
   const b = { ...atEase(), tall: as.tall, girth: as.girth, apart: as.apart, beat: more.beat ?? 1 };
   const q = new Float32Array(POSE);
   let look = 0;
@@ -392,10 +397,8 @@ export function buildFigure(stock, as, more = {}) {
       for (const [name, i] of Object.entries(N)) q[i] += ((want[name] ?? 0) - q[i]) * k;
       const run = runOf(b.speed);
       const c = Math.cos(b.phase * Math.PI * 2);
-      const swing = (full ? 0 : 0.42 + 0.22 * run) * b.stride;
       b.p.set(q);
-      b.p[N.armL] += swing * c + 0.12 * run * b.stride; b.p[N.armR] += -swing * c + 0.12 * run * b.stride;
-      if (!full) { b.p[N.elbowL] -= run * b.stride * (1.05 - 0.25 * c); b.p[N.elbowR] -= run * b.stride * (1.05 + 0.25 * c); b.p[N.rollL] += 0.35 * run; b.p[N.rollR] += 0.35 * run; }
+      if (!full) swingArms(b.p, c, run, b.stride);
       b.p[N.lean] += (0.03 + 0.10 * run) * b.stride;
       b.p[N.turn] = look * 0.8; b.p[N.twist] += look * 0.2;
       if (talking) b.p[N.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(b.t * 17) + 0.35 * Math.sin(b.t * 11.3));
@@ -417,6 +420,18 @@ export function buildFigure(stock, as, more = {}) {
       return [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, (l[2] + r[2]) / 2, Math.hypot(l[0] - r[0], l[1] - r[1], l[2] - r[2])];
     },
   };
+}
+
+/* An arm goes with the other leg: a little ahead of somebody and rather further
+   behind, bent more on its way to the front. Running it is bent at a right angle
+   all the way. `c` is 1 as the left heel comes down; `left` and `right` are how free each
+   of them is: whoever has something in a hand swings it less. */
+export function swingArms(p, c, run, go, left = 1, right = 1) {
+  const swing = (0.36 + 0.26 * run) * go; const back = (0.07 + 0.08 * run) * go;
+  p[N.armL] += (swing * c + back) * left; p[N.armR] += (-swing * c + back) * right;
+  const bent = (0.10 + 0.95 * run) * go; const more = (0.16 + 0.12 * run) * go;
+  p[N.elbowL] -= (bent + more * (1 - c)) * left; p[N.elbowR] -= (bent + more * (1 + c)) * right;
+  p[N.rollL] += 0.35 * run * go * left; p[N.rollR] += 0.35 * run * go * right;
 }
 
 /** The two farmers, in the clothes they always had. */

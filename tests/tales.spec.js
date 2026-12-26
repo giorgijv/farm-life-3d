@@ -39,7 +39,9 @@ const itIs = (page, { hour, day = null }) => page.evaluate(([h, d]) => {
   Object.defineProperty(st, 'hour', { get: () => h, set() {}, enumerable: true, configurable: true });
   window.Farm3DScene.khoniPeopleRun(40, 0.1);
 }, [hour, day]);
-const upTo = (page, id) => page.evaluate((k) => {
+/* And with `speak`, spoken to in the same breath: on a slow machine there is time between
+   the one and the other for somebody else to come by, who then answers. */
+const upTo = (page, id, speak = false) => page.evaluate(([k, say]) => {
   const s = window.Farm3DScene;
   const p = s.khoniPeopleRun(0.05).find((q) => q.own === k);
   if (!p) return false;
@@ -48,21 +50,27 @@ const upTo = (page, id) => page.evaluate((k) => {
       const a = p.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39;
       const [x, z] = [p.x + Math.sin(a) * r, p.z + Math.cos(a) * r];
       if (s.khoniHit(x, z, 0.3) || !s.putHerAt(x, z, Math.atan2(p.x - x, p.z - z))) continue;
-      if (s.khoniLife().target?.what === 'talk' && s.khoniLife().target.person === p.id) return true;
+      if (s.khoniLife().target?.what !== 'talk' || s.khoniLife().target.person !== p.id) continue;
+      if (!say) return true;
+      const t = s.reachable();
+      s.townAct(t);
+      return { button: t.label, ...s.khoniLife().said };
     }
   }
   return false;
-}, id);
+}, [id, speak]);
 /** Goes up to somebody: what the button says, and what they say. */
 const talk = async (page, id) => {
-  expect(await upTo(page, id), `up to ${id}`).toBe(true);
-  return page.evaluate(() => { const s = window.Farm3DScene; const t = s.reachable(); s.townAct(t); return { button: t.label, ...s.khoniLife().said }; });
+  const said = await upTo(page, id, true);
+  expect(said, `up to ${id}`).toBeTruthy();
+  return said;
 };
 /** An armful out of the storehouse, with nothing of it left in the car. */
 const armful = (page) => page.evaluate(() => { const { load: l } = window.Farm3DBridge; l.unloadCar(); return l.take(); });
 const answer = (page, key) => page.evaluate((k) => { window.Farm3DScene.answer(k); return window.Farm3DScene.khoniLife().said.text; }, key);
 const state = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.Farm3DBridge.getState())));
-const toast = (page) => page.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | '));
+/** What has been said since it was last asked: there is room for one at a time, and another may have come after it. */
+const toast = (page) => page.evaluate(() => { const from = window.toldUpTo ?? 0; window.toldUpTo = window.toldSoFar.length; return window.toldSoFar.slice(from).join(' | '); });
 /** How often something has been said, since the page was opened. */
 const toldOf = (page, what) => page.evaluate((w) => window.toldSoFar.filter((m) => m.includes(w)).length, what);
 const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => { const tick = () => (k-- > 0 ? requestAnimationFrame(tick) : done()); tick(); }), n);

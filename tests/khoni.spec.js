@@ -1224,6 +1224,7 @@ test.describe('Khoni: the people', () => {
     });
     expect(costs.had).toBeGreaterThan(40);
     expect(costs.all.triangles - costs.none.triangles).toBeGreaterThan(5000);
+    expect(costs.all.triangles - costs.none.triangles).toBeLessThan(26_000); // 22,000 was the most in twelve crowds
     // Those near by, those further off, and the soft shade under their feet.
     expect(costs.all.calls - costs.none.calls).toBeLessThanOrEqual(3);
   });
@@ -1922,6 +1923,7 @@ test.describe('Khoni: on a phone', () => {
       const [people, cars] = [window.Farm3DScene.khoniPeople(), window.Farm3DScene.khoniTraffic()];
       return [people.drawn, people.patches - people.drawn, cars.shades - cars.shown.near - cars.shown.far];
     });
+    await frames(page, 2); // hers is laid down as the picture is drawn, and there may not have been one since
     const [others, hers, herCar] = await shades();
     expect(others).toBeGreaterThan(2);
     expect([hers, herCar]).toEqual([1, 1]);

@@ -19,6 +19,7 @@ move is `gait.js`.
 It needs Python with numpy and Pillow, and node. Half a minute.
 
 - `forms.py` — who there is: how old, what build, which face, what they wear
+- `mhp.py` — opens the package's own kind of file
 - `body.py` — reads the body and its shapes, and fits clothes to it
 - `pose.py` — stands it up with its arms down, on the twenty bones `gait.js` moves
 - `bake.py` — puts them together, takes away what is under the clothes, paints the two

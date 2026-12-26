@@ -74,6 +74,19 @@ test('whichever way she is asked to turn she comes round to it, goes where she f
   }
 });
 
+test('a little push is a walk and all of it a run, and by herself she walks what is not far', async ({ page }) => {
+  await page.goto('/icons/icon-192.png');
+  const got = await page.evaluate(async () => {
+    const { forTheWay, gear, WALK } = await import('/legs.js'); const { runOf } = await import('/gait.js'); const at = Array.from({ length: 101 }, (_, i) => gear(i / 100, 4.2));
+    return { WALK, at, none: gear(0, 4.2), back: at.some((v, i) => i && v < at[i - 1] - 1e-9), jump: Math.max(...at.map((v, i) => (i ? v - at[i - 1] : 0))), between: at.filter((v) => { const r = runOf(v); return r > 0.02 && r < 0.98; }).length,
+      near: forTheWay(3, 4.2), far: forTheWay(9, 4.2), walks: runOf(forTheWay(3, 4.2)), runs: runOf(forTheWay(9, 4.2)), tired: gear(0.6, 2) };
+  });
+  expect(got.none).toBe(0); expect(got.back).toBe(false); expect(got.jump).toBeLessThan(0.2);
+  expect(got.at[33]).toBeCloseTo(got.WALK / 2, 1); expect(got.at[66]).toBeCloseTo(got.WALK, 1); expect(got.at[100]).toBeCloseTo(4.2, 5);
+  expect(got.between).toBeLessThan(9); // neither one nor the other: nobody goes on like that
+  expect([got.walks, got.runs]).toEqual([0, 1]); expect(got.near).toBeLessThan(2.2); expect(got.far).toBeCloseTo(4.2, 5); expect(got.tired).toBeLessThan(1);
+});
+
 test('by herself she sees a corner coming, and stops where she was sent', async ({ page }) => {
   await bare(page);
   const got = await page.evaluate(() => [60, 12, 4].map((fps) => {
@@ -176,7 +189,8 @@ test('in the game she sets off, turns and stops like that, and her legs go as fa
   expect(got.first).toBeLessThan(0.3); expect(got.full).toBeGreaterThan(4.1);
   expect(got.slid).toBeLessThan(0.12);
   expect(got.on).toBeGreaterThan(0.05); expect(got.on).toBeLessThan(0.8);
-  expect(got.half / got.all).toBeGreaterThan(0.4); expect(got.half / got.all).toBeLessThan(0.62);
+  // Half a push is a walk, and all of one a jog (legs.js, `gear`): less than half as fast.
+  expect(got.half / got.all).toBeGreaterThan(0.28); expect(got.half / got.all).toBeLessThan(0.45);
 });
 
 test('sent somewhere she stops on the spot, and she faces what she stoops to', async ({ page }) => {

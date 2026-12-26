@@ -75,36 +75,54 @@ export function measure({ joints, tall }) {
   };
 }
 
-/** How much of a run it is, 0 to 1. */
-export const runOf = (speed) => clamp((speed - 1.9) / 1.6, 0, 1);
+/** How much of a run it is, 0 to 1. Nobody goes for long at what is neither: past
+    a brisk walk it is soon a run. */
+export const runOf = (speed) => clamp((speed - 2.2) / 0.9, 0, 1);
 
 /** How far somebody goes in two steps, at a speed, for their height. Whoever runs
     takes longer ones and not only more of them: under three a second. */
-export const strideOf = (speed, tall) => (0.80 + 0.42 * speed + runOf(speed) * (0.2 + 0.056 * speed)) * (tall / 1.7);
+export const strideOf = (speed, tall) => (0.80 + 0.42 * speed + runOf(speed) * (0.15 + 0.044 * speed)) * (tall / 1.7);
 
 /* Where a foot is, `u` of the way round its own circle: on its heel at 0, off
    its toe at `duty`, and back. Forward of the hips, up, and how far the toe is
    tipped up; for a leg `k` times as long as a grown one's. */
 const foot = { z: 0, y: 0, tip: 0 };
 /** How much of two steps a foot is on the ground for. */
-export const dutyOf = (run) => lerp(0.62, 0.31, run);
+export const dutyOf = (run) => lerp(0.62, 0.28, run);
+/** And how much of that is ahead of the hips: it leaves the ground further behind
+    somebody than it came down in front of them. */
+export const aheadOf = (run) => lerp(0.385, 0.33, run);
+/* The way through the air, in eight steps: how far along it a foot is, how much
+   higher than the straight line between where it left and where it comes down, and
+   how its toe is tipped. It is what people's knees and hips have been measured at
+   (docs/ART_BIBLE.md, 113), and not a bow. Walking: up behind, close over the
+   ground under them, and out in front a little early with the leg all but
+   straight. Running: up behind them first, further back than it left the ground,
+   with the sole to the sky, and then all the way through at the height of a knee. */
+const WALKS = { along: [0, 0.061, 0.173, 0.324, 0.528, 0.758, 0.95, 1.022, 1], over: [0, 0.070, 0.084, 0.050, -0.004, -0.018, -0.006, 0.004, 0], tip: [-1.02, -1.0, -0.79, -0.54, -0.26, 0.0, 0.20, 0.33, 0.36] };
+const RUNS = { along: [0, -0.120, -0.090, 0.048, 0.202, 0.393, 0.681, 0.967, 1], over: [0, 0.135, 0.245, 0.290, 0.262, 0.180, 0.085, 0.040, 0], tip: [-1.0, -1.36, -1.55, -1.60, -1.38, -0.98, -0.45, 0.02, 0.18] };
+const through = (list, w) => {
+  const x = w * 8; const i = Math.min(7, Math.floor(x)); const f = x - i;
+  const [a, b, c, d] = [list[Math.max(0, i - 1)], list[i], list[i + 1], list[Math.min(8, i + 2)]];
+  return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+};
 const START = { z: 0, y: 0, tip: 0 };
 const END = { z: 0, y: 0, tip: 0 };
 function planted(w, reach, run, ankle, k, o) {
-  const heel = lerp(0.30, 0.10, run); const toe = lerp(0.88, 1.0, run); const lift = lerp(0.52, 0.42, run);
+  const heel = lerp(0.36, 0.18, run); const toe = lerp(1.02, 1.0, run); const lift = lerp(0.56, 0.42, run);
   let tip = 0; let pivot = 0;
-  if (w < 0.15) { tip = heel * (1 - w / 0.15) ** 1.5; pivot = -0.055 * k; } else if (w > lift) { tip = -toe * ((w - lift) / (1 - lift)) ** 1.7; pivot = 0.165 * k; }
+  if (w < 0.15) { tip = heel * (1 - w / 0.15) ** 1.5; pivot = -0.055 * k; } else if (w > lift) { tip = -toe * ((w - lift) / (1 - lift)) ** lerp(1.6, 1.7, run); pivot = lerp(0.18, 0.165, run) * k; }
   const [c, s] = [Math.cos(tip), Math.sin(tip)];
-  o.z = reach * (0.42 - w) + pivot - pivot * c - ankle * s; o.y = -pivot * s + ankle * c; o.tip = tip;
+  o.z = reach * (aheadOf(run) - w) + pivot - pivot * c - ankle * s; o.y = -pivot * s + ankle * c; o.tip = tip;
   return o;
 }
 export function footAt(u, reach, duty, run, ankle, k, o = foot) {
   if (u < duty) return planted(u / duty, reach, run, ankle, k, o);
   planted(1, reach, run, ankle, k, END); planted(0, reach, run, ankle, k, START);
-  const w = (u - duty) / (1 - duty); const t = lerp(w, ease(w), 0.55);
-  o.z = lerp(END.z, START.z, t);
-  o.y = lerp(END.y, START.y, ease(w)) + (lerp(0.035, 0.24, run) * k) * Math.sin(Math.PI * w ** 0.8);
-  o.tip = w < 0.45 ? lerp(END.tip, -0.10 - 0.3 * run, ease(w / 0.45)) : lerp(-0.10 - 0.3 * run, START.tip, ease((w - 0.45) / 0.55));
+  const w = (u - duty) / (1 - duty); const at = (what) => (run <= 0 ? through(WALKS[what], w) : run >= 1 ? through(RUNS[what], w) : lerp(through(WALKS[what], w), through(RUNS[what], w), run));
+  o.z = lerp(END.z, START.z, at('along'));
+  o.y = lerp(END.y, START.y, w) + at('over') * k;
+  o.tip = at('tip');
   return o;
 }
 
@@ -136,12 +154,18 @@ export function bear(f, b, out, at = 0) {
   // Standing, with the weight on one leg and then the other.
   const shift = Math.sin(t * 0.31 + beat * 3) * (1 - go) * (1 - sat);
   const lean = clamp(shift * 1.6, -1, 1);
-  let high = leg * 0.988 + ankle - 0.012 * Math.abs(lean) * k;
+  // Straight-legged, as people do stand: the one that has no weight on it gives a little.
+  let high = leg * 0.9982 + ankle - 0.0045 * Math.abs(lean) * k;
   if (go > 0) {
+    /* Lowest as a heel comes down, with that leg all but straight, and highest
+       over the one that is standing: which is that much and no more, or it has
+       to stand on a bent knee. */
     planted(0, reach, run, ankle, k, START);
-    const low = START.y + Math.sqrt(Math.max(0.2, (leg * 0.992) ** 2 - (START.z - 0.02 * k) ** 2)); // both feet down, and as high as that lets one be
-    const walk = low + 0.022 * k * (1 - Math.cos(2 * TAU * (phase - 0.06)));
-    const jog = leg * 0.90 + ankle + 0.035 * k * Math.cos(2 * TAU * (phase - 0.17));
+    const low = START.y + Math.sqrt(Math.max(0.2, (leg * 0.9985) ** 2 - (START.z - 0.02 * k) ** 2));
+    const top = ankle + leg * 0.997;
+    const walk = low + Math.max(0, top - low) * 0.5 * (1 - Math.cos(2 * TAU * (phase - 0.015)));
+    // Running it is the other way about: down on a knee that gives, and up through the air.
+    const jog = leg * 0.952 + ankle - 0.030 * k * Math.cos(2 * TAU * (phase - 0.14));
     high = lerp(high, lerp(walk, jog, run), go);
   }
   high = lerp(high, (b.seat ?? 0.45) + 0.10 * size * (0.6 + 0.4 * b.girth), sat);
@@ -197,7 +221,7 @@ export function bear(f, b, out, at = 0) {
     if (go > 0) {
       let u = phase + (s ? 0.5 : 0); u -= Math.floor(u);
       footAt(u, reach, duty, run, ankle, k, foot);
-      if (b.feet) { down = u < duty; air = down ? 0 : (u - duty) / (1 - duty); flat = lerp(z, down ? reach * (0.42 - u / duty) : foot.z, go); }
+      if (b.feet) { down = u < duty; air = down ? 0 : (u - duty) / (1 - duty); flat = lerp(z, down ? reach * (aheadOf(run) - u / duty) : foot.z, go); }
       z = lerp(z, foot.z, go); y = lerp(y, foot.y, go); tip = lerp(tip, foot.tip, go); ax = lerp(ax, side * wide * lerp(0.62, 0.35, run), go); out2 = lerp(out2, 0.09, go);
     }
     // The ground has hold of whoever has feet of their own (legs.js).

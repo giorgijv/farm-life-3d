@@ -13,11 +13,26 @@
  * and is told what came of it.
  */
 
-import { dutyOf, runOf, strideOf } from './gait.js';
+import { aheadOf, dutyOf, runOf, strideOf } from './gait.js';
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** Metres a second, each second: getting up to a pace, and down from it. */
 export const GATHER = 13;
 export const SLOW = 17;
+/** A brisk walk, in metres a second. More than that is running. */
+export const WALK = 2.1;
+/** How fast to go for how far the stick is pushed, 0 to 1, where `full` is as fast
+    as it gets: two gears. For most of the way it is a walk, and near the edge of the
+    ring she breaks into a run; what there is in between is over in a moment. */
+export function gear(push, full) {
+  const walk = Math.min(full, WALK * (full / 4.2)); const m = clamp(push, 0, 1);
+  if (m <= 0.66) return (walk * m) / 0.66;
+  const k = clamp((m - 0.66) / 0.14, 0, 1);
+  return m < 0.8 ? walk + (full * 0.8 - walk) * k * k * (3 - 2 * k) : full * m;
+}
+/** And with `far` metres to go by herself: nobody runs across a room. */
+export const forTheWay = (far, full) => (far < 5 ? gear(0.66, full) : full);
 /** Radians a second: no quicker round than that. */
 export const TURN_RATE = 10;
 const COMES = 15; // how keenly she comes round: the higher, the sooner
@@ -25,7 +40,6 @@ const PIECE = 1 / 60;
 const G = 9.8;
 
 export const wrapped = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** How much of her pace she keeps while she still has `off` to turn: all of it for
     a bend, and hardly any for going back the way she came. */
@@ -125,7 +139,7 @@ export function buildLegs() {
 export function stepOut(b, dt, speed, gone, still = false) {
   const near = (v, to, how) => v + (to - v) * (1 - Math.exp(-how * dt));
   // The first step is taken from where they stand: one foot under them, and the other on its way past it.
-  if (b.stride < 0.05 && speed > 0.05) { const half = dutyOf(runOf(speed)) / 2; b.phase = Math.abs(b.phase - half - 0.5) < 0.25 ? half + 0.5 : half; }
+  if (b.stride < 0.05 && speed > 0.05) { const run = runOf(speed); const half = dutyOf(run) * aheadOf(run); b.phase = Math.abs(b.phase - half - 0.5) < 0.25 ? half + 0.5 : half; }
   b.speed = near(b.speed, speed, 24);
   b.stride = near(b.stride, still ? 0 : Math.min(1, speed / 0.9), 18);
   b.phase = (b.phase + gone / strideOf(b.speed, b.tall)) % 1;

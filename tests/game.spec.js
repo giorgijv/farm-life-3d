@@ -7450,15 +7450,19 @@ test.describe('the edges of the world, and the car left in it', () => {
 
       const read = () => page.evaluate(async () => {
         const s = window.Farm3DScene;
-        // From the same place each time: seventeen metres on there is a wall, and up against that nobody runs.
-        window.runsFrom ??= s.farmerAt(); s.putFarmerAt(window.runsFrom.x, window.runsFrom.z, Math.PI);
-        s.drive(0, -1);
-        /* Once she is under way: her legs go by how fast she is going, and not by how fast she
-           could. By her own seconds, and not by the machine's: with two pictures in a second she
-           is at the wall before anybody has looked. */
-        s.pushOn(0, -1, 1.2); s.drive(0, -1);
-        for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r));
-        const out = { speed: s.walkSpeed(), rate: s.walkClipRate(), went: s.onFoot().speed };
+        window.runsFrom ??= s.farmerAt();
+        let out;
+        /* Run up, and looked at two pictures later: her legs go by how fast she is going, and not by
+           how fast she could. Seventeen metres on there is a wall, and up against that nobody runs. A
+           picture stands for as long as the one before it took, which after the tractor has been
+           bought was three seconds once: then she is put back, and it is done again. */
+        for (let i = 0; i < 30; i += 1) {
+          s.putFarmerAt(window.runsFrom.x, window.runsFrom.z, Math.PI);
+          s.pushOn(0, -1, 0.7); s.drive(0, -1);
+          for (let k = 0; k < 2; k += 1) await new Promise((r) => requestAnimationFrame(r));
+          out = { speed: s.walkSpeed(), rate: s.walkClipRate(), went: s.onFoot().speed };
+          if (out.went > out.speed * 0.95) break;
+        }
         s.drive(0, 0);
         return out;
       });
@@ -7470,7 +7474,7 @@ test.describe('the edges of the world, and the car left in it', () => {
       expect(await page.evaluate(() => state.upgrades.tractor)).toBe(3);
       const after = await read();
 
-      for (const r of [before, after]) expect(r.went).toBeGreaterThan(r.speed * 0.95); // and not up against something
+      for (const r of [before, after]) expect(r.went).toBeGreaterThan(r.speed * 0.95);
       // She is genuinely faster...
       expect(after.speed).toBeGreaterThan(before.speed * 1.4);
       /* ...and her legs go faster too, but not in proportion. The clip is

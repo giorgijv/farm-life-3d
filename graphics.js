@@ -90,6 +90,22 @@ export function machine() {
   }
 }
 
+/* Who the people are does not go with the level. A phone that was given the
+   simplest picture because it could not keep up with a better one had people
+   with heads like boxes in it, and it can draw a real one as well as any other:
+   it is the light, the shadows and the air that it could not do. So there are real
+   people wherever there is a card, and the old figures (folk.js) are for a machine
+   that has none. An address with ?people=real or ?people=plain in it wins.
+   There is no sky about them there to light a face from in front, and so they are
+   `light` times as bright as they would be. And they are drawn `straight` on to
+   the page, where whatever is half there lets the page show through it. */
+const SIMPLY = { size: 1024, lean: 2, light: 1.3, straight: true, near: [3.5, 9] };
+export function peopleFor(level, m) {
+  const asked = new URLSearchParams(window.location.search).get('people');
+  if (SPECS[level]) return SPECS[level].people;
+  return asked === 'real' || (asked !== 'plain' && !m.software) ? SIMPLY : null;
+}
+
 /** The level this machine gets, and what that is made of (null for simple). */
 export function choose(m = machine(), ask = wanted()) {
   let level = ask;
@@ -101,5 +117,5 @@ export function choose(m = machine(), ask = wanted()) {
   }
   // Light brighter than white has to be kept somewhere that can hold it.
   if (level !== 'simple' && !m.floats) level = 'simple';
-  return { level, asked: ask, card: m.card, software: m.software, spec: SPECS[level] ?? null };
+  return { level, asked: ask, card: m.card, software: m.software, spec: SPECS[level] ?? null, people: peopleFor(level, m) };
 }

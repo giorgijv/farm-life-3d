@@ -784,7 +784,7 @@ offline once loaded.
   the neighbour says, and the bag
 - `walks.js` — the web of ways to walk about it
 - `people.js` — its people: who they are and what they do
-- `folk.js` — how a crowd of them is drawn in one go
+- `folk.js` — how a crowd of them is drawn in one go where there is no graphics card
 - `traffic.js` — its cars and minibuses, moving and parked, and how they drive
 - `vehicles.js` — what those look like, drawn in one go as the people are
 - `strays.js` — the cows and dogs that are loose in its streets

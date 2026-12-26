@@ -179,7 +179,9 @@ async function inTheStreet(page, { hour = 15.7, day = 9, at = [-4, 17], ...save 
 const who = (page) => page.evaluate(() => Object.fromEntries(window.Farm3DScene.khoniPeopleRun(0.05).filter((p) => p.own).map((p) => [p.own, p])));
 const memory = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).neighbours, SAVE_KEY);
 /** Right up to one of them, turned to them. */
-const upTo = (page, id) => page.evaluate((k) => {
+/* And with `speak`, spoken to in the same breath: on a slow machine there is time between
+   the one and the other for somebody else to come by, who then answers. */
+const upTo = (page, id, speak = false) => page.evaluate(([k, say]) => {
   const s = window.Farm3DScene;
   const p = s.khoniPeopleRun(0.05).find((q) => q.own === k);
   if (!p) return false;
@@ -188,14 +190,19 @@ const upTo = (page, id) => page.evaluate((k) => {
       const a = p.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39;
       const [x, z] = [p.x + Math.sin(a) * r, p.z + Math.cos(a) * r];
       if (s.khoniHit(x, z, 0.3) || !s.putHerAt(x, z, Math.atan2(p.x - x, p.z - z))) continue;
-      if (s.khoniLife().target?.what === 'talk' && s.khoniLife().target.person === p.id) return true;
+      if (s.khoniLife().target?.what !== 'talk' || s.khoniLife().target.person !== p.id) continue;
+      if (!say) return true;
+      const t = s.reachable();
+      s.townAct(t);
+      return { button: t.label, ...s.khoniLife().said };
     }
   }
   return false;
-}, id);
+}, [id, speak]);
 const talk = async (page, id) => {
-  expect(await upTo(page, id), `up to ${id}`).toBe(true);
-  return page.evaluate(() => { const s = window.Farm3DScene; s.townAct(s.reachable()); return s.khoniLife().said; });
+  const said = await upTo(page, id, true);
+  expect(said, `up to ${id}`).toBeTruthy();
+  return said;
 };
 const frames = (page, n = 3) => page.evaluate((k) => new Promise((done) => { const tick = () => (k-- > 0 ? requestAnimationFrame(tick) : done()); tick(); }), n);
 

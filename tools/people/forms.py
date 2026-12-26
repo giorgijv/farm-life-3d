@@ -57,10 +57,10 @@ FORMS = [
   dict(name='gogo', shape=dict(male=0, age=.12, muscle=.45, weight=.45, height=.5, details=[('mouth/mouth-angles-up', .4)]), skin=FY, brow='eyebrow002', eyes='darkbrown',
        hide=['outfit_female_casualsuit01', 'shoes_shoes06'],
        wear=[cloth('female_casualsuit01', 'top', [0], (1000, 380, 110), look='solid'), jeans('female_casualsuit01'), shoe(6), hair('long01', 'hairA', (900, 420, 140)), hair('ponytail01', 'hairB', (1200, 480, 140))]),
-  dict(name='bichi', shape=dict(male=1, age=.1, muscle=.5, weight=.5, height=.5, details=[('mouth/mouth-angles-up', .3)]), skin=MY, brow='eyebrow002', eyes='darkbrown',
+  dict(name='bichi', shape=dict(male=1, age=.1, muscle=.5, weight=.5, height=.5, details=[('mouth/mouth-angles-up', .6)]), skin=MY, brow='eyebrow002', eyes='darkbrown',
        hide=['outfit_male_casualsuit04', 'shoes_shoes06'],
        wear=[cloth('male_casualsuit04', 'top', [1], (1000, 380, 110), look='solid'), jeans('male_casualsuit04', 0), shoe(6), hair('short02', 'hairA', (1000, 420, 130)), hair('short04', 'hairB', (700, 340, 110)), CAP]),
-  dict(name='zurab', shape=dict(male=.5, age=.2, muscle=.5, weight=.5, height=.5), skin=FY, brow='eyebrow002', eyes='darkbrown',
+  dict(name='zurab', shape=dict(male=.5, age=.2, muscle=.5, weight=.5, height=.5, details=[('mouth/mouth-angles-up', .7), ('eyebrows/eyebrows-angle-up', .3)]), skin=FY, brow='eyebrow002', eyes='darkbrown',
        hide=['outfit_male_casualsuit05', 'shoes_shoes06'],
        wear=[cloth('male_casualsuit05', 'top', [0, 2, 3], (1700, 560, 140)), jeans('male_casualsuit05', 1), shoe(6), hair('short04', 'hairA', (700, 340, 110)), hair('ponytail01', 'hairB', (1000, 440, 140)), CAP]),
   # behind a counter

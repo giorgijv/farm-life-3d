@@ -65,6 +65,45 @@ test('everybody in the file is whole, has clothes on, and nothing under them', a
   expect(got.filter((f) => f.shins > 20).map((f) => f.name).sort()).toEqual(['bebia', 'lali', 'nana']);
 });
 
+/* A shirt of few triangles lies closer than one of many, and hair the same: what is under
+   it came through it, and from ten metres off there were people with bare shoulders and a
+   bald place. Cloth is green here and hair is blue, and what is red is neither. */
+test('nor does anything come through from further off, where they are made of less', async ({ page }) => {
+  test.setTimeout(180_000);
+  await bare(page);
+  const got = await page.evaluate(async () => {
+    const T = await import('three'); const { STYLE } = await import('/folk.js'); const { B, stock } = window;
+    const canvas = document.createElement('canvas'); const gl = new T.WebGLRenderer({ canvas, preserveDrawingBuffer: true }); gl.setSize(220, 400, false);
+    const scene = new T.Scene(); scene.background = new T.Color('#000000'); scene.add(new T.AmbientLight('#ffffff', 3));
+    const cam = new T.PerspectiveCamera(30, 220 / 400, 0.1, 20);
+    const at = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); at.canvas.width = 220; at.canvas.height = 400;
+    const kinds = () => { at.drawImage(canvas, 0, 0); const { data } = at.getImageData(0, 0, 220, 400); const out = new Uint8Array(220 * 400);
+      for (let i = 0; i < out.length; i += 1) { const [r, g, b] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]; const most = Math.max(r, g, b); out[i] = most < 12 ? 0 : g === most ? 1 : b === most ? 2 : 3; } return out; };
+    const out = [];
+    for (const f of stock.figures.values()) {
+      const sort = f.has.includes(1) ? 'woman' : 'man'; const farmer = { her: 'female', him: 'male' }[f.name];
+      const as = farmer ? B.dress(B.FARMERS[farmer], STYLE) : B.dress({ sort, figure: f.name, style: f.name === 'mamao' ? STYLE.robe : 0, height: 1, girth: 1, beat: 1, skin: '#c99468', hair: '#2e2018', top: '#46607a', bottom: '#3a3f4a' }, STYLE);
+      const fig = B.buildFigure(stock, as, {}); const flat = (c) => { const { r, g, b } = new T.Color(c); return Array.isArray(as.inks[1]) ? [r, g, b] : new T.Color(c); };
+      as.inks = [as.inks[0], flat('#0000c0'), flat('#00c000'), flat('#00c000'), flat('#00c000')];
+      scene.add(fig.object); const levels = [];
+      for (const far of [0, 12, 40]) { const pics = []; fig.play(0.02, { far });
+        for (const a of [0.3, 1.8, 3.3, 4.8]) { cam.position.set(Math.sin(a) * 4, 1.4, Math.cos(a) * 4); cam.lookAt(0, 0.95, 0); gl.render(scene, cam); pics.push(kinds()); } levels.push(pics); }
+      scene.remove(fig.object);
+      for (const k of [1, 2]) { const n = [0, 0, 0, 0]; levels[0].forEach((pic) => pic.forEach((v) => { n[v] += 1; })); let through = 0; let bald = 0; levels[0].forEach((pic, p) => pic.forEach((v, i) => { if (levels[k][p][i] === 3) { if (v === 1) through += 1; if (v === 2) bald += 1; } }));
+        out.push({ who: `${f.name}, ${k}`, cloth: n[1], hair: n[2], skin: n[3], through: through / n[1], bald: bald / Math.max(200, n[2]) }); }
+    }
+    return out;
+  });
+  expect(got).toHaveLength(32);
+  for (const g of got) {
+    expect(g.cloth, g.who).toBeGreaterThan(30_000);
+    expect(g.hair, g.who).toBeGreaterThan(1000);
+    // It was up to 0.031 of the cloth, and up to 0.31 of the hair.
+    expect(g.through, g.who).toBeLessThan(0.022);
+    expect(g.bald, g.who).toBeLessThan(0.06);
+  }
+});
+
 test('a foot that is down stays where it was put, and nobody is off the ground', async ({ page }) => {
   await bare(page);
   const got = await page.evaluate(() => {
@@ -102,6 +141,40 @@ test('a foot that is down stays where it was put, and nobody is off the ground',
   }
 });
 
+/* Against how people have been measured to walk and to run: how far a knee and a hip
+   bend, and when, and how high they are carried. Not to the degree, but nobody who is
+   standing up straight does it on a bent knee. */
+test('a leg is straight to stand on, gives on landing, and is behind them as they push off', async ({ page }) => {
+  await bare(page);
+  const got = await page.evaluate(() => {
+    const { bear, jointAt, measure, BONES, POSE } = window.G; const rows = new Float32Array(BONES.length * 12); const deg = 180 / Math.PI;
+    const legs = (f, tall, more) => { bear(f, { x: 0, y: 0, z: 0, yaw: 0, tall, girth: 1, p: new Float32Array(POSE), phase: 0, stride: 0, speed: 0, sat: 0, crouch: 0, t: 0, beat: 1, apart: 1.2, ...more }, rows, 0);
+      return ['L', 'R'].map((s) => { const [h, k, a] = ['thigh', 'shin', 'foot'].map((n) => [...jointAt(f, rows, 0, n + s)]); const [u, v] = [k.map((q, i) => q - h[i]), a.map((q, i) => q - k[i])];
+        const o = BONES.indexOf(`foot${s}`) * 12; const n = Math.hypot(rows[o + 4], rows[o + 5], rows[o + 6]);
+        return { knee: Math.acos(Math.min(1, u.reduce((q, w, i) => q + w * v[i], 0) / Math.hypot(...u) / Math.hypot(...v))) * deg, hip: Math.atan2(u[2], -u[1]) * deg, foot: Math.asin(rows[o + 6] / n) * deg, high: jointAt(f, rows, 0, 'hips')[1], ankle: a[1] }; }); };
+    return ['him', 'her', 'bebia', 'gogo'].map((name) => {
+      const it = window.stock.figures.get(name); const f = it.of ?? measure(it); const tall = f.tall; const all = (more) => Array.from({ length: 100 }, (_, i) => legs(f, tall, { stride: 1, phase: i / 100, ...more })[0]);
+      const stood = []; for (let t = 0; t < 21; t += 0.7) stood.push(legs(f, tall, { t }));
+      const [w, r] = [all({ speed: 1.3 }), all({ speed: 4.2 })]; const most = (a, k) => Math.max(...a.map((q) => q[k])); const least = (a, k) => Math.min(...a.map((q) => q[k])); const when = (a, k, v) => a.findIndex((q) => q[k] === v);
+      return { name, stand: Math.max(...stood.map((s) => Math.min(s[0].knee, s[1].knee))), rest: Math.max(...stood.flatMap((s) => s.map((q) => q.knee))),
+        walk: { land: w[0].knee, over: w[35].knee, swing: most(w, 'knee'), at: when(w, 'knee', most(w, 'knee')), behind: least(w, 'hip'), ahead: most(w, 'hip'), heel: w[0].foot, toe: least(w, 'foot'), upDown: most(w, 'high') - least(w, 'high'), low: Math.min(w[0].high, w[50].high) < w[30].high - 0.015 },
+        run: { gives: Math.max(...r.slice(5, 22).map((q) => q.knee)), swing: most(r, 'knee'), behind: least(r, 'hip'), low: when(r, 'high', least(r, 'high')) % 50, up: when(r, 'high', most(r, 'high')) % 50 } };
+    });
+  });
+  for (const g of got) {
+    expect(g.stand, g.name).toBeLessThan(9); expect(g.rest, g.name).toBeLessThan(22);
+    expect(g.walk.land, g.name).toBeLessThan(10); expect(g.walk.over, g.name).toBeLessThan(12);
+    expect(g.walk.swing, g.name).toBeGreaterThan(50); expect(g.walk.swing, g.name).toBeLessThan(75); expect(g.walk.at, g.name).toBeGreaterThan(64); expect(g.walk.at, g.name).toBeLessThan(82);
+    expect(g.walk.behind, g.name).toBeLessThan(-6); expect(g.walk.ahead, g.name).toBeGreaterThan(18);
+    // Down on the heel, off from the toe; and lower with both feet on the ground than over one of them.
+    expect(g.walk.heel, g.name).toBeGreaterThan(10); expect(g.walk.toe, g.name).toBeLessThan(-40);
+    expect(g.walk.low, g.name).toBe(true); expect(g.walk.upDown, g.name).toBeLessThan(0.06);
+    // Running, the other way about: lowest with a foot under them, and highest with neither.
+    expect(g.run.gives, g.name).toBeGreaterThan(30); expect(g.run.gives, g.name).toBeLessThan(55); expect(g.run.swing, g.name).toBeGreaterThan(85); expect(g.run.behind, g.name).toBeLessThan(-14);
+    expect(g.run.low, g.name).toBeGreaterThan(8); expect(g.run.low, g.name).toBeLessThan(21); expect(g.run.up, g.name).toBeGreaterThan(33); expect(g.run.up, g.name).toBeLessThan(46);
+  }
+});
+
 test('who somebody is, how old and what is on says which of them they are', async ({ page }) => {
   await bare(page);
   const got = await page.evaluate(() => {
@@ -115,6 +188,7 @@ test('who somebody is, how old and what is on says which of them they are', asyn
       unknown: all.filter(([, d]) => !window.stock.figures.has(d.figure)).length,
       by: Object.fromEntries(['woman', 'man', 'bebia', 'papa', 'girl', 'boy'].map((s) => [s, [...new Set(all.filter(([t]) => t === s).map(([, d]) => d.figure))].filter((n) => n !== 'mamao').sort()])),
       tights: [tights('woman', bits.skirt, true), tights('woman', bits.skirt, false), tights('woman', 0, true), tights('bebia', 0, false)],
+      tail: ['boy', 'girl'].map((s) => [...new Set(all.filter(([t, d]) => t === s && d.figure === 'zurab').map(([, d]) => Math.floor(d.wear / 4) % 2))].sort()),
       hair: [0, bits.bald, bits.cap].map((on) => window.B.dress(who('man', on), bits).wear & 6),
       red: [r, g, b],
     };
@@ -122,6 +196,8 @@ test('who somebody is, how old and what is on says which of them they are', asyn
   expect(got.unknown).toBe(0);
   expect(got.by).toEqual({ woman: ['ana', 'eka', 'lali', 'nana'], man: ['gio', 'levan', 'zaza'], bebia: ['bebia'], papa: ['papa'], girl: ['gogo', 'zurab'], boy: ['bichi', 'zurab'] });
   expect(got.tights).toEqual([true, false, false, true]);
+  // One figure is a boy and a girl, and the ponytail is hers.
+  expect(got.tail[0]).toEqual([0]); expect(got.tail[1]).toContain(1);
   expect(got.hair[0]).toBeGreaterThan(0);
   expect(got.hair.slice(1)).toEqual([0, 0]);
   // Nobody's shirt is as red as red paint.
@@ -175,6 +251,38 @@ test('they come when the town is up, hold what they carry, and are there when th
   expect(said).toEqual([]);
 });
 
+test('on the simplest picture too it is real people, and nobody is a doll while they are on their way', async ({ page }) => {
+  test.setTimeout(240_000);
+  let send = null; const held = new Promise((done) => { send = done; });
+  await page.route('**/people/theirs.bin', async (r) => { await held; await r.continue(); });
+  await load(page, '/?graphics=simple&people=real');
+  const now = () => page.evaluate(async () => { for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame); const s = window.Farm3DScene; const p = s.khoniPeople(); return { level: s.graphics().level, there: p.people, drawn: p.drawn, dolls: s.khoniDolls(), bodies: p.bodies?.people ?? null }; });
+  // She is there, and the town has people in it, but none of them is to be seen yet.
+  await expect.poll(async () => (await now()).there, { timeout: 60_000 }).toBeGreaterThan(5);
+  const before = await now(); send();
+  expect(await page.evaluate(() => window.Farm3DScene.peopled())).toBe(true);
+  await expect.poll(async () => (await now()).bodies, { timeout: 30_000 }).toBeGreaterThan(0);
+  const after = await now();
+  /* Made of less from nearer to than anywhere else, but not she herself, who is what is looked at. */
+  const { crowd, her } = await page.evaluate(async () => { const B = await import('/bodies.js'); const { peopleFor } = await import('/graphics.js'); const spec = peopleFor('simple', { software: false }); const stock = await B.fetchBodies(spec);
+    const crowd = B.buildCrowd(stock); const she = B.buildFigure(stock, B.dress(B.FARMERS.female, (await import('/folk.js')).STYLE), {}); she.play(0.02, { far: 6 });
+    const one = (far) => { crowd.begin(); crowd.add(she.as, she.b, far); crowd.end(); return crowd.count().triangles; };
+    return { crowd: [2, 6, 12].map(one), her: she.crowd.count().triangles }; });
+  expect(crowd[1]).toBeLessThan(crowd[0] * 0.45); expect(crowd[2]).toBeLessThan(crowd[1] * 0.45); expect(her).toBe(crowd[0]);
+  expect(before).toMatchObject({ level: 'simple', drawn: 0, dolls: 0, bodies: null });
+  expect(after.dolls).toBe(0); expect(after.drawn).toBe(after.bodies);
+  /* They are drawn straight on to the page there, and it is not to be seen through anybody's
+     hair: light specks all over her, and most on the back of her head. */
+  const seen = await page.evaluate(async () => {
+    const s = window.Farm3DScene; const at = s.farmerAt(); const [x, y, z] = [at.x, 1.5, at.z]; const out = [];
+    for (const a of [0, 1.6, 3.1, 4.7]) { const url = s.khoniPicture([x + Math.sin(a) * 1.4, y + 0.1, z + Math.cos(a) * 1.4], [x, y, z]);
+      const im = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none' }); const c = new OffscreenCanvas(im.width, im.height).getContext('2d'); c.drawImage(im, 0, 0);
+      const { data } = c.getImageData(0, 0, im.width, im.height); let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i] < 255) n += 1; out.push(n); }
+    return out;
+  });
+  expect(seen).toEqual([0, 0, 0, 0]);
+});
+
 test('without the files the old ones stay, and a machine that cannot draw them never asks', async ({ page }) => {
   test.setTimeout(240_000);
   let asked = 0;
@@ -182,9 +290,8 @@ test('without the files the old ones stay, and a machine that cannot draw them n
   await load(page, '/?graphics=medium');
   expect(await page.evaluate(() => window.Farm3DScene.peopled())).toBe(false);
   expect(asked).toBeGreaterThan(0);
-  const old = await page.evaluate(() => [window.Farm3DScene.khoniPeople().bodies, window.Farm3DScene.khoniDolls()]);
-  expect(old[0]).toBeNull();
-  expect(old[1]).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.Farm3DScene.khoniPeople().bodies)).toBeNull();
+  await expect.poll(() => page.evaluate(() => window.Farm3DScene.khoniDolls()), { timeout: 12_000 }).toBeGreaterThan(0); // nobody is waited for any more
 
   asked = 0;
   await page.goto('/');

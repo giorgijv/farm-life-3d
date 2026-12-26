@@ -66,7 +66,7 @@ import { SITES } from './khonisites.js';
 import { BAYS, HOUSE as NO7, LONG, LOT, PLAN, WAYS_IN, houseToTown, inYard, lotToTown, townToHouse, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
 import { across, buildGoing, wayTo } from './going.js';
-import { TURN_RATE, buildLegs } from './legs.js';
+import { TURN_RATE, buildLegs, forTheWay, gear } from './legs.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildWheel } from './wheel.js';
 import { buildTownMap } from './townmap.js';
@@ -5210,10 +5210,17 @@ ${lit}`;
   let herStock = null; // hers and his
   let folkStock = null; // everybody's
   let everybody = null; // the crowd of them, which is wherever she is
+  /* While they are on their way nobody else is drawn in their place (people.js).
+     It is seconds; but where it is more than a few there is something the
+     matter with the line, and then a doll is better than a street with nobody in. */
+  let expecting = !!level.people;
+  const LONG_ENOUGH = 25;
+  const noLonger = () => { expecting = false; khoni?.people.awaiting(false); citizens?.people.awaiting(false); };
   /* Sent for at once, while the first picture is being made, one lot after another
      in the order they are wanted in. */
-  const sentFor = rich?.people ? fetchBodies(rich.people) : Promise.resolve(null);
-  if (rich) sentFor.then((stock) => fetchBeasts().then(() => stock?.send()));
+  const sentFor = level.people ? fetchBodies(level.people) : Promise.resolve(null);
+  sentFor.then((stock) => stock?.send());
+  if (rich) sentFor.then(() => fetchBeasts());
   /* Its materials seen to before it is let into the picture: beside the game,
      on a card that can do that, and all at once on one that cannot, which
      three.js would do as well, but not without a word in the console. */
@@ -5422,7 +5429,8 @@ ${lit}`;
     const same = route?.job === job;
     if (!same || Math.hypot(route.to.x - to.x, route.to.z - to.z) > 0.3 || route.stuck > 0.5) {
       const way = waysAbout().find(me(), to, standsAbout()) ?? [to];
-      route = { job, to, way, stuck: 0, tries: same && route.stuck > 0.5 ? route.tries + 1 : 0 };
+      let long = 0; way.reduce((a, b) => { long += Math.hypot(b.x - a.x, b.z - a.z); return b; }, me());
+      route = { job, to, way, long, stuck: 0, tries: same && route.stuck > 0.5 ? route.tries + 1 : 0 };
     }
     return { ...route.way[0], via: route.way.length > 1 };
   }
@@ -5436,7 +5444,7 @@ ${lit}`;
       if (d >= 0.02) {
         const to = Math.atan2(tx - at.x, tz - at.z);
         const then = next.via ? yardToTown(route.way[1].x, route.way[1].z) : null;
-        const on = onFoot.along(facing, to, walkSpeed(), left, { left: d, next: then && Math.atan2(then[0] - tx, then[1] - tz), stops: !then });
+        const on = onFoot.along(facing, to, forTheWay(route.long, walkSpeed()), left, { left: d, next: then && Math.atan2(then[0] - tx, then[1] - tz), stops: !then });
         const from = { ...at };
         /* What is solid is taken out of it; not the pond, deliberately, for the
            reason recorded there. Whether she is there goes by the step she asked
@@ -6133,7 +6141,7 @@ ${lit}`;
     stickWant.x = wantX / mag;
     stickWant.z = wantZ / mag;
 
-    const on = onFoot.steer(facing, Math.atan2(wantX, wantZ), legs(drive.run) * mag, dt);
+    const on = onFoot.steer(facing, Math.atan2(wantX, wantZ), drive.run ? legs(true) * mag : gear(mag, walkSpeed()), dt);
     facing = on.facing;
     tread(on.x, on.z);
   }
@@ -6262,7 +6270,7 @@ ${lit}`;
     const way = far < 0.12 ? [{ x, z }] : roomWays()?.find({ x: from.x, z: from.z }, { x, z }) ?? wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: inside ? null : town?.walks ?? null, gate: (p) => (!inside && atHome(p) ? town.nino7.wicket : null), home: inside ? null : overTheYard });
     if (!way) return false;
     if (!keep) dropWork();
-    going.set(way, { then, far: far > FAR });
+    going.set(way, { then, far: far > FAR, from: at });
     going.mark = null;
     going.bed = false;
     going.long = far > 7;
@@ -6371,7 +6379,7 @@ ${lit}`;
     // Where there is no street to follow, she goes where it is looked.
     const { kind, stuck } = going.state();
     if (kind === 'on' && looked !== null && !town) going.on(looked);
-    const on = onFoot.along(facing, Math.atan2(to.x, to.z), legs(going.far()), dt, to);
+    const on = onFoot.along(facing, Math.atan2(to.x, to.z), going.far() ? legs(true) : forTheWay(going.whole(), walkSpeed()), dt, to);
     const [x, z] = [at.x, at.z];
     tread(to.x * on.far, to.z * on.far);
     facing = on.facing;
@@ -8812,6 +8820,7 @@ ${lit}`;
     /* Nobody needs a patch of dark painted under their feet where there are
        real shadows, and real dark in corners. */
     if (rich) for (const m of khoni.people.meshes) if (m.name === 'underfoot') m.material.visible = false;
+    if (expecting) khoni.people.awaiting(true);
     // The same colour object, so it is always the same sky.
     khoni.scene.background = scene.background;
     if (rich) daylight.adopt(khoni.scene);
@@ -9068,11 +9077,12 @@ ${lit}`;
      the traffic and the town, which have others standing in for them. */
   const orElse = (what, instead) => (err) => { console.warn(`farm: ${what}`, err); instead?.(); return false; };
   const outAndAbout = Promise.all([foliageReady, streetBuilt, allShown]).then(populate).catch(orElse('nobody in Farm City'));
-  const hers = rich?.people ? allShown.then(herself).catch(orElse('she stays as she was')) : Promise.resolve(false);
+  const hers = level.people ? allShown.then(herself).catch(orElse('she stays as she was')) : Promise.resolve(false);
   const shod = rich ? Promise.all([hers, dressed]).then(reshapeCar).then(() => { if (herStock) seatHer(herStock); return true; }).catch(orElse('her car could not be made', kitCar)) : Promise.resolve(false);
   const herded = rich ? shod.then(beasts).then((there) => { if (!there) oldAnimals(); return there; }).catch(orElse('the old animals stay', oldAnimals)) : Promise.resolve(false);
   const coached = rich ? herded.then(coaches).catch(orElse('the cars stay as they were')) : Promise.resolve(false);
-  const peopled = rich?.people ? coached.then(people).catch(orElse('the people could not be put in')) : Promise.resolve(false);
+  const peopled = level.people ? hers.then(people).catch(orElse('the people could not be put in')) : Promise.resolve(false);
+  if (level.people) { peopled.then(noLonger); hers.then(() => setTimeout(noLonger, LONG_ENOUGH * 1000)); }
   Promise.all([firstPicture, hers]).then(() => { since.door = performance.now(); bridge.comeIn?.(); });
   function holdBack(from) {
     for (const kind of HELD_BACK) {
@@ -9110,7 +9120,7 @@ ${lit}`;
     if (countryLights) citizens.people.realLamps();
     if (rich) for (const m of citizens.people.meshes) if (m.name === 'underfoot') m.material.visible = false;
     scene.add(...citizens.people.meshes);
-    if (everybody) citizens.people.embody(everybody);
+    if (everybody) citizens.people.embody(everybody); else if (expecting) citizens.people.awaiting(true);
     return true;
   }
   /* Whoever there is where she is. In a shop there is only its keeper. */

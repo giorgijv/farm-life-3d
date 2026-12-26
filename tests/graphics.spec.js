@@ -121,6 +121,8 @@ test.describe('how much picture', () => {
       out.oldAsked = level({ floats: false }, 'ultra');
       out.asked = LEVELS.map((l) => level({ software: true }, l));
       out.bare = choose({ ...pc, software: true }, 'auto').spec;
+      // Real people do not go with the level: anything with a card has them.
+      out.people = LEVELS.map((l) => !!choose(pc, l).people); out.dolls = [choose({ ...pc, software: true }, 'auto').people, choose({ ...pc, software: true }, 'medium').people !== null];
       tooMuch('high'); // it could not keep up
       out.tired = level({}, 'auto');
       out.tiredAsked = level({}, 'high');
@@ -132,6 +134,7 @@ test.describe('how much picture', () => {
     expect(got).toEqual({
       pc: 'high', phone: 'medium', none: 'simple', old: 'simple', oldAsked: 'simple', asked: ['simple', 'medium', 'high', 'ultra'],
       bare: null, tired: 'medium', tiredAsked: 'high', rested: 'high',
+      people: [true, true, true, true], dolls: [null, true],
     });
   });
 
