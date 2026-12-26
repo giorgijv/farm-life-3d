@@ -8900,6 +8900,50 @@ kitchen garden. What is on the button is not what is pressed any more; the butto
 Eleven faults were put in on purpose. One of them makes no difference to anybody. The tests noticed seven of the ten, and the rest after some were added: that what is
 rotten goes with the picking, that nothing is told of every bed, and that it is the nearest she goes to.
 
+## 99. In the hand, step five: the wheel
+
+One thumb did all of it: the stick that walks her was the wheel and the pedals too, and it had to be held over at just the right angle from number 7 to
+the bazaar. **Now the left thumb steers and the right one goes and stops.** The wheel comes up where the thumb lands and turns with it. Go and Stop are where
+the large button is on foot, so near to each other that a thumb rolls from one to the other without coming up; pushed on up off Go it stays down.
+Stood still, Stop is for going back, and says so.
+
+**And the car runs true by itself** (`wheel.js`). Left alone it keeps to its own side of the road it is on, whichever way that bends, slows for what it could
+not get round at that speed, goes round what stands in the way if there is room to, lifts its foot before a wall, and stops at the end of a road. A turn of
+the wheel *there or a little before* is that corner: it slows, waits until it is time, and goes round in one arc on to its own side. One turn is one corner,
+however long it is held. Turned a little it only goes a little over; turned right over where there is no corner it is off the road, as one wants to be now
+and then. Backwards it keeps to the way it came by. The gate of number 7 is a corner too: one turn, and the car goes in along the tracks that are worn there
+and into the garage as far as it goes. The stick of the page and the keys are what they were; the help is only for two thumbs.
+
+`wheel.js` knows neither the picture nor the town. It has the middles of the roads and is arithmetic, so that it can be tried out by the thousand in seconds,
+which is how the numbers in it were found.
+
+| | one stick | two thumbs |
+|---|---|---|
+| Number 7 to the bazaar or back, in traffic, by a hand that is out by as much as a hand is | 18 trips | 25 trips |
+| arrived | 17 | 25 |
+| with a wheel off the road at any time | 17 | 1 |
+| how long, in the middle of them | 45 s | 30 s |
+| of that with a thumb at the wheel | 80 % | 27 % |
+
+Every corner in Khoni from every way in, asked for up to nine metres too soon or as she was in it, is 879; 850 of them are gone round into the right road with no wheel
+over the edge. The rest were nearly all asked for with the corner already behind. And along every street both ways, 164 of them, with the wheel left alone,
+turned a little with every bend, and turned well over for it: never off it.
+
+What it took to find that out:
+
+- *A bend is not a corner.* A thumb goes with a bend, as anybody's does. That was added to what the car did by itself, and in the lanes, which have
+  three metres and twenty, it went over the inside. The same wish is not counted twice now.
+- *Eased past what it only just touches.* There is no feeling a gatepost through glass, so the car gives way to the side by a hand's breadth. It did it for
+  other cars as well, and slid round one at two metres a second, off the road. Now that is only for what stands still, and no quicker to the side than on.
+- *Stood at the end of a road with Go held down* it did nothing and said nothing. It says that the road ends there; the wheel is which way, and Go once more
+  is on over the edge. Half round a corner already, the least turn of the wheel is enough.
+- *In the country* the first thing it touched would have stopped the game: it asked after the traffic of a town that was not there.
+
+Nineteen faults were put in on purpose. The tests noticed twelve, and all of them after being made stricter.
+
+*Two in CI that had nothing to do with it.* The same tests take from 0.7 to 2.8 times as long there as here, whichever machine they get, and those that came near to
+sixty seconds here and there went over. In CI a test has twice the time now.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -626,7 +626,8 @@ The farm has the whole screen there, held either way. What there is to do is one
 button under your right thumb, with a drawing on it of what it is about; beside it are the
 menu and, by the beds, the seed that is in her hand. Everything else is behind the menu, in
 the same corner. The coins, the clock and the map are at the top, where they are only to be
-read. The market, the animals and the rest come up over the farm, from below or, held
+read. In the car the left thumb has the wheel and the right one the pedals, and left alone
+the car keeps to its own side of the road. The market, the animals and the rest come up over the farm, from below or, held
 sideways, from the right; pull them back down, touch the farm, or go back, and they are gone.
 What is about the game itself, how hard it is and the sound and the saves, is under **Settings**. **Leave full screen**, in the menu, gives you the page instead.
 
@@ -756,6 +757,13 @@ offline once loaded.
 - `land.js` — what it stands on: the roads as they are laid, the fields beyond
   the last of them, and the hedgerows
 - `townmap.js` — the map in the corner, and the name of the street
+- `thumbs.js` — what fingers do: the ring that walks her, the wheel and the pedals,
+  the camera, and a touch on something
+- `going.js` — how she gets by herself to where a finger was put
+- `wheel.js` — how a car keeps to its side of a road and gets round a corner, for
+  whoever drives with two thumbs
+- `icons.js` — what is drawn on the large button, and the crops
+- `hand.css` / `sheets.css` — how it is laid out in a hand, and what comes up over it
 - `squares.js` — cuts a sheet of ground up, so only what is in the picture is
   drawn
 - `meadow.js` — the farm's grass: near tufts in full, far ones plainly, and
@@ -1082,6 +1090,11 @@ seven sizes of screen and in wide letters: nothing one plays with further than 2
 from a thumb, nothing under 44 px, no letter under 12, never more than five controls, under
 a tenth of the picture covered, and nothing over anything else. Also that the seeds and all
 the rest are behind the two small buttons, and that what is pressed can be felt.
+
+`tests/wheel.spec.js` drives with two thumbs, by a hand that is late and out by some: from
+number 7 to the bazaar and back in traffic, every corner in the town asked for too soon or
+too late, every street of it both ways, in at the gate and into the garage and backwards out
+again, and through the country.
 
 `tests/round.spec.js` holds the button down: sixteen beds picked and sown with two
 presses, only as many as the money or the feed goes to, that it ends with a thumb on the

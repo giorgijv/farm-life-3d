@@ -18,7 +18,9 @@
  *   tapped(x, y)      a touch, in CSS pixels from the picture's corner
  *   canLock()         is keeping on a thing she could do now?
  *   tick(ms)          something a finger should feel
+ *   wheel(), steer(x) is she at the wheel; and there, which way and how far
  */
+import { turned } from './wheel.js';
 
 /** How far the knob goes, how far out running begins, and how far the ring lets
     a thumb get before it goes after it. In pixels. */
@@ -60,7 +62,7 @@ export function touched(things, x, y, onScreen) {
   return best;
 }
 
-export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, canLock = () => true, tick = () => {} }) {
+export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, canLock = () => true, tick = () => {}, wheel = () => false, steer = () => {} }) {
   let thumb = null; // the one on the stick, or that may be
   let looking = null; // the first of whatever fingers are looking round
   const touches = new Map(); // where each came down, for telling a touch from a drag
@@ -92,7 +94,16 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
     stick.classList.toggle('lockable', may && dy < 0 && Math.abs(dx) < -dy * 0.9);
     mark(may && onMark(dx, dy));
   }
+  const spokes = stick.querySelector('.drive-wheel');
   function push(at) {
+    if (thumb.wheel) { // at the wheel it is that, and only which side of where it came down
+      const most = 64;
+      if (Math.abs(at.x - thumb.x) > most) thumb.x = at.x - Math.sign(at.x - thumb.x) * most; // so that back is at once back
+      const by = turned(at.x - thumb.x);
+      if (spokes) spokes.style.rotate = `${(by * 95).toFixed(1)}deg`;
+      steer(by);
+      return;
+    }
     let [dx, dy] = [at.x - thumb.x, at.y - thumb.y];
     show(dx, dy);
     // The ring goes after a thumb that has left it behind; but not off up to the mark.
@@ -109,6 +120,7 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
   /** It is a thumb on the stick, and no longer only one that may be. */
   function take() {
     thumb.sure = true;
+    thumb.wheel = wheel();
     clearTimeout(thumb.wait);
     stick.classList.add('held');
     if (thumb.floats) put(thumb.x - thumb.home.x, thumb.y - thumb.home.y);
@@ -116,13 +128,15 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
   function letGo(cancelled = false) {
     if (!thumb) return;
     const on = marked && !cancelled;
+    const steered = thumb.wheel;
     clearTimeout(thumb.wait);
     thumb = null;
     marked = false;
     stick.classList.remove('held', 'running', 'lockable', 'locked');
     knob.style.transform = '';
     put(0, 0);
-    drive(0, 0, false);
+    if (spokes) spokes.style.rotate = '';
+    if (steered) steer(0); else drive(0, 0, false);
     if (on) keepOn();
   }
 
@@ -191,4 +205,58 @@ export function buildThumbs({ host, canvas, stick, knob, drive, keepOn, tapped, 
   stick.addEventListener('lostpointercapture', (event) => { if (thumb && !thumb.floats && event.pointerId === thumb.id) letGo(true); });
 
   return { letGo: () => letGo(true), held: () => !!thumb?.sure, state: () => ({ held: !!thumb?.sure, at: thumb && { x: thumb.x, y: thumb.y }, marked }) };
+}
+
+/* Under the right thumb, at the wheel: go, and stop. One thumb does both, rolled
+   from the one to the other without coming up. Pushed on up off the top of Go and
+   let go of there, it stays down, like the ring does for walking; and Stop, or Go
+   again, has it up. Stood still, Stop is for going backwards. */
+const STAYS = 34;
+export function buildPedals({ box, go, stop, press, tick = () => {} }) {
+  let id = null;
+  let on = 0; // 1 for going, -1 for stopping, and 0
+  let stays = false;
+  let marked = false;
+  const set = (v) => {
+    if (v === on) return;
+    on = v;
+    go.classList.toggle('down', v > 0);
+    stop.classList.toggle('down', v < 0);
+    if (v) tick(8);
+    press(v);
+  };
+  const mark = (v) => { if (v === marked) return; marked = v; box.classList.toggle('stays', v || stays); if (v) tick(14); };
+  const which = (e) => {
+    const far = (el) => { const b = el.getBoundingClientRect(); return Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) - b.width / 2; };
+    return far(go) <= far(stop) ? 1 : -1;
+  };
+  function down(e) {
+    if (e.button > 0 || id !== null) return;
+    id = e.pointerId;
+    box.setPointerCapture?.(id);
+    stays = false;
+    box.classList.remove('stays');
+    set(which(e));
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  function move(e) {
+    if (e.pointerId !== id) return;
+    const over = on > 0 && e.clientY < go.getBoundingClientRect().top - STAYS;
+    if (!over) set(which(e));
+    mark(over);
+  }
+  function up(e) {
+    if (e.pointerId !== id) return;
+    id = null;
+    stays = marked && e.type === 'pointerup';
+    mark(false);
+    if (!stays) set(0);
+  }
+  box.addEventListener('pointerdown', down);
+  box.addEventListener('pointermove', move);
+  for (const what of ['pointerup', 'pointercancel']) box.addEventListener(what, up);
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
+  const letGo = () => { id = null; stays = false; marked = false; box.classList.remove('stays'); set(0); };
+  return { letGo, state: () => ({ on, stays }) };
 }

@@ -1383,8 +1383,18 @@ const SFX = {
 const LISTEN_MS = 250;
 let whereabouts = { home: true, place: 'farm', bell: 0.15 };
 /* On foot in her own yard: where there is something to plant, and somebody to plant it. */
+/* Said the first time she is at the wheel with two thumbs, after what is in the car. */
+const WHEEL_KEY = 'farmLife3dDrove';
+function sayWheel() {
+  if (!document.body.classList.contains('hand')) return;
+  try { if (window.localStorage.getItem(WHEEL_KEY)) return; window.localStorage.setItem(WHEEL_KEY, 'yes'); } catch { return; }
+  setTimeout(() => { if (whereabouts.wheel) showToast('Left thumb steers, right thumb goes. Let the wheel be, and it keeps to the road.'); }, 2600);
+}
+
 function showWhereabouts() {
   document.body.classList.toggle('at-home', !!whereabouts.home && !whereabouts.wheel);
+  document.body.classList.toggle('at-wheel', !!whereabouts.wheel);
+  if (whereabouts.wheel) sayWheel();
   // By the beds, which is where a seed is of any use.
   const by = !!whereabouts.home && !whereabouts.wheel && whereabouts.farm === true;
   document.body.classList.toggle('by-beds', by);
@@ -1680,6 +1690,8 @@ function helpSections() {
         'Or touch where you want to go. Touch a bed, an animal, a bench, a door or somebody, and she goes and sees to it; '
         + 'touch a place on the map, and she goes there. Touch her, and she stops.',
         'Drag anywhere else to look round, and pinch to look closer.',
+        'At the wheel the left thumb steers and the right one goes and stops. Left alone the car keeps to its side of the road; turn the '
+        + 'wheel for a corner and it goes round that one, or in at your own gate. Push on up off Go, and it keeps going by itself.',
         'The large button under your right thumb is whatever there is to do where she stands. Hold it until its ring is '
         + 'full and she does all of them: every ripe bed, or every empty one, or everything that is hungry.',
       ] : [

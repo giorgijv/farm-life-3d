@@ -67,7 +67,8 @@ import { SITES } from './khonisites.js';
 import { BAYS, LOT, PLAN, WAYS_IN, inYard, lotToTown, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
 import { across, buildGoing, wayTo } from './going.js';
-import { buildThumbs, touched } from './thumbs.js';
+import { buildPedals, buildThumbs, touched } from './thumbs.js';
+import { buildWheel } from './wheel.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -5490,7 +5491,7 @@ ${lit}`;
      stick moves her, and anything that queues a job still works; taking hold
      of the stick simply drops whatever round she was on, because a player
      steering is a player who has changed their mind. */
-  const drive = { x: 0, z: 0, run: false };
+  const drive = { x: 0, z: 0, run: false, hand: false };
   const DRIVE_DEADZONE = 0.12;
   /* How much quicker she runs than she walks, which is quick already: a street
      is a long way at a walk, and her crates are no thing to run with. */
@@ -5503,8 +5504,20 @@ ${lit}`;
     drive.x = Math.max(-1, Math.min(1, x || 0));
     drive.z = Math.max(-1, Math.min(1, z || 0));
     drive.run = !!run;
+    drive.hand = false;
+  }
+  /* At the wheel with two thumbs: what each of them is doing. The car helps with
+     that (wheel.js), and with neither of them on it as well, for as long as it
+     rolls. */
+  function handDrive({ steer = drive.x, pedal = -drive.z }) {
+    if (!inCar) return;
+    /* Stopped at the end of a road, and pressed again: then it is meant, and she is
+       driven on over it. That holds for as long as the pedal is down. */
+    if (Math.sign(pedal) !== Math.sign(-drive.z)) { drive.over = pedal !== 0 && atEnd.of === Math.sign(pedal); atEnd.for = 0; }
+    drive.x = steer; drive.z = -pedal; drive.hand = true;
   }
 
+  const atEnd = { of: 0, for: 0, said: -1e9 }; // which way she was going when the road stopped, and for how long she has stood there
   const driving = () => Math.hypot(drive.x, drive.z) > DRIVE_DEADZONE;
 
   /* The whole farm, now that there is one: orchard to the north, dooryard to
@@ -6615,6 +6628,12 @@ ${lit}`;
      blocked step by sliding along the obstruction — right for a person's
      shoulder against a wall, wrong for a ton of car, which should stop. So
      this is a plain yes or no and the caller kills the speed on a no. */
+  /** Is it another car that is in the way, of the middle of it or of the end it goes towards? */
+  function meetsCar(x, z) {
+    if (!town) return false; // there is no traffic in the country
+    const way = carSpeed < 0 ? -carReach : carReach; const [dx, dz] = [Math.sin(carHeading) * way, Math.cos(carHeading) * way];
+    return carMeets(x, z) || carMeets(x + dx, z + dz, carAt.x + dx, carAt.z + dz);
+  }
   function carBlocked(x, z) {
     if (carNoRoom(x, z)) return true;
     if (!carReach) return false;
@@ -6722,6 +6741,7 @@ ${lit}`;
      move her twenty-four metres at once and only then ask what was there:
      through a wall, or a minibus. Walking has been taken in pieces all along. */
   const CAR_STEP = 0.05;
+  let backs = false;
 
   function advanceCar(dt) {
     syncShop();
@@ -6730,6 +6750,8 @@ ${lit}`;
        being driven is a prop again the moment she gets out of it. So the
        animation runs on every path, including this one. */
     if (!inCar || !carObject) { animateCar(dt); return; }
+    const stood = carSpeed < 0.3; // where the one for stopping is for going back
+    if (stood !== backs) { backs = stood; pedalBox?.classList.toggle('back', stood); }
 
     for (let left = dt; left > 1e-6; left -= CAR_STEP) rollCar(Math.min(CAR_STEP, left));
     placeCar();
@@ -6783,11 +6805,65 @@ ${lit}`;
     animateCar(dt);
   }
 
+  /* The roads there are to be helped along, here or in the country. How fast is
+     sensible on each is for two thumbs only. */
+  const ROAD_TOP = { highway: CAR_TOP, main: 11, street: 9, lane: 6.5, yard: 4.5 };
+  const wheels = {};
+  const wheelHere = () => (wheels[town ? 'town' : 'country'] ??= buildWheel(town
+    ? [...town.streets.edges.map((e) => ({ id: e.id, samples: e.samples, half: e.half, top: ROAD_TOP[e.cls] })), herDrive()]
+    : ROUTES.map((r) => ({ id: r.id, samples: r.samples, half: ROAD_WIDTH / 2, top: THROUGH.has(r.id) ? CAR_TOP : 8 })), { half: CAR_SOLID.hx, turn: CAR_TURN }));
+  /* Her own: from the middle of the street, in at the gate, along the tracks that are
+     worn there, and into the garage as far as it goes. */
+  function herDrive() {
+    const { gate, track } = PLAN;
+    const mid = (gate.x0 + gate.x1) / 2;
+    let out = gate.z; while (out < gate.z + 12 && !town.onRoad(...lotToTown(mid, out), -2.2)) out += 0.1;
+    const kept = [PLAN.yard.x + GARAGE_DOOR.x, PLAN.yard.z + GARAGE_AT.z - 0.3];
+    const line = new THREE.CatmullRomCurve3([[mid, out], [mid, gate.z + 1.4], [mid, gate.z - 1.2], ...track.filter(([, z]) => z < gate.z - 2.4 && z > kept[1] + 4.6), [kept[0], kept[1] + 3.4], kept].map(([x, z]) => { const [a, b] = lotToTown(x, z); return new THREE.Vector3(a, 0, b); }), false, 'centripetal');
+    return { id: 'home', half: 1.5, top: 4, mid: true, samples: line.getSpacedPoints(40).map(({ x, z }) => ({ x, z })) };
+  }
+  /** How far there is before it would touch something, steered as it is; `way` -1 for behind it. */
+  function roomBefore(bend, most, way = 1) {
+    let [x, z, h] = [carAt.x, carAt.z, carHeading];
+    for (let d = 0.6; d <= most; d += 0.6) {
+      h += bend * 0.6; x += Math.sin(h) * 0.6 * way; z += Math.cos(h) * 0.6 * way;
+      if (carNoRoom(x, z)) return d - 0.6;
+    }
+    return Infinity;
+  }
+  /** With two thumbs: how far to turn it, and no faster than what. */
+  function helped(back) {
+    if (back) {
+      const h = wheelHere().back({ x: carAt.x, z: carAt.z, heading: carHeading, steer: drive.x, over: drive.over });
+      const v = Math.max(1, -carSpeed);
+      const room = roomBefore(h.steer * CAR_TURN * Math.min(1, v / CAR_GRIP_SPEED) / v, 3.6, -1);
+      return { ...h, top: Math.min(h.top, Math.max(1.2, Math.sqrt(2 * CAR_BRAKE * 0.7 * Math.max(0, room - 0.5)))) };
+    }
+    const clear = (p) => { for (const f of [0.4, 0.7, 1]) if (carNoRoom(carAt.x + (p.x - carAt.x) * f, carAt.z + (p.z - carAt.z) * f)) return false; return true; };
+    const h = wheelHere().help({ x: carAt.x, z: carAt.z, heading: carHeading, speed: carSpeed, steer: drive.x, over: drive.over }, clear);
+    const v = Math.max(1, carSpeed);
+    const room = roomBefore(-h.steer * CAR_TURN * Math.min(1, v / CAR_GRIP_SPEED) / v, (v * v) / (CAR_BRAKE * 1.4) + 1.8);
+    return { ...h, top: Math.min(h.top, Math.max(1.4, Math.sqrt(2 * CAR_BRAKE * 0.7 * Math.max(0, room - 0.5)))) };
+  }
+
+  /* It has stopped by itself, with the pedal down. That has to be said, or it is only a
+     car that will not go. In the garage it is where it should be. */
+  function sayWhichWay(help, throttle, dt) {
+    if (!help?.ends || Math.abs(carSpeed) > 0.3) { if (Math.abs(carSpeed) > 0.3) atEnd.of = 0; atEnd.for = 0; return; }
+    atEnd.of = Math.sign(throttle);
+    atEnd.for += dt;
+    if (atEnd.for < 0.7 || bridge.garaged() || performance.now() - atEnd.said < 6000) return;
+    atEnd.said = performance.now();
+    bridge.announce(`🛣️ The road ends here. Turn the wheel, or press ${throttle > 0 ? 'Go' : 'it'} once more to drive on.`);
+  }
+
   function rollCar(dt) {
     /* The stick, read as pedals and a wheel. Screen-up is -z, which is
        forward, so the throttle is the negated one. */
     const throttle = -drive.z;
-    const steer = -drive.x;
+    const back = carSpeed < -0.05 || (carSpeed < 0.2 && throttle < -0.05);
+    const help = drive.hand && (back || throttle > -0.05) ? helped(back) : null;
+    const steer = -(help ? help.steer : drive.x);
 
     if (throttle > 0.05) carSpeed += throttle * CAR_ACCEL * dt;
     else if (throttle < -0.05) {
@@ -6801,6 +6877,10 @@ ${lit}`;
 
     const top = carOnRoad() ? CAR_TOP : CAR_OFFROAD_TOP;
     carSpeed = Math.max(-CAR_REVERSE_TOP, Math.min(top, carSpeed));
+    // Its foot off, and on to the brake if it has to be: not from the one speed to the other.
+    if (Math.abs(throttle) > 0.05) sayWhichWay(help, throttle, dt);
+    if (help && back) carSpeed = Math.max(-help.top, carSpeed);
+    else if (help && carSpeed > help.top) carSpeed = Math.max(help.top, carSpeed - CAR_BRAKE * dt - Math.max(0, throttle) * CAR_ACCEL * dt);
 
     const bite = Math.min(1, Math.abs(carSpeed) / CAR_GRIP_SPEED);
     carHeading += steer * CAR_TURN * bite * dt * (carSpeed < 0 ? -1 : 1);
@@ -6822,6 +6902,18 @@ ${lit}`;
     const nx = carAt.x + Math.sin(carHeading) * carSpeed * dt;
     const nz = carAt.z + Math.cos(carHeading) * carSpeed * dt;
     if (carBlocked(nx, nz)) {
+      /* What it only just touches it is eased past, with two thumbs: a gatepost, the
+         corner of a wall. There is no feeling that through glass. */
+      const by = (x, z, k) => [x - Math.cos(carHeading) * k, z + Math.sin(carHeading) * k];
+      const aside = drive.hand && Math.abs(throttle) > 0.05 && !meetsCar(nx, nz) && [0.06, -0.06, 0.12, -0.12].find((k) => !carBlocked(...by(nx, nz, k)));
+      if (aside) {
+        // No quicker to the side than it goes on: it is a car.
+        const k = Math.sign(aside) * Math.min(Math.abs(aside), Math.hypot(nx - carAt.x, nz - carAt.z));
+        const to = [by(nx, nz, k), by(carAt.x, carAt.z, k)].find((p) => !carBlocked(...p));
+        if (to) [carAt.x, carAt.z] = to;
+        carSpeed = Math.sign(carSpeed) * Math.min(Math.abs(carSpeed), 1.4);
+        return;
+      }
       if (town && Math.abs(carSpeed) > 1) sayRoadEnds(nx, nz);
       carSpeed = 0; // a wall is a wall
     } else {
@@ -7134,6 +7226,7 @@ ${lit}`;
        the car with whatever it already had in it. */
     const home = atHome();
     const cargo = bridge.load.stow(home);
+    handsOff();
     inCar = true;
     bridge.putAway(null);
     carSpeed = 0;
@@ -7153,6 +7246,7 @@ ${lit}`;
 
   function leaveCar() {
     if (!inCar) return false;
+    handsOff();
     inCar = false;
     carSpeed = 0;
     if (atHome(carAt)) bridge.load.unloadCar(); // into the storehouse, where it came from
@@ -7264,7 +7358,7 @@ ${lit}`;
        her and the reach search below would happily offer one of them from
        the driving seat. */
     if (inCar) {
-      return Math.abs(carSpeed) < 0.4
+      return Math.abs(carSpeed) < 0.4 && !(drive.hand && drive.z < 0) // stood, and not only waiting for somebody
         ? { type: 'park', distance: 0 }
         : null;
     }
@@ -9520,7 +9614,7 @@ ${lit}`;
 
   // A tab switch or a lost window leaves keys stuck down otherwise, and she
   // walks into the fence for as long as nobody is looking.
-  const releaseAll = () => { held.clear(); setDrive(0, 0); };
+  const releaseAll = () => { held.clear(); handsOff(); };
   window.addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
@@ -9532,7 +9626,15 @@ ${lit}`;
     host: document.getElementById('farmScene'), canvas: renderer.domElement, stick, knob,
     drive: setDrive, keepOn, tapped: touchAt, tick: (ms) => bridge.feel?.(ms),
     canLock: () => !inCar && !inside && !seat && !!bridge.getState().farmer,
+    wheel: () => inCar && document.body.classList.contains('hand'), steer: (x) => handDrive({ steer: x }),
   }) : null;
+  const pedalBox = document.getElementById('pedals');
+  const pedals = pedalBox ? buildPedals({
+    box: pedalBox, go: document.getElementById('pedalGo'), stop: document.getElementById('pedalStop'),
+    press: (v) => handDrive({ pedal: v }), tick: (ms) => bridge.feel?.(ms),
+  }) : null;
+  /** Neither thumb is on anything that was there a moment ago. */
+  function handsOff() { thumbs?.letGo(); pedals?.letGo(); applyHeldKeys(); }
   /* A finger's breadth turns it as far on a telephone on its side as on one held
      upright: OrbitControls goes by the height of the picture. */
   function setLookSpeed(h) { controls.rotateSpeed = Math.min(1.15, Math.max(0.5, h / 720)); }
@@ -9790,6 +9892,14 @@ ${lit}`;
     ears: () => hearing.is,
     groundUnder: (x, z) => underfoot(x, z),
     /** And so many seconds of it further on, without drawing them. */
+    /** At the wheel for so many seconds, without waiting for them: `hand(t)` before each thirtieth of one. */
+    driveAhead: (s, hand) => { for (let t = 0; t < s - 1e-6 && inCar; t += 1 / 30) { if (hand?.(t) === false) return t; advanceCar(1 / 30); if (town) townLife(1 / 30); } return s; },
+    handDrive, pedals: () => pedals?.state() ?? null,
+    wheelsOff: () => { // how many of the four are off the road, whichever that is
+      const [s, c] = [Math.sin(carHeading), Math.cos(carHeading)]; let n = 0;
+      for (const u of [-0.7, 0.7]) for (const v of [-0.85, 0.85]) { const [x, z] = [carAt.x + c * u + s * v, carAt.z - s * u + c * v]; if (!(town ? town.onRoad(x, z, 0) : nearestOnAnyRoad(x, z).distance <= ROAD_WIDTH / 2)) n += 1; }
+      return n;
+    },
     galeAhead: (s) => { for (let t = 0; t < s - 1e-6; t += 0.05) gale.step(0.05, inCar ? carAt : at); return gale.state(); },
     raidAhead: (s) => { for (let t = 0; t < s - 1e-6; t += 0.05) { syncRaid(0.05); if (pens) syncPens(bridge.getState(), bridge.daySkyState().heaven.sun.alt, 0.05); } return raiders.state(); },
     /** Holds the view from the door still, so far along its way, or lets it go. */

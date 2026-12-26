@@ -3522,6 +3522,7 @@ body.whole.drawn .door-view { opacity: 0; }
 .drive-stick.locked::before { background-color: #d98324; border-color: #ffd97a; scale: 1.22; }
 @media (prefers-reduced-motion: reduce) { .drive-stick::before { transition: none; } }
 
+.drive-wheel, .pedals { display: none; }
 .drive-knob {
   width: 52px;
   height: 52px;

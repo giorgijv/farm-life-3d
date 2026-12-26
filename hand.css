@@ -202,6 +202,37 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
   body.hand .drive-stick:not(.held) .drive-knob { width: 26px; height: 26px; background: rgb(255 255 255 / 0.5); border-color: rgb(255 255 255 / 0.6); }
   body.hand.menu .drive-stick, body.hand.seeds .drive-stick { visibility: hidden; }
 
+  /* At the wheel: that under the one thumb, and go and stop under the other. */
+  body.hand.at-wheel .drive-knob, body.hand.at-wheel .drive-stick::before, body.hand.at-wheel .drive-stick::after { display: none; }
+  body.hand.at-wheel .drive-stick, body.hand.at-wheel .drive-stick.held { width: 116px; height: 116px; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+  body.hand .drive-wheel { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.1; stroke-linecap: round; opacity: 0.6; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5)); pointer-events: none; }
+  body.hand.at-wheel .drive-wheel { display: block; }
+  body.hand .drive-stick.held .drive-wheel { opacity: 0.95; }
+  body.hand.at-wheel .pedals {
+    position: absolute;
+    right: calc(var(--safe-r) - 10px);
+    bottom: calc(var(--safe-b) - 10px);
+    z-index: 5;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 10px;
+    touch-action: none;
+  }
+  body.hand .pedal { display: grid; place-items: center; border: 2px solid rgb(255 255 255 / 0.8); background: var(--ink); color: #fff; box-shadow: 0 3px 10px rgb(0 0 0 / 0.3); transition: transform 0.08s ease-out; }
+  body.hand .pedal > svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  body.hand .pedal-go { width: calc(var(--big) - 4px); height: calc(var(--big) + 26px); border-radius: 26px; background: linear-gradient(#6fa348, #47762b); }
+  body.hand .pedal-stop { width: calc(var(--big) - 8px); height: calc(var(--big) - 8px); border-radius: 22px; }
+  body.hand .pedal-stop .p-stop { fill: currentColor; stroke-width: 2; }
+  body.hand .pedals.back .p-stop, body.hand .pedals:not(.back) .p-back { display: none; }
+  body.hand .pedal.down { transform: scale(0.93) translateY(3px); box-shadow: 0 0 0 7px rgb(255 217 122 / 0.5); }
+  body.hand .pedals.stays .pedal-go { border-color: var(--lit); box-shadow: 0 0 0 7px var(--lit); }
+  body.hand:is(.menu, .seeds) .pedals, body.hand:has(.town-map.open) .pedals { visibility: hidden; }
+  /* What else there is, over them. */
+  body.hand.at-wheel:has(#farmTab:not(.hidden)) .menu-btn { bottom: calc(var(--safe-b) + var(--big) + 26px + 18px); }
+  body.hand.at-wheel .action-prompt { right: calc(var(--safe-r) + var(--big) * 0.5 + 38px); bottom: calc(var(--safe-b) + var(--big) + 26px + 13px); min-width: 56px; min-height: 56px; max-width: calc(100% - var(--safe-l) - var(--safe-r) - var(--big) * 0.5 - 38px); }
+  body.hand.at-wheel .ap-face { width: 56px; height: 56px; padding: 13px; }
+
   /* The slip under the map, and what street it is under the clock. */
   body.hand .errand-note, body.hand .errand-note.in-town { top: calc(var(--safe-t) + clamp(62px, calc(var(--side) * 0.18), 84px) + 8px); right: var(--safe-r); max-width: min(210px, 56%); border-left-width: 4px; font-size: 0.8rem; }
   body.hand .errand-note .story-text { padding: 5px 10px 6px 8px; font-size: 0.8rem; }
