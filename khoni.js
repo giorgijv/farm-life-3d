@@ -76,6 +76,8 @@ madeOf('line', INK.line);
 export const HAZE = { near: 46, far: 122 };
 /* What is too thin to be drawn, a metre off: a line of a picture 512 high. */
 const THIN = (2 * Math.tan((48 / 2) * (Math.PI / 180))) / 512;
+// On the plainest picture a little sooner: the bars of a fence forty metres off, for six triangles in a hundred.
+const PLAIN_THIN = THIN * 1.28;
 
 /* What it fades to: the sky's own colour just over the hills, measured off
    the drawn sky all round the compass and averaged. The farm fogs to a bluer
@@ -892,7 +894,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   }
 
   const her = new THREE.Vector3(1e6, 0, 1e6); // where she stands, if she is on foot
-  function look(from, thin = THIN, camera = null) {
+  function look(from, thin = blocks.grained ? THIN : PLAIN_THIN, camera = null) {
     if (camera) { grove?.sort(camera, far); turf?.sort(camera, paintedFor, her); wares?.sort(camera, paintedFor); }
     blocks.cull(from, far + 2, { near: far * 0.48 }, thin);
     beyond.at(from);

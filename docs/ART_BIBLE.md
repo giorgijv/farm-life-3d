@@ -8776,11 +8776,13 @@ other 115 are where they were to the last hundredth: the sum of all their places
 as plates; and a cypress in front of the one balcony that there is something to see on. And one in a test: strangers were coming out of these doors,
 because anybody may come out of any. Nobody does now who does not live there, nor sits on their bench, nor asks for anything to be brought to them.
 
-*What it costs.* From forty places and ways to look in the street round number 7, the middle one draws 72 things as it did, and 70,000 triangles for
-67,000, and the worst 102,000 for 103,000; with a graphics card 162,000 for 153,000 in the middle one. It was more, until a test that nobody had thought of
-said so: at the end of the street, on a wide screen, it was over the 100,000 there may be. Not the budget was changed but what it went on. The light of the
-street lamps lay on the ground at noon, 2,500 triangles of it and as dark as nothing; the arbour at number 7 had 1,150 leaves where 760 larger ones cannot be
-told from them; and the tyres in a pile each had an inside. At the end of the street it is 97,600 now, and was 98,000 before there were any neighbours.
+*What it costs.* From forty places and ways to look in the street round number 7, the middle one draws 71 things as it did, and 68,000 triangles for
+67,000, and the worst 97,500 for 102,700; with a graphics card 162,000 for 153,000 in the middle one. It was more, until a test that nobody had thought of
+said so: at the end of the street, on a wide screen, it was over the 100,000 there may be. And it had been before, now and then: by who happens to be about it
+came to between 98,000 and 102,000 there, and the test had looked at one moment of it. The budget was not changed, but what it went on was. The light of the
+street lamps lay on the ground at noon, 2,500 triangles of it and as dark as nothing. The arbour at number 7 had 1,150 leaves, where 760 larger ones cannot be
+told from them. Everybody's head had eight triangles underneath with nothing to them, and somebody eighty metres off had a neck. And on the plainest picture
+what is too thin to see is left out a little sooner: the bars of a fence forty metres away. Sixteen moments of it are between 93,900 and 97,600 now.
 
 ## 96. The people in them
 

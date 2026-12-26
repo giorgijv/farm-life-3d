@@ -112,8 +112,8 @@ Each is finished, tested and put up before the next is begun.
    Zhuzhuna's, shut; Gela's yard, open to St. Nino Street, with the cars in it; Shalva's
    table under the vines.
    *Done: only Gela's house was moved, and the other 115 stand where they stood. The
-   street takes no more draws than before, 5 % more triangles, and at its worst no more
-   at all: what was too much was taken off elsewhere.*
+   street takes no more draws than before, and at its worst 5 % fewer triangles: what
+   the houses added was taken off elsewhere, and more.*
 2. ✓ **The people in them.** Always the same ones, where they would be at that hour; what
    they say, and that they remember; answers to choose from. On the map.
    *Done: eight people with a timetable each, by the hour, the day of the week and the
