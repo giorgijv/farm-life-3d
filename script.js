@@ -393,6 +393,17 @@ const GOODS = {
   wool: { emoji: '🧶', name: 'Wool', sellPrice: 14 },
 };
 
+/* What is bought over a counter and not used there (counters.js says what there
+   is and what it costs, and DOES, further down, what comes of it). It goes in
+   her bag. `feeds` is in whole meals, of which two pumpkins are one. */
+const BAG = {
+  apple: { emoji: '🍎', name: 'apple', a: 'an apple', feeds: 0.4 },
+  loaf: { emoji: '🥖', name: 'loaf', a: 'a loaf', feeds: 1 },
+  dinner: { emoji: '🥡', name: 'boxed dinner', a: 'a boxed dinner', feeds: 2 },
+};
+const BAG_HOLDS = 6;       // of each
+const SEED_BAG_HOLDS = 24; // beds' worth, of each
+
 // Permanent purchases that give late-game coins somewhere to go once every
 // plot is unlocked. Each level multiplies its cost, so they stay meaningful
 // rather than becoming trivially affordable.
@@ -583,6 +594,14 @@ function freshState() {
     feast: null,
     /* From when on they can drive again after a glass of wine, in hours from the first day. */
     sober: 0,
+    /* Bought over a counter: what is in the bag, seed that has been paid for
+       already, how much quicker on their feet and until when, the last
+       night that no noise gets into, and the day of the last paper. */
+    bag: {},
+    seedBag: {},
+    quick: null,
+    quiet: 0,
+    read: 0,
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -674,6 +693,27 @@ function farmerStamina() {
   const collapseAt = farmerCollapseAt();
   if (collapseAt === null) return 0;
   return clamp01((collapseAt - Date.now()) / farmerCollapseMs());
+}
+
+/** The least of what there is to eat in the bag, or null. */
+function snack() {
+  return Object.keys(BAG).filter((key) => BAG[key].feeds && state.bag[key] > 0).sort((a, b) => BAG[a].feeds - BAG[b].feeds)[0] ?? null;
+}
+/** How many meals are inside them already; and so many more, as far as there is room. */
+const MOST_MEALS = 2;
+const mealsAhead = () => Math.max(0, ((state.farmerFedUntil ?? 0) - Date.now()) / farmerMealMs());
+function eat(meals) {
+  state.farmerFedUntil = Date.now() + Math.min(Math.max(MOST_MEALS, mealsAhead()), mealsAhead() + meals) * farmerMealMs();
+  state.farmerWarned = false;
+  state.farmerCritical = false;
+}
+function eatFromBag() {
+  const key = snack();
+  if (!key) return null;
+  state.bag[key] -= 1;
+  if (!state.bag[key]) delete state.bag[key];
+  eat(BAG[key].feeds);
+  return BAG[key];
 }
 
 function canFeedFarmer() {
@@ -935,6 +975,15 @@ function updateFarmerHealth() {
     return;
   }
 
+  // Whatever is in the bag is there for this, and is not waited to be asked for.
+  const had = eatFromBag();
+  if (had) {
+    SFX.feed();
+    showToast(`${had.emoji} At the end of ${farmerPronouns().their} strength, and there was ${had.a} in the bag.`);
+    saveState();
+    return;
+  }
+
   if (!state.farmerWarned) {
     state.farmerWarned = true;
     SFX.error();
@@ -1126,6 +1175,7 @@ function migrateSave(parsed) {
   // Saves from before the farmer get the picker on their next load.
   if (!FARMERS[merged.farmer]) merged.farmer = null;
   if (!Number.isFinite(merged.farmerFedUntil)) merged.farmerFedUntil = null;
+  cleanBought(merged);
   merged.farmerWarned = Boolean(merged.farmerWarned);
   merged.farmerCritical = Boolean(merged.farmerCritical);
   merged.gameOver = Boolean(merged.gameOver);
@@ -1194,6 +1244,19 @@ function loadState() {
     }
     return freshState();
   }
+}
+
+/* What the shops have sold: only what there is a name for, and no more of it
+   than there is room for. */
+function cleanBought(save) {
+  const sieve = (all, known, most) => Object.fromEntries(Object.keys(known)
+    .map((key) => [key, Math.min(most, Math.floor(all?.[key]))]).filter(([, n]) => n > 0));
+  save.bag = sieve(save.bag, BAG, BAG_HOLDS);
+  save.seedBag = sieve(save.seedBag, CROPS, SEED_BAG_HOLDS);
+  const { by, until } = save.quick ?? {};
+  save.quick = by > 0 && Number.isFinite(until) ? { by: Math.min(0.3, by), until } : null;
+  save.quiet = Number.isFinite(save.quiet) ? Math.floor(save.quiet) : 0;
+  save.read = Number.isFinite(save.read) ? save.read : 0;
 }
 
 /* One of these for the loading above, which runs before the helpers below it
@@ -1917,6 +1980,9 @@ function helpSections() {
         'Every shop on High Street can be walked into: go up to its door and walk on '
         + 'in, or use the prompt. Walk back out through the door to leave. They keep '
         + 'hours, and the door says when it will be open.',
+        'Up to the counter, the button shows what there is: what it costs, and what it does. '
+        + 'A loaf, a coffee, seed by the bag, something for the animals. What is not used there '
+        + 'goes in your bag, and food from the bag is eaten by itself before you drop.',
       ],
     },
     {
@@ -2109,14 +2175,15 @@ function renderFarmer() {
 
   const btn = document.getElementById('farmerFeedBtn');
   const full = energy >= FARMER_FULL_FRACTION;
+  const has = BAG[snack()];
   btn.textContent = full
     ? 'Well fed'
-    : `Eat (${FARMER_MEAL.amount} ${GOODS[FARMER_MEAL.good].emoji})`;
-  btn.disabled = full || !canFeedFarmer();
+    : `Eat (${has ? `1 ${has.emoji}` : `${FARMER_MEAL.amount} ${GOODS[FARMER_MEAL.good].emoji}`})`;
+  btn.disabled = full || !(has || canFeedFarmer());
   btn.classList.toggle('full', full);
   btn.setAttribute(
     'aria-label',
-    `Feed the farmer ${FARMER_MEAL.amount} ${GOODS[FARMER_MEAL.good].name}`,
+    `Feed the farmer ${has ? `the ${has.name} in the bag` : `${FARMER_MEAL.amount} ${GOODS[FARMER_MEAL.good].name}`}`,
   );
   btn.onclick = feedFarmer;
 
@@ -2132,6 +2199,14 @@ function renderFarmer() {
 
 function feedFarmer() {
   if (farmerEnergy() >= FARMER_FULL_FRACTION) return;
+  const had = eatFromBag();
+  if (had) {
+    SFX.feed();
+    showToast(`${had.emoji} One ${had.name} out of the bag, and up again.`);
+    saveState();
+    render();
+    return;
+  }
   if (!canFeedFarmer()) {
     SFX.error();
     const good = GOODS[FARMER_MEAL.good];
@@ -2427,6 +2502,7 @@ const ON_ITS_SIDE = window.matchMedia?.('(orientation: landscape), (min-width: 7
 function pullSheet(px) { document.body.style.setProperty('--pull', `${Math.max(0, px)}px`); }
 /** How much of the picture it lies over, for her to be in the middle of the rest. */
 function sheetCovers() {
+  if (counterOpen()) return counter.covers();
   if (!sheetUp()) return null;
   const { left, top } = document.getElementById('sheetTop').getBoundingClientRect();
   return ON_ITS_SIDE?.matches ? { right: Math.max(0, 1 - left / window.innerWidth) } : { bottom: Math.max(0, 1 - top / window.innerHeight) };
@@ -2484,6 +2560,7 @@ function putAway() {
   if (LETTER.shown) closeLetter();
   else if (!document.getElementById('helpPanel').classList.contains('hidden')) closeHelp();
   else if (map) map.click();
+  else if (counterOpen()) counter.shut();
   else if (sheetUp()) setActiveTab('farm');
   else if (document.body.classList.contains('seeds')) openSeeds(false);
   else if (document.body.classList.contains('menu')) openMenu(false);
@@ -2589,7 +2666,7 @@ function bindWholeScreen() {
   bindSheets();
   bindBack();
   answerFingers();
-  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; openMenu(false); openSeeds(false); if (sheetUp()) { setActiveTab('farm'); menuShut = performance.now(); } }, true); // before a thumb is taken for the stick's: see thumbs.js
+  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (e.target.closest('button, .counter')) return; openMenu(false); openSeeds(false); if (counterOpen()) { counter.shut(); menuShut = performance.now(); } if (sheetUp()) { setActiveTab('farm'); menuShut = performance.now(); } }, true); // before a thumb is taken for the stick's: see thumbs.js
   document.getElementById('wholeBtn').addEventListener('click', () => { SFX.click(); wholeScreen(!isWhole(), true); });
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !farmShown() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -2927,7 +3004,11 @@ function renderSeedBar() {
     const crop = CROPS[key];
     const btn = bar.children[i];
     btn.classList.toggle('selected', state.selectedSeed === key);
-    btn.disabled = state.coins < crop.seedCost;
+    const bought = seedBought(key);
+    btn.disabled = !bought && state.coins < crop.seedCost;
+    const costs = bought ? `×${bought}` : `${crop.seedCost}💰`;
+    if (btn.children[2].textContent !== costs) btn.children[2].textContent = costs;
+    btn.classList.toggle('bought', !!bought);
   });
   renderSeedHand();
 }
@@ -2937,13 +3018,14 @@ function renderSeedBar() {
 let handSeed = null;
 function renderSeedHand() {
   const now = state.selectedSeed ?? '';
-  if (now === handSeed) return;
-  handSeed = now;
+  const bought = seedBought();
+  if (`${now}${bought}` === handSeed) return;
+  handSeed = `${now}${bought}`;
   const crop = CROPS[now];
   document.getElementById('seedHandFace').innerHTML = crop ? FarmIcons.crop(now) : FarmIcons.draw('seeds');
-  document.getElementById('seedHandCost').textContent = crop ? String(crop.seedCost) : '';
+  document.getElementById('seedHandCost').textContent = bought ? `×${bought}` : crop ? String(crop.seedCost) : '';
   const btn = document.getElementById('seedHand');
-  btn.setAttribute('aria-label', crop ? `${crop.name} in hand, ${crop.seedCost} coins a bed. Another seed` : 'Pick a seed');
+  btn.setAttribute('aria-label', crop ? `${crop.name} in hand, ${bought ? `${bought} beds of it paid for` : `${crop.seedCost} coins a bed`}. Another seed` : 'Pick a seed');
   btn.classList.toggle('none', !crop);
 }
 function openSeeds(on) {
@@ -3225,9 +3307,11 @@ function bindPlotGridKeys() {
 /* Why planting would fail outright, as the message to show for it — pulled
    out of plantSeed so the tap handler can ask the question before sending
    the farmer on a walk that could only end in "not enough coins". */
+/** How many beds' worth of a seed is in the bag, and paid for. */
+const seedBought = (crop = state.selectedSeed) => state.seedBag[crop] ?? 0;
 function plantBlocker() {
   if (!state.selectedSeed) return 'Pick a seed first!';
-  if (state.coins < CROPS[state.selectedSeed].seedCost) return 'Not enough coins!';
+  if (!seedBought() && state.coins < CROPS[state.selectedSeed].seedCost) return 'Not enough coins!';
   return null;
 }
 
@@ -3241,7 +3325,8 @@ function plantSeed(idx) {
     return;
   }
   const crop = CROPS[state.selectedSeed];
-  state.coins -= crop.seedCost;
+  if (seedBought()) state.seedBag[state.selectedSeed] -= 1;
+  else state.coins -= crop.seedCost;
   plot.crop = state.selectedSeed;
   plot.plantedAt = nowSec();
   plot.dug = state.compost > 0;
@@ -3391,6 +3476,7 @@ function promptLabel(target) {
     return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
   }
   if (target.type === 'leave') return '🚪 Back out to High Street';
+  if (target.type === 'counter' && target.sells === 'list') return '🛒 See what there is';
   if (target.type === 'counter') return plugWanted() ? `🔌 Buy the plug for Gela, ${PLUG_COSTS}💰` : '🔧 See the tools for sale';
   if (target.type === 'store') return target.act === 'take' ? '🧺 Load up for the bazaar' : '🧺 Put it all back';
   if (target.type === 'privy') return target.act === 'in' ? '🚻 Use the toilet' : '🚪 Come out';
@@ -3443,8 +3529,9 @@ function roundOf(target) {
     if (target.intent === 'plant' && !state.selectedSeed) return null;
     for (let plot = 0; plot < state.unlockedPlots; plot += 1) { const kind = plotIntent(plot); if (does.includes(kind)) jobs.push({ type: 'plot', plot, kind }); }
     const each = target.intent === 'plant' ? CROPS[state.selectedSeed].seedCost : 0;
-    can = each ? Math.min(jobs.length, Math.floor(state.coins / each)) : jobs.length;
-    cost = can * each;
+    const paid = each ? seedBought() : 0; // for already
+    can = each ? Math.min(jobs.length, paid + Math.floor(state.coins / each)) : jobs.length;
+    cost = Math.max(0, can - paid) * each;
     return { does, jobs, all: jobs.length, can, cost };
   }
   const left = { ...state.inventory }; let all = 0;
@@ -3464,7 +3551,7 @@ function roundOf(target) {
 /** What it would be, said on the button for as long as that is held. */
 function roundSays(target, r = roundOf(target)) {
   const many = r.can < r.all ? `${r.can} of ${r.all}` : `all ${r.all}`;
-  return target.intent === 'plant' ? `Sow ${many} · ${r.cost}💰` : target.intent === 'feed' ? `Feed ${many}` : target.intent === 'collect' ? `See to ${many}` : `Pick ${many}`;
+  return target.intent === 'plant' ? `Sow ${many}${r.cost ? ` · ${r.cost}💰` : ''}` : target.intent === 'feed' ? `Feed ${many}` : target.intent === 'collect' ? `See to ${many}` : `Pick ${many}`;
 }
 
 /* While that is going on nothing is told of every bed; at the end, all of it is. */
@@ -3605,6 +3692,7 @@ function runPrompt() {
   if (target.type === 'leave') return !!window.Farm3DScene?.leave(target.id);
   /* At Hardware & Feed's counter: the tools are on the Farm City tab, and
      standing here is what opens it for buying. */
+  if (target.type === 'counter' && target.sells === 'list') { SFX.click(); window.Farm3DBridge.counter.show(target); return true; }
   if (target.type === 'counter' && plugWanted()) return buyPlug();
   if (target.type === 'counter') { setActiveTab('city'); return true; }
   if (target.type === 'bed') return sleepUntilMorning();
@@ -3777,6 +3865,15 @@ window.Farm3DBridge = {
     finish: finishErrand,
     run: () => state.stats.errandsRun,
   },
+  /* Over a counter: what there is to know for the list, whether a line of it would
+     be for nothing, buying it, and the list itself. */
+  counter: {
+    now: () => atCounterNow(), whyNot, buy: buyOver, ready: counterReady, open: () => counterOpen(),
+    show: (at) => counterReady().then((c) => { c.show(at); armBack(); }),
+    shut: () => counter?.shut(),
+  },
+  /** How much quicker than usual they are on their feet. */
+  pace: () => 1 + Math.max(state.quick && hoursSoFar() < state.quick.until ? state.quick.by : 0, upFresh() ? FRESH : 0),
   /* Whoever lives round number 7, as far as it is kept. */
   neighbours: {
     about: () => ({ day: state.day, weekday: weekday(), tales: state.tales, feast: state.feast, helping, loud: gelaIsAtIt() }),
@@ -4958,9 +5055,9 @@ function stowInCar(atHome) {
    and staying at home should still be a living. */
 const BAZAAR_PAYS = 1.25;
 const BAZAAR_WISH = 1.75;
-const bazaarWish = () => {
+const bazaarWish = (day = state.day) => {
   const keys = Object.keys(GOODS);
-  return keys[(state.day * 3 + 1) % keys.length];
+  return keys[(day * 3 + 1) % keys.length];
 };
 // And a tenth less all round on a day when it has been told something about her.
 const TALKED_OF = 0.9;
@@ -5317,6 +5414,123 @@ function sitAWhile(hours, { until = 0, says = null }) {
     }, reducedMotion() ? 0 : NIGHT_FADE_MS);
   }, reducedMotion() ? 0 : 2600); // when they have said what there is to say to it
 }
+
+/* ------------------------------------------------------------------ */
+/* Over a counter                                                        */
+/* ------------------------------------------------------------------ */
+
+/* Everything that something bought in a shop can do. What there is where, and what
+   it costs, is in counters.js, and each line there is one or more of these; the list
+   itself is drawn by counter.js. `now` does it, and says so if there is anything to
+   say; `idle` is why it would be for nothing just now, and then nobody is let pay for it. */
+const night = () => state.day - (state.hour < BED_TO ? 1 : 0); // by the day it began on
+const sleepsSound = () => state.quiet >= night();
+/* Up with the sun after a night like that, until noon. By the clock in Khoni nobody
+   is sent to bed, and the morning after it is a morning all the same. */
+const FRESH = 0.1;
+const upFresh = () => state.clock === 'khoni' && state.hour >= BED_TO && state.hour < 12 && state.quiet >= state.day - 1;
+/** So much quicker on their feet, until then. */
+function quicken(by, until) {
+  const has = state.quick && state.quick.until > hoursSoFar() ? state.quick : null;
+  state.quick = has && has.by > by ? has : { by, until: Math.max(until, has?.by === by ? has.until : 0) };
+}
+/** The ones that are waiting for their feed at home, and what that would be if it were bought. */
+const waitingToEat = () => LIVESTOCK_ORDER.flatMap((kind) => state[ANIMALS[kind].stateKey].filter((a) => a.state === 'hungry').map((animal) => ({ animal, def: ANIMALS[kind] })));
+const ripeBeds = () => state.plots.filter(isRipe);
+/* What is as good as new already is not made any better: under three quarters of its time, it is. */
+const running = (at, ms) => Number.isFinite(at) && at - Date.now() < ms * 0.75;
+
+const DOES = {
+  /** Eaten there and then: so many meals. */
+  feed: {
+    idle: (meals) => (mealsAhead() + meals / 2 > MOST_MEALS ? 'You could not eat another thing.' : ''),
+    now: (meals) => { eat(meals); SFX.feed(); },
+  },
+  /** Into the bag, for when it is wanted: `{ loaf: 1 }`. */
+  bag: {
+    idle: (all) => (Object.entries(all).some(([key, n]) => (state.bag[key] ?? 0) + n > BAG_HOLDS) ? 'There is no more room for those in your bag.' : ''),
+    now: (all) => { for (const [key, n] of Object.entries(all)) state.bag[key] = (state.bag[key] ?? 0) + n; },
+  },
+  /** Seed for so many beds: `{ tomato: 6 }`. */
+  seeds: {
+    idle: (all) => (Object.entries(all).some(([key, n]) => seedBought(key) + n > SEED_BAG_HOLDS) ? 'You have more of that than you have beds.' : ''),
+    now: (all) => {
+      for (const [key, n] of Object.entries(all)) state.seedBag[key] = seedBought(key) + n;
+      [state.selectedSeed] = Object.keys(all);
+    },
+  },
+  /** Quicker on their feet: `{ by, hours }`. */
+  quick: {
+    idle: ({ by, hours }) => (state.quick && state.quick.by >= by && state.quick.until > hoursSoFar() + hours * 0.75 ? 'You are as awake as anybody can be.' : ''),
+    now: ({ by, hours }) => quicken(by, hoursSoFar() + hours),
+  },
+  /** So many nights that no noise gets into. */
+  quiet: {
+    idle: (nights) => (state.quiet >= night() + nights - 1 ? 'You have enough of those for now.' : ''),
+    now: (nights) => { state.quiet = Math.max(state.quiet, night() + nights - 1); },
+  },
+  /** Whatever is hungry at home holds out as long as if it had only just got hungry. */
+  hold: {
+    idle: () => (waitingToEat().some(({ animal }) => running(animal.starvesAt, animalStarveMs())) ? '' : 'None of your animals is in any need of it.'),
+    now: () => {
+      for (const { animal } of waitingToEat()) { animal.starvesAt = Math.max(animal.starvesAt ?? 0, Date.now() + animalStarveMs()); animal.starvingWarned = false; }
+    },
+  },
+  /** Whatever is ripe at home keeps as long as if it had only just ripened. */
+  keep: {
+    idle: () => (ripeBeds().some((plot) => running(plot.spoilsAt, cropSpoilMs())) ? '' : 'There is nothing in your beds that will not keep.'),
+    now: () => { for (const plot of ripeBeds()) plot.spoilsAt = Math.max(plot.spoilsAt ?? 0, Date.now() + cropSpoilMs()); },
+  },
+  /** Everything that is hungry at home is fed, and none of it out of the storehouse. */
+  fodder: {
+    idle: () => (waitingToEat().length ? '' : 'Nobody at home is hungry.'),
+    now: () => {
+      for (const { animal } of waitingToEat()) Object.assign(animal, { state: 'producing', feedAt: nowSec(), starvesAt: null, starvingWarned: false });
+      SFX.feed();
+    },
+  },
+  /** What the bazaar will be after tomorrow. */
+  tells: {
+    idle: () => (state.read === state.day ? 'You have read it from the front to the back.' : ''),
+    now: () => { state.read = state.day; const { emoji, name } = GOODS[bazaarWish(state.day + 1)]; return `Tomorrow everybody at the bazaar will be after ${emoji} ${name.toLowerCase()}.`; },
+  },
+  /** And that is so many hours gone. */
+  sit: { now: (hours) => { sitAWhile(hours, {}); } },
+};
+/** Why it would be for nothing, or ''. Of several things that it does, one is enough: but
+    not that one sits down to it. */
+function whyNot(does) {
+  const why = Object.entries(does).filter(([key]) => key !== 'sit').map(([key, much]) => DOES[key].idle?.(much) ?? '');
+  return why.every(Boolean) ? why[0] : '';
+}
+/** One line of the list, paid for and done: whether it was, and what there is to say to it. */
+function buyOver(price, does) {
+  const why = whyNot(does) || (state.coins < price ? `That is ${price - state.coins}💰 more than you have.` : '');
+  if (why) { SFX.error(); return { done: false, says: why }; }
+  state.coins -= price;
+  SFX.buy();
+  const says = Object.entries(does).map(([key, much]) => DOES[key].now(much)).filter(Boolean).join(' ');
+  saveState();
+  render();
+  return { done: true, says };
+}
+/** What a counter has to know to say what it has: see counters.js. */
+const atCounterNow = () => ({
+  day: state.day, hour: state.hour, coins: state.coins, real: state.clock === 'khoni',
+  mealDays: farmerMealMs() / dayMs(),
+  hungry: waitingToEat().length,
+  fodder: waitingToEat().reduce((sum, { def }) => sum + def.feed.amount * GOODS[def.feed.good].sellPrice, 0),
+  seed: (key) => ({ key, ...CROPS[key] }), seeds: CROP_ORDER,
+  bag: Object.entries(state.bag).map(([key, n]) => ({ ...BAG[key], n })),
+});
+/* The list itself comes with the first shop that is gone into, and is not there before. */
+let counter = null;
+let counterComing = null;
+function counterReady() {
+  counterComing ??= import('./counter.js').then((m) => m.buildCounter(window.Farm3DBridge)).then((c) => { counter = c; return c; });
+  return counterComing;
+}
+const counterOpen = () => !!counter?.open();
 
 /* Somebody at work in the beds: a row at a time, and one bed after another as they
    get to it (scene.js says when), or all at once if there is nobody to see it. */
@@ -6006,13 +6220,16 @@ function canSleep() {
 /** Why she will not be up with the sun tomorrow, if there is anything: { late, why }. */
 function badNight() {
   if (state.tales.shalva?.late === state.day - (state.hour < BED_TO ? 1 : 0)) return { late: 3, why: 'The wine was good, and there was a lot of it' };
-  if (gelaIsAtIt()) return { late: 1.5, why: 'Gela was at it until two' };
+  if (gelaIsAtIt() && !sleepsSound()) return { late: 1.5, why: 'Gela was at it until two' };
   return null;
 }
 
 /** Puts the farm on by the hours from now until she gets up. */
 function passTheNight() {
-  return passTheTime((wakeHour() + (badNight()?.late ?? 0) - state.hour + DAY_HOURS) % DAY_HOURS);
+  const sound = sleepsSound();
+  const told = passTheTime((wakeHour() + (badNight()?.late ?? 0) - state.hour + DAY_HOURS) % DAY_HOURS);
+  if (sound) quicken(FRESH, state.day * DAY_HOURS + 12); // and up with the sun, until noon
+  return told;
 }
 
 /** And by so many hours. What would have died meanwhile is only nearly dead. */

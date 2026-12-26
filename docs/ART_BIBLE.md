@@ -9231,6 +9231,19 @@ fence's pickets are. Over somebody else's fence a berry has eight sides; over on
 *After that* it is 292, 183, 272 and 300 thousand, and in the autumn 309, 194, 287 and 296 against 305, 200, 285 and 292. What moves comes on top, and is as it falls: who is
 walking by just then, and what is coming down the road.
 
+## 111. Over the counter
+
+*A price list, under the awning of the shop it is in.* Every shop that sells has the same list: paper, dashed lines, and over it the stripes that hang over that shop's window, in its own colour.
+What it is, what it costs, and in one line what it does. No picture of the thing is painted for it, since the thing itself is on the shelf behind.
+
+*It stands where there is nothing to be seen.* On a desk it is at the right of the picture, on a phone held upright along the bottom, held sideways the right half; and the camera moves
+over by as much as is covered, so that she and whoever serves her stand in the middle of what is left. With a page round the picture, the page is pushed up until they do.
+
+*It is not a page.* The street goes on, the clock goes on, and whoever walks away from the counter has put it down. While it is up there is nothing else to press: the first time it was looked at
+on a phone, the menu lay across a price.
+
+*What is grey says why.* "You could not eat another thing." "Nobody at home is hungry." A price that cannot be paid is red, and pressed all the same it says by how much. Nothing is taken for what would do nothing.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

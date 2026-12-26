@@ -329,7 +329,10 @@ with them. The two shops are deliberately not the same shop:
   sprinklers, feed, fertiliser, contacts, and two things you can only get in
   town: a **tractor** that takes 15% a level off the time it takes to cross
   the farm, and **pesticide** that keeps a ripe crop standing 25% a level
-  longer before it spoils.
+  longer before it spoils. The other five shops of its High Street have a list each: a
+  loaf or a dinner, there or in the bag, a coffee for quicker feet, wax for the
+  ears, a drench for the animals, seed by the bag. Nothing is sold that would be for
+  nothing just then.
 
 **And home is a town too: Khoni.** It is on its real street plan: every street
 on a map of the middle of the town, traced and scaled, from the highway down
@@ -782,6 +785,8 @@ offline once loaded.
 - `strays.js` — the cows and dogs that are loose in its streets
 - `talk.js` — what its people are called, what they say and what they ask for
 - `speech.js` — the bubbles that is said in, and the slip an errand is on
+- `counters.js` — what there is over the counters: who stands behind it, what it costs, what
+  it does; `counter.js` and `counter.css` are the list it is read from
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
   turning leaves, snow
 - `blocks.js` — writes a town's worth of small shapes into a few meshes
@@ -1041,6 +1046,11 @@ for ever, and that everything else can be got at over the picture.
 `tests/pace.spec.js` covers how fast it is: what is sent for before there is a picture and how
 much that comes to, that the door waits for the farmer and for nobody else, that a line
 which drops is tried again, and that what the player reads about it is so.
+
+`tests/counter.spec.js` covers what the shops sell: that there is somebody behind every
+counter, that whatever is on a list does something and is not sold to those it would do nothing
+for, that what is in the bag is there when it is needed, and that all of it can be read and
+pressed on the smallest phone.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

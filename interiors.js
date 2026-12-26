@@ -2768,9 +2768,10 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
     box.expandByPoint(new THREE.Vector3(p.x, ROOM.height, p.z));
   }
   const centre = toWorld((minX + maxX) / 2, back / 2);
-  /* Where she stands to be served, if this shop serves anything: a strip
-     along the front of its counter, in the room's frame. */
-  const zone = design.counterZone ?? null;
+  /* Where she stands to be served: a strip along the front of the counter, in
+     the room's frame, or an arm's length round the place to stand at it. */
+  const { x: sx, z: sz } = design.counter;
+  const zone = design.counterZone ?? { x: [sx - 0.95, sx + 0.95], z: [sz - 0.5, sz + 0.6] };
   const atCounter = (x, z) => {
     if (!zone) return false;
     const l = toLocal(x, z);

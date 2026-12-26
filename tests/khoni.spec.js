@@ -2247,19 +2247,27 @@ test.describe('Khoni: living there', () => {
 
   test('she can sit on a bench, keeps her place, and gets up when she is asked to move', async ({ page }) => {
     await among(page, [-33, -5], { hour: 15 });
-    const asked = await page.evaluate(() => {
+    const tried = [];
+    const upToOne = () => page.evaluate((not) => {
       const s = window.Farm3DScene;
       for (const k of s.khoniSpots()) {
-        if (k.kind !== 'sit' || k.by !== null || k.coming) continue; // nobody on the way to it, who would be there first
+        if (k.kind !== 'sit' || k.by !== null || k.coming || not.includes(k.id)) continue; // nobody on the way to it, who would be there first
         if (!s.putHerAt(k.stand.x, k.stand.z, k.yaw + Math.PI)) continue;
         if (s.khoniLife().target?.spot === k.id) return k;
       }
       return null;
-    });
+    }, tried);
+    let asked = await upToOne();
     expect(asked).not.toBeNull();
     await frames(page);
-    // Somebody going by may have a word with her first, and then the button is about them.
-    await expect.poll(async () => { if (await page.locator('#actionPrompt').textContent() === '🪑 Sit down') await press(page); return page.evaluate(() => window.Farm3DScene.khoniLife().seated); }, { timeout: 40_000 }).toBeTruthy();
+    /* Somebody going by may have a word with her first, and then the button is about them. Or
+       sit down at the other end and stay, and then it is for as long as they do: so after six
+       looks at it she goes to another bench, as anybody would. */
+    let looks = 0;
+    await expect.poll(async () => {
+      if (await page.locator('#actionPrompt').textContent() === '🪑 Sit down') { looks = 0; await press(page); } else if (!(await page.evaluate(() => window.Farm3DScene.khoniLife().spot)) && (looks += 1) > 6) { looks = 0; tried.push(asked.id); asked = (await upToOne()) ?? asked; }
+      return page.evaluate(() => window.Farm3DScene.khoniLife().seated);
+    }, { timeout: 40_000 }).toBeTruthy();
     // Or have set out for that end of the bench, and then she has the other.
     const spot = (await page.evaluate(() => window.Farm3DScene.khoniSpots())).find((k) => k.by === 'her');
     expect(Math.hypot(asked.x - spot.x, asked.z - spot.z)).toBeLessThan(1.4);

@@ -5122,7 +5122,7 @@ ${lit}`;
   const TRACTOR_STEP = 0.15;
   function walkSpeed() {
     const level = bridge.getState().upgrades?.tractor ?? 0;
-    return WALK_SPEED * (1 + TRACTOR_STEP * level);
+    return WALK_SPEED * (1 + TRACTOR_STEP * level) * (bridge.pace?.() ?? 1); // and after a coffee
   }
   const CROUCH_MS = 450;                        // the beat at the tile before the crop pops
   const STAND_OFF = 0.66;                       // she stops this far south of a tile's centre
@@ -6866,6 +6866,8 @@ ${lit}`;
        pavement out front, which made stopping the car outside the shop
        the same thing as shopping in it — and made the counter in there,
        once there was one, a piece of furniture. */
+    // The list is put down by walking away from what it is about.
+    if (bridge.counter.open() && !inside?.atCounter?.(at.x, at.z)) bridge.counter.shut();
     const cityNow = !!(inside && inside.sells === 'tools' && inside.atCounter(at.x, at.z));
     if (cityNow !== cityOpen) {
       cityOpen = cityNow;
@@ -7509,6 +7511,7 @@ ${lit}`;
     if (going.far()) return { type: 'halt', distance: 0 };
     if (round) return { type: 'halt', distance: 0, left: bridge.roundOf(round)?.can ?? 0 };
 
+    if (bridge.counter.open()) return null; // the list is all there is to press
     if (inside?.house) return inReachIndoors();
     /* In a shop there is one thing to do, and it is to leave — offered on
        the mat inside the door. */
@@ -8143,7 +8146,7 @@ ${lit}`;
     } catch (err) {
       console.warn(`farm: the inside of the ${spec.name} did not build`, err);
     }
-    if (room) room.sells = ENTERABLE[id].sells ?? null;
+    if (room) room.sells = ENTERABLE[id].sells ?? 'list';
     if (folkStock) room?.embody?.(folkStock);
     interiors.set(id, room);
     return room;
@@ -8445,6 +8448,7 @@ ${lit}`;
     room.framedAt = null;
     frameInterior();
     fadeThrough();
+    if (room.sells === 'list') bridge.counter.ready(); // to be there by the time she is at it
     bridge.announce(room.greeting(bridge.daySkyState().hour));
     return true;
   }

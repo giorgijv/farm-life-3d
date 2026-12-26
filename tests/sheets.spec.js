@@ -145,7 +145,7 @@ test('trade is on one and the settings on another; in the page they are together
   await tab(page, 'market').tap(); await expect(page.locator('#sheetTitle')).toHaveText('Market'); await expect(page.locator('#sellList')).toBeVisible(); await expect(page.locator('#difficultyChoice')).toBeHidden();
   await page.locator('#toSettings').scrollIntoViewIfNeeded(); await page.locator('#toSettings').tap(); await expect(page.locator('#difficultyChoice')).toBeVisible();
   expect(await page.evaluate(() => document.getElementById('marketTab').scrollTop)).toBe(0);
-  await tab(page, 'farm').tap(); await page.locator('#menuBtn').tap(); await page.locator('.menu-more[data-more="page"]').tap(); await tab(page, 'market').tap();
+  await tab(page, 'farm').tap(); await page.locator('#menuBtn').tap(); await page.locator('.menu-more[data-more="page"]').tap(); await expect(page.locator('body')).not.toHaveClass(/whole/); await tab(page, 'market').tap();
   expect(await up(page)).toBe(false); await expect(page.locator('#sellList')).toBeVisible(); await expect(page.locator('#difficultyChoice')).toBeVisible(); await expect(page.locator('#farmTab')).toBeHidden(); await expect(page.locator('#toSettings')).toBeHidden(); await expect(page.locator('#sheetTop')).toBeHidden();
 });
 

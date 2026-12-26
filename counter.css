@@ -1,0 +1,146 @@
+/* The list at the counter (counter.js). A price list, under the awning of the shop that
+   it is in: on a table at the right of the picture, held upright along the bottom of it,
+   and held sideways the right half. Nothing pressed is under 56 px high. */
+.counter {
+  --paper: #fffaf0;
+  --ink: #33261a;
+  position: absolute;
+  z-index: 9;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  width: min(384px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  border-radius: 10px 10px 16px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 16px 40px rgb(0 0 0 / 0.42);
+  text-align: left;
+  animation: counter-in 0.22s cubic-bezier(.2, .9, .3, 1);
+}
+.counter[hidden] { display: none; }
+.counter:focus { outline: none; }
+.counter:focus-visible { outline: 3px solid var(--stripe); outline-offset: 2px; }
+@keyframes counter-in { from { transform: translateY(18px); opacity: 0; } }
+
+/* The awning: stripes, and a scalloped edge that hangs over the head of the list. */
+.counter-awning {
+  flex: none;
+  height: 30px;
+  border-radius: 10px 10px 0 0;
+  background: repeating-linear-gradient(90deg, var(--stripe) 0 24px, #fffdf6 24px 48px);
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% 19px no-repeat, radial-gradient(circle 12px at 12px 0, #000 97%, #0000) 0 19px / 24px 12px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% 19px no-repeat, radial-gradient(circle 12px at 12px 0, #000 97%, #0000) 0 19px / 24px 12px repeat-x;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 0.18));
+}
+
+.counter-head { position: relative; flex: none; padding: 6px 60px 8px 18px; }
+.counter-head h2 { margin: 0; color: var(--paint); font-size: 1.28rem; font-weight: 800; line-height: 1.2; }
+.counter-says { min-height: 2.6em; margin: 3px 0 0; font-size: 0.88rem; line-height: 1.3; color: #5b4936; }
+.counter-says.no { color: #9a2f12; font-weight: 700; }
+.counter-shut {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  width: 48px;
+  height: 48px;
+  padding: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.counter-shut svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+
+.counter-list { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 10px; overflow: hidden auto; overscroll-behavior: contain; list-style: none; }
+.counter-list li + li { border-top: 1px dashed rgb(120 84 40 / 0.35); }
+.counter-line {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.counter-face { font-size: 1.75rem; line-height: 1; text-align: center; }
+.counter-text b { display: block; font-size: 0.98rem; line-height: 1.25; }
+.counter-text small { display: block; margin-top: 2px; font-size: 0.82rem; line-height: 1.3; color: #5b4936; }
+.counter-price {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--paint);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.counter-line.no .counter-face { filter: grayscale(1); opacity: 0.6; }
+.counter-line.no .counter-price { background: none; color: #5b4936; box-shadow: inset 0 0 0 1.5px rgb(120 84 40 / 0.45); }
+.counter-line .counter-price.short { color: #9a2f12; }
+.counter-line.took { background: color-mix(in srgb, var(--stripe) 22%, transparent); }
+@media (hover: hover) { .counter-line:not(.no):hover { background: rgb(120 84 40 / 0.1); } .counter-shut:hover { background: rgb(120 84 40 / 0.14); } }
+.counter-line:active { background: rgb(120 84 40 / 0.18); }
+.counter :is(.counter-line, .counter-shut):focus-visible { outline: 3px solid var(--stripe); outline-offset: -3px; }
+
+.counter-purse { flex: none; margin: 0; padding: 9px 18px 11px; border-top: 2px solid rgb(120 84 40 / 0.25); font-size: 0.88rem; }
+
+/* With it up there is nothing else to press: what would lie under it makes room. */
+body.at-counter .farm-scene > :is(.action-prompt, .seed-hand, .answers, .first-steps, .drive-stick) { visibility: hidden; }
+body.at-counter.whole #farmTab .farmer-strip { visibility: hidden; } /* who is hungry is at the counter for that */
+/* And what there is to be told is told beside it. */
+body.at-counter .toast { left: calc((100vw - 400px) / 2); max-width: min(560px, calc(100vw - 440px)); }
+
+/* On a phone the menu is where the list is. On a table it is up on the left, and stays. */
+@media (max-width: 619px), (max-height: 520px) { body.at-counter .menu-btn { visibility: hidden; } }
+
+/* Held upright: along the bottom, with the counter it is on in what is left above it. Of the
+   screen, and not of the picture, which may be no more than a box at the top of a page. */
+@media (max-width: 619px) and (orientation: portrait) {
+  .counter {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 68%;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 28px rgb(0 0 0 / 0.4);
+  }
+  .counter-awning { border-radius: 16px 16px 0 0; }
+  body.at-counter .toast { top: calc(env(safe-area-inset-top) + 88px); bottom: auto; left: 50%; max-width: calc(100vw - 28px); }
+  .counter-purse { padding-bottom: calc(11px + env(safe-area-inset-bottom)); }
+  @keyframes counter-in { from { transform: translateY(60%); } }
+}
+/* Held sideways: the right of it, from the top to the bottom. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .counter { position: fixed; top: 0; right: 0; bottom: 0; width: min(390px, 54%); max-height: none; border-radius: 0; padding-right: env(safe-area-inset-right); }
+  .counter-awning { height: 20px; border-radius: 0; -webkit-mask-position: top, 0 9px; mask-position: top, 0 9px; -webkit-mask-size: 100% 9px, 24px 12px; mask-size: 100% 9px, 24px 12px; }
+  .counter-head { padding-block: 0 4px; }
+  body.at-counter .toast { left: calc((100vw - min(390px, 54vw)) / 2); max-width: calc(100vw - min(390px, 54vw) - 20px); }
+  .counter-says { min-height: 0; }
+}
+/* And on the smallest there are, all of it a size smaller, so that two lines of the list are to be seen and not one. */
+@media (max-width: 339px), (max-height: 339px) {
+  .counter-head { padding: 4px 54px 5px 14px; }
+  .counter-head h2 { font-size: 1.1rem; }
+  .counter-says { min-height: 0; margin-top: 1px; font-size: 0.82rem; line-height: 1.25; }
+  .counter-list { padding: 0 6px; }
+  .counter-line { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; min-height: 56px; padding: 6px; }
+  .counter-face { font-size: 1.4rem; }
+  .counter-text b { font-size: 0.9rem; line-height: 1.2; }
+  .counter-text small { margin-top: 1px; line-height: 1.25; }
+  .counter-price { padding: 4px 7px; font-size: 0.88rem; }
+  .counter-purse { padding: 6px 14px 7px; font-size: 0.82rem; }
+}
+@media (prefers-reduced-motion: reduce) { .counter { animation: none; } }
