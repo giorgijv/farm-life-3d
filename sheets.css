@@ -1,0 +1,126 @@
+/* ==================================================================
+   Sheets
+   ==================================================================
+
+   Where the picture is all there is on the screen, the other tabs come up over it
+   and the farm goes on behind them (layTab in script.js): from the bottom where it
+   is held upright, and from the right where there is width. Their names are along
+   the bottom, where a thumb is. body.sheet. */
+.sheet-top, .to-settings { display: none; }
+
+@media screen {
+  body.whole.sheet {
+    /* A hair short of solid. Of two solid things fixed over the farm, Chrome takes
+       the picture away from the top of the screen by as much as they are high. */
+    --paper: rgb(251 243 223 / 0.985);
+    --line: rgb(120 84 40 / 0.2);
+    --sheet-at: max(26vh, 170px);
+    --names: calc(60px + env(safe-area-inset-bottom));
+  }
+  body.whole.sheet :is(#sheetTop, .tab-screen:not(#farmTab, .hidden), #tabbar) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--paper);
+    animation: sheet-up 0.2s ease-out;
+    transform: translateY(var(--pull, 0px));
+    transition: transform 0.16s ease-out;
+  }
+  body.whole.sheet.pulling :is(#sheetTop, .tab-screen, #tabbar) { transition: none; }
+  @keyframes sheet-up { from { transform: translateY(74vh); } }
+
+  body.whole.sheet #sheetTop {
+    top: var(--sheet-at);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 8px 6px 0 18px;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 0.28);
+    color: var(--text);
+    touch-action: none;
+    cursor: grab;
+  }
+  .sheet-top strong { font-size: 1.2rem; }
+  .sheet-grip { position: absolute; top: 7px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgb(120 84 40 / 0.35); }
+  .sheet-top button { width: 46px; height: 46px; padding: 12px; border: 0; border-radius: 50%; background: rgb(120 84 40 / 0.12); color: inherit; cursor: pointer; }
+  .sheet-top button svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+  .sheet-top button:active { transform: scale(0.9); background: rgb(120 84 40 / 0.25); }
+
+  body.whole.sheet .tab-screen:not(#farmTab, .hidden) {
+    top: calc(var(--sheet-at) + 55px);
+    bottom: calc(var(--names) - 1px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding: 6px 14px 22px;
+  }
+  body.whole.sheet .tab-screen::before, body.whole.sheet .tab-screen::after, body.whole.sheet .night-veil { display: none; }
+  body.whole.sheet .tab-screen .group-title { margin-bottom: 8px; color: var(--text); font-size: 1rem; text-shadow: none; }
+
+  body.whole.sheet .difficulty-facts { font-size: 0.76rem; }
+  body.whole.sheet .upgrade-item button { font-size: max(0.76rem, 12px); }
+
+  /* The names. */
+  body.whole.sheet:has(#farmTab:not(.hidden)) #tabbar {
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+    height: var(--names);
+    padding: 0 4px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+  }
+  body.whole.sheet #tabbar .tab-btn {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 1px;
+    min-width: 0;
+    min-height: 0;
+    height: 59px;
+    padding: 0;
+    border: 0;
+    border-top: 3px solid transparent;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: #6b4a22;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.05;
+    text-shadow: none;
+    transform: none;
+  }
+  body.whole.sheet #tabbar .tab-btn .tab-icon { font-size: 1.25rem; line-height: 1.15; }
+  body.whole.sheet #tabbar .tab-btn.active { border-top-color: #d47a1c; color: #a4560a; }
+  body.whole.sheet #tabbar .tab-btn:active { background: rgb(120 84 40 / 0.12); }
+  body.whole.sheet #tabbar .menu-more { display: none; }
+
+  /* Trade in the one, and in the other what is about the game. */
+  body.whole.sheet:not(.settings) .market-settings, body.whole.sheet.settings .market-trade { display: none; }
+  body.whole.sheet .to-settings { display: block; width: 100%; min-height: 48px; margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+
+  /* What is played with is for when it is played. */
+  body.whole.sheet :is(.drive-stick, .action-prompt, .seed-hand, .menu-btn, .whole-btn, .town-map, .errand-note, .street-name, .first-steps, #farmTab .seed-bar, #farmTab .farmer-strip, .welcome-banner, .clock-card) { visibility: hidden; }
+  body.whole.sheet .toast { top: calc(max(8px, env(safe-area-inset-top)) + 46px); bottom: auto; z-index: 12; }
+
+  /* Held on its side, or wide. */
+  @media (orientation: landscape), (min-width: 760px) {
+    body.whole.sheet { --sheet-at: 0px; --wide: min(440px, 56vw); }
+    body.whole.sheet :is(#sheetTop, .tab-screen:not(#farmTab, .hidden), #tabbar) { left: auto; width: calc(var(--wide) + env(safe-area-inset-right)); padding-right: calc(14px + env(safe-area-inset-right)); animation-name: sheet-in; transform: translateX(var(--pull, 0px)); }
+    @keyframes sheet-in { from { transform: translateX(var(--wide)); } }
+    body.whole.sheet #sheetTop { height: calc(50px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); padding-right: calc(4px + env(safe-area-inset-right)); border-radius: 22px 0 0 0; box-shadow: -6px 0 24px rgb(0 0 0 / 0.28); }
+    body.whole.sheet .tab-screen:not(#farmTab, .hidden) { top: calc(49px + env(safe-area-inset-top)); box-shadow: -14px 0 18px -10px rgb(0 0 0 / 0.28); }
+    body.whole.sheet:has(#farmTab:not(.hidden)) #tabbar { padding-right: calc(4px + env(safe-area-inset-right)); }
+    .sheet-grip { top: 50%; left: 6px; width: 5px; height: 30px; margin: -15px 0 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.whole.sheet :is(#sheetTop, .tab-screen, #tabbar) { animation: none !important; transition: none !important; }
+}

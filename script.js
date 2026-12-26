@@ -1253,7 +1253,7 @@ const View = {
   /* In the picture it is crows, and a wolf (raiders.js). With another tab open, or
      no picture to be had, it is told as the rest of the page tells things. */
   raid({ attacker, defender, target }) {
-    if (activeTab === 'farm' && window.Farm3DScene?.raid) { window.Farm3DScene.raid({ attacker, defender, target }); return; }
+    if (farmShown() && window.Farm3DScene?.raid) { window.Farm3DScene.raid({ attacker, defender, target }); return; }
     playRaidFx({ attacker, defender, targetEl: resolveTarget(target) });
   },
   hurricane() {
@@ -1479,14 +1479,33 @@ function armMusicOnFirstGesture() {
 
 let activeTab = 'farm';
 
-function setActiveTab(tab) {
+/* Where the picture is all there is, another tab is a sheet over it (sheets.css),
+   and the farm goes on behind. */
+const sheetUp = () => document.body.classList.contains('sheet');
+const farmShown = () => activeTab === 'farm' || sheetUp();
+const SHEET_SAYS = { animals: 'Animals', market: 'Market', city: 'Farm City', achievements: 'Awards', dream: 'Dream' };
+function layTab(settings = false) {
+  const up = activeTab !== 'farm' && document.body.classList.contains('whole');
+  settings = settings && up && activeTab === 'market';
+  if (up !== sheetUp()) pullSheet(0);
+  document.body.classList.toggle('sheet', up);
+  document.body.classList.toggle('settings', settings);
+  document.getElementById('sheetTop').hidden = !up;
+  document.getElementById('sheetTitle').textContent = settings ? 'Settings' : SHEET_SAYS[activeTab] ?? '';
+  document.getElementById('farmTab').classList.toggle('hidden', activeTab !== 'farm' && !up);
+  for (const btn of document.querySelectorAll('.tab-btn')) {
+    btn.classList.toggle('active', btn.dataset.tab === activeTab && !settings);
+  }
+}
+
+function setActiveTab(tab, { settings = false } = {}) {
+  const other = tab !== activeTab || settings !== document.body.classList.contains('settings');
   activeTab = tab;
   openMenu(false);
   SFX.click();
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tab === tab);
-  });
-  document.getElementById('farmTab').classList.toggle('hidden', tab !== 'farm');
+  layTab(settings);
+  if (other && tab !== 'farm') document.getElementById(`${tab}Tab`).scrollTop = 0;
+  if (sheetUp()) armBack();
   document.getElementById('animalsTab').classList.toggle('hidden', tab !== 'animals');
   document.getElementById('marketTab').classList.toggle('hidden', tab !== 'market');
   document.getElementById('cityTab').classList.toggle('hidden', tab !== 'city');
@@ -2269,6 +2288,7 @@ const WHOLE_KEY = 'farmLife3dWhole';
 function wholeScreen(on, asked = false) {
   document.body.classList.toggle('whole', on);
   inTheHand();
+  layTab(document.body.classList.contains('settings'));
   if (!on) { openMenu(false); openSeeds(false); }
   const btn = document.getElementById('wholeBtn');
   btn.setAttribute('aria-pressed', String(on));
@@ -2315,7 +2335,7 @@ const COARSE = window.matchMedia?.('(pointer: coarse)');
 const inTheHand = () => document.body.classList.toggle('hand', !!COARSE?.matches && document.body.classList.contains('whole'));
 /* Whatever is pressed there answers: it is seen to go in, there is something to
    be heard, and to be felt where the telephone can do that. */
-const PRESSED = '.action-prompt, .seed-hand, .seed-btn, .menu-btn, .tab-btn, .menu-more, .farmer-feed-btn, .errand-note button, .town-map';
+const PRESSED = '.action-prompt, .seed-hand, .seed-btn, .menu-btn, .tab-btn, .tab-screen button, .sheet-top button, .menu-more, .farmer-feed-btn, .errand-note button, .town-map';
 function answerFingers() {
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' || !document.body.classList.contains('hand')) return;
@@ -2332,6 +2352,94 @@ function openMenu(on) {
   if (!on && document.body.classList.contains('menu')) menuShut = performance.now(); // and the finger that did that did only that
   document.body.classList.toggle('menu', on);
   document.getElementById('menuBtn').setAttribute('aria-expanded', String(on));
+}
+
+/* A sheet is put away by pulling it the way it came: down, or on its side to the
+   right. Its top can be had hold of, and so can all of it where there is nothing
+   above to be scrolled to. */
+const ON_ITS_SIDE = window.matchMedia?.('(orientation: landscape), (min-width: 760px)');
+function pullSheet(px) { document.body.style.setProperty('--pull', `${Math.max(0, px)}px`); }
+/** How much of the picture it lies over, for her to be in the middle of the rest. */
+function sheetCovers() {
+  if (!sheetUp()) return null;
+  const { left, top } = document.getElementById('sheetTop').getBoundingClientRect();
+  return ON_ITS_SIDE?.matches ? { right: Math.max(0, 1 - left / window.innerWidth) } : { bottom: Math.max(0, 1 - top / window.innerHeight) };
+}
+function bindSheets() {
+  const body = document.body;
+  const along = (e) => (ON_ITS_SIDE?.matches ? e.clientX : e.clientY);
+  const across = (e) => (ON_ITS_SIDE?.matches ? e.clientY : e.clientX);
+  let held = null;
+  const take = (e) => { held = { from: along(e), off: across(e), last: along(e), at: performance.now(), fast: 0, on: false }; };
+  const pull = (e) => {
+    const now = performance.now(); const x = along(e);
+    held.fast = held.fast * 0.6 + ((x - held.last) / Math.max(1, now - held.at)) * 0.4; held.last = x; held.at = now;
+    pullSheet(x - held.from);
+  };
+  const leave = (yes = true) => {
+    const h = held; held = null; body.classList.remove('pulling');
+    if (!h?.on) return;
+    if (yes && (h.last - h.from > 90 || (h.fast > 0.45 && h.last - h.from > 12))) down();
+    else pullSheet(0);
+  };
+  const down = () => {
+    // The rest of the way by itself, and then it is gone.
+    pullSheet(ON_ITS_SIDE?.matches ? window.innerWidth : window.innerHeight);
+    const what = activeTab;
+    setTimeout(() => { if (activeTab === what) setActiveTab('farm'); else pullSheet(0); }, 150);
+  };
+  const top = document.getElementById('sheetTop');
+  top.addEventListener('pointerdown', (e) => { if (e.target.closest('button') || !e.isPrimary) return; take(e); held.on = true; body.classList.add('pulling'); top.setPointerCapture(e.pointerId); });
+  top.addEventListener('pointermove', (e) => { if (held && e.isPrimary) pull(e); });
+  top.addEventListener('pointerup', () => leave()); top.addEventListener('pointercancel', () => leave(false));
+  document.getElementById('sheetDown').addEventListener('click', () => setActiveTab('farm'));
+  document.getElementById('toSettings').addEventListener('click', () => setActiveTab('market', { settings: true }));
+  for (const page of document.querySelectorAll('.tab-screen:not(#farmTab)')) {
+    page.addEventListener('touchstart', (e) => { held = null; if (sheetUp() && e.touches.length === 1 && (ON_ITS_SIDE?.matches || page.scrollTop <= 0) && !e.target.closest('input')) take(e.touches[0]); }, { passive: true });
+    page.addEventListener('touchmove', (e) => {
+      if (!held || e.touches.length > 1) return;
+      const t = e.touches[0];
+      if (!held.on) {
+        const [a, b] = [along(t) - held.from, Math.abs(across(t) - held.off)];
+        if (Math.hypot(a, b) < 6) return;
+        if (a < b * 1.4 || !e.cancelable) { held = null; return; } // the other way, or aside: it is being scrolled
+        held.on = true; body.classList.add('pulling');
+      }
+      e.preventDefault();
+      pull(t);
+    }, { passive: false });
+    page.addEventListener('touchend', () => { if (held) leave(); }); page.addEventListener('touchcancel', () => { if (held) leave(false); });
+  }
+}
+
+/** Of all there is up over the farm, the one thing on top. True if there was any. */
+function putAway() {
+  const map = document.querySelector('.town-map.open');
+  if (LETTER.shown) closeLetter();
+  else if (!document.getElementById('helpPanel').classList.contains('hidden')) closeHelp();
+  else if (map) map.click();
+  else if (sheetUp()) setActiveTab('farm');
+  else if (document.body.classList.contains('seeds')) openSeeds(false);
+  else if (document.body.classList.contains('menu')) openMenu(false);
+  else return false;
+  return true;
+}
+/* A telephone's own way back does that too, where it would have left the farm.
+   There is one step more to go back by, put there the first time anything is
+   opened, and again once that has been used. */
+let mayBack = false;
+function armBack() {
+  if (mayBack || !document.body.classList.contains('hand')) return;
+  mayBack = true;
+  window.history.pushState({ farm: 'up' }, '');
+}
+function bindBack() {
+  window.addEventListener('popstate', () => {
+    if (!mayBack) return;
+    mayBack = false;
+    if (!putAway()) window.history.back(); // there was nothing up: it is the farm that is being left
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest?.('.town-map, .menu-btn, .seed-hand, .menu-more, #storyGo, #storyPost')) armBack(); });
 }
 
 /* The first three things there are to do, one at a time, for somebody who has
@@ -2372,34 +2480,33 @@ function bindWholeScreen() {
       if (more === 'sound') { document.getElementById('muteBtn').click(); return; }
       openMenu(false);
       if (more === 'help') document.getElementById('helpBtn').click();
+      else if (more === 'settings') setActiveTab('market', { settings: true });
       else if (more === 'map') document.getElementById('townMap')?.click();
       else if (more === 'letter') document.getElementById('storyPost').click();
       else document.getElementById('wholeBtn').click();
     });
   }
   COARSE?.addEventListener?.('change', inTheHand);
+  bindSheets();
+  bindBack();
   answerFingers();
-  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) { openMenu(false); openSeeds(false); } }, true); // before a thumb is taken for the stick's: see thumbs.js
+  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; openMenu(false); openSeeds(false); if (sheetUp()) { setActiveTab('farm'); menuShut = performance.now(); } }, true); // before a thumb is taken for the stick's: see thumbs.js
   document.getElementById('wholeBtn').addEventListener('click', () => { SFX.click(); wholeScreen(!isWhole(), true); });
   document.addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || activeTab !== 'farm' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !farmShown() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (atDoor()) return;
     if (e.key === 'f' || e.key === 'F') wholeScreen(!isWhole(), true);
     else if (isWhole() && (e.key === 'm' || e.key === 'M')) openMenu(!document.body.classList.contains('menu'));
     else if (e.key === 'Escape' && isWhole()) {
       // Of all that is up, the one thing on top; and the page only from the farm itself.
-      const map = document.querySelector('.town-map.open');
-      if (LETTER.shown || !document.getElementById('helpPanel').classList.contains('hidden')) return; // which have their own
-      if (map) map.click();
-      else if (document.body.classList.contains('seeds')) openSeeds(false);
-      else if (document.body.classList.contains('menu')) openMenu(false);
-      else wholeScreen(false, true);
+      if (!putAway()) wholeScreen(false, true);
     }
   }, true); // before what it closes hears of it, and is no longer there to be asked about
   // Left by the browser's own way out of it, which on a telephone is "back".
   let had = false;
   document.addEventListener('fullscreenchange', () => {
-    if (had && !document.fullscreenElement && isWhole()) wholeScreen(false, true);
+    // In a hand that is only the browser's own bars come back.
+    if (had && !document.fullscreenElement && isWhole() && !document.body.classList.contains('hand')) wholeScreen(false, true);
     had = !!document.fullscreenElement;
   });
   showWhereabouts();
@@ -3213,6 +3320,7 @@ window.Farm3DBridge = {
   getState: () => state,
   getActiveTab: () => activeTab,
   feel,
+  covered: sheetCovers,
   busy: () => LETTER.shown || performance.now() - menuShut < 500,
   plotProgress,
   plotGrowthStage,
@@ -5260,7 +5368,7 @@ function playHurricaneFx() {
   layer.innerHTML = '';
   layer.classList.remove('hidden');
   // Over the picture it is the picture that has things flying about in it.
-  const seen = activeTab === 'farm' && window.Farm3DScene?.storm;
+  const seen = farmShown() && window.Farm3DScene?.storm;
   if (seen) seen();
 
   for (let i = 0; !seen && i < STORM_DEBRIS; i += 1) {
@@ -5643,12 +5751,13 @@ function render() {
   renderFarmerPicker();
   renderClockCard();
   renderStoryCard();
-  if (activeTab === 'farm') {
+  if (farmShown()) {
     document.getElementById('onboardingBanner').classList.toggle('hidden', state.onboarded || ['letter', 'way', 'vines'].includes(onStory()));
     renderFarmer();
     renderSeedBar();
     renderPlots();
-  } else if (activeTab === 'animals') {
+  }
+  if (activeTab === 'animals') {
     ANIMAL_ORDER.forEach((kind) => renderAnimalList(kind));
     GUARDIAN_ORDER.forEach((kind) => renderGuardStatus(kind));
     renderBuyButtons();

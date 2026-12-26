@@ -7352,6 +7352,21 @@ ${lit}`;
   const FOLLOW_EASE = 0.12;
   const followTmp = new THREE.Vector3();
 
+  /* With a sheet up over the farm (sheets.css) she is in the middle of what is
+     left of the picture, and not behind it. It goes with the sheet as that is
+     pulled, and comes back a little after it. */
+  const over = { x: 0, y: 0, at: 0 };
+  function moveOver(now) {
+    const { right = 0, bottom = 0 } = bridge.covered?.() ?? {};
+    const k = 1 - Math.exp(-Math.min(0.1, (now - over.at) / 1000) / 0.07);
+    over.at = now;
+    over.x += (right / 2 - over.x) * k; over.y += (bottom / 2 - over.y) * k;
+    if (over.x < 0.001 && over.y < 0.001) { if (camera.view?.enabled) { camera.zoom = 1; camera.clearViewOffset(); } return; }
+    camera.zoom = 1 - over.y * 0.8; // and from a little further off, where what is left is low and wide
+    const { width, height } = container.getBoundingClientRect();
+    camera.setViewOffset(width, height, over.x * width, over.y * height, width, height);
+  }
+
   function followFarmer() {
     if (!bridge.getState().farmer) return;
     const aim = hands.want ? aimFor(hands.near, camera.aspect) : { y: 1.1, right: 0 };
@@ -9446,7 +9461,8 @@ ${lit}`;
   );
 
   window.addEventListener('keydown', (event) => {
-    if (arrowsBelongToUi(event.target)) return;
+    // With another tab to be read, they are for reading it.
+    if (bridge.getActiveTab() !== 'farm' || arrowsBelongToUi(event.target)) return;
     if (KEY_VECTORS[event.code]) {
       held.add(event.code);
       applyHeldKeys();
@@ -10789,6 +10805,7 @@ ${lit}`;
     }
     if (town && !door.is && !door.since) armToView(armDt);
     inHand(now, armDt);
+    moveOver(now);
     /* A frame that built a room or photographed one is not charged to the
        budget: it is a one-off, like the frames that compile the shaders,
        and the budget's average would carry it for the next dozen draws. */

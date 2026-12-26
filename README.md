@@ -624,7 +624,9 @@ The farm has the whole screen there, held either way. What there is to do is one
 button under your right thumb, with a drawing on it of what it is about; beside it are the
 menu and, by the beds, the seed that is in her hand. Everything else is behind the menu, in
 the same corner. The coins, the clock and the map are at the top, where they are only to be
-read. **Leave full screen**, in the menu, gives you the page instead.
+read. The market, the animals and the rest come up over the farm, from below or, held
+sideways, from the right; pull them back down, touch the farm, or go back, and they are gone.
+What is about the game itself, how hard it is and the sound and the saves, is under **Settings**. **Leave full screen**, in the menu, gives you the page instead.
 
 Every control is sized to Material's 48dp touch target. In the page, held sideways, the phone
 has a layout of its own: the farmer on the left, the farm in the middle, the
@@ -1078,6 +1080,11 @@ seven sizes of screen and in wide letters: nothing one plays with further than 2
 from a thumb, nothing under 44 px, no letter under 12, never more than five controls, under
 a tenth of the picture covered, and nothing over anything else. Also that the seeds and all
 the rest are behind the two small buttons, and that what is pressed can be felt.
+
+`tests/sheets.spec.js` holds the other tabs to coming up over the farm there and not
+instead of it: that she is to be seen in what is left of it, that nothing on any of them is
+too small to press or to read on four sizes of screen, and that a stroke, a touch on the
+farm and the telephone's own way back all put them away, and nothing else with them.
 
 `tests/mobile.spec.js` runs the page at phone sizes — 360px, 393px and
 landscape — checking that nothing scrolls sideways, that no control falls below

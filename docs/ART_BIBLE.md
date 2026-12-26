@@ -8843,6 +8843,32 @@ nothing came of it. Now it goes by the time that is written on it, which is when
 Of 717 tests three failed at first: `icons.js` was not in the list of what is sent for early, and two asked for the letter where it no longer is. Of twelve faults put in on purpose the tests noticed
 ten: the price on the seed in hand, and the menu going away when one touches beside it, were looked at by none. Now they are.
 
+## 97. In the hand, step three: sheets, not pages
+
+Where the picture is all there is on the screen, the market and the rest were pages of their own: the farm went, and there was a cartoon sun
+over them. They come up over it now (`sheets.css`, `body.sheet`, laid out by `layTab` in `script.js`), with 26 % of the picture left above
+them upright, and on its side, or on a wide screen, from the right with at least 44 % left. The farm goes on behind. What one has is still at
+the top, where one can see it go. The six names are along the bottom, so any other is one touch from there.
+
+*She is in what is left.* The lens is moved over by half of what is covered (`moveOver` in `scene.js`), and a little back where that is low
+and wide. It goes by where the sheet really is, so it follows the finger that pulls it. Everything that works a place out from how far off a dot
+is, which is the corners' shade, the light in the air and what is seen in a wet street, has to be told of it: `aside`, in `picture.js`.
+
+*Put away* by a stroke the way it came, from its top, or from anywhere on it when there is nothing above to be scrolled to; by its cross; by
+touching the farm, which does only that; and by the telephone's own way back, which does the same for the menu, the map, the letter and the
+seeds, one at a time from the top. Only when there is nothing up does it leave the farm. If the browser takes its own bars back, that is all it does.
+
+*Trade and settings are two.* The difficulty, the clock, the picture, the sound and the saves were under the prices, some 2,600 px down. They have a
+name of their own in the menu, and a button at the end of the market. In the page they are where they were.
+
+- **Two solid things over the farm took it off the screen.** With the sheet and its row of names both fixed and quite opaque, Chrome does not
+  draw the picture for as far down from the top of the screen as they are high. It is not the picture's doing, and taking away how they
+  move did nothing. They are 98.5 % solid instead, and it is there. Whether a telephone has the same fault cannot be told from here; it would not show now.
+- *With any other tab open, the arrow keys still drove her,* behind the page, and could not be used to read it. They are the page's now, and the
+  space bar no longer does what the button on the farm would.
+
+Eight faults were put in on purpose. The tests noticed seven, and since then that the farm goes on behind too.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

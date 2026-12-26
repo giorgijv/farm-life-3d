@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="hand.css">
+  <link rel="stylesheet" href="sheets.css">
 <!-- Vendored, not linked to a CDN: the game loads zero external requests
      and works with the network off, and a <script src> to a CDN would break
      that. See vendor/README.md. The import map lets scene.js write a bare
@@ -138,6 +139,8 @@
       </div>
     </header>
 
+    <!-- What a sheet is pulled by, where the other tabs come up over the farm (sheets.css). -->
+    <div class="sheet-top" id="sheetTop" hidden><span class="sheet-grip" aria-hidden="true"></span><strong id="sheetTitle"></strong><button id="sheetDown" type="button" aria-label="Back to the farm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <nav class="tabbar" id="tabbar">
       <button class="tab-btn active" data-tab="farm"><span class="tab-icon">🌾</span> Farm</button>
       <button class="tab-btn" data-tab="animals"><span class="tab-icon">🐄</span> Animals</button>
@@ -147,6 +150,7 @@
       <button class="tab-btn" data-tab="dream"><span class="tab-icon">🏡</span> Dream</button>
       <!-- What is on the page elsewhere, for where the picture is all there is and it is held in a hand. -->
       <button class="menu-more" data-more="map" type="button" id="moreMap"><span class="tab-icon">🗺️</span> The map</button>
+      <button class="menu-more" data-more="settings" type="button"><span class="tab-icon">⚙️</span> Settings</button>
       <button class="menu-more" data-more="help" type="button"><span class="tab-icon">❓</span> How to play</button>
       <button class="menu-more" data-more="sound" type="button"><span class="tab-icon">🔊</span> <span id="moreSound">Sound</span></button>
       <button class="menu-more" data-more="letter" type="button" id="moreLetter" hidden><span class="tab-icon">✉️</span> The letter</button>
@@ -315,6 +319,7 @@
     </section>
 
     <section id="marketTab" class="tab-screen hidden">
+      <div class="market-trade">
       <h2 class="group-title">🧺 The bazaar</h2>
       <div class="bazaar-card">
         <p id="bazaarSays"></p>
@@ -328,6 +333,11 @@
       <p class="barn-forecast" id="barnForecast" role="status"></p>
       <div class="barn-list" id="barnList"></div>
 
+      <button class="to-settings" id="toSettings" type="button">⚙️ Settings, sound and saves</button>
+      </div>
+
+      <!-- What is about the game and not the farm. A sheet has room for one of the two at a time. -->
+      <div class="market-settings">
       <h2 class="group-title">Difficulty</h2>
       <div class="difficulty-choice" id="difficultyChoice"></div>
 
@@ -380,6 +390,7 @@
         nothing but your starting purse. There is no undo — download a save first
         if you might want this farm back.</p>
       <button id="newFarmBtn" class="restart-btn">🔄 Start a New Farm</button>
+      </div>
       <div class="night-veil"></div>
     </section>
 

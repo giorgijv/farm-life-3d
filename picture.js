@@ -41,7 +41,7 @@ uniform vec4 airy;   // how much the sun lights the air, how much the lamps do, 
 uniform vec3 sunAt;
 float airLight( vec2 uv, float z ) {
   if ( airy.x + airy.y <= 0.0 ) return 0.0;
-  vec3 way = mat3( back ) * vec3( ( uv * 2.0 - 1.0 ) * lens.xy, - 1.0 );
+  vec3 way = mat3( back ) * vec3( ( uv * 2.0 - 1.0 + aside ) * lens.xy, - 1.0 );
   float per = length( way ); float end = min( z, airy.w / per );
   vec2 cell = floor( mod( gl_FragCoord.xy, 4.0 ) ); float start = ( mod( cell.x * 4.0 + cell.y * 7.0 + mod( cell.x, 2.0 ) * 2.0, 16.0 ) + 0.5 ) / 16.0;
   float sum = 0.0;
@@ -65,6 +65,7 @@ const CORNERS = (ways, air) => /* glsl */`
 uniform sampler2D depths;
 uniform vec2 dot1;   // one of the depth picture's dots
 uniform vec4 lens;   // half the view across and up, near, far
+uniform vec2 aside;  // how far off its middle it is looked at
 varying vec2 vUv;
 #include <packing>
 ${air}
@@ -72,7 +73,7 @@ float deep( vec2 at ) {
   float d = textureLod( depths, at, 0.0 ).x;
   return lens.z * lens.w / ( lens.w - d * ( lens.w - lens.z ) );
 }
-vec3 spot( vec2 at ) { float z = deep( at ); return vec3( ( at * 2.0 - 1.0 ) * lens.xy * z, - z ); }
+vec3 spot( vec2 at ) { float z = deep( at ); return vec3( ( at * 2.0 - 1.0 + aside ) * lens.xy * z, - z ); }
 void main() {
   // The middle of one of its dots: half way between two, it is anyone's guess which is read.
   vec2 uv = ( floor( gl_FragCoord.xy ) * 2.0 + 0.5 ) * dot1;
@@ -182,6 +183,7 @@ uniform vec2 dot1;       // of the light
 uniform vec2 dotC;       // of the corners
 uniform float cornered;  // whether there are any, or they have been given up
 uniform vec4 lens;
+uniform vec2 aside;
 uniform vec4 look;       // exposure, sharpness, how dark the toe is, colour
 uniform float grain;
 uniform vec3 focus;      // how far off it is focused, how much blur there is, and what passes for sharp
@@ -219,7 +221,7 @@ uniform mat4 back;
    not found, and then it is the sky that is in it, which it has already. */
 vec3 gleam( vec3 c, float much ) {
   float z = deep( vUv ) * lens.w;
-  vec3 p = vec3( ( vUv * 2.0 - 1.0 ) * lens.xy, - 1.0 ) * z;
+  vec3 p = vec3( ( vUv * 2.0 - 1.0 + aside ) * lens.xy, - 1.0 ) * z;
   vec3 v = normalize( p );
   vec3 there = ( back * vec4( p, 1.0 ) ).xyz;
   float sharp = smoothstep( 0.42, 0.9, much );
@@ -234,13 +236,13 @@ vec3 gleam( vec3 c, float much ) {
     was = t; t += step1 * ( i == 0 ? 0.4 + noise : 1.0 ); step1 *= 1.27;
     vec3 q = p + r * t;
     if ( - q.z < lens.z ) break;
-    vec2 uv = q.xy / ( - q.z * lens.xy ) * 0.5 + 0.5;
+    vec2 uv = ( q.xy / ( - q.z * lens.xy ) - aside ) * 0.5 + 0.5;
     if ( any( greaterThan( abs( uv - 0.5 ), vec2( 0.5 ) ) ) ) break;
     float over = - q.z - deep( uv ) * lens.w;
     if ( over > 0.0 && over < 0.3 + step1 * 1.4 ) {
       float a = was; float b = t;
       for ( int k = 0; k < 5; k ++ ) {
-        float m = ( a + b ) * 0.5; q = p + r * m; uv = q.xy / ( - q.z * lens.xy ) * 0.5 + 0.5;
+        float m = ( a + b ) * 0.5; q = p + r * m; uv = ( q.xy / ( - q.z * lens.xy ) - aside ) * 0.5 + 0.5;
         if ( - q.z - deep( uv ) * lens.w > 0.0 ) b = m; else a = m;
       }
       at = uv; break;
@@ -336,6 +338,7 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
   const back = { value: new THREE.Matrix4() }; // from the camera to the world
   const v2 = () => ({ value: new THREE.Vector2() });
   const lens = { value: new THREE.Vector4() };
+  const aside = { value: new THREE.Vector2() };
 
   /* How many times a dot's edges can be looked at is a question about this
      kind of dot: a card may do sixteen of the ordinary ones and four of
@@ -358,14 +361,14 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
   for (const t of [c1, c2]) if (t) { t.texture.minFilter = THREE.NearestFilter; t.texture.magFilter = THREE.NearestFilter; }
   const glows = Array.from({ length: spec.glow }, (_, i) => small(THREE.HalfFloatType, `glow-${i}`));
 
-  const cornersMat = cornersOn && made('corners', CORNERS(spec.corners, AIRY(spec.lamps, spec.shafts)), { ...daylight.uniforms, ...daylight.airy.uniforms, depths: { value: depth }, dot1: v2(), lens });
+  const cornersMat = cornersOn && made('corners', CORNERS(spec.corners, AIRY(spec.lamps, spec.shafts)), { ...daylight.uniforms, ...daylight.airy.uniforms, depths: { value: depth }, dot1: v2(), lens, aside });
   const blurMat = cornersOn && made('corners-blur', CORNERS_BLUR, { from: { value: c1.texture }, dot1: v2() });
   const downMat = made('glow-down', GLOW_DOWN, { from: { value: null }, dot1: v2(), first: { value: 0 }, squeezed });
   const upMat = made('glow-up', GLOW_UP, { from: { value: null }, dot1: v2(), share: { value: 0.75 } }, { transparent: true, blending: THREE.AdditiveBlending });
   const developMat = made('develop', DEVELOP({ corners: cornersOn, glow: spec.glow, mirror: spec.mirror, focus: spec.focus ?? 0, pars: daylight.pars }), {
     ...daylight.uniforms, ...wet, back,
     light: { value: light.texture }, depths: { value: depth }, corners: { value: c2?.texture ?? null }, cornered: { value: 1 }, glow: { value: glows[0]?.texture ?? null },
-    dot1: v2(), dotC: v2(), lens, airInk: daylight.airy.ink, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, grain: { value: 0 }, squeezed,
+    dot1: v2(), dotC: v2(), lens, aside, airInk: daylight.airy.ink, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, grain: { value: 0 }, squeezed,
     focus: { value: new THREE.Vector3(5, 0, 1) },
   });
 
@@ -410,6 +413,8 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     const autoClear = renderer.autoClear;
     const t = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
     lens.value.set(t * camera.aspect, t, camera.near, camera.far);
+    const over = camera.view?.enabled ? camera.view : null;
+    aside.value.set(over ? (2 * over.offsetX) / over.fullWidth : 0, over ? (-2 * over.offsetY) / over.fullHeight : 0);
     back.value.copy(camera.matrixWorld);
     squeezed.value = haze.value.w = squeeze ? 1 : 0;
     renderer.setRenderTarget(light);

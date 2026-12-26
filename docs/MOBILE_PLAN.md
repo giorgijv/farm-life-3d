@@ -63,7 +63,7 @@ What is taken is how a thing is worked. Nothing here looks like any of them.
 |---|---|---|
 | 1 ✓ | **The thumbs.** The ring comes up where the thumb lands and goes with it. A little is a stroll, all of it a walk, past the edge a run, and on to the mark she keeps going by herself. Touch the ground and she goes there, round what is in the way; touch a bed, an animal, a door, somebody, and she goes and does it. The camera comes round behind. | From the gate everything in the yard is got to and done by touch alone; and from number 7 to the bazaar with one stroke of a thumb and a hand free |
 | 2 ✓ | **What lies over the picture.** One large button in the right-hand corner with a drawing on it, the seed in hand and the menu about it, coins and clock in one small thing at the top, the map round. What cannot be used is not there. What is pressed is seen, heard and felt. | Nothing one plays with is further than 200 px from a thumb; under 10 % covered; no letter under 12 px; never more than five controls |
-| 3 | **Sheets, not pages.** The market, the animals, the tools and the rest come up over the farm, with their names along the bottom where the thumb is, and go down again with a stroke. On its side they come in from the right. | Never off the farm; anything there is in two touches; no cartoon sun |
+| 3 ✓ | **Sheets, not pages.** The market, the animals, the tools and the rest come up over the farm, with their names along the bottom where the thumb is, and go down again with a stroke. On its side they come in from the right. | Never off the farm; anything there is in two touches; no cartoon sun |
 | 4 | **The work.** Keep the button down and she goes from bed to bed: the picking, then the sowing; the feeding, then the milking. | Sixteen beds picked and sown with two presses, where it was thirty-two |
 | 5 | **The wheel.** Turning under the left thumb, going and stopping under the right, and the car runs true down a street by itself. | From number 7 to the bazaar and back without a wheel off the road, by a hand that is out by as much as a hand is |
 | 6 | **The picture in the hand.** Nearer to her; a mark on the very thing the button is about, and one over where she is wanted; no more drawn than can be seen on it; and a choice to spare the battery. | She is a fifth of the picture, upright; the mark is on the right thing from everywhere; the worst view is a tenth less to draw |
@@ -81,6 +81,11 @@ measured on, where it was 15.6, 20.6 and 14.7. The menu is 145 px from the thumb
 at most and the seed in hand 180. No letter is under 12 px and there are never
 more than five controls. On the very smallest screens, 320 px across, 11 to 13 %
 is covered: a button has to be a button there as well.
+
+*Done, step 3:* a quarter of the picture is still there above a sheet, or half of
+it beside one, with her in the middle of that. Any of the six is two touches
+away and any other one more. They are put away by a stroke, by touching the farm,
+or by the telephone's own way back.
 
 Each step is finished, tested, written up and on the page before the next is
 begun.
