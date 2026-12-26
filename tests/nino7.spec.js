@@ -1065,6 +1065,8 @@ test.describe('Number 7: to market', () => {
 
 test.describe('Number 7: what it costs', () => {
   test('from far off, what is too thin to see is not drawn, and is not missed', async ({ page }) => {
+    // Twelve views, each of them drawn four times over: 12 s here, and 55 on a slow machine.
+    test.slow();
     await load(page);
     await stopClock(page, 11);
     const spots = await plan(page, [-22, 18], [-5, 17], [20, 18]);

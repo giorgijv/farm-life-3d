@@ -200,7 +200,7 @@ test.describe('A day in town: what is open', () => {
     expect(await sellers(18.1)).toBe(0);
   });
 
-  test('fewer people are about once it is dark, whatever the time is', async ({ page }) => {
+  test('fewer people are about once it is dark, whatever the time is', async ({ page, browser, baseURL }) => {
     /* Half past six: dark for an hour in midwinter, and three hours of light
        still to go in midsummer. They are counted as she comes into the town:
        a minute later the count has people in it who have just got up from a
@@ -212,10 +212,13 @@ test.describe('A day in town: what is open', () => {
       return tab.evaluate(() => window.Farm3DScene.khoniPeopleRun(0.05).filter((p) => p.do === 'walk').length);
     };
     const summer = await about(page, 9);
-    // Shut first: it is one browser, and an open game goes on saving itself.
-    const other = await page.context().newPage();
+    /* In a browser of its own. A game saves itself once more as it is shut, and in
+       the same one that has come late enough to be laid over the winter's: then it
+       is the summer's people that are counted twice. */
+    const other = await browser.newContext({ baseURL, viewport: page.viewportSize(), serviceWorkers: 'block' });
     await page.close();
-    const winter = await about(other, 24);
+    const winter = await about(await other.newPage(), 24);
+    await other.close();
     expect(summer).toBeGreaterThan(16);
     expect(winter).toBeLessThan(summer * 0.75);
     expect(winter).toBeGreaterThan(4);
