@@ -5110,14 +5110,19 @@ test.describe('the farmer is a real model', () => {
     await page.waitForFunction(() => !!window.Farm3DScene);
     await expect.poll(() => clip(page), { timeout: 15_000 }).toBe('idle');
 
-    // The far corner, so she is walking for long enough to be caught at it.
+    /* It is a second's walk, and on a slow machine that is two pictures: written
+       down in the page as each is drawn, and not looked in on now and then. */
+    await page.evaluate(() => {
+      window.clips = [];
+      const tick = () => { const now = window.Farm3DScene.farmerClip(); if (now !== window.clips.at(-1)) window.clips.push(now); requestAnimationFrame(tick); };
+      tick();
+    });
     await tapPlot(page.locator('#plotsGrid > *').nth(7));
-    await expect.poll(() => clip(page), { timeout: 10_000 }).toBe('walk');
 
-    /* Back to idle only once the queue is empty and she has walked home
-       again, which is the whole round trip the walk queue promises. */
+    // There, at it, and back to idle once there is no more to be done.
     await worked(page);
     await expect.poll(() => clip(page), { timeout: 15_000 }).toBe('idle');
+    expect(await page.evaluate(() => window.clips)).toEqual(['idle', 'walk', 'pick-up', 'idle']);
   });
 });
 
