@@ -408,7 +408,8 @@ plaster, brick or boards, with the damp and rust they would have. It rains some 
 and snows in winter: the street gets wet, puddles have the houses in them, and it is
 dry under a roof. That is only to look at, and does nothing to the crops. There are
 four levels of it. The game picks one for the machine and draws less finely if it
-falls behind; you can pick for yourself under Market → The picture. *How is it
+falls behind; you can pick for yourself under Market → The picture, and below it how
+smoothly it is to move: as often as the screen can, or easy on the battery. *How is it
 running?*, below that, says how many pictures a second there are, how long the slow
 ones take, and how long it was till there was something to see. A machine
 without a card gets the same farm drawn plainly.
@@ -762,6 +763,8 @@ offline once loaded.
 - `going.js` — how she gets by herself to where a finger was put
 - `wheel.js` — how a car keeps to its side of a road and gets round a corner, for
   whoever drives with two thumbs
+- `marks.js` — the corners round the bed the button is about, the arrow over anything
+  else, and the one where she is wanted
 - `icons.js` — what is drawn on the large button, and the crops
 - `hand.css` / `sheets.css` — how it is laid out in a hand, and what comes up over it
 - `squares.js` — cuts a sheet of ground up, so only what is in the picture is
@@ -1095,6 +1098,11 @@ the rest are behind the two small buttons, and that what is pressed can be felt.
 number 7 to the bazaar and back in traffic, every corner in the town asked for too soon or
 too late, every street of it both ways, in at the gate and into the garage and backwards out
 again, and through the country.
+
+`tests/marks.spec.js` looks at the picture held in a hand: that she is a fifth of it, that the
+mark is on the very bed, animal, door or person the button is about, that the one where she is
+wanted goes round the edge on the side to turn to, that neither somebody behind her nor a van
+is what the picture is of, and that it moves as often as was asked for.
 
 `tests/round.spec.js` holds the button down: sixteen beds picked and sown with two
 presses, only as many as the money or the feed goes to, that it ends with a thumb on the

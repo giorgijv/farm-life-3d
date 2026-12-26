@@ -66,7 +66,7 @@ What is taken is how a thing is worked. Nothing here looks like any of them.
 | 3 ✓ | **Sheets, not pages.** The market, the animals, the tools and the rest come up over the farm, with their names along the bottom where the thumb is, and go down again with a stroke. On its side they come in from the right. | Never off the farm; anything there is in two touches; no cartoon sun |
 | 4 ✓ | **The work.** Hold the button until its ring is full and she goes from bed to bed: the picking, then the sowing; the feeding, then the milking. | Sixteen beds picked and sown with two presses, where it was thirty-two |
 | 5 ✓ | **The wheel.** Turning under the left thumb, going and stopping under the right, and the car runs true down a street by itself. | From number 7 to the bazaar and back without a wheel off the road, by a hand that is out by as much as a hand is |
-| 6 | **The picture in the hand.** Nearer to her; a mark on the very thing the button is about, and one over where she is wanted; no more drawn than can be seen on it; and a choice to spare the battery. | She is a fifth of the picture, upright; the mark is on the right thing from everywhere; the worst view is a tenth less to draw |
+| 6 ✓ | **The picture in the hand.** Nearer to her; a mark on the very thing the button is about, and one over where she is wanted; no more drawn than can be seen on it; and a choice to spare the battery. | She is a fifth of the picture, upright; the mark is on the right thing from everywhere; the worst view is a tenth less to draw |
 | 7 | **The front door, and the whole walk.** Both ways up on the home screen; the first things there are to do, told for thumbs; a day played through on six telephones, and the reckoning. | A day from bed to bed on each of the six, with nothing over anything else and nothing out of reach |
 
 *Done, step 1:* from the gate all sixteen beds, the cow, the hen, the sheep, the
@@ -97,6 +97,12 @@ that is a quarter of a second late and out by some: all of them arrived, 24 of
 them without a wheel off the road, in 30 seconds, with a thumb at the wheel for a
 quarter of that. With the one stick there was not one that kept to the road all the
 way. One turn of the wheel at the gate, and the car goes in and into the garage.
+
+*Done, step 6:* she is 22 % of the picture as it opens, where it was 9 or 13, and 29 %
+in the street. The mark was on the right bed from sixteen sides of four of them, and
+over an animal, a bench, somebody and the car. The ten worst views have 17 % less to
+draw and the middle one 10. What *Easy on the battery* saves has not been measured,
+for there is no battery here: it is a third fewer pictures with little more than half the dots in each.
 
 Each step is finished, tested, written up and on the page before the next is
 begun.

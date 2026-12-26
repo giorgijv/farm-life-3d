@@ -178,7 +178,8 @@ test('one thumb walks while the other looks round, and two at once only look', a
 
 test('beds are done in the order they are touched, and a cow is fed', async ({ page }) => {
   await load(page);
-  await page.evaluate(() => { const s = window.Farm3DScene; const [a, b] = [s.yardPoint(-0.6, 9), s.yardPoint(-0.6, 0)]; const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); s.putHerAt(...a, yaw); s.khoniStandBehind(...a, yaw); });
+  // With room behind her for the lens: with her back to the house it looks from beside her.
+  await page.evaluate(() => { const s = window.Farm3DScene; const [a, b] = [s.yardPoint(-0.6, 6), s.yardPoint(-0.6, 0)]; const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); s.putHerAt(...a, yaw); s.khoniStandBehind(...a, yaw); });
   await still(page);
   // Between one touch and the next no time goes by, or she would be done with the first of them.
   const three = await page.evaluate(() => {
@@ -280,6 +281,42 @@ test('from number 7 to the bazaar and into the garden by the fountain, by touchi
     return s.khoniSpots().filter((k) => k.kind === 'sit' && Math.hypot(k.x - park.x, k.z - park.z) < 9).map((k) => { s.putHerAt(from.x, from.z); s.goTo(k.stand.x, k.stand.z); s.walkOn(60); const p = s.farmerAt(); s.halt(); return Math.hypot(p.x - k.stand.x, p.z - k.stand.z); });
   });
   expect(seats.length).toBeGreaterThan(8); for (const off of seats) expect(off).toBeLessThan(0.6);
+});
+
+test('there is a way out of her own yard to anywhere, and home to the beds from anywhere', async ({ page }) => {
+  test.setTimeout(180_000);
+  await load(page);
+  const got = await page.evaluate(() => {
+    const s = window.Farm3DScene; const c = s.khoniCentre(); const out = { from: 0, none: [], back: [] };
+    for (let a = -22; a <= 22; a += 2) for (let b = -26; b <= 14; b += 2) {
+      const [x, z] = s.nino7At(a, b);
+      // Not in the hand's breadth along a fence, where she never is.
+      if (![[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].every(([i, k]) => s.isHome(x + i, z + k) && s.putHerAt(x + i, z + k, 0))) continue;
+      s.putHerAt(x, z, 0); out.from += 1; if (!s.goTo(c.stop.x, c.stop.z)) out.none.push([a, b]); s.halt();
+    }
+    const beds = [0, 5, 10, 15].map((i) => s.yardPoint(s.plotAt(i).x, s.plotAt(i).z));
+    s.putHerAt(c.station.x + 14, c.station.z, 0);
+    for (const [x, z] of beds) { const on = s.goTo(x, z); const { end } = s.going(); out.back.push(on && Math.hypot(end.x - x, end.z - z) < 1); s.halt(); }
+    // And that is walked, and not only found: from the last bed to the street, by the gate.
+    s.putHerAt(...beds[3], 0); s.goTo(c.stop.x, c.stop.z); for (let k = 0; k < 40 && s.isHome(s.farmerAt().x, s.farmerAt().z); k += 1) s.walkOn(1);
+    return { ...out, still: s.isHome(s.farmerAt().x, s.farmerAt().z), on: s.going().on };
+  });
+  expect(got.from).toBeGreaterThan(25); expect(got.none).toEqual([]); expect(got.back).toEqual([true, true, true, true]);
+  expect(got.still).toBe(false); expect(got.on).toBe(true);
+});
+
+test('a way round something is looked for a few steps on, and never over half the town', async ({ page }) => {
+  await page.goto('/');
+  const got = await page.evaluate(async () => {
+    const { buildGoing } = await import('/going.js'); const g = buildGoing(); const asked = [];
+    const find = (a, b) => { asked.push(Math.hypot(b.x - a.x, b.z - a.z)); return [{ x: a.x + 1, z: a.z + 1 }, { x: b.x, z: b.z }]; };
+    const me = { x: 0, z: 0 }; const far = [{ x: 0, z: 130 }, { x: 5, z: 140 }];
+    g.set(far.map((p) => ({ ...p })), {}); const ok = g.round(me, find); const left = g.state().left;
+    g.set([{ x: 0, z: 6 }, { x: 0, z: 130 }], {}); g.round(me, find);
+    return { ok, asked, left, end: g.end() };
+  });
+  expect(got.ok).toBe(true); expect(Math.max(...got.asked)).toBeLessThan(14.01); expect(got.asked[1]).toBeCloseTo(6, 5);
+  expect(got.left).toBeGreaterThan(2); expect(got.end).toMatchObject({ x: 0, z: 130 }); // where she is going is what it was
 });
 
 test('somebody is gone up to and spoken to, a bench is sat on, and a bed is not left for either', async ({ page }) => {

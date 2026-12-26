@@ -8950,6 +8950,58 @@ thirty now, at sixty turns, ninety and a hundred and twenty (`isDue` in `pace.js
 *Two in CI that had nothing to do with it.* The same tests take from 0.7 to 2.8 times as long there as here, whichever machine they get, and those that came near to
 sixty seconds here and there went over. In CI a test has twice the time now.
 
+## 100. In the hand, step six: the picture
+
+The picture was made for a screen on a desk and shown on one a sixth of that. She was a tenth of its height. So this step is about what is in it.
+
+**Nearer to her.** On whatever is held in a hand the lens is behind her shoulder from the first moment, at every level and not only the richer ones.
+
+| | was | is |
+|---|---|---|
+| held upright, as it opens, *medium* | 9 % of the picture's height | 22 % |
+| the same, *simple* | 13 % | 22 % |
+| in the street, *simple* | 13 % | 29 % |
+| on its side | 13 % | 30 %, and 38 % in the street |
+
+**What is that close has to be kept clear.** Four paces behind her is where people walk and where vans stop.
+- *Whoever is between her and the lens steps aside*, in the picture and not in the street, all of one at once in a quarter of a second. Whoever is within a pace of her does not, nor whoever she is
+  talking to, nor anybody she can be seen over.
+- *A van that has stopped behind her* is one more thing the lens comes in front of, as it does with a wall. What can be seen over, a car, is left alone, or it would move for every one that went by.
+
+**Which thing it is** (`marks.js`). The button says *Harvest*, and three beds are in reach. Four corners lie on the edge of the one it is about; over an animal, a door, a bench, somebody, there is a
+small arrow. While she goes round by herself it is on the next of them. And one is where she is wanted, with how far that is; out of the picture it goes round the edge, on the side
+she would have to turn to, and keeps off what the thumbs are for. They are in the page and not in the picture, so they are sharp at any size and cost nothing to draw. The corners are a square of the
+page's laid on the ground by the same sums the picture is made with.
+
+**No more than there are dots for.** A bough that is two dots thick had six sides, and nobody can count them. Now it has six from nine dots on, four from three, and else three, and is that
+much thicker that it covers the same. What is thinner than 0.6 of a dot is not drawn. There are two shadows, a fine one near her and a wide one of all the rest, and both were made with every
+leaf; the wide one has half of them now. How large the picture is decides it, so a sharper screen gets more. At *medium*, 390 × 780, looked at from the same 189 places along every street:
+
+| triangles in a picture | was | is |
+|---|---|---|
+| the middle one | | 10 % less |
+| the ten worst, on average | 407,000 | 338,000 |
+
+Side by side nobody who was asked, which was only me, could say which was which. The very worst came down from 526,000 to 369,000, but who and what was driving past is some of that.
+
+**How smoothly it moves** is under Settings, below how rich the picture is. *Easy on the battery* is twenty pictures a second with little more than half the dots, and ten when nobody has touched it for
+twenty seconds; *Even* is thirty, as it was meant to be; *Smooth* is sixty, for a telephone that can. It goes by at once and is remembered. With the battery at a fifth and nothing charging it, it is said once that there is such a thing.
+**What it saves has not been measured.** There is no battery here. What is known is that there is a third less of the pictures, with little more than half of the dots in each. And Safari tells no page about the battery, so on an iPhone nothing is said.
+
+What it took to find that out:
+
+- *Dotted people.* Who stood in between was first made to go dot by dot, by how much of them was in the way: half of somebody's arm, a boot, a face at the edge of the picture like an old newspaper. Each of them is there or not there, now.
+- *Beside a van.* It counts as in the way from 30 cm off. She was walking along one closer than that, so it was in the way from the first step, and the picture was of its roof from 75 cm.
+- *Two tests that could not fail.* One asked how high the lens was of something that did not say, and nothing is less than nothing. The other was over before the finer figures had come, and looked at the plain ones twice.
+
+**Three things found by playing the first day with one thumb,** which is what step seven is for, and mended here since they were out already:
+
+- *She could not leave her own yard by being told where to go.* A way across the town is made of streets, and from most of the yard the nearest was more than nine metres off, which is as far as it was looked for. So the slip was touched, the bazaar was 170 m away, and she stood there. It was tested from in front of the house, where it is near enough. Now, whoever is in the yard goes by the gate, both ways; from 130 places in it there is a way from all but three, which are the hand's breadth between the long house and its fence.
+- *Stuck, with the next corner far off, the page stood still.* She looks for a way round what stops her; if that was in a long street the search was as far as the street, over half the town, again and again. Now it is fourteen metres.
+- *Pale words on paper.* What is said about the animals stands on grass in the page, and is nearly white for it. On a sheet that is cream on cream. The test there was of how large letters are. There is one now that reads every word on all six against what it stands on.
+
+Eighteen faults were put in on purpose; three were not noticed until those tests were made stricter.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -2249,9 +2249,8 @@ test.describe('Khoni: living there', () => {
     });
     expect(spot).not.toBeNull();
     await frames(page);
-    await expect(page.locator('#actionPrompt')).toHaveText('🪑 Sit down');
-    await press(page);
-    await page.waitForFunction(() => window.Farm3DScene.khoniLife().seated);
+    // Somebody going by may have a word with her first, and then the button is about them.
+    await expect.poll(async () => { if (await page.locator('#actionPrompt').textContent() === '🪑 Sit down') await press(page); return page.evaluate(() => window.Farm3DScene.khoniLife().seated); }, { timeout: 40_000 }).toBeTruthy();
     const her = await page.evaluate(() => window.Farm3DScene.farmerAt());
     expect(Math.hypot(her.x - spot.x, her.z - spot.z)).toBeLessThan(0.01);
     await frames(page, 3);

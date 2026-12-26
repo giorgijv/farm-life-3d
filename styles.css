@@ -714,6 +714,7 @@ body {
   color: #5a3a1c;
 }
 
+.sky-today + .group-title { margin-top: 24px; }
 .how-fast { margin-top: 10px; font-size: 14px; color: #5a3a1c; }
 .how-fast summary { padding: 14px 0; font-weight: 700; cursor: pointer; }
 .how-fast dl { margin: 0 0 10px; }
@@ -1349,7 +1350,7 @@ body {
   flex: 1;
 }
 
-.animal-state.hungry   { color: var(--bad-dark); }
+.animal-state.hungry   { color: #b02f23; }
 .animal-state.onduty   { color: #2f6ea8; }
 .animal-state.producing { color: var(--gold-deep); }
 .animal-state.ready     { color: var(--good-deep); }
@@ -1943,7 +1944,7 @@ body {
   font-size: 0.88rem;
   font-weight: 800;
   cursor: pointer;
-  color: #2f5410;
+  color: #0d2607;
   border-radius: 12px;
   background: linear-gradient(180deg, var(--good) 0%, var(--good-dark) 100%);
   border: 3px solid var(--good-deep);
@@ -2895,7 +2896,7 @@ body.whole.drawn .door-view { opacity: 0; }
 .dream-visit.unseen {
   border: 1px dashed var(--accent, #d98324);
   background: rgba(217, 131, 36, 0.09);
-  color: var(--accent, #d98324);
+  color: #8a4708;
 }
 
 .dream-visit.seen {
@@ -4342,4 +4343,31 @@ body:not(.whole) .first-steps { display: none; }
     body.whole .whole-btn { bottom: calc(92px + env(safe-area-inset-bottom)); }
     body.whole #farmTab .farmer-strip:is(.tired, .bedtime) { bottom: calc(24px + env(safe-area-inset-bottom)); right: calc(50% - 60px); }
   }
+}
+
+/* Which thing the button is about, and where she is wanted (marks.js): in the
+   page, over the picture and under everything one reads or presses. */
+.mark { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; will-change: transform; }
+.mark[hidden] { display: none; }
+.mark svg { display: block; overflow: visible; }
+.mark path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mark-corner { width: 24px; height: 24px; transform-origin: 0 0; }
+.mark-corner svg { width: 24px; height: 24px; }
+.mark-corner .under { stroke: rgb(40 26 8 / 0.62); stroke-width: 6.4; }
+.mark-corner .over { stroke: #ffe08a; stroke-width: 3.6; }
+.mark-point svg { width: 30px; height: 30px; margin: -26px 0 0 -15px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5)); animation: mark-nod 1.3s ease-in-out infinite; }
+.mark-point .both { fill: #ffe08a; stroke: #4a3208; stroke-width: 1.5; }
+@keyframes mark-nod {
+  50% { transform: translateY(-5px); }
+}
+.mark-way { display: flex; flex-direction: column; align-items: center; width: 60px; margin: -13px 0 0 -30px; color: #fff; font-size: 0.78rem; font-weight: 800; line-height: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.mark-way svg { width: 26px; height: 26px; margin-bottom: 3px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5)); }
+.mark-way .both { fill: var(--ink); stroke: #fff; stroke-width: 2; }
+.mark-way svg + svg { display: none; rotate: var(--turn); }
+.mark-way.round svg { display: none; }
+.mark-way.round svg + svg { display: block; }
+body:is(.menu, .seeds, .sheet) .mark, .farm-scene:has(.town-map.open) .mark { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-point svg { animation: none; }
 }

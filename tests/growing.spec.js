@@ -104,6 +104,30 @@ test('all of a tree is there close to, and less and less of it going off', async
   expect(got.much[3]).toBeGreaterThan(0.04); // but never none
 });
 
+test('no more is drawn of a tree than there are dots to see it with, nor of its shadow', async ({ page }) => {
+  test.setTimeout(300_000);
+  await load(page, '/?graphics=medium');
+  const from = async (height) => {
+    await page.setViewportSize({ width: 390, height });
+    await page.waitForFunction((h) => Math.abs(document.querySelector('canvas').clientHeight - h) < h * 0.8, height);
+    return page.evaluate(async () => {
+      const s = window.Farm3DScene; s.giveWay(0); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const oak = s.grove().find((t) => t.name.startsWith('oak'));
+      const at = [8, 60].map((d) => { s.khoniPicture([oak.x + d, 2, oak.z], [oak.x, 4, oak.z], 45); return s.groveState().drawn; });
+      s.giveWay(5); return at;
+    });
+  };
+  const tall = await from(1000); const low = await from(300);
+  // Six sides to a bough close to, four further off, and three to what is a few dots thick.
+  expect(tall[0].sticks[0]).toBeGreaterThan(100); expect(tall[1].sticks[0]).toBeLessThan(tall[0].sticks[0] * 0.1);
+  for (const at of tall) expect(at.sticks[2]).toBeGreaterThan(at.sticks[0] + at.sticks[1]);
+  // The wide shadow has some five times the ground in it that the near one has, and not twice the leaves.
+  for (const { shade: [near, wide] } of tall) { expect(wide.twigs).toBeGreaterThan(near.twigs); expect(wide.twigs).toBeLessThan(near.twigs * 1.6); expect(wide.sticks).toBeLessThan(near.sticks * 1.95); }
+  // A picture a third as high has more of them in it from side to side, and less to draw.
+  const sides = ({ sticks: [a, b, c] }) => a * 6 + b * 4 + c * 3;
+  for (const k of [0, 1]) { expect(low[k].twigs).toBeLessThan(tall[k].twigs * 0.95); expect(sides(low[k])).toBeLessThan(sides(tall[k]) * 0.8); }
+});
+
 test('turf grows on grass and nowhere else, and highest where nobody mows', async ({ page }) => {
   test.setTimeout(300_000);
   await load(page, '/?graphics=medium');

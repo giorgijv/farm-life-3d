@@ -12,6 +12,7 @@
 import { buildWays } from './ways.js';
 
 const NEAR = 26; // as far as a way is looked for on the ground itself, in metres
+const ROUND = 14; // and round something in the way: past that, only a few steps on
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -39,14 +40,18 @@ export function across(a, b, blocked, also = null, most = 24) {
     can be got off, which may not be where it is nearest: a park has a hedge round
     it, and the web knows where the gaps are. Along it there is no cutting across
     but at the two ends, and there only what is clear. */
-function byWeb(a, b, { blocked, also, walks }) {
-  const reach = (p, by) => {
+function byWeb(a, b, { blocked, also, walks, gate }) {
+  const reach = (p, by, out = false) => {
     for (const n of walks.near(p.x, p.z, 9, (k) => k.on).slice(0, 24)) {
       if (walks.clear(p, n, 0.26)) return [n, []];
       const way = across(p, n, blocked, by, 7);
       if (way && apart(way[way.length - 1], n) < 0.6) return [n, way];
     }
-    return null;
+    // From the middle of a yard the way to the street is by the gate.
+    const at = out ? null : gate?.(p);
+    const way = at && across(p, at, blocked, by);
+    const on = way?.length && apart(way[way.length - 1], at) < 0.6 && reach(at, by, true);
+    return on ? [on[0], [...way, ...on[1]]] : null;
   };
   const [from, to] = [reach(a, also), reach(b, null)];
   const web = from && to && walks.way(from[0], to[0]);
@@ -57,13 +62,14 @@ function byWeb(a, b, { blocked, also, walks }) {
   return [...from[1], ...web.slice(on, off + 1), ...to[1].reverse(), b].map(({ x, z }) => ({ x, z }));
 }
 
-/** The way from `a` to `b` wherever they are, or null. */
-export function wayTo(a, b, { blocked, also = null, walks = null }) {
+/** The way from `a` to `b` wherever they are, or null. `gate(p)`: if that is in a
+    yard, where one gets out of it. */
+export function wayTo(a, b, { blocked, also = null, walks = null, gate = null }) {
   const far = walks && apart(a, b) >= NEAR;
-  const first = far ? byWeb(a, b, { blocked, also, walks }) : across(a, b, blocked, also);
+  const first = far ? byWeb(a, b, { blocked, also, walks, gate }) : across(a, b, blocked, also);
   const ends = (way) => (way?.length ? apart(way[way.length - 1], b) : Infinity);
   if (!walks || ends(first) < 1) return first;
-  const other = far ? (apart(a, b) < NEAR * 2 ? across(a, b, blocked, also) : null) : byWeb(a, b, { blocked, also, walks });
+  const other = far ? (apart(a, b) < NEAR * 2 ? across(a, b, blocked, also) : null) : byWeb(a, b, { blocked, also, walks, gate });
   return ends(other) < ends(first) - 0.5 ? other : first;
 }
 
@@ -133,9 +139,11 @@ export function buildGoing() {
         a way to a few steps further along it. False if there is none. */
     round(me, find) {
       if (!to) return false;
+      // Towards what is a long way off, some of it: half the town was looked through for the rest.
+      const towards = (p) => { const d = apart(me, p); return d < ROUND ? p : { x: me.x + ((p.x - me.x) * 8) / d, z: me.z + ((p.z - me.z) * 8) / d }; };
       if (to.kind === 'on') {
         // As far as the next corner, or a few steps the way she was going.
-        const on = to.node ?? { x: me.x + Math.sin(to.yaw) * 6, z: me.z + Math.cos(to.yaw) * 6 };
+        const on = to.node ? towards(to.node) : { x: me.x + Math.sin(to.yaw) * 6, z: me.z + Math.cos(to.yaw) * 6 };
         const way = find(me, on);
         if (!way || apart(way[way.length - 1], on) > 2.5) return false;
         to.by = way.map(({ x, z }) => ({ x, z }));
@@ -143,9 +151,10 @@ export function buildGoing() {
       }
       let k = 0;
       while (k < to.way.length - 1 && apart(me, to.way[k]) < 4) k += 1;
-      const way = find(me, to.way[k]);
-      if (!way || apart(way[way.length - 1], to.way[k]) > 1.2) return false;
-      to.way.splice(0, k + 1, ...way.map(({ x, z }) => ({ x, z })));
+      const next = towards(to.way[k]);
+      const way = find(me, next);
+      if (!way || apart(way[way.length - 1], next) > 1.2) return false;
+      to.way.splice(0, next === to.way[k] ? k + 1 : k, ...way.map(({ x, z }) => ({ x, z })));
       return true;
     },
     /** Another go at it: true a few times, until some way has been made. */

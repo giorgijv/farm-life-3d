@@ -14,11 +14,19 @@ const KEPT = 900; // half a minute of them, at the most there are
     picture comes at the third, 50 ms after the last. So most of a turn is let go. */
 export const isDue = (now, last, every) => now - last >= every - 4;
 
+/* How often there is to be one, which is for whoever is holding it to say. Every one
+   costs the same, so a third fewer of them is a third less for the battery. */
+export const HOW_OFTEN = { sparing: 1000 / 20, even: 1000 / 30, smooth: 1000 / 60 };
+/** Sparing, with nobody touching it for so long, and she stands: fewer yet. */
+export const NOBODY = { after: 20_000, every: 1000 / 10 };
+
 export function buildPace(most = KEPT) {
   const last = new Float32Array(most);
   let n = 0;
   return {
     took(ms) { last[n % most] = ms; n += 1; },
+    /** The last few of them, in ms. */
+    last(few) { return Array.from({ length: Math.min(few, n, most) }, (_, i) => last[(n - 1 - i) % most]); },
     /** `often`: pictures a second, by the middle one; `slow`: how long in ms the
         slowest one in a hundred takes, or longer; `worst`; and of how `many`. */
     read() {

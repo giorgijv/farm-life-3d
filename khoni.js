@@ -272,6 +272,22 @@ export function clearView(views, a, b, walls = null) {
   return 1;
 }
 
+/** The same for what drives about and stops where it likes, `cars` as they are to
+    be walked into. What can be seen over is left alone, or it would come nearer for
+    every car that went by. One she stands right up against is no nearer to the
+    lens than to her unless it goes into it. */
+export function clearOfCars(cars, a, b) {
+  if (!cars.length) return 1;
+  const room = cars.map((c) => Math.min(0.3, asideOf(c, a.x, a.z) * 0.8));
+  const steps = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15));
+  for (let i = 1; i <= steps; i += 1) {
+    const f = i / steps;
+    const [x, y, z] = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
+    for (let k = 0; k < cars.length; k += 1) if (y < cars[k].h + 0.12 && asideOf(cars[k], x, z) < room[k]) return (i - 1) / steps;
+  }
+  return 1;
+}
+
 /** How low what is over somebody at `a` comes: an arbour, a crown, the roof of
     the market. Infinity out in the open. */
 export function overhead(views, a) {
@@ -944,6 +960,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     /** Once a frame drawn: the season on the ground, the haze by the hour,
         and only the squares near the camera. */
     view: (a, b) => clearView(views, a, b, solids),
+    past: (a, b) => clearOfCars(town.traffic?.near(a.x, a.z, 8) ?? [], a, b),
     post: (a, b) => postBefore(solids, a, b) || postBefore(views, a, b),
     over: (a) => overhead(views, a),
     lampsOut(out) { scene.getObjectByName('lamplight').visible = !out && !lights; },

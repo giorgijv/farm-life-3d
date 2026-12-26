@@ -12,8 +12,8 @@ const save = {
   upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 },
   muted: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: Date.now() + 9e8, lastSeenAt: Date.now(),
 };
-async function load(page) {
-  await page.addInitScript((v) => { if (!localStorage.getItem('farmLife3dSave_v1')) localStorage.setItem('farmLife3dSave_v1', JSON.stringify(v)); }, { ...save, lastSeenAt: Date.now() });
+async function load(page, more = {}) {
+  await page.addInitScript((v) => { if (!localStorage.getItem('farmLife3dSave_v1')) localStorage.setItem('farmLife3dSave_v1', JSON.stringify(v)); }, { ...save, ...more, lastSeenAt: Date.now() });
   await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.4 }));
   await page.goto('/');
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
@@ -77,6 +77,36 @@ test('nothing on any of them is too small, too wide or out of reach, either way 
     }
   }
 });
+
+const bare = { cows: [], chickens: [], sheep: [] };
+for (const [farm, more] of [['new', { ...bare, pasture: false, coins: 95 }], ['with a long house and nobody in it', { ...bare, pasture: true, coins: 5 }], ['that does well', { coins: 90000 }]]) {
+  test(`every word on them can be read on what it stands on: a farm ${farm}`, async ({ page }) => {
+    await load(page, more);
+    let words = 0;
+    for (const what of ['animals', 'market', 'settings', 'city', 'achievements', 'dream']) {
+      await page.evaluate((w) => { document.querySelector('.tab-btn[data-tab="farm"]').click(); document.querySelector(w === 'settings' ? '.menu-more[data-more="settings"]' : `.tab-btn[data-tab="${w}"]`).click(); }, what);
+      const got = await page.evaluate(() => {
+        const ink = (c) => { const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number); return /^color/.test(c) ? [r * 255, g * 255, b * 255, a] : [r, g, b, a]; };
+        const light = (c) => { const f = (v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+        const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+        const page = document.querySelector('.tab-screen:not(#farmTab, .hidden)'); const pale = []; let n = 0;
+        const walk = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const e = walk.currentNode.parentElement; const said = walk.currentNode.textContent.trim();
+          // A button is lit from above and its letters have a shade of their own.
+          if (!/[\p{L}\d]/u.test(said) || !e.checkVisibility() || e.closest('button, [aria-disabled="true"]')) continue;
+          const sheets = [];
+          for (let p = e; p; p = p.parentElement) { const st = getComputedStyle(p); const many = st.backgroundImage.match(/(rgba?|color)\([^)]*\)/g); if (many) sheets.push(ink(many[many.length >> 1])); sheets.push(ink(st.backgroundColor)); if (sheets.at(-1)[3] > 0.95) break; }
+          const on = sheets.reverse().reduce((a, b) => over(b, a), [255, 255, 255, 1]); const [a, b] = [light(over(ink(getComputedStyle(e).color), on)), light(on)].sort((p, q) => q - p); n += 1;
+          if ((a + 0.05) / (b + 0.05) < 4.5) pale.push(`${((a + 0.05) / (b + 0.05)).toFixed(1)} ${e.className || e.tagName}: ${said.slice(0, 40)}`);
+        }
+        return { pale, n };
+      });
+      words += got.n; expect.soft(got.pale, what).toEqual([]);
+    }
+    expect(words).toBeGreaterThan(80);
+  });
+}
 
 test('it is put away with a stroke, by its cross, by touching the farm, and by the telephone’s own way back', async ({ page }) => {
   await load(page);

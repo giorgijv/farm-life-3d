@@ -70,11 +70,12 @@ import { across, buildGoing, wayTo } from './going.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildWheel } from './wheel.js';
 import { buildTownMap } from './townmap.js';
+import { buildMarks } from './marks.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
 import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
 import { buildFields, hedgerows } from './land.js';
-import { buildPace, isDue } from './pace.js';
+import { HOW_OFTEN, NOBODY, buildPace, isDue } from './pace.js';
 import { buildTurf } from './turf.js';
 import { buildVehicles } from './vehicles.js';
 import { LONG_INSIDE, buildLongHouse } from './longhouse.js';
@@ -880,6 +881,7 @@ function startScene(bridge) {
     // Null unless the keyboard is actually in the grid — see selectedPlot in
     // script.js for why the highlight lives out here rather than in the DOM.
     const selected = bridge.selectedPlot();
+    const meant = bridge.meant?.() ?? null; // with the button held down, all it would be for
 
     // Rebuilt from nothing each frame; showCrop raises each one as it places an
     // instance. See cropDrawTop, and where it is applied at the end of this.
@@ -894,7 +896,7 @@ function startScene(bridge) {
       /* A tap no longer does anything on the spot, so the tile it landed on
          has to say that it was heard — otherwise the half-second before the
          farmer arrives reads as a dropped tap. */
-      if (isPlotSpokenFor(i)) tmpColor.lerp(TARGETED_TILE, 0.55);
+      if (isPlotSpokenFor(i) || meant?.has(i)) tmpColor.lerp(TARGETED_TILE, 0.55);
       if (locked) turfMesh.setColorAt(i - unlocked, tmpColor); else soilMesh.setColorAt(i, tmpColor);
 
       // What the crows are at is there until they have had it.
@@ -2762,6 +2764,7 @@ ${shader.fragmentShader.replace(
      country can be seen from there. So only what is in the first picture is
      made before it: her car, which is on the drive. Everything else out here
      waits until that picture is up, and then comes a piece at a time. */
+  let drawnSize = null;
   let pictureIsUp = null;
   const firstPicture = new Promise((done) => { pictureIsUp = done; });
   /* How long it was from when the page was asked for till there was something to
@@ -2785,7 +2788,9 @@ ${shader.fragmentShader.replace(
   /* What the kits have for plants, and what is grown instead of each on a
      machine that can draw it (trees.js): in the same places, to the same
      height, and as much in the way. */
-  const wild = rich?.plants ? buildGrove({ look: paints, surfaces: paints.surfaces, ...rich.plants }) : null;
+  /* How many dots high the picture is, for what is too thin for one of them. */
+  const dots = () => drawnSize?.() ?? 900;
+  const wild = rich?.plants ? buildGrove({ look: paints, surfaces: paints.surfaces, ...rich.plants, dots }) : null;
   /* The grass itself, blade by blade, as in the town: laid last, since it grows
      where nothing else has been put. */
   let lawn = null;
@@ -4653,7 +4658,11 @@ ${lit}`;
   const DRAG_EASE = 0.08;
   controls.enableDamping = !reducedMotion();
   controls.dampingFactor = DRAG_EASE;
-  controls.minDistance = rich ? 2.2 : 5; // near enough to look somebody in the face, where they have one
+  /* In a hand the picture is small, and from where a table's monitor shows the
+     whole of the garden she is a finger's breadth high. So there it is nearer to
+     her, whatever it is drawn with. */
+  const small = !!window.matchMedia?.('(pointer: coarse)').matches;
+  controls.minDistance = rich || small ? 2.2 : 5; // near enough to look somebody in the face, where they have one
   /* Far enough out to see the whole farm at once, which is new: at 14 the
      old ceiling barely cleared the field's own fences, and on ground this
      size that would have left the player unable to look at the half of it
@@ -5237,7 +5246,7 @@ ${lit}`;
   async function people() {
     const stock = await sentFor;
     if (!stock || !(await stock.rest())) return false;
-    const crowd = buildCrowd(stock, { most: 50, name: 'khoni-bodies', toneMapped: false });
+    const crowd = buildCrowd(stock, { most: 50, name: 'khoni-bodies', toneMapped: false, aside: true });
     const place = khoniBuilt();
     crowd.begin(); crowd.add(clothe(FARMERS.female, {}), atEase()); crowd.end();
     await breath();
@@ -6199,7 +6208,7 @@ ${lit}`;
     const from = seat ? seat.spot.stand : at;
     [x, z] = standable(from, x, z);
     const far = Math.hypot(x - from.x, z - from.z);
-    const way = far < 0.12 ? [{ x, z }] : wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: town?.walks ?? null });
+    const way = far < 0.12 ? [{ x, z }] : wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: town?.walks ?? null, gate: (p) => (atHome(p) ? town.nino7.wicket : null) });
     if (!way) return false;
     dropWork();
     going.set(way, { then, far: far > FAR });
@@ -7463,8 +7472,10 @@ ${lit}`;
      plant a crop the player had stopped choosing. Whether anything needs
      repainting is a question about the label, so it is answered where the
      label is written — see showPrompt in script.js. */
+  let about = null; // the last of those
   function syncPrompt() {
-    bridge.showPrompt(nearestTarget());
+    about = nearestTarget();
+    bridge.showPrompt(about);
     syncErrand();
     syncLoad();
   }
@@ -7509,9 +7520,10 @@ ${lit}`;
 
   /* Behind her shoulder, on a machine that can draw what is to be seen from
      there (shoulder.js). It comes down when she first walks anywhere, so that
-     a visit still begins with the whole of the garden, and after that it is
-     wherever the player last put it. */
-  const hands = { want: rich ? { ...AT_HOME } : null, theirs: false, on: false, near: 0, rush: 0, walked: 0, pace: 0, was: [0, 0], took: null, fov: 0 };
+     a visit still begins with the whole of the garden; in a hand it begins there
+     too, and comes down of itself. After that it is wherever the player last
+     put it. */
+  const hands = { want: rich || small ? { ...AT_HOME } : null, theirs: false, on: small, near: 0, rush: 0, walked: 0, pace: 0, was: [0, 0], took: null, fov: 0 };
   const reach3 = () => {
     chaseTmp.copy(camera.position).sub(controls.target);
     const away = chaseTmp.length() || 1;
@@ -7571,7 +7583,7 @@ ${lit}`;
   }
   function atTheDoor(now) {
     const was = door.is;
-    door.is = !!hands.want && !!town && !inside && !inCar && !!bridge.atDoor?.();
+    door.is = !!rich && !!town && !inside && !inCar && !!bridge.atDoor?.();
     if (was && !door.is && bridge.getState().farmer) comeIn(now);
     if (!door.is) return comingIn(now);
     const t = door.held ?? (reducedMotion() ? 0 : (1 - Math.cos((now / 1000 / DOOR.round) * Math.PI * 2)) / 2);
@@ -7618,7 +7630,7 @@ ${lit}`;
     chaseTmp.set(at.x, 1.15, at.z).applyMatrix4(camera.matrixWorldInverse);
     HER.value.set(chaseTmp.x, chaseTmp.y, chaseTmp.z, hands.near);
   }
-  const inFocus = () => (hands.want && hands.near > 0 ? focused(camera.position.distanceTo(controls.target), hands.near, skyNight, speech?.talking() ? 1 : 0) : null);
+  const inFocus = () => (hands.want && hands.near > 0 && !sparing ? focused(camera.position.distanceTo(controls.target), hands.near, skyNight, speech?.talking() ? 1 : 0) : null);
 
   /* In Khoni there is always something behind her: a house, a walnut, a
      neighbour's grapes. So the camera there is on an arm. Where the player has
@@ -7716,7 +7728,8 @@ ${lit}`;
       armEnd.y -= arm.duck;
     }
     const full = arm.offset.length();
-    const free = Math.max(leastArm(hands.near) / full, town.view(controls.target, armEnd));
+    const cars = inCar ? 1 : town.past(controls.target, armEnd); // a van has stopped for her, right behind
+    const free = Math.max(leastArm(hands.near) / full, Math.min(cars, town.view(controls.target, armEnd)));
     const rate = free < arm.share ? ARM_IN : ARM_OUT;
     arm.share += (free - arm.share) * (1 - Math.exp(-dt * rate));
     if (Math.abs(arm.share - free) < 0.004) arm.share = free;
@@ -8424,7 +8437,7 @@ ${lit}`;
     khoni = buildKhoni({
       look: paints,
       air: daylight,
-      plants: rich?.plants && { renderer, ...rich.plants },
+      plants: rich?.plants && { renderer, ...rich.plants, dots },
       hours: bridge.opening,
       season: bridge.currentSeason(),
       anisotropy: textureAnisotropy(),
@@ -9143,6 +9156,56 @@ ${lit}`;
     speech.draw(camera, now);
   }
 
+  /* And which thing it is that the button is about, and where she is wanted
+     (marks.js), where the picture is all there is. */
+  const marks = canvas.parentElement ? buildMarks({ host: canvas.parentElement }) : null;
+  const ABOVE = 0.42; // clear of whatever that is, by this much
+  const over3 = (x, z, high) => ({ x, y: (town ? GROUND : inside ? 0 : groundAt(x, z)) + high + ABOVE, z });
+  const overBed = (i) => {
+    const { x, z } = tileWorldPos(i);
+    return { bed: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const [u, v] = yardToTown(x + a * (PLOT_LONG / 2 + 0.06), z + b * (PLOT_WIDE / 2 + 0.06)); return [u, GROUND + 0.14, v]; }) };
+  };
+  /** Where that thing is: a bed, by its four corners, or somewhere above it. */
+  function whereIs(t) {
+    if (!t) return null;
+    // On her round, or on her way to do something, it is what she is about to do.
+    if (t.type === 'halt') {
+      const job = activeJob ?? jobQueue[0];
+      return job && atHome() ? whereIs(job) : null;
+    }
+    const { people } = around() ?? {};
+    const head = (p) => { const h = people.headOf(p)(); return { x: h.x, y: h.y + ABOVE - 0.08, z: h.z }; };
+    if (t.type === 'plot') return overBed(t.plot);
+    if (t.type === 'animal') {
+      const p = animalWorldPos(t.kind, t.id); const [a, b] = yardToTown(p.x, p.z);
+      return over3(a, b, t.kind === 'cow' ? 1.45 : t.kind === 'chicken' ? 0.45 : 0.95);
+    }
+    if (t.type === 'store') { const [a, b] = yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z); return over3(a, b, 1.9); }
+    if (t.type === 'privy') { const [a, b] = yardToTown(PRIVY_FRONT.x, PRIVY_FRONT.z); return t.act === 'in' ? over3(a, b, 1.9) : null; }
+    if (t.type === 'car') return over3(carAt.x, carAt.z, 1.45);
+    if (t.type === 'leave') return { x: inside.door.outside.x, y: 2.1, z: inside.door.outside.z };
+    if (t.type === 'enter') { const d = doorOf(t.id); return d && over3(d.x, d.z, 2.1); }
+    if (t.type !== 'town') return null;
+    if (t.p) return head(t.p);
+    if (t.what === 'accept') return offer && head(offer.p);
+    if (t.what === 'sit') return over3(t.spot.x, t.spot.z, t.spot.high ?? 0.5);
+    if (['sell', 'bare', 'shut', 'away', 'far'].includes(t.what)) {
+      const [s] = [...town.centre.stalls].sort((a, b) => awayFrom(a.buyer) - awayFrom(b.buyer));
+      if (awayFrom(s.buyer) < 1.7) return over3(s.seller.x, s.seller.z, 1.75);
+    }
+    return null; // whoever is waiting has what they are waiting for over their head as it is
+  }
+  function syncMarks() {
+    if (!marks) return;
+    const whole = document.body.classList.contains('whole') && !door.is && !door.since;
+    marks.about(whole ? whereIs(about) : null);
+    const [to] = whole && town && !inside ? errandMark() : [];
+    const { x, z } = inCar ? carAt : at;
+    const far = to ? Math.hypot(to.x - x, to.z - z) : 0;
+    marks.wanted(far > 5 ? { x: to.x, y: GROUND + 2.5, z: to.z, ink: to.ink, far } : null);
+    marks.draw(camera);
+  }
+
   /* What a drawn frame does in Khoni in place of the farm's plots, garage
      and animals. */
   /* The street lamps are not lights (see khonicentre.js), so she is lit by
@@ -9509,6 +9572,7 @@ ${lit}`;
   const picture = rich ? buildPicture(renderer, rich, {
     pixelRatio, daylight, wet: paints.surfaces.wet, tooMuch: () => level.asked === 'auto' && tooMuch(level.level),
   }) : null;
+  if (picture) drawnSize = () => picture.state().height;
 
   /* How hard to filter the town's lettered textures — the signs, the
      shopfronts, the civic buildings. On a GPU, anisotropic filtering is
@@ -9539,11 +9603,12 @@ ${lit}`;
      answer at all for most of its life, which makes it useless to anything
      asking what this scene is costing. */
   let intervalEma = 0;
+  let every; // so many ms from one picture to the next
   const pace = buildPace();
   function chargeFrame(intervalMs) {
     pace.took(intervalMs);
     intervalEma = intervalEma ? intervalEma * 0.9 + intervalMs * 0.1 : intervalMs;
-    picture?.took(intervalMs);
+    picture?.took(intervalMs, every);
   }
 
   /* -------------------------------------------------------------- */
@@ -9651,7 +9716,9 @@ ${lit}`;
     /* How much picture this machine is being given, and how much of that it is
        keeping up with: its level, who chose it, and the size it is drawn at. */
     /* For whoever asks how it is running: see renderHowFast in script.js. */
-    howFast: () => ({ ...pace.read(), most: 1000 / FRAME_INTERVAL_MS, since: { ...since }, level: level.level, card: level.card, dots: renderer.getDrawingBufferSize(pictureSize).toArray(), share: 1, ...(picture ? (({ width, height, share }) => ({ dots: [width, height], share }))(picture.state()) : null) }),
+    /** Sparing, even or smooth (pace.js), from now on. */
+    howOften,
+    howFast: () => ({ ...pace.read(), most: 1000 / every, since: { ...since }, level: level.level, card: level.card, dots: renderer.getDrawingBufferSize(pictureSize).toArray(), share: 1, ...(picture ? (({ width, height, share }) => ({ dots: [width, height], share }))(picture.state()) : null) }),
     graphics: () => ({ level: level.level, asked: level.asked, card: level.card, sheets: surfaces?.drawn ?? 0, sheetsTook: surfaces?.took, sheetsBytes: surfaces?.bytes, ...picture?.state() }),
     surfacesReady: () => surfaces?.ready ?? Promise.resolve(),
     /* For a test: the picture as small as it goes, at once and not by falling
@@ -9691,7 +9758,15 @@ ${lit}`;
     touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
     goTo: (x, z) => goTo(x, z),
     isSat: () => !!seat && !seat.leaving,
-    herOnScreen: () => onScreen(at.x, 0.9, at.z),
+    herOnScreen: (high = 0.9) => onScreen(at.x, high, at.z),
+    /** What the marks are on (marks.js), and what she is about to do. */
+    marksNow: () => marks?.state() ?? null,
+    nextJob: () => activeJob ?? jobQueue[0] ?? null,
+    /** Whether nobody gives way to the lens; and everybody in the street out of sight, or back. */
+    inTheirWay: (on) => khoniBuilt().people.stubborn(on),
+    khoniPeopleOut: (out) => { for (const m of khoniBuilt().people.meshes) m.traverse((o) => o.layers.set(out ? 31 : 0)); },
+    /** How long it was between the last few pictures. */
+    lastGaps: (n) => pace.last(n),
     goToMark: () => goToMark(),
     keepOn: () => keepOn(),
     isHome: (x, z) => atHome({ x, z }),
@@ -9866,7 +9941,7 @@ ${lit}`;
     /* How much of the way from her to the camera can be seen along, 0 to 1,
        and how far out the camera is on its arm. */
     khoniView: () => ({
-      from: { x: camera.position.x, z: camera.position.z },
+      from: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
       to: { x: controls.target.x, z: controls.target.z },
       clear: town.view(controls.target, camera.position),
       share: arm.share,
@@ -10679,7 +10754,21 @@ ${lit}`;
   // walking — so drawing is paced to 30 rather than however fast
   // requestAnimationFrame wants to run. Halving the render calls halves the
   // main thread time this scene takes from everything else on the page.
+  // Whoever has the machine for it, or not the battery, can say otherwise.
   const FRAME_INTERVAL_MS = 1000 / 30;
+  every = HOW_OFTEN.even;
+  let sparing = false;
+  let touchedAt = performance.now();
+  for (const what of ['pointerdown', 'pointermove', 'keydown', 'wheel']) window.addEventListener(what, () => { touchedAt = performance.now(); }, { passive: true, capture: true });
+  function howOften(which) {
+    every = HOW_OFTEN[which] ?? HOW_OFTEN.even;
+    if (sparing === (which === 'sparing')) return;
+    sparing = !sparing;
+    if (picture) picture.spare(sparing);
+    else { renderer.setPixelRatio(pixelRatio * (sparing ? 0.74 : 1)); fitted = null; fitPicture(); }
+  }
+  howOften(bridge.howOften?.());
+  const wantedEvery = () => (sparing && !inCar && !going.is() && !round && !activeJob && !(Math.hypot(stickWant.x, stickWant.z) > 0) && performance.now() - touchedAt > NOBODY.after ? NOBODY.every : every);
   let lastDrawAt = 0;
   let lastStepAt = 0;
   /* The seconds the last frame handed the movement code, kept so a test can
@@ -10898,9 +10987,9 @@ ${lit}`;
       renderer.info.reset();
       return;
     }
-    if (!isDue(now, lastDrawAt, FRAME_INTERVAL_MS)) return;
+    if (!isDue(now, lastDrawAt, wantedEvery())) return;
     if (lastDrawAt) chargeFrame(now - lastDrawAt);
-    easings = lastDrawAt ? Math.min(10, Math.max(1, (now - lastDrawAt) / FRAME_INTERVAL_MS)) : 1;
+    easings = lastDrawAt ? Math.min(10, Math.max(0.4, (now - lastDrawAt) / FRAME_INTERVAL_MS)) : 1;
     controls.dampingFactor = shareNow(DRAG_EASE);
     lastDrawAt = now;
     onShow = true;
@@ -10960,6 +11049,7 @@ ${lit}`;
       syncCitizens(now);
       if (syncShopWindows()) lastDrawAt = 0;
     }
+    syncMarks();
 
     // Zeroed here rather than by the renderer itself, so what drawCost()
     // reports is this whole frame across every pass — see renderer.info

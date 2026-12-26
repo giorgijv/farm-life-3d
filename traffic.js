@@ -1009,7 +1009,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       id: c.id, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, v: c.v, cls: c.way[0].turn ? 'turn' : c.way[0].cls, edge: c.way[0].edge?.id ?? null, dir: c.way[0].dir ?? 0,
       off: c.off, lane: laneOff(c), why: c.why, waited: c.waited, keeps: c.holds.filter((t) => t !== c.way[0] && c.way.includes(t)).length,
       late: c.s > c.k.long + 0.6 ? c.holds.filter((t) => done(c, t)).length : 0, // clear of it, and has it still
-      blink: c.blink, brake: c.brake, lights: c.lights ?? 0, bus: !!c.bus, stopped: c.stop?.t ?? 0, long: c.k.long, wide: c.k.wide, soon: ahead(c, 10, {}), // where it is about to be
+      blink: c.blink, brake: c.brake, lights: c.lights ?? 0, bus: !!c.bus, stopped: c.stop?.t ?? 0, long: c.k.long, wide: c.k.wide, high: c.solid.h, soon: ahead(c, 10, {}), // where it is about to be
     })),
     /* Two in the middle of a junction at once, on paths that cross: what
        giving way is for, asked of where they are and not of who was let go. */

@@ -176,7 +176,7 @@ const BEND = `
   attribute vec4 iArms;   // shoulder left and right, elbow left and right
   attribute vec4 iBody;   // lean, head turned, head tipped, hips up or down
   attribute vec4 iMore;   // arms out left and right, chest turned, body rolled
-  attribute vec3 iSkin;
+  attribute vec4 iSkin;   // and how much they are there at all
   attribute vec3 iHair;
   attribute vec3 iTop;
   attribute vec3 iBottom;
@@ -269,7 +269,7 @@ export function buildFolk(most, uniforms) {
   const layers = [false, true].map((plain) => {
     const geo = shape(plain);
     const attrs = {};
-    for (const [name, size] of [['iPlace', 4], ['iBuild', 4], ['iLegs', 4], ['iArms', 4], ['iBody', 4], ['iMore', 4], ['iSkin', 3], ['iHair', 3], ['iTop', 3], ['iBottom', 3], ['iExtra', 3]]) {
+    for (const [name, size] of [['iPlace', 4], ['iBuild', 4], ['iLegs', 4], ['iArms', 4], ['iBody', 4], ['iMore', 4], ['iSkin', 4], ['iHair', 3], ['iTop', 3], ['iBottom', 3], ['iExtra', 3]]) {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(most * size), size);
       a.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute(name, a);
@@ -286,16 +286,16 @@ export function buildFolk(most, uniforms) {
       .replace('#include <common>', `#include <common>
         varying vec3 vFolk;
         varying float vLamp;
-        varying float vUp;
+        varying float vUp; varying float vHere;
         ${BEND}`)
       .replace('#include <beginnormal_vertex>', `
         vec3 objectNormal = normal;
         vec3 folkAt = position;
         bend( folkAt, objectNormal );
-        vUp = objectNormal.y;
+        vUp = objectNormal.y; vHere = iSkin.a;
         vLamp = iBuild.w * smoothstep( - 0.6, 1.0, objectNormal.y + 0.5 );
         float t = floor( rig.y + 0.5 );
-        vFolk = t < 0.5 ? iSkin : t < 1.5 ? iHair : t < 2.5 ? iTop : t < 3.5 ? iBottom : t < 4.5 ? iExtra
+        vFolk = t < 0.5 ? iSkin.rgb : t < 1.5 ? iHair : t < 2.5 ? iTop : t < 3.5 ? iBottom : t < 4.5 ? iExtra
           : t < 5.5 ? vec3( 0.02, 0.014, 0.01 ) : vec3( 0.045, 0.03, 0.022 );`)
       .replace('#include <begin_vertex>', 'vec3 transformed = folkAt;');
     shader.fragmentShader = shader.fragmentShader
@@ -303,6 +303,8 @@ export function buildFolk(most, uniforms) {
         varying vec3 vFolk;
         varying float vLamp;
         varying float vUp;`)
+      // Stepped aside, for the lens (people.js).
+      .replace('void main() {', `varying float vHere;\nvoid main() {\n  if ( vHere < 0.99 && vHere <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb = vFolk;')
       // The same light off the pavement that the walls get (townlook.js).
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -364,7 +366,7 @@ export function buildFolk(most, uniforms) {
         much lamplight is on them, and how they are standing. `p` is the
         shader's own sixteen numbers in its own order. `far` is whether they
         are too far off for a face. */
-    add(x, y, z, yaw, height, girth, style, lamp, inks, p, far = false) {
+    add(x, y, z, yaw, height, girth, style, lamp, inks, p, far = false, here = 1) {
       if (n >= most) return;
       const { attrs, n: i } = layers[far ? 1 : 0];
       layers[far ? 1 : 0].n += 1;
@@ -374,12 +376,12 @@ export function buildFolk(most, uniforms) {
       attrs.iArms.setXYZW(i, p[4], p[5], p[6], p[7]);
       attrs.iBody.setXYZW(i, p[8], p[9], p[10], p[11]);
       attrs.iMore.setXYZW(i, p[12], p[13], p[14], p[15]);
-      attrs.iSkin.setXYZ(i, ...inks[0]);
+      attrs.iSkin.setXYZW(i, ...inks[0], here);
       attrs.iHair.setXYZ(i, ...inks[1]);
       attrs.iTop.setXYZ(i, ...inks[2]);
       attrs.iBottom.setXYZ(i, ...inks[3]);
       attrs.iExtra.setXYZ(i, ...inks[4]);
-      this.shade(x, y, z, height);
+      if (here > 0) this.shade(x, y, z, height * here);
       n += 1;
     },
     patches: () => under.count,

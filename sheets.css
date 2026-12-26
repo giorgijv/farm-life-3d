@@ -62,6 +62,10 @@
   }
   body.whole.sheet .tab-screen::before, body.whole.sheet .tab-screen::after, body.whole.sheet .night-veil { display: none; }
   body.whole.sheet .tab-screen .group-title { margin-bottom: 8px; color: var(--text); font-size: 1rem; text-shadow: none; }
+  /* These stand on the grass in the page, and are pale for it. Here it is paper. */
+  body.whole.sheet .tab-screen { --gold-deep: #8a5000; }
+  body.whole.sheet :is(.group-note, .guard-status, .animal-list p) { color: var(--text); text-shadow: none; }
+  body.whole.sheet .guard-status.short { color: #9a3c12; }
 
   body.whole.sheet .difficulty-facts { font-size: 0.76rem; }
   body.whole.sheet .upgrade-item button { font-size: max(0.76rem, 12px); }

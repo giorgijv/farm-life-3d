@@ -457,12 +457,14 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
      When it is as small as it goes, the dark in corners goes too. After that
      there is nothing left to give, and it says so. */
   let bare = false; // whether the corners have been given up
+  let least = 0; // no larger than this, if it is to be sparing
   let gap = 0; // the gap between pictures, on average, in ms
   let behind = 0; // and how long it has been too long, or short enough
   let ahead = 0;
   const failed = SHARES.map(() => 0); // how often it could not hold each
   let said = false;
-  function took(ms) {
+  function took(real, every = 1000 / 30) {
+    const ms = (real * (1000 / 30)) / every; // as if it had been asked for thirty
     const m = Math.min(ms, 250); // one long stall is only one
     gap = gap ? gap * 0.9 + m * 0.1 : m;
     behind = gap > 43 ? behind + Math.min(ms, 100) : 0;
@@ -471,7 +473,7 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
       if (step < SHARES.length - 1) { failed[step] += 1; step += 1; fit(); }
       else if (cornersOn && !bare) bare = true;
       else if (!said) { said = true; tooMuch(); }
-    } else if (step > 0 && ahead > 9000 * 3 ** (failed[step - 1] - 1)) {
+    } else if (step > least && ahead > 9000 * 3 ** (failed[step - 1] - 1)) {
       step -= 1;
       fit();
     } else return;
@@ -495,6 +497,9 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     setSize(w, h) { shown = [w, h]; fit(); },
     look: developMat.uniforms.look.value,
     state: () => ({ share: SHARES[step], width: drawn.x, height: drawn.y, gap, samples, glow: glows.length, corners: bare ? 0 : spec.corners }),
+    /** Smaller, and without the dark in corners: about half the dots, and the most
+        of what is worked out for each. Whether to, and back again. */
+    spare(on) { least = on ? 2 : 0; step = on ? Math.max(step, least) : 0; bare = on; gap = behind = ahead = 0; fit(); },
     /** For a test, which has no card to be slow on. */
     giveWay(to) { step = Math.max(0, Math.min(SHARES.length - 1, to)); bare = to >= SHARES.length; fit(); },
     dispose() { for (const t of [light, c1, c2, ...glows]) t?.dispose(); },

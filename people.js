@@ -313,6 +313,27 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     eye.dx = -m[8]; eye.dz = -m[10];
     eye.wide = Math.atan(Math.tan((c.fov * Math.PI) / 360) * c.aspect);
   }
+  /* The lens is a few steps behind her, and people walk there and stand there. Whoever
+     is between the two of them, or has it against their back, steps aside: for the
+     picture, and not in the street. All of one at once, in a quarter of a second, and
+     back as soon. Not whoever she is talking to, and not whoever is with her. */
+  let lookedAt = 0; let stubborn = false;
+  function inTheWay(p, was) {
+    if (stubborn || !her.foot || p.saying > clock) return false;
+    const [ex, ez] = [eye.x - her.x, eye.z - her.z]; const far = Math.hypot(ex, ez);
+    if (far > 8) return false; // from up there one sees over them
+    const [dx, dz] = [p.x - eye.x, p.z - eye.z]; const top = p.y + 1.8 * p.who.height;
+    if (Math.hypot(dx, dz) < (was ? 2.1 : 1.9) && eye.y < top + 0.9) return true;
+    const along = far > 0.1 ? -(dx * ex + dz * ez) / far : 0;
+    if (along < 0 || along > far - 1.25) return false;
+    if (eye.y + (0.5 - eye.y) * (along / far) > top) return false; // seen over, to the knees
+    return Math.abs(dx * ez - dz * ex) / far < (was ? 0.68 : 0.56);
+  }
+  function stepAside(p, dt) {
+    const to = inTheWay(p, (p.here ?? 1) < 1) ? 0 : 1;
+    p.here = p.here === undefined ? to : p.here + Math.max(-dt / 0.25, Math.min(dt / 0.25, to - p.here));
+    return p.here;
+  }
   const from = { x: 0, y: 0, z: 0 };
   const to = { x: 0, y: 1.1, z: 0 };
   /** Could she see somebody standing there? */
@@ -1197,27 +1218,29 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     },
     /** Whether they take no notice of cars: to see what a car does then. */
     ignoreCars(so) { deaf = so; },
+    /** For a test: nobody steps aside. */
+    stubborn(on) { stubborn = on; },
     /** Only those a camera can see are sent to be drawn. */
     look(camera) {
       eyeAt(camera);
       folk.begin();
       const list = [];
+      const now = performance.now(); const dt = Math.min(0.3, (now - lookedAt) / 1000); lookedAt = now;
       for (const p of people) {
         const d = Math.hypot(p.x - eye.x, p.z - eye.z);
-        // Nobody who is right up against the camera: it would be all hair.
-        if (d < 0.9 && eye.y < p.y + 2.3) continue;
+        stepAside(p, dt);
         if (d < 78 && inPicture(p.x, p.z, 0.1)) list.push([d, p]);
       }
       list.sort((a, b) => a[0] - b[0]);
       if (her.foot) folk.shade(her.x, under(her.x, her.z), her.z);
       if (crowd) {
         crowd.begin();
-        for (const [far, p] of list) if (p.out) { bodied(p); crowd.add(p.as, p.b, far); folk.shade(p.x, p.y, p.z, p.who.height); }
+        for (const [far, p] of list) if (p.out) { bodied(p); crowd.add(p.as, p.b, far, p.here); if (p.here > 0) folk.shade(p.x, p.y, p.z, p.who.height * p.here); }
         drawn = crowd.end();
         folk.end();
         return drawn;
       }
-      for (const [far, p] of list) if (p.out) folk.add(p.x, p.y, p.z, p.yaw, p.who.height, p.who.girth, p.who.style, p.lit, p.inks, p.out, far > PLAIN);
+      for (const [far, p] of list) if (p.out) folk.add(p.x, p.y, p.z, p.yaw, p.who.height, p.who.girth, p.who.style, p.lit, p.inks, p.out, far > PLAIN, p.here);
       drawn = folk.end();
       return drawn;
     },
@@ -1277,7 +1300,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     state: () => people.map((p) => ({
       id: p.id, sort: p.who.sort, do: p.do, x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.speed, height: p.who.height, style: p.who.style,
       spot: p.spot?.id ?? null, seated: p.sat > 0.9, waiting: !!p.waiting, hello: p.hello > 0, fright: p.fright, look: p.look, lit: p.lit,
-      passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, name: p.name?.[0] ?? null,
+      passing: !!(p.exit || p.enter), rising: !!p.rising, held: p.held > clock, here: p.here ?? 1, name: p.name?.[0] ?? null,
       onRoad: streets.onRoad(p.x, p.z, -0.4), crossing: streets.onRoad(p.x, p.z, -0.1),
     })),
     report: () => ({ drawn, bodies: crowd?.count() ?? null, patches: folk.patches(), people: people.length, spots: spots.length, triangles: folk.triangles, plain: folk.plain, ...tally }),

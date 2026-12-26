@@ -1929,7 +1929,8 @@ function helpSections() {
         + 'levels of picture, then draws a little less finely if it falls behind. '
         + 'You can pick for yourself under Market → The picture: lower if it is '
         + 'slow or warm in the hand, higher if you have a strong graphics card.',
-        '“How is it running?”, just below that, says how fast it is going on yours.',
+        'Under it is how smoothly it moves: sixty pictures a second for a quick device, or twenty and fewer dots, which is easy on the battery.',
+        '“How is it running?”, below that, says how fast it is going on yours.',
       ],
     },
     {
@@ -2550,7 +2551,7 @@ function bindWholeScreen() {
 const PICTURE_KEY = 'farmLife3dGraphics';
 const PICTURES = [
   ['auto', '✨ Let the game choose', 'It looks at what this device has to draw with, and draws a little less finely if it falls behind.'],
-  ['simple', '🌱 Simple', 'Flat light and the least work. For a device with no graphics card, or a battery to save.'],
+  ['simple', '🌱 Simple', 'Flat light and the least work. For a device with no graphics card.'],
   ['medium', '🌿 Medium', 'Real light, soft shadows and haze. What most phones get.'],
   ['high', '🌳 High', 'Finer, further, and with shadows that soften the way real ones do.'],
   ['ultra', '🏔️ Ultra', 'Everything there is. For a computer with a strong graphics card.'],
@@ -2564,24 +2565,70 @@ const pictureAsked = () => {
   }
 };
 
+/** A row of things to choose one of, in `wrap`: [key, name, what that is]. */
+function layChoice(wrap, of, choose, dataset) {
+  if (wrap.children.length === of.length) return;
+  wrap.innerHTML = '';
+  for (const [key, name, blurb] of of) {
+    const btn = document.createElement('button');
+    btn.className = 'difficulty-btn';
+    btn.dataset[dataset] = key;
+    for (const [cls, text] of [['difficulty-name', name], ['difficulty-blurb', blurb]]) {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      btn.appendChild(span);
+    }
+    btn.onclick = () => choose(key);
+    wrap.appendChild(btn);
+  }
+}
+
+/* How often a picture is drawn (pace.js). It is for each machine and not for each
+   farm, and goes at once: nothing has to be made again for it. */
+const OFTEN_KEY = 'farmLife3dHowOften';
+const OFTEN = [
+  ['even', '🚶 Even', 'Thirty pictures a second. What it was made for.'],
+  ['smooth', '🏃 Smooth', 'Sixty, for a quick device. It is warmer in the hand, and the battery goes sooner.'],
+  ['sparing', '🔋 Easy on the battery', 'Twenty, of about half the dots, and ten when nobody is doing anything.'],
+];
+function howOften() {
+  try { const kept = window.localStorage.getItem(OFTEN_KEY); if (OFTEN.some(([key]) => key === kept)) return kept; } catch { /* nothing kept */ }
+  return document.documentElement.dataset.often ?? 'even';
+}
+function setHowOften(key) {
+  try { window.localStorage.setItem(OFTEN_KEY, key); } catch { document.documentElement.dataset.often = key; }
+  window.Farm3DScene?.howOften(key);
+  SFX.click();
+  renderOftenChoice();
+}
+function renderOftenChoice() {
+  const wrap = document.getElementById('oftenChoice');
+  layChoice(wrap, OFTEN, setHowOften, 'often');
+  const now = howOften();
+  for (const btn of wrap.children) {
+    btn.classList.toggle('active', btn.dataset.often === now);
+    btn.setAttribute('aria-pressed', String(btn.dataset.often === now));
+  }
+}
+/* When the battery is nearly out it is said, once, that there is this. Not every
+   browser tells how much there is, and none is asked again. */
+function watchBattery() {
+  navigator.getBattery?.().then((battery) => {
+    let said = false;
+    const look = () => {
+      if (said || battery.charging || battery.level > 0.2 || howOften() === 'sparing') return;
+      said = true;
+      showToast('🔋 The battery is getting low. In Settings the game can go easy on it.');
+    };
+    battery.addEventListener('levelchange', look);
+    window.setTimeout(look, 20_000); // when they have looked round
+  }).catch(() => { /* then not */ });
+}
+
 function renderPictureChoice() {
   const wrap = document.getElementById('pictureChoice');
-  if (wrap.children.length !== PICTURES.length) {
-    wrap.innerHTML = '';
-    for (const [key, name, blurb] of PICTURES) {
-      const btn = document.createElement('button');
-      btn.className = 'difficulty-btn';
-      btn.dataset.picture = key;
-      for (const [cls, text] of [['difficulty-name', name], ['difficulty-blurb', blurb]]) {
-        const span = document.createElement('span');
-        span.className = cls;
-        span.textContent = text;
-        btn.appendChild(span);
-      }
-      btn.onclick = () => setPicture(key);
-      wrap.appendChild(btn);
-    }
-  }
+  layChoice(wrap, PICTURES, setPicture, 'picture');
   const asked = pictureAsked();
   for (const btn of wrap.children) {
     const on = btn.dataset.picture === asked;
@@ -2654,6 +2701,7 @@ function readyHowFast() {
     }
   };
   window.setInterval(renderHowFast, 1000);
+  watchBattery();
 }
 
 function setPicture(key) {
@@ -3329,6 +3377,11 @@ const quietly = (text) => { if (!ROUND.on) showToast(text); };
    while it fills; let go of before that, it is for the one. */
 const HOLD_MS = 480;
 const HOLD = { of: null, timer: 0, done: false, since: 0, was: null };
+/** Which beds that would be, for as long as it is held: to be seen as they are meant. */
+function meant() {
+  const r = HOLD.of?.type === 'plot' ? roundOf(HOLD.of) : null;
+  return r && r.can === r.all ? new Set(r.jobs.map((j) => j.plot)) : null;
+}
 function letGo() {
   clearTimeout(HOLD.timer);
   if (!HOLD.of) return;
@@ -3491,6 +3544,7 @@ window.Farm3DBridge = {
   UPGRADE_ORDER,
   getState: () => state,
   getActiveTab: () => activeTab,
+  howOften,
   feel,
   covered: sheetCovers,
   busy: () => LETTER.shown || performance.now() - menuShut < 500,
@@ -3654,7 +3708,7 @@ window.Farm3DBridge = {
      would mean, the interface offers it, and Space or the button runs it. */
   animalIntent,
   showPrompt,
-  runPrompt, keyPressed, keyHeld, keyUp, roundOf, roundBegins, roundOver,
+  runPrompt, keyPressed, keyHeld, keyUp, roundOf, roundBegins, roundOver, meant,
   /* Which plot the keyboard is on, or null when the grid does not have focus
      — step 12's other half. The scene tints that tile where it really
      stands, which is the whole reason the grid no longer needs to paint a
@@ -5941,6 +5995,7 @@ function render() {
     renderDifficultyChoice('difficultyChoice');
     renderClockChoice('clockChoice');
     renderPictureChoice();
+    renderOftenChoice();
     document.getElementById('storyAgainBtn').textContent = onStory() ? '✉️ Read the letter' : '🚐 Arrive again';
     renderFarmerChoice();
   } else if (activeTab === 'city') {

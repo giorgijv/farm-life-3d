@@ -23,7 +23,15 @@ import { dice } from './khonihomes.js';
 /* How many twigs and how many lengths of wood go in one go. */
 const BUNCH = 32;
 const STICKS = 12;
-const ROUND = 6; // sides to a length of wood
+/* Sides to a length of wood. As many as can be told: what is a dozen dots thick is
+   round, and a twig two dots thick is as good with three, which are half of six. */
+const SIDES = [6, 4, 3];
+const ROUND_AT = [9, 3, 0]; // from so many dots thick
+/* The shadows are in two pictures (daylight.js): one of what is round her, and one
+   of all there is, in which a dot is as wide as a trunk. No bough can be told in
+   that, and a crown not from half of itself. */
+const WIDE = 60; // the first is less than this across, from its middle
+const DOT_IN = { near: 0.03, wide: 0.2 };
 const WIDTH = 512; // of the tables, in numbers of four
 const PER_CARD = 4;
 const PER_STICK = 3;
@@ -442,7 +450,7 @@ const ONE_SIDED = 'float faceDirection = 1.0; vec3 normal = normalize( vNormal )
 
 /* Where a point round a length of wood goes. */
 const STICK = /* glsl */`
-uniform highp sampler2D sticks;
+uniform highp sampler2D sticks; uniform float sides;
 attribute vec4 iAt; attribute vec4 iWhat; attribute vec4 iTone;
 attribute float which;
 ${SEASONS}
@@ -459,6 +467,8 @@ void stick( out vec3 at, out vec3 facing, out vec2 bark ) {
   // Far off, only the thick ones.
   float here = step( c.w, iWhat.z );
   float thick = mix( a.w, b.w, end );
+  // With three sides it is as thin again from one side as from another.
+  thick *= sides;
   // A little past its own ends, so that there is no crack where two meet at an angle.
   at = ( mix( a.xyz, b.xyz, end ) + dir * ( end - 0.5 ) * thick * 0.7 + facing * thick * here ) * iWhat.x;
   bark = vec2( mix( c.x, c.y, end ), round_ * 2.0 * c.z ) * vec2( iWhat.x, 1.0 ) + iAt.xz * 0.37;
@@ -507,8 +517,9 @@ export function sprigPaint(more) {
 }
 
 /** `look` is townlook.js's, for the season and the wind and what bark is made
-    of. `near` is how far off a tree starts to be drawn with fewer twigs. */
-export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }) {
+    of. `near` is how far off a tree starts to be drawn with fewer twigs, and
+    `dots` says how many the picture is high. */
+export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, dots = () => 900 }) {
   const sheet = buildSprigs({ size: sprigs, lean });
   const forms = new Map(); // what has been grown, by name
   const planted = [];
@@ -598,9 +609,10 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
   };
 
   const barkOf = surfaces && surfaceUniforms(surfaces);
-  const woodPaint = new THREE.MeshStandardMaterial({ name: 'boughs', roughness: 0.95, metalness: 0 });
-  woodPaint.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, look.uniforms, uniforms);
+  const woodOf = (sides) => {
+    const paint = new THREE.MeshStandardMaterial({ name: 'boughs', roughness: 0.95, metalness: 0 });
+    paint.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, look.uniforms, uniforms, { sides: { value: sides } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${STICK}\nvarying vec3 vTone; varying float vUp;`)
       .replace('#include <beginnormal_vertex>', 'vec3 woodAt; vec3 objectNormal; vec2 woodBark; stick( woodAt, objectNormal, woodBark ); vTone = iTone.rgb; vUp = objectNormal.y;')
@@ -613,9 +625,13 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * smoothstep( 0.45, 0.85, vUp ) );`);
     if (barkOf) putSurfacesOn(shader, barkOf, { stuff: 'bark', at: 'woodBark' });
   };
+    paint.customProgramCacheKey = () => 'boughs';
+    return paint;
+  };
+  const [woodPaint, ...woodThin] = [1, 1.1, 1.2].map(woodOf);
   const woodShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, name: 'boughs-shade' });
   woodShade.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, look.uniforms, uniforms);
+    Object.assign(shader.uniforms, look.uniforms, uniforms, { sides: { value: 1.2 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${STICK}`)
       .replace('#include <begin_vertex>', 'vec3 transformed; vec3 unused; vec2 unused2; stick( transformed, unused, unused2 );');
@@ -645,7 +661,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
     it.geo.setIndex(index);
     return it;
   }
-  function faggot(room) {
+  function faggot(room, ROUND) {
     const it = instanced(room);
     const p = [];
     const which = [];
@@ -668,7 +684,10 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
   const group = new THREE.Group();
   group.name = 'grove';
   let leaves = null;
-  let wood = null;
+  let wood = null; // one for each of SIDES
+  let shade = null; // what is in the shadow picture round her: { leaves, wood }
+  let wide = null; // and in the wide one
+  const sets = () => [leaves, ...wood, shade.leaves, shade.wood, wide.leaves, wide.wood];
   let counts = null; // of bunches: in the picture, and near enough to throw a shadow into it, and all
   /** Once everything is planted. */
   function build() {
@@ -687,20 +706,33 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
     uniforms.cards.value = table(cards, PER_CARD, (q) => q ?? [0, 0, 0, 0, 0, 1e-5, 0, 0, 1e-5, 0, 0, 9, 0, 1, 0, -1]);
     uniforms.sticks.value = table(sticks, PER_STICK, (q) => q ?? [0, 0, 0, 0, 0, 1e-4, 0, 0, 0, 0, 0, 9]);
     const room = planted.reduce((n, t) => [n[0] + Math.ceil(t.form.cards.length / BUNCH), n[1] + Math.ceil(t.form.sticks.length / STICKS)], [0, 0]);
-    leaves = bunch(Math.max(1, room[0]));
-    wood = faggot(Math.max(1, room[1]));
-    for (const [it, material, shade, name] of [[leaves, leafPaint, leafShade, 'leaves'], [wood, woodPaint, woodShade, 'boughs']]) {
-      const mesh = new THREE.Mesh(it.geo, material);
-      mesh.name = name;
-      mesh.frustumCulled = false; // each tree is asked about by itself
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.customDepthMaterial = shade;
+    const most = room.map((n) => Math.max(1, n));
+    leaves = bunch(most[0]);
+    wood = SIDES.map((n) => faggot(most[1], n));
+    [shade, wide] = [0, 1].map(() => ({ leaves: bunch(most[0]), wood: faggot(most[1], 3) }));
+    /* What throws a shadow is not what is seen: it is less, and it is more, since a
+       tree behind the camera has one too. So each has a mesh of its own, which is in
+       the one picture and in no other. */
+    const mesh = (it, name, paints, { depth = null, far = false } = {}) => {
+      const o = new THREE.Mesh(it.geo, paints);
+      o.name = name;
+      o.frustumCulled = false; // each tree is asked about by itself
+      o.castShadow = !!depth;
+      o.receiveShadow = true;
       it.shown = [0, 0, 0];
-      mesh.onBeforeRender = () => { it.geo.instanceCount = it.shown[0]; };
-      mesh.onBeforeShadow = (_, __, ___, sun) => { it.geo.instanceCount = sun.right < 60 ? it.shown[1] : it.shown[2]; };
-      group.add(mesh);
-      it.mesh = mesh;
+      if (depth) {
+        o.customDepthMaterial = depth;
+        o.onBeforeShadow = (_, __, ___, sun) => { it.geo.instanceCount = (sun.right < WIDE) === far ? 0 : it.shown[far ? 2 : 1]; };
+      }
+      o.onBeforeRender = () => { it.geo.instanceCount = depth ? 0 : it.shown[0]; };
+      group.add(o);
+      it.mesh = o;
+    };
+    mesh(leaves, 'leaves', leafPaint);
+    wood.forEach((it, i) => mesh(it, i ? `boughs-${SIDES[i]}` : 'boughs', i ? woodThin[i - 1] : woodPaint));
+    for (const [set, far] of [[shade, false], [wide, true]]) {
+      mesh(set.leaves, `leaves-${far ? 'wide' : 'shade'}`, leafPaint, { depth: leafShade, far });
+      mesh(set.wood, `boughs-${far ? 'wide' : 'shade'}`, woodPaint, { depth: woodShade, far });
     }
     counts = { trees: planted.length, forms: all.length, twigs: all.reduce((n, f) => n + f.cards.length, 0), sticks: all.reduce((n, f) => n + f.sticks.length, 0) };
     return group;
@@ -731,24 +763,43 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
       if (rank) t.much = Math.max(0.05, t.much * 0.3);
       order.push(t);
       t.rank = rank;
+      t.far = d;
     }
-    for (const it of [leaves, wood]) it.n = 0;
+    // How large one dot of the picture is, a metre off.
+    const dot = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(200, dots());
+    for (const it of sets()) it.n = 0;
     for (let rank = 0; rank < 3; rank += 1) {
       for (const t of order) {
         if (t.rank !== rank) continue;
         const { form } = t;
-        const twigs = Math.ceil((form.cards.length * t.much) / BUNCH);
-        for (let i = 0; i < twigs; i += 1) put(leaves, t, form.firstCard + i * BUNCH, t.much, t.sprig, t.tone, t.hue);
+        if (!rank) hang(leaves, t, t.much);
+        if (rank < 2) hang(shade.leaves, t, t.much);
+        hang(wide.leaves, t, Math.max(0.05, t.much * 0.5));
+        if (!form.sticks.length) continue;
         // Its wood by how thick: a hundred metres off it is a trunk.
         const slim = Math.min(1.1, 0.42 + t.much * 0.75);
-        let k = form.sticks.length;
-        if (!k) continue;
-        if (slim < 1) { const thick = form.sticks[0].r0; while (k > 1 && 1 - Math.sqrt(form.sticks[k - 1].r0 / thick) > slim) k -= 1; }
-        for (let i = 0; i < Math.ceil(k / STICKS); i += 1) put(wood, t, form.firstStick + i * STICKS, slim, 0, t.bark, 0);
+        const thick = form.sticks[0].r0;
+        const across = 2 * t.size;
+        const upTo = (least) => { let k = form.sticks.length; while (k > 1 && (across * form.sticks[k - 1].r0 < least || (slim < 1 && 1 - Math.sqrt(form.sticks[k - 1].r0 / thick) > slim))) k -= 1; return Math.ceil(k / STICKS); };
+        if (!rank) {
+          const one = dot * Math.max(1, t.far - t.tall * 0.5);
+          for (let i = 0, n = upTo(one * 0.6); i < n; i += 1) {
+            const many = (across * form.sticks[i * STICKS].r0) / one;
+            put(wood[ROUND_AT.findIndex((d) => many >= d)], t, form.firstStick + i * STICKS, slim, 0, t.bark, 0);
+          }
+        }
+        for (const [set, dotted] of [[shade, DOT_IN.near], [wide, DOT_IN.wide]]) {
+          if (rank === 2 && set === shade) continue;
+          for (let i = 0, n = upTo(dotted * 0.8); i < n; i += 1) put(set.wood, t, form.firstStick + i * STICKS, slim, 0, t.bark, 0);
+        }
       }
-      for (const it of [leaves, wood]) it.shown[rank] = it.n;
+      for (const it of sets()) it.shown[rank] = it.n;
     }
-    for (const it of [leaves, wood]) for (const a of it.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, it.n * 4); a.needsUpdate = true; }
+    for (const it of sets()) for (const a of it.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, it.n * 4); a.needsUpdate = true; }
+  }
+  function hang(it, t, much) {
+    const twigs = Math.ceil((t.form.cards.length * much) / BUNCH);
+    for (let i = 0; i < twigs; i += 1) put(it, t, t.form.firstCard + i * BUNCH, much, t.sprig, t.tone, t.hue);
   }
   function put(it, t, first, much, what, tone, hue) {
     const o = it.n * 4;
@@ -762,7 +813,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4 }
   return {
     group, plant, build, sort, planted,
     planned: () => forms,
-    state: () => ({ ...counts, drawn: leaves && { twigs: leaves.shown[0] * BUNCH, sticks: wood.shown[0] * STICKS, all: leaves.shown[2] * BUNCH } }),
+    state: () => ({ ...counts, drawn: leaves && { twigs: leaves.shown[0] * BUNCH, sticks: wood.map((w) => w.shown[0] * STICKS), shade: [shade, wide].map((set, i) => ({ twigs: set.leaves.shown[i + 1] * BUNCH, sticks: set.wood.shown[i + 1] * STICKS })) } }),
   };
 }
 export { crown, column, spire, palm };

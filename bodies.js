@@ -223,7 +223,7 @@ const COVER = /* glsl */`
 
 /** Room for `most` of them at once, drawn wherever `add` says they are.
     `flat` is for a room, whose colours are not squeezed (interiors.js). */
-export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, name = 'bodies', toneMapped = true } = {}) {
+export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, name = 'bodies', toneMapped = true, aside = false } = {}) {
   const rows = new Float32Array(ROW * most * 4);
   const table = new THREE.DataTexture(rows, ROW, most, THREE.RGBAFormat, THREE.FloatType);
   table.needsUpdate = true;
@@ -231,11 +231,12 @@ export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, 
 
   const paint = new THREE.MeshStandardMaterial({ name: 'bodies', roughness: 0.8, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, toneMapped });
   paint.defines = { ...paint.defines, FLESH: 1 };
+  paint.customProgramCacheKey = () => (aside ? 'bodies-aside' : 'bodies');
   paint.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;`)
-      .replace('#include <beginnormal_vertex>', 'vec3 bodyAt; vec3 objectNormal; body( bodyAt, objectNormal );')
+      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;${aside ? ' varying float vHere;' : ''}`)
+      .replace('#include <beginnormal_vertex>', `vec3 bodyAt; vec3 objectNormal; body( bodyAt, objectNormal );${aside ? ' vHere = bodyInk( 0 ).a;' : ''}`)
       .replace('#include <begin_vertex>', `vec3 transformed = bodyAt;
         vBody = uv;
         {
@@ -254,6 +255,8 @@ export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, 
       .replace('#include <common>', `#include <common>\n${SHEETS}`)
       .replace('#include <map_fragment>', `${COVER}
         diffuseColor = vec4( covering.rgb * vPaint.rgb, covering.a );`)
+      // Stepped aside, for the lens: all of them alike, a dot here and a dot there on the way (people.js).
+      .replace('void main() {', aside ? `varying float vHere;\nvoid main() {\n  if ( vHere < 0.99 && vHere <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;` : 'void main() {')
       // A lock of hair is there or it is not; but a brow thins out into the skin it is on.
       .replace('#include <alphatest_fragment>', `if ( vPaint.a > 0.5 ) { diffuseColor.a *= 0.9; if ( diffuseColor.a < 0.05 ) discard; }
         else {\n#include <alphatest_fragment>\n}`)
@@ -305,14 +308,15 @@ export function buildCrowd({ figures, skin, cloth, reach, middle }, { most = 1, 
     figure: (id) => figures.get(id),
     begin() { n = 0; triangles = 0; for (const s of sets.values()) s.n = 0; },
     /** One more: `as` is from `dress`, `b` is what gait.js wants to know, and
-        `far` is how many metres off they are. Gives back which row is theirs,
-        or -1 if there is no room. */
-    add(as, b, far = 0) {
+        `far` is how many metres off they are, `here` how much they are there at
+        all. Gives back which row is theirs, or -1 if there is no room. */
+    add(as, b, far = 0, here = 1) {
       const figure = figures.get(as.figure);
       if (n >= most || !figure) return -1;
       const row = n; const at = row * ROW * 4;
       bear(figure, b, rows, at);
       let o = at + BONES * 12;
+      rows[o + 3] = here;
       for (const ink of as.inks) { rows[o] = ink[0]; rows[o + 1] = ink[1]; rows[o + 2] = ink[2]; o += 4; }
       rows[o] = as.wear; rows[o + 1] = as.scalp; rows[o + 2] = as.beard; rows[o + 3] = as.lip;
       const set = setFor(figure, far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : 2);
