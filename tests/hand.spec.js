@@ -51,7 +51,7 @@ test('nothing played with is out of reach, too small, over anything else or more
       for (let y = Math.max(0, Math.floor(t)); y < Math.min(H, t + h); y += 1) for (let x = Math.max(0, Math.floor(l)); x < Math.min(W, l + w); x += 1) { const [dx, dy] = [Math.max(l + r - x, x - (l + w - r), 0), Math.max(t + r - y, y - (t + h - r), 0)]; if (dx * dx + dy * dy <= r * r) m[y * W + x] = 1; }
     };
     const all = (qs) => qs.flatMap((q) => [...document.querySelectorAll(q)]).filter(seen);
-    all(['.stats', '#townMap', '.ap-face', '.ap-say', '#seedHand', '#menuBtn', '.errand-note', '.street-name']).forEach((e) => paint(e)); all(['#driveStick']).forEach((e) => paint(e, 27));
+    all(['.stats', '#townMap', '.ap-face', '.ap-say', '#seedHand', '#menuBtn', '.errand-note', '.street-name']).forEach((e) => paint(e)); all(['#driveStick']).forEach((e) => paint(e, 32));
     const far = (e) => { const b = (e.querySelector('.ap-face') ?? e).getBoundingClientRect(); const [x, y] = [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; return Math.min(Math.hypot(x, H - y), Math.hypot(W - x, H - y)); };
     const played = all(['#driveStick', '#actionPrompt', '#seedHand', '#menuBtn']); const others = all(['#townMap', '.errand-note:not(.here)', '#wholeBtn', '.seed-btn', '.tab-btn', '.farmer-feed-btn']);
     const wrong = [];
@@ -84,7 +84,7 @@ test('nothing played with is out of reach, too small, over anything else or more
         const { covered, there, wrong } = await look(); const where = `${width} by ${height}, ${state}${font && ', wide letters'}`;
         expect(wrong, where).toEqual([]);
         expect(there, where).toEqual(expect.arrayContaining(['driveStick', 'menuBtn', 'townMap']));
-        if (!font) expect(covered, where).toBeLessThan(Math.min(width, height) < 360 ? 14 : 10);
+        expect(covered, where).toBeLessThan(Math.min(width, height) < 360 ? 14 : 10);
       }
     }
     await page.setViewportSize({ width: 390, height: 780 });

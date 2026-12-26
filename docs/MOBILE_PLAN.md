@@ -76,7 +76,7 @@ with both hands free. At a walk, with a thumb held down, it is 50. Of 84 ways
 across the town, picked by chance, 83 arrived. Making them found the garden by
 the fountain shut in by its own hedge since it was planted.
 
-*Done, step 2:* covered 7.9 %, 9.9 % and 7.1 % on the three telephones it was
+*Done, step 2:* covered 7.5 %, 9.3 % and 6.7 % on the three telephones it was
 measured on, where it was 15.6, 20.6 and 14.7. The menu is 145 px from the thumb
 at most and the seed in hand 180. No letter is under 12 px and there are never
 more than five controls. On the very smallest screens, 320 px across, 11 to 13 %

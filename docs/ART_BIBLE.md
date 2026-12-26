@@ -8820,13 +8820,17 @@ the rest. Whoever has asked for less movement has none of it. An iPhone has no s
 
 | | before | now |
 |---|---|---|
-| Covered, 390 × 780 | 15.6 % | 7.9 % |
-| 360 × 640 | 20.6 % | 9.9 % |
-| 844 × 390 | 14.7 % | 7.1 % |
+| Covered, 390 × 780 | 15.6 % | 7.5 % |
+| 360 × 640 | 20.6 % | 9.3 % |
+| 844 × 390 | 14.7 % | 6.7 % |
 | The menu, from the nearer thumb | 499–774 px | 127–145 px |
 | A seed | 181–659 px | 163–180 px, and the furthest of the eight 227 |
 | The smallest letters | 9.9 px | 12.2 px |
 | Controls, at most | 14 | 5 |
+
+The letters are not the same on every telephone, and with wide ones it is up to 0.7 more. In CI they are wide, and there 360 × 640 was over the ten that
+were promised, by a quarter; so the ring at rest, the map and the pill are each a little smaller than they first went out, and the test holds both kinds of
+letters to it.
 
 On the two smallest there are, 320 × 568 and 568 × 320, it is 11 to 13 %: a button cannot be less than 44 px on them either.
 
