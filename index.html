@@ -83,6 +83,8 @@
 <link rel="modulepreload" href="privy.js">
 <link rel="modulepreload" href="plot.js">
 <link rel="modulepreload" href="ways.js">
+<link rel="modulepreload" href="going.js">
+<link rel="modulepreload" href="thumbs.js">
 <link rel="modulepreload" href="blocks.js">
 <link rel="modulepreload" href="land.js">
 <link rel="modulepreload" href="pace.js">
@@ -214,10 +216,10 @@
         <!-- The first three things to do, one at a time, where the picture is
              all there is (firstSteps in script.js). -->
         <!-- What there is to do next, and how far off it is; and the letter, behind it. -->
-        <button class="errand-note story-note" id="storyNote" type="button" hidden>
-          <span class="story-text"><strong id="storyWhat"></strong> <span><b id="storyFar"></b> <span id="storyHow"></span></span></span>
-          <span class="story-post" aria-hidden="true">✉️</span>
-        </button>
+        <div class="errand-note story-note" id="storyNote" role="group" aria-label="What to do next" hidden>
+          <button class="story-text" id="storyGo" type="button"><strong id="storyWhat"></strong> <span><b id="storyFar"></b> <span id="storyHow"></span></span></button>
+          <button class="story-post" id="storyPost" type="button" aria-label="Read the letter">✉️</button>
+        </div>
         <p class="sr-only" id="storySaid" role="status" aria-live="polite"></p>
         <p class="first-steps" id="firstSteps" role="status" aria-live="polite" hidden></p>
         <div class="drive-stick" id="driveStick" aria-hidden="true">

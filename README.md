@@ -27,7 +27,11 @@ building goes down the right-hand side, in four parts. The town is all round, an
 below): the game opens in the yard, and the gate is open.
 
 **What's 3D:** the yard is, and you walk the farmer around it —
-an on-screen stick under your thumb, or the arrow keys or WASD. Up on the
+on a telephone the stick comes up wherever your left thumb lands: a little is a
+stroll, all of it a walk, past the edge a run, and up on to the mark and let go she
+keeps going by herself. Or touch where you want to go and she finds the way there; touch a
+bed, an animal, a bench, a door or somebody and she goes and sees to it; touch a place on
+the map and she goes there across the town. With a keyboard, the arrow keys or WASD. Up on the
 stick is away from the camera whichever way you have orbited the shot, so
 the controls stay pointed at the screen rather than at the compass, and she
 turns to a new heading rather than pivoting on the spot. Walk up to

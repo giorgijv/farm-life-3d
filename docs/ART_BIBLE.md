@@ -8754,6 +8754,50 @@ key, the ripe bed, the crate to the bazaar, and the back of the letter. Nothing 
 Of the 700 tests 699 passed the first time. The other one had found something old: a hurricane within four seconds of the last was cleared away
 by the last one's timer. No calendar does that, and now the timer does not either.
 
+## 95. In the hand, step one: the thumbs
+
+The plan for all of this is [MOBILE_PLAN.md](MOBILE_PLAN.md). This is how she is moved.
+
+*The ring* (`thumbs.js`). Any finger that comes down in the lower left of the picture is a thumb for the stick, and the ring comes to it. It
+stays where it came up until the thumb is 150 px off, and then goes after it. As far as its edge, 44 px, is from standing to a walk; from
+60 px on she runs, half as fast again, and the ring turns yellow. A mark comes up 112 px above it: on to that and let go, and she keeps on by
+herself, along the street if there is one and round its corners, or the way that is looked if somebody looks aside. A finger anywhere else is
+for looking round, and two that come down within 150 ms of each other are for looking closer, wherever they are. With crates in her arms she
+does not run. A mouse still has the ring where it always was.
+
+*A touch* is a finger that was there for less than 260 ms and went less than 9 px. On the ground, she goes there. On a bed, an animal, somebody,
+a bench, a stall, the car, the garage, the toilet or a shop's door, she goes and does it. Beds and animals are done in the order they are
+touched. What costs something is never done by a touch: at a stall, or a bed that has not been opened, she goes there and the button has it.
+On herself, she stops. A finger is taken to be 22 px wide, and what is under it comes before what is near it. With beds, whatever stands in
+them counts as high as it is, because a finger on the wheat was a finger on the bed two rows behind it.
+
+*The way there* (`going.js`). Up to 26 m it is looked for on the spot, over what is in the way there now. Further than that it is by the same
+web of pavements that everybody in the town walks by, on and off it where that can be done. A cow or a lorry that was not there is gone
+round; if she gets nowhere five times over, she stops. It takes 4 ms to find the way from number 7 to the bazaar. Touching the open map goes to
+that place, and so does the slip that says what there is to do; the letter is behind the envelope on it.
+
+What was wrong, that this found:
+
+- **The garden with the fountain was shut.** The gaps in its hedge were measured from the outline and the hedge is set in from that, so every
+  one of them was closed. Nobody could get in, and 63 joins of the web were cut by it. It is open where the paths come in now, and there are
+  4. Of the 648 gates, seats, stalls and places to stand in the town all but two can be walked to, and those are for standing and talking at.
+- *She went for the wide gate*, which opens for the car and for nobody on foot. It is in the way now, unless it is open.
+- *Two fingers at once were one thumb.* The first was handed back to the camera and taken for the stick again on the way.
+- *In Farm City nothing was near enough to touch.* What she may walk on there is told from where she stands, a step at a time; for a way it is
+  told from all of it that joins on.
+
+| Ways picked by chance | arrived |
+|---|---|
+| across Khoni, everybody about | 83 of 84 (a dog lay down in the last) |
+| about the yard | 120 of 120 |
+| in the country | 40 of 40 |
+| keeping on from anywhere, for 25 s | 30 of 30 went on; half of them for over 85 m |
+
+*What a telephone does not do:* a tap to be felt is sent when a mark is reached. Safari on an iPhone has no such thing, and there it is only seen.
+
+All 711 tests passed, the first time each. Of twelve faults put in on purpose to see whether the new ones notice, they noticed eight: four of
+them asked too little, and do not any more.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

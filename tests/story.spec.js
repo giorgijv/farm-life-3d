@@ -30,6 +30,8 @@ const now = (page) => page.evaluate(() => ({
 const state = (page) => page.evaluate(() => window.Farm3DBridge.getState());
 const letter = (page) => page.locator('#letter');
 const note = (page) => page.locator('#storyNote');
+/** What of it is the letter: the rest of it is the way there. */
+const post = (page) => page.locator('#storyPost');
 /** Put down so far out from the narrow gate, on the street, looking in. */
 const outside = (page, off) => page.evaluate((d) => { const s = window.Farm3DScene, { wicket, lot } = s.nino7(); return s.putHerAt(wicket.x + Math.sin(lot.yaw) * d, wicket.z + Math.cos(lot.yaw) * d, lot.yaw + Math.PI); }, off);
 const goIn = (page) => page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-5.3, -9)); });
@@ -156,12 +158,12 @@ test.describe('The arrival', () => {
     await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
     await expect.poll(async () => (await now(page)).far, { timeout: 30_000 }).toMatch(/3\d0 m/);
     await expect(letter(page)).toBeHidden(); // it has been read
-    await note(page).click();
+    await post(page).click();
     await expect(letter(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(letter(page)).toBeHidden();
     expect((await now(page)).on).toBe('way');
-    await note(page).click();
+    await post(page).click();
     await page.locator('#letterSkip').click();
     await expect.poll(async () => (await now(page)).on).toBe('sow');
     const got = await page.evaluate(() => { const s = window.Farm3DScene, { x, z } = s.farmerAt(); return { inside: inside(s, x, z), shut: s.arrival().shut, beds: window.Farm3DBridge.getState().plots.filter((p) => p.crop).length }; });
@@ -305,7 +307,7 @@ for (const [w, h] of [[360, 640], [390, 844], [844, 390]]) {
     expect(n.height).toBeGreaterThanOrEqual(44); expect(n.x).toBeGreaterThanOrEqual(0); expect(n.x + n.width).toBeLessThanOrEqual(w);
     await page.waitForTimeout(400);
     for (const other of ['.town-map', '#menuBtn', '#coinsLabel', '#driveStick', '#wholeBtn']) expect(apart(n, await box(other)), other).toBe(true);
-    await note(page).click();
+    await post(page).click();
     // All of it can be got to, and what is pressed is big enough to press.
     for (const id of ['#letterGo', '#letterSkip']) {
       await page.locator(id).scrollIntoViewIfNeeded();
@@ -359,7 +361,7 @@ test('and every other size, in the page and over the whole screen, and in wide l
       const b = box(q);
       if (b.width && n.left < b.right && b.left < n.right && n.top < b.bottom && b.top < n.bottom) bad.push(`the note and ${q}`);
     }
-    document.getElementById('storyNote').click();
+    document.getElementById('storyPost').click();
     for (const over of [false, true]) {
       const sheet = document.querySelector('.letter-sheet');
       document.getElementById('letter').classList.toggle('over', over);

@@ -16,7 +16,7 @@ const INK = {
 };
 const PX = 5; // canvas pixels to a unit of the town
 
-export function buildTownMap({ host, streets, labels }) {
+export function buildTownMap({ host, streets, labels, onPlace = null }) {
   const { bounds } = streets;
   const PAD = 14;
   const sheet = document.createElement('canvas');
@@ -82,9 +82,23 @@ export function buildTownMap({ host, streets, labels }) {
     button.classList.toggle('open', open);
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', open ? 'Close the map of Khoni' : 'Open the map of Khoni');
+    feet.hidden = !open || !onPlace;
   }
+  /* Open, a place on it that is touched is somewhere to go; and the corner with
+     the cross in it, or a key, or anywhere there is no going to, puts it away. */
+  const feet = document.createElement('span');
+  feet.className = 'map-feet';
+  feet.textContent = 'Touch where you want to go';
+  button.appendChild(feet);
+  let placeAt = null; let onIt = null;
   setOpen(false);
-  button.addEventListener('click', () => setOpen(!open));
+  button.addEventListener('click', (e) => {
+    const b = view.getBoundingClientRect();
+    const [x, y] = [e.clientX - b.left, e.clientY - b.top];
+    const cross = x > b.width - 52 && y < 52;
+    if (open && e.detail > 0 && !cross && onPlace && placeAt) onPlace(...placeAt(x, y));
+    setOpen(!open);
+  });
   button.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) setOpen(false); });
 
   const dot = (ctx, x, y, r, ink) => {
@@ -94,6 +108,15 @@ export function buildTownMap({ host, streets, labels }) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   };
 
+  function cross(ctx, x, y, dpr) {
+    ctx.fillStyle = 'rgba(50, 40, 28, 0.82)';
+    ctx.beginPath(); ctx.arc(x, y, 16 * dpr, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.6 * dpr;
+    ctx.lineCap = 'round';
+    const r = 5.4 * dpr;
+    ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
+  }
   let marked = [];
   let shown = null;
   let shownUntil = 0;
@@ -107,6 +130,10 @@ export function buildTownMap({ host, streets, labels }) {
       if (!on) { setOpen(false); street.hidden = true; shown = null; }
     },
     isOpen: () => open,
+    /** Where in the town a point on it is, in pixels from its corner. */
+    placeAt: (x, y) => placeAt?.(x, y) ?? null,
+    /** And the other way about. */
+    onIt: (x, z) => onIt?.(x, z) ?? null,
     /** Once a frame: her, the car, which way she faces, and any marks —
         [{ x, z, ink }] — worth finding. */
     draw({ x, z, heading, car, marks = [] }) {
@@ -126,6 +153,8 @@ export function buildTownMap({ host, streets, labels }) {
       const cz = open ? sheet.height / 2 : Z(z);
       const px = (vx) => (X(vx) - cx) * scale + w / 2;
       const pz = (vz) => (Z(vz) - cz) * scale + h / 2;
+      onIt = (vx, vz) => [px(vx) / dpr, pz(vz) / dpr];
+      placeAt = (x, y) => [((x * dpr - w / 2) / scale + cx) / PX + bounds.minX - PAD, ((y * dpr - h / 2) / scale + cz) / PX + bounds.minZ - PAD];
       ctx.drawImage(sheet, w / 2 - cx * scale, h / 2 - cz * scale, sheet.width * scale, sheet.height * scale);
       if (open) {
         ctx.textAlign = 'center';
@@ -165,6 +194,7 @@ export function buildTownMap({ host, streets, labels }) {
       ctx.stroke();
       ctx.fill();
       ctx.restore();
+      if (open) cross(ctx, w - 26 * dpr, 26 * dpr, dpr);
     },
     /** The name of where she is, for a few seconds each time it changes. */
     name(place, now) {

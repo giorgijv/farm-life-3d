@@ -1,0 +1,166 @@
+/* going.js — going somewhere by herself, because she was asked to.
+ *
+ * Somebody touches the ground, or a thing on it, or a place on the map, and she
+ * goes there: round what is in the way (ways.js) as far as that can be seen from
+ * where she stands, and by the pavements (walks.js) where it is further. Or
+ * they let go of the stick on its mark, and she goes on down the street she is
+ * in, round its bends, until she is told otherwise or there is no more of it.
+ *
+ * There is nothing of three.js here and nothing of the game's: places in, and
+ * which way to put the next foot out.
+ */
+import { buildWays } from './ways.js';
+
+const NEAR = 26; // as far as a way is looked for on the ground itself, in metres
+const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** The way across the ground from `a` to `b`, or as near as it goes. `blocked(x,
+    z, room)` as in ways.js; `also(x, z)` for what may not be there tomorrow. It
+    is looked for close by, and only if that does not get there in a wider ring:
+    out of a yard the way is by the gate, which may be at the other end of it. */
+export function across(a, b, blocked, also = null, most = 24) {
+  let best = null; let least = Infinity;
+  for (const room of [Math.min(7, most), 24]) {
+    if (room > most) break;
+    const ways = buildWays({
+      area: { minX: Math.min(a.x, b.x) - room, maxX: Math.max(a.x, b.x) + room, minZ: Math.min(a.z, b.z) - room, maxZ: Math.max(a.z, b.z) + room },
+      blocked, cell: room > 7 || apart(a, b) > 14 ? 0.3 : 0.2,
+    });
+    const way = ways.find(a, b, also);
+    const off = way?.length ? apart(way[way.length - 1], b) : Infinity;
+    if (off < least - 0.3) { best = way; least = off; }
+    if (least < 1) break;
+  }
+  return best;
+}
+
+/** By the pavements. On to the web where it can be got on to and off it where it
+    can be got off, which may not be where it is nearest: a park has a hedge round
+    it, and the web knows where the gaps are. Along it there is no cutting across
+    but at the two ends, and there only what is clear. */
+function byWeb(a, b, { blocked, also, walks }) {
+  const reach = (p, by) => {
+    for (const n of walks.near(p.x, p.z, 9, (k) => k.on).slice(0, 24)) {
+      if (walks.clear(p, n, 0.26)) return [n, []];
+      const way = across(p, n, blocked, by, 7);
+      if (way && apart(way[way.length - 1], n) < 0.6) return [n, way];
+    }
+    return null;
+  };
+  const [from, to] = [reach(a, also), reach(b, null)];
+  const web = from && to && walks.way(from[0], to[0]);
+  if (!web) return null;
+  let on = 0; let off = web.length - 1;
+  if (!from[1].length) for (let i = 1; i < web.length && apart(web[i], a) < 7; i += 1) if (walks.clear(a, web[i])) on = i;
+  if (!to[1].length) while (off > on && apart(web[off - 1], b) < 7 && walks.clear(web[off - 1], b)) off -= 1;
+  return [...from[1], ...web.slice(on, off + 1), ...to[1].reverse(), b].map(({ x, z }) => ({ x, z }));
+}
+
+/** The way from `a` to `b` wherever they are, or null. */
+export function wayTo(a, b, { blocked, also = null, walks = null }) {
+  const far = walks && apart(a, b) >= NEAR;
+  const first = far ? byWeb(a, b, { blocked, also, walks }) : across(a, b, blocked, also);
+  const ends = (way) => (way?.length ? apart(way[way.length - 1], b) : Infinity);
+  if (!walks || ends(first) < 1) return first;
+  const other = far ? (apart(a, b) < NEAR * 2 ? across(a, b, blocked, also) : null) : byWeb(a, b, { blocked, also, walks });
+  return ends(other) < ends(first) - 0.5 ? other : first;
+}
+
+/** Where along the web to go next, somebody at `here` going `yaw`, or null where
+    it stops. `last` is where they have come from. */
+export function onward(here, yaw, last = null) {
+  let best = null; let least = Math.PI + 1;
+  for (const { to } of here.links) {
+    if (to === last || to.links.length < 2) continue; // not in at anybody's gate, nor back
+    const turn = Math.abs(wrap(Math.atan2(to.x - here.x, to.z - here.z) - yaw));
+    if (turn < least) { best = to; least = turn; }
+  }
+  return least < 2.6 ? best : null; // sharper than that is back the way she came
+}
+
+/** Where she is going, and how far she has got with it. */
+export function buildGoing() {
+  let to = null;
+  const none = { on: false };
+
+  return {
+    /** Along `way`, and then `then` (whatever that is to whoever asked). `far` is
+        for a long way, that is run and that can be stopped. */
+    set(way, { then = null, far = false, face = null } = {}) { to = way?.length ? { kind: 'way', way: way.map(({ x, z }) => ({ x, z })), then, far, face, stuck: 0, gone: 0 } : null; return !!to; },
+    /** Straight on, or along the web from `node`. */
+    on(yaw, node = null, last = null) { to = { kind: 'on', yaw, node, last, far: true, stuck: 0, gone: 0 }; },
+    stop() { const was = to; to = null; return was; },
+    is: () => !!to,
+    /** It is not far any more. */
+    near() { if (to) to.far = false; },
+    far: () => !!to?.far,
+    state: () => (to ? { on: true, kind: to.kind, left: to.way?.length ?? null, end: to.way ? { ...to.way[to.way.length - 1] } : null, far: to.far, gone: to.gone, stuck: to.stuck, then: to.then?.is ?? null } : none),
+    then: () => to?.then ?? null,
+    end: () => (to?.way ? to.way[to.way.length - 1] : null),
+
+    /** Which way to go from `me`, a step of `step` metres: { x, z, left } with
+        x and z a direction and `left` how far that is good for; or null, there. */
+    aim(me, step, look = null) {
+      if (!to) return null;
+      const by = to.kind === 'way' ? to.way : to.by; // the way there, or round what was in it
+      if (by) {
+        /* Right up to each corner and not only near it: a gap in a hedge is as
+           wide as somebody, and no wider. */
+        while (by.length && apart(me, by[0]) < 0.06) by.shift();
+        if (!by.length && by === to.way) return null;
+        if (by.length) {
+          const p = by[0]; const d = apart(me, p);
+          return { x: (p.x - me.x) / d, z: (p.z - me.z) / d, left: d };
+        }
+        to.by = null;
+      }
+      if (to.node) {
+        /* A corner is taken a little before it is come to; and whoever looks
+           aside at a crossing is looking where they want to go. */
+        if (apart(me, to.node) < 0.5 + step) {
+          const next = onward(to.node, look ?? to.yaw, to.last);
+          if (!next) return null;
+          to.yaw = Math.atan2(next.x - to.node.x, next.z - to.node.z);
+          to.last = to.node; to.node = next;
+        }
+        const d = apart(me, to.node);
+        return { x: (to.node.x - me.x) / d, z: (to.node.z - me.z) / d, left: Infinity };
+      }
+      return { x: Math.sin(to.yaw), z: Math.cos(to.yaw), left: Infinity };
+    },
+    /** Round something that was not there when the way was looked for: `find(a, b)`
+        a way to a few steps further along it. False if there is none. */
+    round(me, find) {
+      if (!to) return false;
+      if (to.kind === 'on') {
+        // As far as the next corner, or a few steps the way she was going.
+        const on = to.node ?? { x: me.x + Math.sin(to.yaw) * 6, z: me.z + Math.cos(to.yaw) * 6 };
+        const way = find(me, on);
+        if (!way || apart(way[way.length - 1], on) > 2.5) return false;
+        to.by = way.map(({ x, z }) => ({ x, z }));
+        return true;
+      }
+      let k = 0;
+      while (k < to.way.length - 1 && apart(me, to.way[k]) < 4) k += 1;
+      const way = find(me, to.way[k]);
+      if (!way || apart(way[way.length - 1], to.way[k]) > 1.2) return false;
+      to.way.splice(0, k + 1, ...way.map(({ x, z }) => ({ x, z })));
+      return true;
+    },
+    /** Another go at it: true a few times, until some way has been made. */
+    again() {
+      if (to.gone - (to.last ?? -9) > 2.5) to.tries = 0;
+      to.last = to.gone; to.stuck = 0; to.tries = (to.tries ?? 0) + 1;
+      return to.tries < 6;
+    },
+    /** What came of it: how far she got out of `step`, in `dt`. True when it is
+        no use going on. */
+    took(went, step, dt) {
+      if (!to) return false;
+      to.gone += went;
+      to.stuck = went < step * 0.3 ? to.stuck + dt : Math.max(0, to.stuck - dt * 2);
+      return to.stuck > 0.6;
+    },
+  };
+}

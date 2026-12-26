@@ -18,7 +18,7 @@ import * as THREE from 'three';
 
 const PASSING = 3; // how many can be saying hello at once
 
-export function buildSpeech({ host, onDrop }) {
+export function buildSpeech({ host, onDrop, onGo }) {
   const bubble = (cls) => {
     const el = document.createElement('div');
     el.className = `speech ${cls}`;
@@ -58,7 +58,10 @@ export function buildSpeech({ host, onDrop }) {
   note.hidden = true;
   note.setAttribute('role', 'group');
   note.setAttribute('aria-label', 'Your errand');
-  const noteText = document.createElement('p');
+  const noteText = document.createElement('button'); // and she goes there
+  noteText.type = 'button';
+  noteText.className = 'errand-go';
+  noteText.addEventListener('click', () => onGo?.());
   const drop = document.createElement('button');
   drop.type = 'button';
   drop.className = 'errand-drop';
@@ -136,6 +139,7 @@ export function buildSpeech({ host, onDrop }) {
         line('strong', `${errand.emoji}${count} → ${errand.who}`),
         line('span', inTown ? errand.where : `${errand.where}, in Khoni`),
       );
+      noteText.disabled = !inTown;
       drop.setAttribute('aria-label', `Give up the errand: ${errand.what} for ${errand.who}`);
     },
     /** Once a frame. */

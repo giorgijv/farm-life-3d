@@ -66,6 +66,8 @@ import { mapLabels, MAP } from './khonimap.js';
 import { SITES } from './khonisites.js';
 import { BAYS, LOT, PLAN, WAYS_IN, inYard, lotToTown, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
+import { across, buildGoing, wayTo } from './going.js';
+import { buildThumbs, touched } from './thumbs.js';
 import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -5479,14 +5481,19 @@ ${lit}`;
      stick moves her, and anything that queues a job still works; taking hold
      of the stick simply drops whatever round she was on, because a player
      steering is a player who has changed their mind. */
-  const drive = { x: 0, z: 0 };
+  const drive = { x: 0, z: 0, run: false };
   const DRIVE_DEADZONE = 0.12;
+  /* How much quicker she runs than she walks, which is quick already: a street
+     is a long way at a walk, and her crates are no thing to run with. */
+  const RUN = 1.5;
+  const legs = (run) => walkSpeed() * (run && !armsFull() ? RUN : 1);
 
   /** Set from the keyboard and the on-screen stick, in the range -1..1. */
-  function setDrive(x, z) {
+  function setDrive(x, z, run = false) {
     if (door.is) x = z = 0; // whose legs?
     drive.x = Math.max(-1, Math.min(1, x || 0));
     drive.z = Math.max(-1, Math.min(1, z || 0));
+    drive.run = !!run;
   }
 
   const driving = () => Math.hypot(drive.x, drive.z) > DRIVE_DEADZONE;
@@ -5972,6 +5979,18 @@ ${lit}`;
     }
   }
 
+  /* All of them that can be walked to from here, one after another; which is
+     as many as are joined on, and not only the next. For somebody who is going
+     a long way and not only the next step of it. */
+  function groundFrom(x, z) {
+    if (inside) return [inside.walk];
+    clampToRegion(x, z, x, z, shapeTmp);
+    const got = shapesNow.filter((_, i) => standingIn[i] === 1);
+    const others = shapesNow.filter((s, i) => standingIn[i] !== 1 && (s !== parkedShape || Math.hypot(carAt.x, carAt.z) > 0));
+    for (let i = 0; i < got.length; i += 1) for (const s of others) if (!got.includes(s) && shapesMeet(got[i], s)) got.push(s);
+    return got;
+  }
+
   /* ...and then the world, over the top of all of it. The regions are hand
      placed and two of them overhang the ground: the market square's walk
      circle reaches z 47.3 and the villa's x 49.3 against a terrain that
@@ -6032,7 +6051,7 @@ ${lit}`;
 
   function steer(dt) {
     const mag = Math.min(1, Math.hypot(drive.x, drive.z));
-    const step = walkSpeed() * mag * dt;
+    const step = legs(drive.run) * mag * dt;
     const fromX = at.x;
     const fromZ = at.z;
 
@@ -6062,9 +6081,11 @@ ${lit}`;
       fromX + (wantX / mag) * step, fromZ + (wantZ / mag) * step, walkTmp);
     moveWithCollision(fromX, fromZ, walkTmp.x, walkTmp.z, at, true);
 
-    // Eased rather than assigned, and wrapped the short way round so a turn
-    // through south goes the way a person would rather than the long way.
-    const want = Math.atan2(wantX, wantZ);
+    comeRound(Math.atan2(wantX, wantZ), dt);
+  }
+  // Eased rather than assigned, and wrapped the short way round so a turn
+  // through south goes the way a person would rather than the long way.
+  function comeRound(want, dt) {
     let delta = want - facing;
     while (delta > Math.PI) delta -= Math.PI * 2;
     while (delta < -Math.PI) delta += Math.PI * 2;
@@ -6073,12 +6094,315 @@ ${lit}`;
     facing += Math.max(-cap, Math.min(cap, eased));
   }
 
+  /* -------------------------------------------------------------- */
+  /* Going somewhere because she was asked to                          */
+  /* -------------------------------------------------------------- */
+
+  /* A touch on the ground, on a thing, on the map; or the stick let go of on its
+     mark. Which way is going.js's business. What is here is what is in the way,
+     and what is to be done when she is there. */
+  const going = buildGoing();
+  const FAR = 24; // metres; further than that she runs, and can be told to stop
+  let walkable = []; // out of the town: the ground there is to walk on from where she is
+  function inTheWay(x, z, room) {
+    if (town) {
+      if (town.streets.past(x, z) > 0) return true;
+      /* Her own wide gate as well, while it is shut: that one is for the car,
+         and the narrow one beside it is out of the way for whoever is on foot. */
+      return town.solids.hit(x, z, BODY_RADIUS + 0.03 + room) !== null;
+    }
+    if (insideSolid(x, z) || (!inside && inPondFootprint(x, z, BODY_RADIUS + room))) return true;
+    return Math.max(Math.abs(x), Math.abs(z)) > WORLD_EDGE || !walkable.some((s) => gapTo(s, x, z) <= 0.02);
+  }
+  /** And what may not be there tomorrow: her car, and the cows. */
+  function andToday() {
+    const yard = atHome() ? standsAbout() : null;
+    if (!yard) return (x, z) => insideCar(x, z);
+    return (x, z) => { const p = townToYard(x, z); return yard(p.x, p.z); };
+  }
+  function halt() {
+    if (going.is()) stance = 'idle';
+    return !!going.stop();
+  }
+  /** There, or if that is nowhere to stand the last place short of it that is. */
+  function standable(from, x, z) {
+    if (!town) {
+      walkable = groundFrom(at.x, at.z);
+      let least = Infinity; const to = [x, z];
+      for (const s of walkable) {
+        nearestIn(s, to[0], to[1], shapeTmp);
+        const d = Math.hypot(shapeTmp.x - to[0], shapeTmp.z - to[1]);
+        if (d < least) { least = d; [x, z] = [shapeTmp.x, shapeTmp.z]; }
+      }
+    }
+    const far = Math.hypot(x - from.x, z - from.z);
+    for (let back = 0; back < far - 1; back += 0.6) {
+      const k = 1 - back / far; const p = [from.x + (x - from.x) * k, from.z + (z - from.z) * k];
+      if (!inTheWay(...p, 0) || waysHave(...p)) return p;
+    }
+    return [x, z];
+  }
+  // As near as going.js will look for somewhere to stand, of its own accord.
+  const waysHave = (x, z) => [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([a, b]) => !inTheWay(x + a, z + b, 0));
+  function goTo(x, z, then = null) {
+    if (inCar || door.is || !bridge.getState().farmer) return false;
+    if (seat && !seat.leaving) getUp();
+    if (privy.on) privy.out();
+    const from = seat ? seat.spot.stand : at;
+    [x, z] = standable(from, x, z);
+    const far = Math.hypot(x - from.x, z - from.z);
+    const way = far < 0.12 ? [{ x, z }] : wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: town?.walks ?? null });
+    if (!way) return false;
+    jobQueue.length = 0;
+    activeJob = null;
+    going.set(way, { then, far: far > FAR });
+    going.long = far > 7;
+    const end = way[way.length - 1];
+    showGoal(end.x, end.z, true);
+    return true;
+  }
+  /** Straight on, the way she is facing: down the street, if she is in one, and
+      whichever way of it she is nearer to facing. */
+  function keepOn() {
+    if (inCar || inside || seat || privy.on || !bridge.getState().farmer) return false;
+    let node = null;
+    if (town && !atHome()) {
+      let least = Infinity;
+      for (const n of town.walks.near(at.x, at.z, 8, (k) => k.on && k.links.length > 1)) {
+        const [dx, dz] = [n.x - at.x, n.z - at.z]; const d = Math.hypot(dx, dz);
+        const turn = Math.abs(wrapped(Math.atan2(dx, dz) - facing));
+        if (d < 0.8 || turn > 1.9) continue;
+        const much = d + 4 * turn + (town.walks.clear(at, n, 0.26) ? 0 : 5);
+        if (much < least) { node = n; least = much; }
+      }
+    }
+    jobQueue.length = 0;
+    activeJob = null;
+    going.on(facing, node);
+    going.long = true;
+    if (node && !town.walks.clear(at, node, 0.26)) stepRound();
+    return true;
+  }
+  /** To wherever it is she is wanted, which the map has a mark on. */
+  function goToMark() {
+    const [to] = town && !inCar ? errandMark() : [];
+    return !!to && goTo(to.x, to.z);
+  }
+  function goStep(dt, corners = 0) {
+    const then = going.then();
+    if (then?.gone?.()) { halt(); return; }
+    if (then && arrivedAt(then)) return;
+    const end = going.end();
+    /* Whoever she is going to may not be waiting for her. */
+    if (then?.p && end && Math.hypot(then.p.x - end.x, then.p.z - end.z) > 1.9 && going.state().gone > 0.4) {
+      const p = beside(then.p);
+      if (!goTo(p.x, p.z, then)) halt();
+      return;
+    }
+    const step = legs(going.far()) * dt;
+    const looked = draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS ? cameraYaw() + Math.PI : null;
+    const to = going.aim(at, step, looked);
+    if (!to) { halt(); return; }
+    // Where there is no street to follow, she goes where it is looked.
+    const { kind, stuck } = going.state();
+    if (kind === 'on' && looked !== null && !town) going.on(looked);
+    const go = Math.min(step, to.left);
+    const [x, z] = [at.x, at.z];
+    clampToWalkable(x, z, x + to.x * go, z + to.z * go, walkTmp);
+    moveWithCollision(x, z, walkTmp.x, walkTmp.z, at, true);
+    comeRound(Math.atan2(to.x, to.z), dt);
+    stance = 'walking';
+    // Round a corner in the one step, if there is one in it.
+    const over = step > 0 ? dt * (1 - go / step) : 0;
+    if (!going.took(Math.hypot(at.x - x, at.z - z), go, dt - over)) { if (over > 1e-3 && corners < 6 && going.is()) goStep(over, corners + 1); return; }
+    /* Something is in the way that was not when the way was looked for, a cow or
+       somebody's lorry: round it, or wait a moment for it to be gone, and after a
+       few of those that is as far as she gets. */
+    if (!going.again()) { halt(); return; }
+    stepRound();
+  }
+  const stepRound = () => going.round(at, (a, b) => across(a, b, inTheWay, aboutHer(), 9));
+  function aboutHer() {
+    const today = andToday();
+    if (!town) return today;
+    return (x, z) => {
+      if (today(x, z)) return true;
+      for (const o of townMovers(x, z)) { stepTmp.x = x; stepTmp.z = z; if (pushOut(o, BODY_RADIUS + 0.06, stepTmp)) return true; }
+      return false;
+    };
+  }
+  const stepTmp = { x: 0, z: 0 };
+
+  /* What there is that can be touched, and is worth going to. Each is somewhere,
+     as high as it is; `stand` is where to go for it, and `fits` whether what is
+     then in reach is what was meant. What costs money, or is over once it is
+     done, is not done by a touch: she goes there, and the button has it. */
+  const beside = (p, off = 1.15) => { const d = Math.hypot(at.x - p.x, at.z - p.z) || 1; const k = Math.min(1, off / d); return { x: p.x + (at.x - p.x) * k, z: p.z + (at.z - p.z) * k }; };
+  function touchables() {
+    const out = [];
+    const world = bridge.getState();
+    if (inside) {
+      const { door } = inside;
+      out.push({ is: 'leave', x: (door.inside.x + door.outside.x) / 2, z: (door.inside.z + door.outside.z) / 2, low: 0, high: 2, wide: 0.6, stand: door.inside, fits: (t) => t.type === 'leave' });
+      return out;
+    }
+    if (atHome()) {
+      for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
+        const intent = bridge.plotIntent(i);
+        const { x, z } = tileWorldPos(i);
+        const [a, b] = yardToTown(x, z);
+        if (intent) out.push({ is: 'plot', id: i, x: a, z: b, low: 0.1, high: 0.5, wide: 0.45, bed: [x, z], job: intent === 'unlock' ? null : { type: 'plot', plot: i, kind: intent } });
+      }
+      for (const kind of bridge.LIVESTOCK_ORDER) {
+        const def = bridge.ANIMALS[kind];
+        for (const animal of world[def.stateKey]) {
+          const intent = bridge.animalIntent(kind, animal.id);
+          if (!intent) continue;
+          const p = animalWorldPos(kind, animal.id);
+          const [a, b] = yardToTown(p.x, p.z);
+          out.push({ is: 'animal', id: animal.id, x: a, z: b, low: 0, high: kind === 'cow' ? 1.4 : kind === 'chicken' ? 0.45 : 0.9, wide: kind === 'cow' ? 0.7 : 0.35, job: { type: 'animal', kind, id: animal.id, action: intent } });
+        }
+      }
+      if (armsFull() || bridge.load.home().length) {
+        const [gx, gz] = yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z); const [fx, fz] = yardToTown(GARAGE_DOOR.x, GARAGE_DOOR.z + 1);
+        out.push({ is: 'store', x: gx, z: gz, low: 0, high: 2, wide: 1.2, stand: { x: fx, z: fz }, fits: (t) => t.type === 'store' });
+      }
+      const [a, b] = yardToTown(PRIVY_FRONT.x, PRIVY_FRONT.z);
+      if (!armsFull()) out.push({ is: 'privy', x: a, z: b, low: 0, high: 2, wide: 0.45, stand: { x: a, z: b }, fits: (t) => t.type === 'privy' });
+    }
+    if (carObject && !inCar) out.push({ is: 'car', x: carAt.x, z: carAt.z, low: 0.2, high: 1.3, wide: 1.1, stand: beside(carAt, 1.6), fits: (t) => t.type === 'car' });
+    if (!town) {
+      for (const id of Object.keys(ENTERABLE)) {
+        const d = doorOf(id);
+        if (d) out.push({ is: 'enter', id, x: d.x, z: d.z, low: 0, high: 2.2, wide: 0.8, stand: d.outside, fits: (t) => t.type === 'enter' && t.id === id });
+      }
+    }
+    const people = (town ?? citizens)?.people;
+    if (!people) return out;
+    for (const p of people.people) {
+      if (p.gone || Math.hypot(p.x - at.x, p.z - at.z) > 40) continue;
+      out.push({ is: 'person', id: p.id ?? null, p, x: p.x, z: p.z, low: 0.1, high: 1.75, wide: 0.25, stand: beside(p), gone: () => p.gone, fits: (t) => t.p === p || (people.waiting?.() === p && ['key', 'short'].includes(t.what)) });
+    }
+    if (town) {
+      for (const s of people.spots) {
+        if (!s.high || s.kind === 'game' || s.by || s.coming || Math.hypot(s.x - at.x, s.z - at.z) > 30) continue;
+        out.push({ is: 'seat', id: s.id, x: s.x, z: s.z, low: 0.1, high: s.high + 0.3, wide: 0.35, stand: s.stand, fits: (t) => t.what === 'sit' && (t.spot === s || (s.bench && t.spot.bench === s.bench)) });
+      }
+      for (const s of town.centre.stalls) out.push({ is: 'stall', x: s.seller.x, z: s.seller.z, low: 0.3, high: 1.6, wide: 0.9, stand: s.buyer });
+    }
+    return out;
+  }
+  const touchTmp = new THREE.Vector3();
+  function onScreen(x, y, z) {
+    const { clientWidth: w, clientHeight: h } = renderer.domElement;
+    const away = touchTmp.set(x, y, z).distanceTo(camera.position);
+    touchTmp.project(camera);
+    return { x: ((touchTmp.x + 1) / 2) * w, y: ((1 - touchTmp.y) / 2) * h, ahead: touchTmp.z < 1, away, metre: h / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.1, away)) };
+  }
+  const inSight = (t) => !town || town.view(camera.position, new THREE.Vector3(t.x, (t.low + t.high) / 2 + 0.2, t.z)) > 0.94;
+  /** Where on the ground that is, or up against what stands before it. */
+  function groundUnder(x, y) {
+    const { clientWidth: w, clientHeight: h } = renderer.domElement;
+    const way = touchTmp.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize().clone();
+    const floor = town || inside ? (inside ? 0 : GROUND) : groundAt(at.x, at.z);
+    const down = way.y < -0.004 ? (floor - camera.position.y) / way.y : Infinity;
+    const end = camera.position.clone().addScaledVector(way, Math.min(down, 70));
+    const share = town ? town.view(camera.position, end) : 1;
+    if (share > 0.985) return down < 70 ? { x: end.x, z: end.z } : null;
+    end.sub(camera.position).multiplyScalar(share).add(camera.position).addScaledVector(way, -0.5);
+    return { x: end.x, z: end.z };
+  }
+
+  /** The bed that is: the first whose soil, or whatever stands in it as high as
+      that is, the finger is on. Wheat hides the two rows behind it. */
+  function bedUnder(list, x, y) {
+    const { clientWidth: w, clientHeight: h } = renderer.domElement;
+    const far = touchTmp.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).clone();
+    const eye = townToYard(camera.position.x, camera.position.z);
+    const to = townToYard(far.x, far.z);
+    const [ex, ey, ez] = [eye.x, camera.position.y - GROUND, eye.z];
+    const [dx, dy, dz] = [to.x - ex, far.y - GROUND - ey, to.z - ez];
+    let first = null; let least = Infinity;
+    for (const t of list) {
+      if (!t.bed) continue;
+      const crop = cropMeshes[activeCropStage(t.id)]?.geometry;
+      if (crop && !crop.boundingBox) crop.computeBoundingBox();
+      let [from, till] = [0, Infinity];
+      for (const [e, d, a, b] of [[ex, dx, t.bed[0] - PLOT_LONG / 2 - 0.05, t.bed[0] + PLOT_LONG / 2 + 0.05], [ey, dy, 0, 0.12 + (crop ? crop.boundingBox.max.y * 0.92 : 0)], [ez, dz, t.bed[1] - PLOT_WIDE / 2, t.bed[1] + PLOT_WIDE / 2]]) {
+        const [p, q] = Math.abs(d) < 1e-9 ? (e < a || e > b ? [1, 0] : [0, Infinity]) : [(a - e) / d, (b - e) / d];
+        from = Math.max(from, Math.min(p, q)); till = Math.min(till, Math.max(p, q));
+      }
+      if (from <= till && from < least) { first = t; least = from; }
+    }
+    return first;
+  }
+  /** The picture has been touched. True if that meant something. */
+  function touchAt(x, y) {
+    if (door.is || door.since || inCar || contextLost || !bridge.getState().farmer || bridge.busy?.()) return false;
+    const ground = groundUnder(x, y);
+    const mine = ground && atHome() ? townToYard(ground.x, ground.z) : null;
+    // A bed is a piece of ground, and one looks at it from above.
+    const list = touchables();
+    const bed = mine && bedUnder(list, x, y);
+    const t = touched(list.filter((k) => !k.bed && inSight(k)), x, y, onScreen) ?? bed ?? touched(list.filter((k) => k.bed && inSight(k)), x, y, onScreen);
+    const her = onScreen(at.x, 0.9, at.z);
+    if (!t && !inside && her.ahead && Math.abs(x - her.x) < 0.35 * her.metre && Math.abs(y - her.y) < 0.9 * her.metre) return halt();
+    if (t?.job) {
+      // One after another, as they are touched.
+      halt();
+      if (t.job.type === 'plot' ? !isPlotSpokenFor(t.job.plot) : !isAnimalSpokenFor(t.job.kind, t.job.id)) jobQueue.push(t.job);
+      showGoal(t.x, t.z, false);
+      return true;
+    }
+    if (t?.bed) { const [a, b] = yardToTown(t.bed[0], t.bed[1] + 0.4); return goTo(a, b); }
+    if (t) return goTo(t.stand.x, t.stand.z, t.fits ? t : null);
+    return !!ground && goTo(ground.x, ground.z);
+  }
+  let cameFor = null; // while it is asked whether she is there: what would be it
+  /** Is she near enough now to whatever she came for? Then that is done. */
+  function arrivedAt(then) {
+    if (Math.hypot(then.x - at.x, then.z - at.z) < 2.4) facing += wrapped(Math.atan2(then.x - at.x, then.z - at.z) - facing) * (then.p ? 0.5 : 0);
+    const wasFar = going.far();
+    cameFor = then.fits;
+    const it = wasFar ? null : nearestTarget();
+    cameFor = null;
+    if (wasFar && Math.hypot(then.x - at.x, then.z - at.z) < 3) going.near();
+    if (!it || !then.fits(it)) return false;
+    if (['seat', 'car', 'privy', 'store'].includes(then.is)) { if (Math.hypot(then.stand.x - at.x, then.stand.z - at.z) > 0.7) return false; }
+    halt();
+    if (!then.p) facing = Math.atan2(then.x - at.x, then.z - at.z);
+    bridge.showPrompt(it);
+    bridge.runPrompt();
+    return true;
+  }
+  /* A ring on the ground where that is, for as long as she is on her way. */
+  const goal = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.28, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  goal.name = 'where she is going';
+  goal.visible = false;
+  goal.renderOrder = 4;
+  scene.add(goal);
+  const shown = { since: -1e9, stays: false };
+  function showGoal(x, z, stays) {
+    goal.position.set(x, (town ? GROUND : groundAt(x, z)) + 0.05, z);
+    shown.since = performance.now();
+    shown.stays = stays;
+  }
+  function syncGoal(now) {
+    const t = (now - shown.since) / 1000;
+    const on = shown.stays ? going.is() && going.end() !== null : t < 0.8;
+    goal.visible = on && !inside;
+    if (!goal.visible) return;
+    const first = Math.min(1, t / 0.35);
+    goal.scale.setScalar(2.1 - 1.1 * first * (2 - first) + (reducedMotion() ? 0 : 0.09 * Math.sin(t * 5)));
+    goal.material.opacity = shown.stays ? 0.85 : 0.85 * Math.max(0, 1 - t / 0.8);
+  }
+
   /** Is that behind the garage, where things grow? */
   const inTheFarm = ({ x, z }) => atHome() && z < inYard(PLAN.farm).z && x < inYard({ x: PLAN.fold.minX, z: 0 }).x;
   let trod = 0; // metres, with somebody's hand on the stick
   function advanceFarmer(dt) {
     // She is in the car; the stick is steering, not walking.
-    if (inCar) return;
+    if (inCar) { halt(); return; }
     if (seat) { sitStep(dt); return; }
     if (privyStep(dt)) return;
     const world = bridge.getState();
@@ -6094,11 +6418,20 @@ ${lit}`;
       // than resumed the moment she is let go of, which would feel haunted.
       jobQueue.length = 0;
       activeJob = null;
+      halt();
       const [x, z] = [at.x, at.z];
       steer(dt);
       trod += Math.hypot(at.x - x, at.z - z);
       stance = 'walking';
       throughDoor();
+      return;
+    }
+
+    if (going.is()) {
+      const [x, z] = [at.x, at.z];
+      // In pieces, so that a slow machine takes the same corners as a quick one.
+      for (let left = Math.min(dt, 0.6); left > 1e-4 && going.is(); left -= 0.1) goStep(Math.min(left, 0.1));
+      trod += Math.hypot(at.x - x, at.z - z);
       return;
     }
 
@@ -6901,6 +7234,9 @@ ${lit}`;
         : null;
     }
 
+    // On her way of her own accord there is one thing to say to her.
+    if (going.far()) return { type: 'halt', distance: 0 };
+
     /* In a shop there is one thing to do, and it is to leave — offered on
        the mat inside the door. */
     if (inside) {
@@ -7263,6 +7599,20 @@ ${lit}`;
     if (mag < 0.05) return;
     chaseTmp.copy(camera.position).sub(controls.target)
       .applyAxisAngle(swingAxis, -(drive.x / mag) * Math.min(1, mag) * SWING * Math.min(dt, 0.1));
+    camera.position.copy(controls.target).add(chaseTmp);
+  }
+
+  /* When she goes somewhere of her own accord nobody is steering, and it comes
+     round behind her by itself, to look where she is going: gently, and only on
+     a way long enough to be worth it. */
+  function swingBehind(dt) {
+    const { on, gone = 0, left } = going.state();
+    if (!on || driving() || reducedMotion() || !(going.far() || going.long)) return;
+    if (draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS || left === 0) return;
+    const delta = wrapped(facing + Math.PI - cameraYaw());
+    if (Math.abs(delta) < 0.05) return;
+    const rate = Math.min(1.15, Math.abs(delta) * 1.3) * Math.min(1, gone / 3);
+    chaseTmp.copy(camera.position).sub(controls.target).applyAxisAngle(swingAxis, Math.sign(delta) * rate * Math.min(dt, 0.1));
     camera.position.copy(controls.target).add(chaseTmp);
   }
 
@@ -7964,6 +8314,7 @@ ${lit}`;
     if (canvas.parentElement) {
       townMap = buildTownMap({
         host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, [...khoni.centre.landmarks, { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
+        onPlace: (x, z) => goTo(x, z),
       });
     }
     return khoni;
@@ -8313,7 +8664,7 @@ ${lit}`;
      shown to speech.js and what it is worth to script.js. This is only what
      is in reach, and what the button then does. */
   let talk = null;
-  const speech = canvas.parentElement ? buildSpeech({ host: canvas.parentElement, onDrop: dropErrand }) : null;
+  const speech = canvas.parentElement ? buildSpeech({ host: canvas.parentElement, onDrop: dropErrand, onGo: () => goToMark() }) : null;
   let lastNear = null; // { p, at }: whoever the button last offered to talk to
   let offer = null; // { errand, p, until }: asked, and not yet answered
   let seat = null; // { spot, t, from, leaving, share }
@@ -8416,7 +8767,8 @@ ${lit}`;
       if (d <= REACH + 1.4) found.push([Math.max(0.1, d - 0.8), { type: 'car', distance: d, load: atHome() ? bridge.load.home().length + bridge.load.arms().length : 0 }]);
     }
     found.sort((a, b) => a[0] - b[0]);
-    const target = found[0]?.[1] ?? null;
+    // What she has come for before whoever happens to be standing by it.
+    const target = ((cameFor && found.find(([, t]) => cameFor(t))) ?? found[0])?.[1] ?? null;
     lastWhat = target?.what ?? null;
     return target;
   }
@@ -9120,44 +9472,18 @@ ${lit}`;
   window.addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
-  /* The on-screen stick. Pointer events rather than touch events so a mouse
-     drag on it works too, which is the only way it can be tested and a
-     convenience on a laptop besides. */
+  /* The on-screen stick, and everything else a finger does on the picture: see
+     thumbs.js. */
   const stick = document.getElementById('driveStick');
   const knob = document.getElementById('driveKnob');
-  if (stick && knob) {
-    const RADIUS = 44; // matches the CSS; the knob travels this far from centre
-    let pointerId = null;
-
-    const move = (event) => {
-      const box = stick.getBoundingClientRect();
-      const dx = event.clientX - (box.left + box.width / 2);
-      const dy = event.clientY - (box.top + box.height / 2);
-      const dist = Math.hypot(dx, dy) || 1;
-      const clamped = Math.min(dist, RADIUS);
-      knob.style.transform = `translate(${(dx / dist) * clamped}px, ${(dy / dist) * clamped}px)`;
-      setDrive((dx / dist) * (clamped / RADIUS), (dy / dist) * (clamped / RADIUS));
-    };
-
-    const release = () => {
-      pointerId = null;
-      knob.style.transform = '';
-      setDrive(0, 0);
-    };
-
-    stick.addEventListener('pointerdown', (event) => {
-      pointerId = event.pointerId;
-      stick.setPointerCapture(pointerId);
-      move(event);
-      event.preventDefault();
-    });
-    stick.addEventListener('pointermove', (event) => {
-      if (event.pointerId === pointerId) move(event);
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      stick.addEventListener(type, release);
-    }
-  }
+  const thumbs = stick && knob ? buildThumbs({
+    host: document.getElementById('farmScene'), canvas: renderer.domElement, stick, knob,
+    drive: setDrive, keepOn, tapped: touchAt, tick: (ms) => bridge.feel?.(ms),
+    canLock: () => !inCar && !inside && !seat && !!bridge.getState().farmer,
+  }) : null;
+  /* A finger's breadth turns it as far on a telephone on its side as on one held
+     upright: OrbitControls goes by the height of the picture. */
+  function setLookSpeed(h) { controls.rotateSpeed = Math.min(1.15, Math.max(0.5, h / 720)); }
 
   /* How much work is outstanding. The tests wait on this rather than on a
      stopwatch, and it is the honest question to ask when debugging: has the
@@ -9200,7 +9526,24 @@ ${lit}`;
        rather than hidden behind a debug flag: it is the only way to exercise
        free movement without synthesising a drag on every assertion, and it is
        the same call the stick and the keys already make. */
-    drive: (x, z) => setDrive(x, z),
+    drive: (x, z, run) => setDrive(x, z, run),
+    /* Where she is going of her own accord, and the ways of sending her: a
+       touch on the picture, a place in the world, wherever she is wanted, and
+       straight on. */
+    going: () => ({ ...going.state(), long: going.long, jobs: jobQueue.length + (activeJob ? 1 : 0) }),
+    touchAt: (x, y) => touchAt(x, y),
+    touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
+    goTo: (x, z) => goTo(x, z),
+    isSat: () => !!seat && !seat.leaving,
+    herOnScreen: () => onScreen(at.x, 0.9, at.z),
+    goToMark: () => goToMark(),
+    keepOn: () => keepOn(),
+    isHome: (x, z) => atHome({ x, z }),
+    halt: () => halt(),
+    /* So many seconds of her own two feet, at once: a test has not the time to
+       watch her cross the town. */
+    walkOn: (seconds, dt = 0.05) => { for (let t = 0; t < seconds && (going.is() || jobQueue.length || activeJob); t += dt) advanceFarmer(dt); return { ...at, facing }; },
+    thumbs: () => thumbs?.state() ?? null,
     /* The two the prompt button calls, and what a test drives the whole
        errand through. `driving()` already means "the stick is pushed" in
        this file, so the car's own state is asked for by a different name
@@ -9412,6 +9755,7 @@ ${lit}`;
     khoniOnRoad: (x, z, margin) => khoniBuilt().onRoad(x, z, margin),
     khoniPlaceName: (x, z) => khoniBuilt().placeName(x, z),
     townMap: () => townMap?.state() ?? null,
+    onTownMap: (x, z) => townMap?.onIt(x, z) ?? null,
     /* A picture of Khoni from anywhere, as a data URL, by this frame's
        light: how the town is looked over, and how a test looks at a part of
        it she is nowhere near. */
@@ -10152,6 +10496,7 @@ ${lit}`;
     if (w === 0 || h === 0 || fitted === `${w}x${h}`) return;
     fitted = `${w}x${h}`;
     renderer.setSize(w, h, false);
+    setLookSpeed(h);
     // The composer keeps its own render targets, which are useless at the
     // wrong size — a resize that skipped this would stretch the last frame.
     picture?.setSize(w, h);
@@ -10412,6 +10757,7 @@ ${lit}`;
     }
     syncGale(now);
     poseFarmer(now);
+    syncGoal(now);
     hear(now);
     if (yardSeen) {
       syncGarage(now);
@@ -10438,7 +10784,7 @@ ${lit}`;
       lastInteriorDraw = now;
     } else if (!atTheDoor(now)) {
       followFarmer();
-      if (town) { swingRound(armDt); swingToSeat(armDt); swingToRoom(armDt); comeDown(armDt); }
+      if (town) { swingRound(armDt); swingBehind(armDt); swingToSeat(armDt); swingToRoom(armDt); comeDown(armDt); }
       controls.update();
     }
     if (town && !door.is && !door.since) armToView(armDt);

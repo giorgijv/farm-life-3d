@@ -730,7 +730,9 @@ function park(blocks, solids, views, seats, lamps, streets, water) {
       };
       const [a, b] = [at(k / n), at((k + 1) / n)];
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      if (ways.some((w) => Math.hypot(w.x - m[0], w.z - m[1]) < 2.2)) continue;
+      /* Off the path itself, wherever along it the hedge has been pulled in to:
+         told by how far it is from the outline, it was shut all the way round. */
+      if (ways.some((w) => Math.cos(w.a) * (m[0] - cx) + Math.sin(w.a) * (m[1] - cz) > 0 && Math.abs(Math.cos(w.a) * (m[1] - cz) - Math.sin(w.a) * (m[0] - cx)) < 1.75)) continue;
       const tone = roll.range(0.92, 1.06);
       if (blocks.grove) {
         pen.tone(tone * 0.6).bar(a[0] - cx, a[1] - cz, b[0] - cx, b[1] - cz, 0, 0.5, 0.36, '#566b3c').tone(1);

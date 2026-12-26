@@ -2295,8 +2295,16 @@ function comeIn() {
   putBy();
 }
 
+/** Something a finger should feel, where the telephone can do that. */
+function feel(ms = 10) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  try { navigator.vibrate?.(ms); } catch { /* it is only a nicety */ }
+}
+
 /* Everything else there is, over the picture: the tabs, and what is in the top bar. */
+let menuShut = -Infinity;
 function openMenu(on) {
+  if (!on && document.body.classList.contains('menu')) menuShut = performance.now(); // and the finger that did that did only that
   document.body.classList.toggle('menu', on);
   document.getElementById('menuBtn').setAttribute('aria-expanded', String(on));
 }
@@ -2318,7 +2326,7 @@ function firstSteps() {
     say = FIRST.told;
   } else if (Date.now() < FIRST.until && planted) say = `That is ${CROPS[planted.crop].name.toLowerCase()} in the ground. ${told ? 'It will be a little while.' : 'While it grows, the gate is open: the town is outside.'}`;
   else if (state.onboarded) say = '';
-  else if (!(whereabouts.trod >= 1.2)) say = thumbs ? 'Put your thumb on the ring and push to walk. Drag anywhere else to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
+  else if (!(whereabouts.trod >= 1.2)) say = thumbs ? 'Put your left thumb down and push to walk, or touch where you want to go. Drag to look round.' : 'Walk with the arrow keys or W A S D. Drag to look round.';
   else if (told === 'way' || told === 'vines') say = ''; // the note says where to
   else if (!state.selectedSeed) say = 'Pick a seed. Wheat is the quickest.';
   else if (whereabouts.farm === false) say = 'The beds are at the back. Go up the drive, and through under the grapes on the left of the garage.';
@@ -2332,7 +2340,7 @@ function firstSteps() {
 function bindWholeScreen() {
   const isWhole = () => document.body.classList.contains('whole');
   document.getElementById('menuBtn').addEventListener('click', () => { SFX.click(); openMenu(!document.body.classList.contains('menu')); });
-  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) openMenu(false); });
+  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) openMenu(false); }, true); // before a thumb is taken for the stick's: see thumbs.js
   document.getElementById('wholeBtn').addEventListener('click', () => { SFX.click(); wholeScreen(!isWhole(), true); });
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || activeTab !== 'farm' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -3008,6 +3016,7 @@ function promptLabel(target) {
     return target.load ? '🚚 Load up and drive to market' : '🚗 Take the car out';
   }
   if (target.type === 'park') return '🅿️ Park and get out';
+  if (target.type === 'halt') return '✋ Stop here';
   /* A shop's door, and the way back out of it. */
   if (target.type === 'enter') {
     return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
@@ -3072,6 +3081,7 @@ function runPrompt() {
   if (!target) return false;
   if (target.type === 'car') return !!window.Farm3DScene?.board();
   if (target.type === 'park') return !!window.Farm3DScene?.alight();
+  if (target.type === 'halt') return !!window.Farm3DScene?.halt();
   if (target.type === 'enter') return !!window.Farm3DScene?.enter(target.id);
   if (target.type === 'leave') return !!window.Farm3DScene?.leave();
   /* At Hardware & Feed's counter: the tools are on the Farm City tab, and
@@ -3115,6 +3125,8 @@ window.Farm3DBridge = {
   UPGRADE_ORDER,
   getState: () => state,
   getActiveTab: () => activeTab,
+  feel,
+  busy: () => LETTER.shown || performance.now() - menuShut < 500,
   plotProgress,
   plotGrowthStage,
   isWilting,
@@ -4562,7 +4574,7 @@ function closeLetter() {
   renderLetter();
   renderStory();
   const note = document.getElementById('storyNote');
-  if (!note.hidden) note.focus({ preventScroll: true });
+  if (!note.hidden) document.getElementById('storyGo').focus({ preventScroll: true });
 }
 function openLetter() {
   LETTER.side = ['straw', 'hen'].includes(onStory()) ? 'back' : 'front';
@@ -4592,7 +4604,7 @@ function renderStory() {
   if (!task) return;
   document.getElementById('storyHow').textContent = task[2];
   document.getElementById('storyFar').textContent = TOLD.far === null ? '' : TOLD.far < 15 ? 'Here ·' : `${Math.round(TOLD.far / 10) * 10} m ·`;
-  note.setAttribute('aria-label', `What to do next: ${task[1]}. ${task[2]}. Read the letter.`);
+  document.getElementById('storyGo').setAttribute('aria-label', `What to do next: ${task[1]}. ${task[2]}. ${TOLD.far === null || !TOLD.inTown ? 'Read the letter.' : 'Go there.'}`);
 }
 
 /* Asked once, of a farm from before there was a story, and not while there is
@@ -4616,7 +4628,9 @@ function bindStory() {
   const on = (id, f) => document.getElementById(id).addEventListener('click', f);
   on('letterGo', () => { SFX.click(); closeLetter(); });
   on('letterSkip', () => { SFX.click(); skipTheWay(); });
-  on('storyNote', openLetter);
+  // There is a mark on the map as a rule, and she knows the way; if not, there is the letter.
+  on('storyGo', () => { if (window.Farm3DScene?.goToMark()) SFX.click(); else openLetter(); });
+  on('storyPost', openLetter);
   on('storyYesBtn', arriveAgain);
   on('storyNoBtn', noStory);
   on('storyAgainBtn', () => (onStory() ? openLetter() : arriveAgain()));
