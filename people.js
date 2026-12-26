@@ -198,7 +198,7 @@ const smooth = (v) => v * v * (3 - 2 * v);
     `busy` how much of a town it is at a point, from 0 to 1; `room` how many
     people there may be, and what share of OUT are walking; and `residents`
     whoever is always the same one (neighbours.js). */
-export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = null, busy = null, residents = {}, room = { all: MOST, posted: POSTED, drawn: DRAWN, out: 1 } }) {
+export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = null, busy = null, residents = {}, visits = {}, room = { all: MOST, posted: POSTED, drawn: DRAWN, out: 1 } }) {
   /* The sellers keep the bazaar's hours, which are the game's to say. */
   const POSTS = { ...SPOTS, sell: { ...SPOTS.sell, ...hours.bazaar } };
   const { streets, solids, walks, homes, centre } = town;
@@ -292,6 +292,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     for (const [k, q] of Object.entries((h.who && h.places) || {})) {
       own[`${h.who}.${k}`] = { ...q, id: spots.length, kind: 'own', off: true, by: null, coming: null, next: 0, node: walks.posts[`${h.who}.${k}`] ?? null };
       spots.push(own[`${h.who}.${k}`]);
+    }
+  }
+  for (const [who, { places }] of Object.entries(visits)) {
+    for (const [k, q] of Object.entries(places)) {
+      own[`${who}.${k}`] = { ...q, id: spots.length, kind: 'own', off: true, by: null, coming: null, next: 0, node: walks.posts[`${who}.${k}`] ?? null };
+      spots.push(own[`${who}.${k}`]);
     }
   }
   const living = Object.entries(residents).map(([id, r]) => {
@@ -554,7 +560,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     for (const r of living) {
       const p = r.p && !r.p.gone ? r.p : (r.p = null);
       const to = day.elsewhere?.includes(r.id) ? null : r.where(day);
-      const s = to ? own[`${r.home}.${to}`] : null;
+      const s = to ? own[to.includes('.') ? to : `${r.home}.${to}`] : null; // at home, or over at somebody's
+      if (p) p.over = !!to?.includes('.') || (p.over && p.spot !== s); // and until they are home from it
       if (!p) {
         if (s && !s.by && !s.coming && Math.hypot(s.x - her.x, s.z - her.z) < NEAR) comeOut(r, s, filling);
       } else if (p.spot !== s && !(p.held > clock) && !p.rising && !p.enter && !p.exit && p.do !== 'sitting' && !(s && (s.by || s.coming))) {
@@ -1262,7 +1269,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       rain = now.rain ?? 0;
       dark = Math.min(1, Math.max(0, -(now.sunAlt ?? 0) / 9));
       cold = now.season === 'winter' || now.season === 'autumn';
-      day = { hour, rain, season: now.season, weekday: now.weekday ?? 1, elsewhere: now.elsewhere };
+      day = { ...day, day: now.day, hour, rain, season: now.season, weekday: now.weekday ?? 1, elsewhere: now.elsewhere, tales: now.tales, helping: now.helping };
       Object.assign(her, now.her);
       cars = now.cars ?? [];
       eyeAt(now.camera);
@@ -1368,6 +1375,10 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     /** Whoever lives here, by who they are, if they are out; and whether somebody
         who is out already is one of them. */
     resident: (id) => { const r = living.find((k) => k.id === id); return r?.p && !r.p.gone ? r.p : null; },
+    /** Whether they are at one of their places, by its name: 'nino7.bed0'. */
+    isAt: (id, place) => { const r = living.find((k) => k.id === id); return !!r?.p && !r.p.gone && r.p.do === 'own' && r.p.spot === own[place]; },
+    /** Those of them who are over at somebody else's, or on their way there or back. */
+    visitors: () => living.filter((r) => r.p?.over && !r.p.gone).map((r) => r.p),
     adopt(id, p) { const r = living.find((k) => k.id === id); if (r && p) { p.own = id; p.name = r.name; p.asked = true; r.p = p; p.goal = null; } },
     /** Whoever is waiting for her, once they are there. */
     waiting: () => (meeting.off ? null : meeting.by),

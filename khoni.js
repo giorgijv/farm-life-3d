@@ -25,7 +25,7 @@ import { madeOf } from './surfaces.js';
 import { buildLook } from './townlook.js';
 import { PARS as AIR_PARS } from './daylight.js';
 import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
-import { buildNextDoor, settle } from './nextdoor.js';
+import { buildNextDoor, settle, VISITS } from './nextdoor.js';
 import { NEIGHBOURS } from './neighbours.js';
 import { buildNino7 } from './nino7.js';
 import { LOT } from './plot.js';
@@ -816,7 +816,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
   const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: nextDoor.flatMap((h) => h.cars) });
   // Laid last, since what is in the way is everything above.
-  const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD } });
+  const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD }, visits: { nino7: VISITS } });
   const stands = blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
@@ -999,7 +999,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       boards,
     }),
   };
-  town.people = buildPeople({ town, uniforms: townLook.uniforms, hours, residents: NEIGHBOURS });
+  town.people = buildPeople({ town, uniforms: townLook.uniforms, hours, residents: NEIGHBOURS, visits: { nino7: VISITS } });
   if (lights) town.people.realLamps();
   town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
   town.strays = buildStrays({ town, uniforms: townLook.uniforms });

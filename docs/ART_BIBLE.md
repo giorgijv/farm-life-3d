@@ -8803,6 +8803,23 @@ clock and the menu, and always had: it keeps clear of both, and of the map.
 *What a picture showed and no test had:* all eight were grown men, Tsiala with a bald head. What sort of person somebody is had been left out of how they look,
 and whoever is of no sort is a man. There is a test now that says which figure each of them is.
 
+## 97. What comes of knowing them
+
+*A story is a list, and a question is what moves it on* (`tales.js`). Each house has its parts in order: who asks, how many days after the last one, what there
+is to say, and what is said to that. Beside every answer stands what it does, as data: a want, a gift, a week of fence, three days away. The words are in one
+file and nothing in it does anything; `script.js` does, and knows nine things to do. Besides the parts there is what comes round again: an offer, a complaint.
+
+*Nothing is in the way.* An answer can always be no, and then it is asked another day. What somebody is waiting for is in the note where an errand is, and on
+the map, and goes into the crate first; ✕ puts it off. Nobody has to be answered at all, but for one: who gives it five days and then tells the bazaar, which
+pays a tenth less for the rest of that day. She says so after three.
+
+*Merab comes over.* When he is told yes he walks across, in at the narrow gate, which opens for him, down the drive, under the grapes and to the end of each row
+that has something ripe in it, and there is less in the bed every time he has bent down to it. Whoever goes away meanwhile finds it done. To get there he had
+to be let through: the way-finder had never taken anybody across a yard that was somebody's, and now does where that is where they are going, or have been.
+
+*Measured by breaking it.* Sixteen things were broken on purpose, and fifteen were noticed. The sixteenth was the narrow gate, which could stay shut with him
+walking through it, and nothing said so. The test asks how far it is open now, as he goes by.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

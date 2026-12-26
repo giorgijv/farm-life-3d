@@ -360,6 +360,11 @@ keeps everything it has, and can have it later from the Market tab.
 **The four houses round it are somebody's**: a soldier's over the road, with a swing in the yard;
 beside it one with a long table under the vines; next door on the left a yard full of cars; and over the side street a gate that is shut.
 Eight people live in them, always the same ones, each where they would be at that hour of that day. They ask, you choose what to say, and they remember it.
+**And they have stories.** The soldier sees to the fence, goes away for three days and leaves his
+wife saying that they need nothing, and comes over to pick when there is plenty ripe; she over the
+side street finds fault, and what is not seen to is all over the bazaar by noon, at a tenth less
+that day. What somebody could do with is in the note and on the map, and can be put off (`tales.js`).
+
 `docs/STORY.md` is the story of the game looked at from end to end, and `docs/NEIGHBOURS_PLAN.md` what the neighbours are for, one step at a time.
 `docs/NINO7_PLAN.md` is the plan it was moved to, one step at a time.
 `docs/SECOND_LOOK.md` is what was wrong when it was all done, and what is being done about it.
@@ -717,6 +722,8 @@ offline once loaded.
 - `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
 - `nextdoor.js` — the four houses round number 7, and what is in their yards
 - `neighbours.js` — whoever lives in them: how they look, where they are when, and what they say
+- `tales.js` — what comes of knowing them: the parts of each story, what comes round again, and
+  what each answer does, for `script.js` to do
 - `nino7.js` — number 7, St. Nino Street: its wall, gates, house, grapes and trees
 - `plot.js` — the ground plan of it: where everything stands, in one place
 - `garage.js` — the garage, which is the storehouse

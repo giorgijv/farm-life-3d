@@ -814,12 +814,12 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     /* They open by themselves for whoever is coming: the wide pair for a car,
        and stay open while there is one between them, and the narrow one for
        somebody on foot. Neither, while they are `locked`. */
-    update(dt, her, car, locked = false) {
+    update(dt, her, car, locked = false, guests = []) {
       bolt.x = locked ? wx : 1e6;
       for (const l of leaves) {
         const wanted = locked ? false : l.car
           ? (!her.foot && near7(her, gx, gz, 9.5)) || near7(car, gx, gz, 3.4)
-          : her.foot && near7(her, wx, wz, 3.2);
+          : (her.foot && near7(her, wx, wz, 3.2)) || guests.some((g) => near7(g, wx, wz, 2.2));
         l.open += ((wanted ? 1 : 0) - l.open) * (1 - Math.exp(-(l.car ? 4.2 : 6) * Math.min(dt, 0.25)));
         if (Math.abs((wanted ? 1 : 0) - l.open) < 0.002) l.open = wanted ? 1 : 0;
         // Inwards, off the drive.

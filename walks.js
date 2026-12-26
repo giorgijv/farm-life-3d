@@ -16,7 +16,7 @@ import { inside } from './khonimap.js';
 const BODY = 0.34;
 const PACE = 3; // between one point and the next, along a street
 
-export function layWalks({ streets, solids, homes, centre }) {
+export function layWalks({ streets, solids, homes, centre, visits = {} }) {
   const nodes = [];
   const cells = new Map();
   const CELL = 4;
@@ -243,6 +243,19 @@ export function layWalks({ streets, solids, homes, centre }) {
       posts[`${h.who}.${k}`] = n;
     }
   }
+  /* And where they are asked in: one way, from the street, with places to stand at
+     the end of it or along it (`from`: which bend of it). */
+  for (const [who, { way, places }] of Object.entries(visits)) {
+    const bends = way.map(({ x, z }, i) => { const id = { door: `${who}:${i}`, theirs: who, visit: who }; return i ? add(x, z, id) : reach(x, z, id); });
+    const on = (n, m) => { if (clear(n, m, 0.2)) link(n, m); else lost.push({ door: `${n.door} to ${m.door}` }); };
+    for (let i = 1; i < bends.length; i += 1) on(bends[i - 1], bends[i]);
+    for (const [k, p] of Object.entries(places)) {
+      const n = add(p.stand.x, p.stand.z, { door: `${who}:${k}`, theirs: who, visit: who });
+      on(bends[p.from ?? bends.length - 1], n);
+      if (p.beside) on(posts[`${who}.${p.beside}`], n);
+      posts[`${who}.${k}`] = n;
+    }
+  }
   /* A yard that is somebody's in particular is no place for anybody else to
      have come from. */
   for (const h of homes) if (h.who) for (const n of nodes) if (n.gate === undefined && inside(h.yard, n.x, n.z)) n.theirs = h.who;
@@ -317,8 +330,8 @@ export function layWalks({ streets, solids, homes, centre }) {
       n.shut = true;
       for (const l of n.links) {
         const m = l.to;
-        // Nobody takes a short cut through a stranger's yard.
-        if (m.door !== undefined && m !== to) continue;
+        // Nobody takes a short cut through a stranger's yard, unless that is where they are going, or have been.
+        if (m.door !== undefined && m !== to && !(m.visit && (m.visit === to.visit || m.visit === from.visit))) continue;
         const g = n.g + l.cost;
         if (m.run === run && m.g <= g) continue;
         m.run = run; m.g = g; m.back = n; m.shut = false;

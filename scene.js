@@ -70,7 +70,8 @@ import { buildTownMap } from './townmap.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
 import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
-import { NEIGHBOURS, reply, speak } from './neighbours.js';
+import { NEIGHBOURS, hasAll, reply, speak } from './neighbours.js';
+import { partOf, wanted } from './tales.js';
 import { buildFields, hedgerows } from './land.js';
 import { buildPace } from './pace.js';
 import { buildTurf } from './turf.js';
@@ -3641,7 +3642,8 @@ ${shader.fragmentShader.replace(
   function syncGates(now) {
     const dt = gatesAt ? Math.min((now - gatesAt) / 1000, 0.2) : 0; gatesAt = now;
     if (!town) return;
-    gates.update(dt, [inCar || inside ? null : me(), ...(pens ? [...pens.pens.dog, ...pens.pens.cat].filter((o) => o.out).map((o) => o.b) : []), ...raiders.guests]);
+    gates.update(dt, [inCar || inside ? null : me(), ...(pens ? [...pens.pens.dog, ...pens.pens.cat].filter((o) => o.out).map((o) => o.b) : []), ...raiders.guests,
+      ...town.people.visitors().map((p) => townToYard(p.x, p.z))]);
   }
 
   /* What the purchase buys, in the world rather than on a panel: straw, and hay
@@ -8351,12 +8353,13 @@ ${lit}`;
       remember, and it may be a question (neighbours.js). */
   function neighbourSays(p) {
     const id = p.own;
-    const now = { ...townNow(), ...bridge.neighbours.now() };
+    const now = { ...townNow(), ...bridge.neighbours.now(carIsBy(at.x, at.z)) };
     const words = speak(id, now, { ...bridge.neighbours.memory(id), heard: heard[id] });
     heard[id] = [words.en, ...(heard[id] ?? [])].slice(0, 3);
     bridge.neighbours.spoke(id);
     const seconds = says(p, words, words.answers ? ANSWER_IN : 0);
     p.spokenAt = performance.now();
+    if (words.brought) bridge.neighbours.brought(words.brought, partOf(words.brought, now.tales[words.brought]).done);
     if (words.answers) asked = { p, ask: words.ask, answers: words.answers, at: performance.now(), until: performance.now() + seconds * 1000 };
     return true;
   }
@@ -8365,10 +8368,19 @@ ${lit}`;
     const { p, ask, answers } = asked ?? {};
     if (!p || !answers.some((a) => a.key === key)) return false;
     asked = null;
-    bridge.neighbours.told(p.own, ask, key);
-    const words = reply(p.own, ask, key);
+    // What they say to it depends on how things were, and not on what comes of it.
+    const words = reply(p.own, ask, key, { ...townNow(), ...bridge.neighbours.now(carIsBy(at.x, at.z)) });
+    bridge.neighbours.told(p.own, ask, key, NEIGHBOURS[p.own].home, words?.deed);
     if (words) { heard[p.own] = [words.en, ...(heard[p.own] ?? [])].slice(0, 3); says(p, words); }
     return true;
+  }
+
+  /** Everything that one of them is waiting for; and what the button says for it. */
+  const wants = () => (town && !shutOut() ? wanted(bridge.neighbours.about().tales) : []);
+  function talkTo(p) {
+    const w = p.own && wants().find((k) => k.by === p.own);
+    const name = talk.nameOf(p)[0];
+    return w && hasAll(bridge.neighbours.now(carIsBy(at.x, at.z)).has, w.want) ? `🧺 Give ${name} the ${bridge.neighbours.listOf(w.want)}` : `💬 Talk to ${name}`;
   }
 
   /** Who there is to talk to. Somebody walking past is in reach for about as long
@@ -8419,12 +8431,12 @@ ${lit}`;
     if (seat) {
       if (seat.leaving) return null;
       // A neighbour on the bench, once; and then it is for getting up.
-      if (somebody && somebody.d < 1.9 && !(somebody.p.spokenAt > performance.now() - 20000)) return inTown('talk', `💬 Talk to ${talk.nameOf(somebody.p)[0]}`, { p: somebody.p });
+      if (somebody && somebody.d < 1.9 && !(somebody.p.spokenAt > performance.now() - 20000)) return inTown('talk', talkTo(somebody.p), { p: somebody.p });
       return inTown('stand', '🧍 Get up');
     }
     // Whoever is waiting for something has only that on their mind.
     if (there && somebody && somebody.p === waiting) add(somebody.score, inTown('short', `💬 ${errand.who}: ${errand.have} of ${errand.qty} ${errand.emoji}`));
-    else if (somebody) add(somebody.score, inTown('talk', shutOut() ? `💬 Ask ${talk.nameOf(somebody.p)[0]} the way` : `💬 Talk to ${talk.nameOf(somebody.p)[0]}`, { p: somebody.p }));
+    else if (somebody) add(somebody.score, inTown('talk', shutOut() ? `💬 Ask ${talk.nameOf(somebody.p)[0]} the way` : talkTo(somebody.p), { p: somebody.p }));
     /* At a stall. What can be sold at it is what she has brought, and that is
        what is in her arms and in the car, if the car is by. */
     const boot = bridge.load.car().length > 0;
@@ -8480,6 +8492,8 @@ ${lit}`;
 
   function dropErrand() {
     const e = bridge.khoni.errand();
+    const [w] = e ? [] : wants();
+    if (w) { bridge.neighbours.giveUp(w.home); bridge.announce(`👌 Another day. ${NEIGHBOURS[w.by].name[0]} will say if it’s still wanted.`); return; }
     if (!e || !bridge.khoni.drop()) return;
     if (town) town.people.await(null);
     bridge.announce(`👌 Never mind. Somebody else will see to it for ${e.who}.`);
@@ -8663,7 +8677,10 @@ ${lit}`;
   /* The errand: its note, wherever she is, and what is in her arms. */
   function syncErrand() {
     const errand = bridge.khoni.errand();
-    speech?.note(errand && { emoji: errand.emoji, what: brief(errand), who: errand.who, where: errand.where, have: errand.have, qty: errand.qty }, !!town);
+    // What a neighbour is waiting for can wait for an errand: it is only over the road.
+    const [w] = errand ? [] : wants();
+    speech?.note(errand ? { emoji: errand.emoji, what: brief(errand), who: errand.who, where: errand.where, have: errand.have, qty: errand.qty }
+      : w ? { emoji: bridge.neighbours.have(w.want), what: 'what they could do with', who: NEIGHBOURS[w.by].name[0], where: w.home === 'zhuzhuna' ? 'Over the side street' : 'Over the road' } : null, !!town);
     syncBag();
     bridge.story?.where(!!town, storyMark()?.far ?? null);
     const carried = !!town && !inCar && errand?.kind === 'carry';
@@ -8845,6 +8862,7 @@ ${lit}`;
     const story = storyMark();
     if (story && bridge.story.on() !== 'sell') return [{ x: story.x, z: story.z, ink: STORY_INK }];
     const marks = place ? [{ x: place.x, z: place.z, ink: ERRAND_INK }] : [];
+    if (!errand) for (const w of wants()) { const { gate } = town.homes.find((h) => h.who === w.home); marks.push({ x: gate.x, z: gate.z, ink: ERRAND_INK }); }
     if (!armsFull() && !bridge.load.car().length) return marks;
     // And with something to sell, which way the bazaar is.
     const { x, z } = town.centre.stop;
@@ -8856,7 +8874,7 @@ ${lit}`;
       hour,
       sunAlt: heaven.sun.alt,
       season: bridge.currentSeason(),
-      weekday: bridge.neighbours.now().weekday,
+      ...bridge.neighbours.about(), // the day, and how things stand with the neighbours
       // She is at the gate of number 7 with the key, and not on her bench.
       elsewhere: shutOut() ? ['tsiala'] : [],
       rain: Math.max(sky2.rain, Math.min(1, stormNear())),
@@ -8866,10 +8884,20 @@ ${lit}`;
       camera,
     };
   };
+  /* Whoever is picking for her: a bed every so often, while they are at the end of
+     the row it is in. */
+  let picked = 0;
+  function lendAHand(dt) {
+    const { helping } = bridge.neighbours.about();
+    if (!helping || !town.people.isAt(helping.by, `nino7.bed${helping.row}`)) { picked = 0; return; }
+    picked += dt;
+    if (picked > 1.4) { picked = 0; bridge.neighbours.helpPicks(); }
+  }
   function townLife(dt) {
     const now = lifeNow();
-    town.nino7.update(dt, now.her, herCar, shutOut());
     town.people.update(dt, now);
+    town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());
+    lendAHand(dt);
     town.traffic.update(dt, now);
     now.cars = townCars();
     town.strays.update(dt, now);

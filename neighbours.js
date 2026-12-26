@@ -9,15 +9,18 @@
  * `n` is what there is to know when somebody opens their mouth:
  *   hour, weekday (0 is Sunday), season, rain   as it is in the town
  *   day                                         how many the farm has had
- *   farm: { hens, cows, sheep, pigs, dogs, cats, ripe, rotten, coins }
+ *   farm: { hens, cows, sheep, pigs, dogs, cats, ripe, rotten, coins, eggs, can, home }
+ *   has                                         what the farmer has brought along
+ *   tales, helping                              how far the houses have got (tales.js)
  * and `m` is what they remember: { met, last, told, heard }, the days they first
  * and last spoke, what they were told, by question, and the last few things they
- * said themselves. Nothing else is known about
- * the farmer, and nobody here says he or she of them.
+ * said themselves. Nothing else is known about the farmer, and nobody here says
+ * he or she of them.
  *
  * The names are made up. Nobody else in the town has them (talk.js).
  */
 import { STYLE } from './folk.js';
+import { isAway, partOf, question, toAsk } from './tales.js';
 
 const wear = (...bits) => bits.reduce((a, b) => a + STYLE[b], 0);
 /** One of them, to look at: see somebody() in people.js, which throws dice for it. */
@@ -26,6 +29,7 @@ const looks = (more) => ({ height: 1, girth: 1, style: 0, pace: 1.3, warm: 1, be
 const atWork = (n) => n.weekday >= 1 && n.weekday <= 5;
 const between = (n, a, b) => n.hour >= a && n.hour < b;
 const wet = (n) => n.rain > 0.4;
+const inTheHills = (n) => isAway(n.tales?.merab, n.day);
 /* Whoever is first in the list that the hour is in. */
 const at = (n, ...list) => list.find(([a, b, , when = true]) => between(n, a, b) && when)?.[2] ?? null;
 
@@ -42,7 +46,7 @@ export const NEIGHBOURS = {
     look: (n) => (atWork(n) && (n.hour < 9 || between(n, 17, 18.5))
       ? looks({ height: 1.07, girth: 1.04, beat: 2.1, skin: '#d9a47c', hair: '#33271f', top: '#5d6448', bottom: '#4c523a', extra: '#50573e', style: wear('cap') })
       : looks({ height: 1.07, girth: 1.04, beat: 2.1, skin: '#d9a47c', hair: '#33271f', top: '#e4e0d4', bottom: '#3c4636', extra: '#50573e' })),
-    where: (n) => (wet(n) ? null : atWork(n)
+    where: (n) => (n.helping ? `nino7.bed${n.helping.row}` : wet(n) || inTheHills(n) ? null : atWork(n)
       ? at(n, [7, 8, 'gate'], [17.4, 18.4, 'gate'], [18.4, 20.8, 'jeep'])
       : at(n, [9, 11.5, 'jeep'], [11.5, 13, 'path'], [15, 17, 'gate'], [17, 20.8, 'path'])),
   },
@@ -173,6 +177,11 @@ const SAYS = {
     { en: 'She starts, she stops, she carries four children and a sheep. What more do you want of a car?' },
     { en: 'I told them at work I’ve got a farmer over the road now. They’ve all started asking after tomatoes.' },
     { en: 'No duty today. So I’ve been given a list.', if: (n) => !atWork(n) },
+    { en: 'I got hold of what I could, when it blew. It’s back on your shelves. Your hat’s in our tree.', if: (n) => n.tales?.merab?.saved >= n.day - 2 },
+    { en: 'How’s the fence? If it leans, that’s the ground. If it falls over, that’s me.', after: ['wolf', 'fence'] },
+    { en: 'Its mother was asking after it. The dog’s. She’s a corporal.', after: ['wolf', 'dog'] },
+    { en: 'Has it gone away yet?', after: ['wolf', 'wait'] },
+    { en: 'The horses send their regards.', after: ['home', 'what'] },
     { en: 'You’ve things out there that are past eating. Get those out first, they only bring flies.', if: (n) => n.farm.rotten > 0 },
     { en: 'It’s all ripe over there. I could smell it from the gate.', if: (n) => n.farm.ripe > 3 },
     { en: 'A dog wouldn’t hurt, over there. There’s a wolf that comes down from the hills, and it can count hens.', if: (n) => n.farm.hens > 0 && !n.farm.dogs },
@@ -184,6 +193,7 @@ const SAYS = {
   nestan: [
     { en: 'Four people in this house get dirty, and one of them does it for a living.' },
     { en: 'If it’s all dry by noon, I’ll have a coffee standing up. That’s a holiday.', if: (n) => n.hour < 12 },
+    { en: 'He rang. He says it’s raining. It always rains on him, he takes it with him.', if: inTheHills },
     { en: 'He irons his own uniform. I’m not allowed near it. I’ve told him, that’s fine by me.' },
     { en: 'Homework, supper, bed. It sounds so short when you say it.', if: (n) => n.hour > 16 },
     { en: 'You had one of ours in your beds yesterday. The ball, I mean. I hope I mean the ball.', after: ['first', 'back'] },
@@ -193,12 +203,14 @@ const SAYS = {
     { en: 'Doctor looked at me today. I looked at Doctor.', if: (n) => n.farm.hens > 0 },
     { en: 'Has your cow got a name? I’ve got a list, if you want to choose.', if: (n) => n.farm.cows > 0 },
     { en: 'Your pig knows me. It comes to the fence. It only does that for people it likes.', if: (n) => n.farm.pigs > 0 },
+    { en: 'One day he’s back tomorrow. That’s how you count it.', if: inTheHills },
     { en: 'I’m going to be a vet. Or drive the minibus.' },
     { en: 'Vato says he can fly for one second. I counted, and it was less.' },
     { en: 'If you get three hens I’ve got names for them ready.', if: (n) => !n.farm.hens },
   ],
   vato: [
     { en: 'I nearly touched the tree.' },
+    { en: 'Papa’s in the hills. He’s got a tent. He said I could have come, but I’ve got school.', if: inTheHills },
     { en: 'Is there really a wolf? Did it see you? Did you see it?' },
     { en: 'It wasn’t me.' },
     { en: 'Papa can carry me AND Tako AND the shopping.' },
@@ -207,6 +219,7 @@ const SAYS = {
   tsiala: [
     { en: 'She’s asked me on the telephone how you are. I said, thin. So now she’ll worry, and that keeps her young.' },
     { en: 'Everybody goes past this bench in the end. I’ve had three ministers and a circus.' },
+    { en: 'Three days he’s gone, and I cook for him all the same. The hens have never been so fat.', if: inTheHills },
     { en: 'My son’s a good boy. He’s thirty-eight. I’m allowed to say it.' },
     { en: 'Don’t mind Zhuzhuna. No, do mind her. But don’t let it spoil your appetite.' },
     { en: 'Shalva once drank to every house in this street. We found him at number 3.' },
@@ -226,6 +239,9 @@ const SAYS = {
     { en: 'Five balls. I’ve five balls up there. When they come and ask properly, they can have them. They’ve never asked.' },
     { en: 'Your grandmother cut that hedge every Saturday. I’m saying nothing.' },
     { en: 'What do you want?' },
+    { en: 'I made soup of them. It wanted salt. That’s not your fault, for once.', after: ['carrots', 'bring'], if: (n) => n.tales?.zhuzhuna?.part > 0 },
+    { en: 'Five coins. I’ve been thinking about it since.', after: ['carrots', 'sale'], if: (n) => n.tales?.zhuzhuna?.part > 0 },
+    { en: 'It hasn’t been back. I’d have heard. I hear everything.', after: ['night', 'what'] },
     { en: 'It’s going to rain. Not that anybody listens to me until they’re wet.', if: (n) => n.rain < 0.1 },
     { en: 'It was on again. The light. I didn’t look. I saw it.', after: ['first', 'sorry'] },
     { en: 'You’ve moved the bucket from the left to the right. I only mention it.', after: ['first', 'hello'] },
@@ -264,26 +280,40 @@ const HELLO = [[5, 'ღამე მშვიდობისა!'], [11, 'დი
 const offered = (answers) => Object.entries(answers).map(([key, [label]]) => ({ key, label }));
 const said = (en, n) => (typeof en === 'function' ? en(n) : en);
 
-/** What one of them says when she stops to talk to them: { ka, en }, and, where
-    it is a question, { ask, answers }. `m` is what they remember, or null. */
+/** What one of them says when she stops to talk to them: { ka, en }; where it is a
+    question, { ask, answers } as well; and where it is thanks for something that
+    was wanted, `brought`, whose house it was for. `m` is what they remember, or
+    null. */
 export function speak(id, n, m, random = Math.random) {
   if (!m?.met) {
     const { ka, en, answers } = FIRST[id];
     return { ka, en: said(en, n), ask: 'first', answers: offered(answers) };
   }
-  const could = SAYS[id].filter((s) => (!s.after || m.told?.[s.after[0]] === s.after[1]) && (!s.if || s.if(n)));
-  // They have been thinking about what they were told.
-  const fresh = m.last !== n.day ? could.filter((s) => s.after) : [];
-  const list = fresh.length && !m.heard?.includes(fresh[0].en) ? fresh : could.filter((s) => !m.heard?.includes(s.en));
-  const from = list.length ? list : could;
-  const line = from[Math.floor(random() * from.length)];
   // Good morning once a day; and from her, not at all.
   const ka = m.last !== n.day && id !== 'zhuzhuna' ? HELLO.find(([to]) => n.hour < to)[1] : null;
+  const { home } = NEIGHBOURS[id];
+  const t = n.tales?.[home];
+  const part = partOf(home, t);
+  if (t?.want && part.by === id) {
+    return hasAll(n.has, t.want) ? { ka: part.ka ?? null, en: part.thanks, brought: home } : { ka, en: said(part.remind, t.want) };
+  }
+  const q = toAsk(id, home, n);
+  if (q) return { ka, en: said(q.en, n), ask: q.ask, answers: offered(q.answers(n)) };
+
+  const could = SAYS[id].filter((s) => (!s.after || m.told?.[s.after[0]] === s.after[1]) && (!s.if || s.if(n)));
+  // They have been thinking about what they were told.
+  const fresh = m.last !== n.day ? could.filter((s) => s.after && !m.heard?.includes(s.en)) : [];
+  const list = fresh.length ? fresh : could.filter((s) => !m.heard?.includes(s.en));
+  const from = list.length ? list : could;
+  const line = from[Math.floor(random() * from.length)];
   return { ka, en: said(line.en, n) };
 }
+/** Whether all of what is wanted is there. */
+export const hasAll = (has, want) => Object.entries(want).every(([k, q]) => (has?.[k] ?? 0) >= q);
 
-/** What they say to that. */
-export function reply(id, ask, key) {
-  const answer = ask === 'first' ? FIRST[id]?.answers[key] : null;
-  return answer ? { ka: null, en: answer[1] } : null;
+/** What they say to that, and what it does (tales.js). */
+export function reply(id, ask, key, n) {
+  const answers = ask === 'first' ? FIRST[id]?.answers : question(id, NEIGHBOURS[id].home, ask)?.answers(n);
+  const answer = answers && Object.hasOwn(answers, key) ? answers[key] : null;
+  return answer ? { ka: null, en: answer[1], deed: answer[2] ?? {} } : null;
 }

@@ -3816,6 +3816,7 @@ body:not(.whole) .first-steps { display: none; }
 }
 
 .errand-note.in-town { top: 136px; }
+.errand-note.under { visibility: hidden; }
 .errand-note p { margin: 0; padding: 7px 2px 7px 10px; font-size: 0.82rem; line-height: 1.3; }
 .errand-note strong { display: block; font-size: 0.95rem; }
 .errand-note span { display: block; }

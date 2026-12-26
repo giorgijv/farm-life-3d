@@ -168,6 +168,8 @@ export function buildSpeech({ host, onDrop }) {
         mark.el.classList.toggle('under', !!main.at);
         put(mark, camera, w, h, false);
       }
+      // On a narrow screen there is not room for what is said and the note as well.
+      note.classList.toggle('under', !!main.at && w < 560);
       if (main.at) put(main, camera, w, h, true);
     },
     /** Nobody is saying anything. */

@@ -118,7 +118,11 @@ Each is finished, tested and put up before the next is begun.
    they say, and that they remember; answers to choose from. On the map.
    *Done: eight people with a timetable each, by the hour, the day of the week and the
    weather. What the farmer answers is kept, and comes up again days later.*
-3. **Merab and Zhuzhuna.** Help, and the lack of it.
+3. ✓ **Merab and Zhuzhuna.** Help, and the lack of it.
+   *Done: he sees to the fence or brings a pup, goes away for three days and leaves Nestan
+   needing nothing, comes over when there is plenty ripe and picks it, bed after bed, and
+   gets hold of half of what a storm would have had. She finds fault, and what is not seen
+   to is heard of at the bazaar, for a day; and has not been asleep since, at night.*
 4. **Gela and Shalva.** The noise, the car, the table, the bottle, the morning after.
 5. **The table under the grapes.** What they have to do with each other, and the evening
    it leads to.

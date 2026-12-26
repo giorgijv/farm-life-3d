@@ -62,6 +62,17 @@ export function settle(plots) {
   return plots;
 }
 
+/* And at number 7 itself, for whoever of them has come over: in at the narrow
+   gate, up the drive, under the grapes and out among the beds; and at the end of
+   each row of them, to be of some use there. On its own plan. */
+const IN = [[-6.72, 14.9], [-6.72, 12.1], [-5.4, 10.4], [-3, 7.8], [-2.3, 5], [-2.3, -0.9], [-4.4, -1.7], [-5.2, -4.2], [-5.3, -7.2], [-5.6, -8.7]];
+const toTown = (x, z) => (([a, b]) => ({ x: a, z: b }))(lotToTown(x, z));
+const bed = (row) => { const p = toTown(-6.72, -13.25 + row * 1.5); return { ...p, yaw: LOT.yaw - Math.PI / 2, how: 'under', stand: p, beside: row ? `bed${row - 1}` : null }; };
+export const VISITS = {
+  way: IN.map(([x, z]) => toTown(x, z)),
+  places: Object.fromEntries([0, 1, 2, 3].map((row) => [`bed${row}`, bed(row)])),
+};
+
 /* -------------------------------------------------------------------- */
 /* Things that stand about                                                */
 /* -------------------------------------------------------------------- */

@@ -61,6 +61,8 @@ const FIRST_HOUR = 8; // a new farm starts in the morning
    Here, because a save is read before that is. */
 const STORY_ORDER = ['letter', 'way', 'vines', 'sow', 'pick', 'sell', 'straw', 'hen', 'told'];
 // And whoever lives round number 7 (neighbours.js), who remember what they are told.
+const TALES_OF = ['merab', 'zhuzhuna', 'gela', 'shalva']; // and each house's story, from its first day (cleanTales)
+const taleFrom = (day) => ({ part: 0, on: day, at: {}, want: null, away: null });
 const WHO_IS_BY = ['merab', 'nestan', 'tako', 'vato', 'tsiala', 'zhuzhuna', 'gela', 'shalva'];
 
 /* When each place keeps its door open, from one hour to another, by the clock
@@ -563,6 +565,8 @@ function freshState() {
     /* Whoever of the neighbours has been spoken to, by who they are: the days
        they first and last were, and what they were told (neighbours.js). */
     neighbours: {},
+    /* And how far each house's story has got, by the house (tales.js). */
+    tales: {},
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -1049,6 +1053,7 @@ function migrateSave(parsed) {
     || ANIMAL_ORDER.some((kind) => merged[ANIMALS[kind].stateKey].length > 0);
   merged.story = cleanStory(parsed.story) ?? (begun ? null : freshState().story);
   merged.neighbours = cleanNeighbours(parsed.neighbours);
+  merged.tales = cleanTales(parsed.tales, merged.neighbours);
   if (!['nose', 'tail'].includes(merged.garaged)) merged.garaged = null;
 
   merged.seenHomes = {};
@@ -1624,6 +1629,7 @@ function restartGame() {
      up, so changing tier is one tap away if that is what they meant. */
   const key = state.difficulty;
   state = freshState();
+  helping = null;
   state.difficulty = key;
   state.coins = DIFFICULTIES[key].startCoins;
   saveState();
@@ -2902,19 +2908,26 @@ function clearRottenPlot(idx) {
   render();
 }
 
+/** Out of the bed and on to the shelf: so many of what is ripe in it. */
+function takeIn(idx, yielded) {
+  const { crop } = state.plots[idx];
+  state.inventory[crop] += yielded;
+  state.stats.totalHarvested += yielded;
+  SFX.harvest();
+  View.float({ plot: idx }, `+${yielded} ${CROPS[crop].emoji}`, 'gain');
+  state.plots[idx] = emptyPlot();
+  return yielded;
+}
+const isRipe = (plot) => Boolean(plot.crop) && !plot.rotten && plotProgress(plot) >= 1;
+
 function harvestPlot(idx) {
   const plot = state.plots[idx];
   if (!plot.crop || plot.rotten) return;
   const crop = CROPS[plot.crop];
   if (plotProgress(plot) < 1) return;
-  const yielded = cropYield(crop);
-  state.inventory[plot.crop] += yielded;
-  state.stats.totalHarvested += yielded;
-  SFX.harvest();
-  View.float({ plot: idx }, `+${yielded} ${crop.emoji}`, 'gain');
+  const yielded = takeIn(idx, cropYield(crop));
   showToast(`Harvested ${yielded}x ${crop.emoji} ${crop.name}`
     + (isFarmerTired() ? ' — halved, the farmer is exhausted. Eat a pumpkin!' : ''));
-  state.plots[idx] = emptyPlot();
   saveState();
   render();
 }
@@ -3232,7 +3245,12 @@ window.Farm3DBridge = {
   },
   /* Whoever lives round number 7, as far as it is kept. */
   neighbours: {
-    now: () => ({ day: state.day, weekday: weekday(), farm: farmSeen() }),
+    about: () => ({ day: state.day, weekday: weekday(), tales: state.tales, helping }),
+    /** All of it; and `carIsBy`, for what the farmer has along. */
+    now: (carIsBy) => ({
+      ...window.Farm3DBridge.neighbours.about(), farm: farmSeen(),
+      has: Object.fromEntries(broughtTo(carIsBy).map((g) => [g.key, g.qty])),
+    }),
     memory: (id) => state.neighbours[id] ?? null,
     /** They have spoken. Met is when there was an answer, or nothing to answer. */
     spoke(id) {
@@ -3241,12 +3259,32 @@ window.Farm3DBridge = {
       m.last = state.day;
       saveState();
     },
-    told(id, ask, key) {
+    /** An answer to something: whose house it is, and what comes of it. */
+    told(id, ask, key, home = id, deed = {}) {
       if (!WHO_IS_BY.includes(id)) return;
       const m = state.neighbours[id] ??= { met: state.day, last: state.day, told: {} };
       m.told[ask] = key;
+      if (id === home) state.tales[home] ??= { ...taleFrom(state.day), at: { fault: state.day } };
+      const t = state.tales[home];
+      if (t && ask !== 'first') t.at[ask] = state.day;
+      carryOut(home, deed);
       saveState();
+      render();
     },
+    /** What was wanted has been handed over. */
+    brought(home, deed) {
+      const { want } = state.tales[home];
+      for (const [key, qty] of Object.entries(want)) state.inventory[key] = Math.max(0, state.inventory[key] - qty);
+      state.stats.errandsRun += 1;
+      carryOut(home, deed);
+      saveState();
+      render();
+    },
+    /** Not going to be brought after all: they ask again another day. */
+    giveUp(home) { if (state.tales[home]) { state.tales[home].want = null; saveState(); } },
+    listOf: (want) => listOf(Object.entries(want).map(([key, qty]) => ({ emoji: GOODS[key].emoji, qty }))),
+    have: (want) => Object.entries(want).map(([key, qty]) => `${GOODS[key].emoji} ${Math.min(qty, state.inventory[key])}/${qty}`).join(' '),
+    helpPicks,
   },
   /* The story, as far as the town has anything to do with it. */
   story: {
@@ -3784,6 +3822,11 @@ function playRaidFx({ attacker, defender, targetEl }) {
 }
 
 function resolveWolfRaid() {
+  // A fence that somebody has seen to, while it holds (tales.js).
+  if (state.tales.merab?.fence >= state.day && herdSize() > 0) {
+    showToast('🔨 A wolf tried the fence. Merab’s boards held.');
+    return;
+  }
   const guarded = isOnDuty('dog');
   // Full cover always turns the wolf away; partial cover does so in
   // proportion, which is what makes a bigger herd need more dogs.
@@ -3802,6 +3845,11 @@ function resolveWolfRaid() {
     state[ANIMALS[kind].stateKey].forEach((animal) => herd.push({ kind, id: animal.id }));
   });
   if (herd.length === 0) return; // nothing out there to take
+  // And one who does not sleep, over the side street, and says so.
+  if (state.tales.zhuzhuna?.part >= 1 && (state.hour >= 21 || state.hour < 6) && Math.random() < 0.5) {
+    showToast('📣 “GET AWAY FROM THERE!” Zhuzhuna has seen a wolf off from her balcony. The whole street is awake.');
+    return;
+  }
 
   const taken = herd[Math.floor(Math.random() * herd.length)];
   const def = ANIMALS[taken.kind];
@@ -4198,7 +4246,8 @@ function renderBazaar() {
   const wish = GOODS[bazaarWish()];
   document.getElementById('bazaarSays').textContent = 'The bazaar in Khoni pays a quarter more than a buyer who '
     + `comes to the gate, and today three quarters more for ${wish.emoji} ${wish.name.toLowerCase()}. It is open from `
-    + `${opensAt('bazaar')} to ${shutsAt('bazaar')}. The farmer can carry ${ARMFUL} things there; the car takes the lot.`;
+    + `${opensAt('bazaar')} to ${shutsAt('bazaar')}. The farmer can carry ${ARMFUL} things there; the car takes the lot.`
+    + (talkedOf() ? ' Today it is a tenth less all round: Zhuzhuna has been telling them about number 7.' : '');
   const btn = document.getElementById('loadUpBtn');
   const arms = goodsAt('arms');
   btn.textContent = arms.length ? `🧺 On the way there: ${listOf(arms)}` : '🧺 Load up at the storehouse';
@@ -4340,6 +4389,7 @@ function takeArmful() {
     if (n > 0) { load.arms[key] = (load.arms[key] ?? 0) + n; room -= n; }
   };
   if (state.errand?.kind === 'fetch') put(state.errand.good, state.errand.qty);
+  for (const { want } of Object.values(state.tales)) for (const [key, qty] of Object.entries(want ?? {})) put(key, qty);
   for (const key of Object.keys(GOODS).sort((a, b) => bazaarPrice(b) - bazaarPrice(a))) put(key, ARMFUL);
   return goodsAt('arms');
 }
@@ -4365,7 +4415,10 @@ const bazaarWish = () => {
   const keys = Object.keys(GOODS);
   return keys[(state.day * 3 + 1) % keys.length];
 };
-const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS));
+// And a tenth less all round on a day when it has been told something about her.
+const TALKED_OF = 0.9;
+const talkedOf = () => state.tales.zhuzhuna?.gossip === state.day;
+const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1));
 
 /** What there is to sell there: in her arms, and in the car if that is by. */
 function broughtTo(carIsBy) {
@@ -4538,12 +4591,110 @@ function cleanNeighbours(all) {
   }
   return out;
 }
+/* How far a house's story has got: which part of it, since when, on which day each
+   question was last answered, what they are waiting for, and what has come of it.
+   A story begins when whoever it is about has been met. */
+function cleanTales(all, known) {
+  const out = {};
+  const day = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+  for (const home of TALES_OF) {
+    if (!known[home]) continue;
+    const t = all && typeof all === 'object' && Object.hasOwn(all, home) && all[home] && typeof all[home] === 'object' ? all[home] : {};
+    const want = Object.entries(t.want && typeof t.want === 'object' ? t.want : {}).filter(([k, q]) => Object.hasOwn(GOODS, k) && Number.isInteger(q) && q > 0 && q <= 12).slice(0, 4);
+    const [from, to] = [day(t.away?.from), day(t.away?.to)];
+    out[home] = {
+      ...taleFrom(known[home].met),
+      part: Number.isInteger(t.part) && t.part >= 0 && t.part <= 20 ? t.part : 0,
+      on: day(t.on) ?? known[home].met,
+      at: Object.fromEntries(Object.entries(t.at && typeof t.at === 'object' ? t.at : {}).filter(([k, v]) => /^[a-z]{1,16}$/.test(k) && day(v) !== null).map(([k, v]) => [k, day(v)]).slice(0, 24)),
+      want: want.length ? Object.fromEntries(want) : null,
+      away: from !== null && to !== null && to >= from ? { from, to } : null,
+    };
+    for (const k of ['fence', 'gossip', 'saved', 'nagged']) if (day(t[k]) !== null) out[home][k] = day(t[k]);
+  }
+  return out;
+}
+
+/* What an answer does (tales.js says what, beside the answer). */
+function carryOut(home, deed = {}) {
+  const t = state.tales[home];
+  if (!t) return;
+  const { day } = state;
+  if (deed.want) t.want = { ...deed.want };
+  if (deed.part !== undefined) Object.assign(t, { part: deed.part, on: day, want: null });
+  if (deed.away) t.away = { from: day + 1, to: day + deed.away };
+  if (deed.guard) t.fence = day + deed.guard;
+  if (deed.quiet) t.at.fault = day + deed.quiet;
+  if (deed.gossip) {
+    t.gossip = day;
+    SFX.error();
+    showToast('🗣️ Zhuzhuna has been to the bazaar before you. They pay a tenth less there today.');
+  }
+  if (deed.take?.coins) state.coins = Math.max(0, state.coins - deed.take.coins);
+  if (deed.take?.egg) state.inventory.egg = Math.max(0, state.inventory.egg - deed.take.egg);
+  if (deed.give?.coins) { state.coins += deed.give.coins; state.stats.totalCoinsEarned += deed.give.coins; SFX.sell(); }
+  if (deed.give?.compost) { state.compost += deed.give.compost; SFX.buy(); showToast(`${COMPOST.emoji} ${deed.give.compost} of compost, for the next ${deed.give.compost} beds.`); }
+  if (deed.give?.dog && state.pasture) {
+    // It comes having eaten.
+    state.dogs.push({ id: state.nextAnimalId++, state: 'producing', feedAt: Date.now(), starvesAt: null, starvingWarned: false, shiftHours: null });
+    SFX.buy();
+    showToast('🐕 A dog, and it is yours. It has eaten, and it is on watch.');
+  }
+  if (deed.pick) helping = { by: home, since: Date.now(), row: 0, got: {} };
+  if (helping) nextRow();
+}
+
+/* Somebody at work in the beds: a row at a time, and one bed after another as they
+   get to it (scene.js says when), or all at once if there is nobody to see it. */
+const HELP_MS = 90_000;
+let helping = null; // { by, since, row, got }
+function nextRow() {
+  const at = state.plots.findIndex(isRipe);
+  if (at < 0) return false;
+  if (!state.plots.some((p, i) => Math.floor(i / 4) === helping.row && isRipe(p))) helping.row = Math.floor(at / 4);
+  return true;
+}
+function helpPicks() {
+  if (!helping) return false;
+  const idx = state.plots.findIndex((p, i) => Math.floor(i / 4) === helping.row && isRipe(p));
+  if (idx >= 0) {
+    const { crop } = state.plots[idx];
+    helping.got[crop] = (helping.got[crop] ?? 0) + takeIn(idx, CROPS[crop].yield + upgradeLevel('fertiliser'));
+  }
+  if (nextRow()) return true;
+  const got = Object.entries(helping.got).map(([key, qty]) => ({ emoji: GOODS[key].emoji, qty }));
+  helping = null;
+  if (got.length) showToast(`🧺 Merab has picked it all: ${listOf(got)}. It is on your shelves.`);
+  saveState();
+  render();
+  return false;
+}
+
+/* What the neighbours do without being asked. */
+function updateNeighbours() {
+  if (helping && Date.now() - helping.since > HELP_MS) while (helpPicks());
+  /* She over the side street gives it three days, and says so; and if nobody
+     comes to hear it, two more. Not to somebody who was not there to be told. */
+  const z = state.tales.zhuzhuna;
+  if (!z || state.gameOver || state.day - (z.at.fault ?? z.on) < 3) return;
+  const nagged = z.nagged >= (z.at.fault ?? z.on) + 3 ? state.day - z.nagged : null;
+  if (nagged === null || nagged > 2) {
+    z.nagged = state.day;
+    showToast('📣 Zhuzhuna has something to say about number 7. She is at her gate over the side street early, and after lunch.');
+  } else if (nagged === 2) {
+    z.at.fault = state.day;
+    carryOut('zhuzhuna', { gossip: true });
+  } else return;
+  saveState();
+}
+
 /** What there is to see of the farm from over a fence. */
 function farmSeen() {
   const beds = state.plots.filter((p) => p.crop);
   return {
     hens: state.chickens.length, cows: state.cows.length, sheep: state.sheep.length, pigs: state.pigs.length, dogs: state.dogs.length, cats: state.cats.length,
-    rotten: beds.filter((p) => p.rotten).length, ripe: beds.filter((p) => !p.rotten && plotProgress(p) >= 1).length, coins: state.coins,
+    rotten: beds.filter((p) => p.rotten).length, ripe: beds.filter(isRipe).length, coins: state.coins,
+    eggs: state.inventory.egg, can: canBring(), home: Boolean(state.pasture),
   };
 }
 /** The day of the week: Khoni's own, on its clock; and on the quick one the
@@ -5338,11 +5489,18 @@ function resolveHurricane() {
 
   // Stores go the same way as the field unless there is a loft over them.
   let spoiled = 0;
+  // Or somebody over the road who runs across and gets hold of half of it.
+  const { merab } = state.tales;
+  const helped = Boolean(merab) && !(merab.away && state.day >= merab.away.from && state.day <= merab.away.to);
+  let saved = 0;
   if (!barnStoresProduce()) {
     Object.keys(state.inventory).forEach((key) => {
-      spoiled += state.inventory[key];
-      state.inventory[key] = 0;
+      const kept = helped ? Math.floor(state.inventory[key] / 2) : 0;
+      saved += kept;
+      spoiled += state.inventory[key] - kept;
+      state.inventory[key] = kept;
     });
+    if (saved > 0) state.tales.merab.saved = state.day;
   }
 
   /* The barn shelters the dearest animals first — what any farmer would do
@@ -5367,6 +5525,7 @@ function resolveHurricane() {
   const parts = [];
   if (flattened > 0) parts.push(`${flattened} ${flattened === 1 ? 'crop was' : 'crops were'} flattened`);
   if (spoiled > 0) parts.push(`${spoiled} ${spoiled === 1 ? 'item' : 'items'} blew out of your stores`);
+  if (saved > 0) parts.push(`Merab got ${saved} of them under his own roof in time`);
   if (lost > 0) parts.push(`${lost} ${lost === 1 ? 'animal was' : 'animals were'} lost`);
   if (sheltered.size > 0) parts.push(`${sheltered.size} sheltered in the ${BARNS[state.barn].name.toLowerCase()}`);
   if (barnStoresProduce()) parts.push('your stores held');
@@ -5663,6 +5822,7 @@ function tick() {
   updateStarvation();
   updateFarmerHealth();
   updateRaids();
+  updateNeighbours();
   render();
   state.lastSeenAt = Date.now();
   saveState();
@@ -5753,6 +5913,7 @@ function init() {
   document.addEventListener('visibilitychange', handleVisibilityChange);
   // pagehide is the one teardown event phones fire reliably; unload is not.
   window.addEventListener('pagehide', () => {
+    while (helpPicks()); // whoever was still at it gets it done
     state.lastSeenAt = Date.now();
     saveState();
   });
