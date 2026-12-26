@@ -65,6 +65,24 @@ test.describe('how fast it is', () => {
     expect(got.few.worst).toBe(40);
   });
 
+  /* A screen goes sixty or ninety times a second and is never on the hair. None of the
+     machines this is tried on is as quick as that, so its time is made for it: each of
+     its turns is one of a screen's, however long it took. */
+  for (const hz of [60, 90, 120]) {
+    test(`on a screen that goes ${hz} times a second there are thirty pictures, and none is late`, async ({ page }) => {
+      await withSave(page);
+      await page.addInitScript((every) => {
+        const real = window.requestAnimationFrame.bind(window); let was = null; let at = performance.now(); let k = 0;
+        window.requestAnimationFrame = (then) => real((t) => { if (t !== was) { was = t; k += 1; at += every + Math.sin(k * 2.4) * 0.12; } then(at); });
+      }, 1000 / hz);
+      await page.goto('/');
+      await expect.poll(() => page.evaluate(() => window.Farm3DScene?.howFast().many ?? 0), { timeout: 60_000 }).toBeGreaterThan(40);
+      const got = await page.evaluate(() => window.Farm3DScene.howFast());
+      expect(got.often).toBeGreaterThan(29); expect(got.often).toBeLessThan(31);
+      expect(got.slow).toBeLessThan(35);
+    });
+  }
+
   test('what is out there is sent for when there is something to see, and what is never drawn is not', async ({ page }) => {
     test.setTimeout(300_000);
     await withSave(page);

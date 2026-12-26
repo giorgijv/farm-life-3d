@@ -124,8 +124,8 @@ test.describe('how much picture', () => {
       tooMuch('high'); // it could not keep up
       out.tired = level({}, 'auto');
       out.tiredAsked = level({}, 'high');
-      const kept = JSON.parse(localStorage.getItem('farmLife3dGraphicsTired'));
-      localStorage.setItem('farmLife3dGraphicsTired', JSON.stringify({ ...kept, at: Date.now() - 8 * 24 * 3600e3 }));
+      const kept = JSON.parse(localStorage.getItem('farmLife3dGraphicsTired2'));
+      localStorage.setItem('farmLife3dGraphicsTired2', JSON.stringify({ ...kept, at: Date.now() - 8 * 24 * 3600e3 }));
       out.rested = level({}, 'auto');
       return out;
     });

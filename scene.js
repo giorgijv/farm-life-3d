@@ -74,7 +74,7 @@ import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
 import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
 import { buildFields, hedgerows } from './land.js';
-import { buildPace } from './pace.js';
+import { buildPace, isDue } from './pace.js';
 import { buildTurf } from './turf.js';
 import { buildVehicles } from './vehicles.js';
 import { LONG_INSIDE, buildLongHouse } from './longhouse.js';
@@ -10898,7 +10898,7 @@ ${lit}`;
       renderer.info.reset();
       return;
     }
-    if (now - lastDrawAt < FRAME_INTERVAL_MS) return;
+    if (!isDue(now, lastDrawAt, FRAME_INTERVAL_MS)) return;
     if (lastDrawAt) chargeFrame(now - lastDrawAt);
     easings = lastDrawAt ? Math.min(10, Math.max(1, (now - lastDrawAt) / FRAME_INTERVAL_MS)) : 1;
     controls.dampingFactor = shareNow(DRAG_EASE);

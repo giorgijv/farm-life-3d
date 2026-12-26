@@ -8941,6 +8941,12 @@ What it took to find that out:
 
 Nineteen faults were put in on purpose. The tests noticed twelve, and all of them after being made stricter.
 
+*Twenty pictures a second, and not thirty.* This was so from the beginning, and nothing said so. A picture was drawn if it was 33.33 ms since the last; but two turns of a
+screen that goes sixty times a second are 33.33 ms or 33.31, and then it was the third turn, after 50. The machines this is made on never get as far as two turns, so it never
+showed. With a screen's time made up for it the game drew 20 a second at sixty turns, 24 at a hundred and twenty, and now and then it was long enough late to be taken for a machine that cannot keep up:
+the picture was made smaller, to 74 % after nine seconds, and at the end of that road a telephone is given the next plainer level for a week. It is
+thirty now, at sixty turns, ninety and a hundred and twenty (`isDue` in `pace.js`), and what was remembered of anybody's telephone is not believed any more.
+
 *Two in CI that had nothing to do with it.* The same tests take from 0.7 to 2.8 times as long there as here, whichever machine they get, and those that came near to
 sixty seconds here and there went over. In CI a test has twice the time now.
 

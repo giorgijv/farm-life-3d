@@ -8,6 +8,12 @@
  */
 const KEPT = 900; // half a minute of them, at the most there are
 
+/** Is the next picture due, `every` so many ms? A screen shows one when it is ready
+    to, sixty times a second or ninety, and never to the hair: two of its turns are
+    33.33 ms, or 33.31. Asked for 33.33 and no less, that is a turn too soon, and the
+    picture comes at the third, 50 ms after the last. So most of a turn is let go. */
+export const isDue = (now, last, every) => now - last >= every - 4;
+
 export function buildPace(most = KEPT) {
   const last = new Float32Array(most);
   let n = 0;

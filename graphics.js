@@ -58,7 +58,7 @@ export function wanted() {
 /* A machine that could not keep up with the level it was given, drawn as
    small as that goes, is given the next one down when the page next starts.
    For a week: it may have been the heat, or something else it was doing. */
-const TIRED = 'farmLife3dGraphicsTired';
+const TIRED = 'farmLife3dGraphicsTired2'; // the first was written by a clock that was wrong (isDue, in pace.js)
 const WEEK = 7 * 24 * 3600 * 1000;
 export function tooMuch(level) {
   const next = LEVELS[LEVELS.indexOf(level) - 1];
