@@ -8869,6 +8869,37 @@ name of their own in the menu, and a button at the end of the market. In the pag
 
 Eight faults were put in on purpose. The tests noticed seven, and since then that the farm goes on behind too.
 
+## 98. In the hand, step four: the work
+
+The button does the one she stands at, as it always did. **Held down until its ring is full, half a second, it does all there are of it** (`roundOf` in
+`script.js`, `goRound` in `scene.js`): the picking, and what has rotted cleared with it; the sowing; the feeding; what the animals have given. How
+many that is is on the button from the start, and while the ring fills the words say what it would be: "Sow all 16 · 560💰". Let go of before
+that, it is for the one, and with the finger slid off it, for none. She then goes from each to the nearest that is left, by herself.
+
+What there is of it is asked again after every one, so what ripens meanwhile is in it, and it ends where the money or the feed does. "Sow 5 of 9 · 175💰"
+is said beforehand, and that four beds are still empty is said after. It never opens a bed that has to be paid for. While it is going the button is to
+stop it; so does a thumb on the stick, or a touch on anything else. Nothing is told of every bed, and at the end there is one line with all of it.
+
+The space bar does it too: the one as it goes down, as it always has, and held on to the rest. Whoever presses twice in a row for the same thing, with
+more of it to do, is told once that there is this.
+
+| Sixteen beds | before | now |
+|---|---|---|
+| Presses, to pick and sow them | 32 | 2 |
+| Walks from one to the next, by hand | 15 | 0 |
+| To pick them all | | 13 s |
+| To sow them all | | 14 s |
+
+*When the finger came up is what counts, and not when it was heard of.* The ring was full on a slow machine though the finger had been there for a
+tenth of a second: the picture was being drawn, and the news of it waited. What was begun by that is put back, and the one is done.
+
+*A mouse clicked on nothing.* The words on the button change as it goes down, and a browser counts it as a click only if what was under the mouse is still
+there when it comes up. So with a mouse on the words, and not beside them, "Harvest" did nothing. It was found by a test from long before, of the
+kitchen garden. What is on the button is not what is pressed any more; the button is.
+
+Eleven faults were put in on purpose. One of them makes no difference to anybody. The tests noticed seven of the ten, and the rest after some were added: that what is
+rotten goes with the picking, that nothing is told of every bed, and that it is the nearest she goes to.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

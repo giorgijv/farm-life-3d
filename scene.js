@@ -850,6 +850,15 @@ function startScene(bridge) {
      whatever plotIntent or the tap handler already decided the job was. */
   const jobQueue = [];
   let activeJob = null;
+  /* All there is of one kind of work, begun with the button held down: the picking,
+     the sowing, the feeding. What there is of it is asked each time she has done
+     one, so what ripens meanwhile is in it, and it ends with the seed or the money. */
+  let round = null;
+  function dropWork() {
+    jobQueue.length = 0;
+    activeJob = null;
+    if (round) { round = null; bridge.roundOver?.(); }
+  }
 
   function isPlotSpokenFor(idx) {
     const matches = (job) => job.type === 'plot' && job.plot === idx;
@@ -6122,7 +6131,33 @@ ${lit}`;
   }
   function halt() {
     if (going.is()) stance = 'idle';
+    if (round) { dropWork(); stance = 'idle'; going.stop(); return true; }
     return !!going.stop();
+  }
+  function goRound(target) {
+    if (inCar || inside || seat || !atHome() || !((bridge.roundOf(target)?.can ?? 0) > 0)) return false;
+    halt();
+    dropWork();
+    handsFree();
+    bridge.roundBegins(target);
+    round = { type: target.type, intent: target.intent };
+    // Whoever has asked for less movement has it done, and nobody walking about.
+    if (reducedMotion()) { for (let job = nextOfRound(); job; job = nextOfRound()) { activeJob = job; finishJob(); } dropWork(); }
+    return true;
+  }
+  /** The nearest there is of it still, or none. */
+  function nextOfRound() {
+    const all = bridge.roundOf(round);
+    if (!all?.can) return null;
+    const { x, z } = me();
+    let first = null; let least = Infinity;
+    for (const job of all.jobs) {
+      const spot = job.type === 'plot' ? tileWorldPos(job.plot) : animalWorldPos(job.kind, job.id);
+      const to = spot.stand ?? { x: spot.x, z: spot.z + STAND_OFF };
+      const d = Math.hypot(to.x - x, to.z - z);
+      if (d < least) { least = d; first = job; }
+    }
+    return first;
   }
   /** There, or if that is nowhere to stand the last place short of it that is. */
   function standable(from, x, z) {
@@ -6153,8 +6188,7 @@ ${lit}`;
     const far = Math.hypot(x - from.x, z - from.z);
     const way = far < 0.12 ? [{ x, z }] : wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: town?.walks ?? null });
     if (!way) return false;
-    jobQueue.length = 0;
-    activeJob = null;
+    dropWork();
     going.set(way, { then, far: far > FAR });
     going.long = far > 7;
     const end = way[way.length - 1];
@@ -6176,8 +6210,7 @@ ${lit}`;
         if (much < least) { node = n; least = much; }
       }
     }
-    jobQueue.length = 0;
-    activeJob = null;
+    dropWork();
     going.on(facing, node);
     going.long = true;
     if (node && !town.walks.clear(at, node, 0.26)) stepRound();
@@ -6408,16 +6441,14 @@ ${lit}`;
     const world = bridge.getState();
     if (world !== worldRef) {
       worldRef = world;
-      jobQueue.length = 0;
-      activeJob = null;
+      dropWork();
       stance = 'idle';
     }
 
     if (driving()) {
       // Hands on the stick win: the round she was walking is abandoned rather
       // than resumed the moment she is let go of, which would feel haunted.
-      jobQueue.length = 0;
-      activeJob = null;
+      dropWork();
       halt();
       const [x, z] = [at.x, at.z];
       steer(dt);
@@ -6445,6 +6476,10 @@ ${lit}`;
       return;
     }
 
+    if (round && !activeJob && !jobQueue.length) {
+      activeJob = nextOfRound();
+      if (!activeJob) dropWork();
+    }
     if (!activeJob && jobQueue.length > 0) {
       activeJob = jobQueue.shift();
       if (activeJob.type !== 'store') handsFree();
@@ -7236,6 +7271,7 @@ ${lit}`;
 
     // On her way of her own accord there is one thing to say to her.
     if (going.far()) return { type: 'halt', distance: 0 };
+    if (round) return { type: 'halt', distance: 0, left: bridge.roundOf(round)?.can ?? 0 };
 
     /* In a shop there is one thing to do, and it is to leave — offered on
        the mat inside the door. */
@@ -8433,8 +8469,7 @@ ${lit}`;
   function putDownTools() {
     if (inside) leaveShop();
     if (inCar) { inCar = false; carSpeed = 0; }
-    jobQueue.length = 0;
-    activeJob = null;
+    dropWork();
     stance = 'idle';
     door.is = false;
     door.since = 0;
@@ -9473,11 +9508,12 @@ ${lit}`;
     /* Space acts on whatever is in reach — but only when the player is not
        on a button, where space is already that button's own job. */
     if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
-      if (bridge.runPrompt()) event.preventDefault();
+      if (event.repeat ? bridge.keyHeld() : bridge.keyPressed()) event.preventDefault();
     }
   });
 
   window.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') bridge.keyUp();
     if (!held.delete(event.code)) return;
     applyHeldKeys();
   });
@@ -9505,7 +9541,9 @@ ${lit}`;
      stopwatch, and it is the honest question to ask when debugging: has the
      tap been taken, and has it been carried out? */
   window.Farm3DScene = {
-    pendingActions: () => jobQueue.length + (activeJob ? 1 : 0),
+    pendingActions: () => jobQueue.length + (activeJob ? 1 : 0) + (round ? 1 : 0),
+    /** Of that kind of work, all there is: see roundOf in script.js. */
+    goRound,
     /* What the budget above settled on, so a test can assert the scene
        degrades rather than dying on a machine that cannot afford it. */
     /* How much picture this machine is being given, and how much of that it is
@@ -9546,7 +9584,7 @@ ${lit}`;
     /* Where she is going of her own accord, and the ways of sending her: a
        touch on the picture, a place in the world, wherever she is wanted, and
        straight on. */
-    going: () => ({ ...going.state(), long: going.long, jobs: jobQueue.length + (activeJob ? 1 : 0) }),
+    going: () => ({ ...going.state(), long: going.long, jobs: jobQueue.length + (activeJob ? 1 : 0), round: round && { ...round } }),
     touchAt: (x, y) => touchAt(x, y),
     touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
     goTo: (x, z) => goTo(x, z),
@@ -9558,7 +9596,7 @@ ${lit}`;
     halt: () => halt(),
     /* So many seconds of her own two feet, at once: a test has not the time to
        watch her cross the town. */
-    walkOn: (seconds, dt = 0.05) => { for (let t = 0; t < seconds && (going.is() || jobQueue.length || activeJob); t += dt) advanceFarmer(dt); return { ...at, facing }; },
+    walkOn: (seconds, dt = 0.05) => { for (let t = 0; t < seconds && (going.is() || jobQueue.length || activeJob || round); t += dt) advanceFarmer(dt); return { ...at, facing }; },
     thumbs: () => thumbs?.state() ?? null,
     /* The two the prompt button calls, and what a test drives the whole
        errand through. `driving()` already means "the stick is pushed" in
@@ -9614,8 +9652,7 @@ ${lit}`;
       if (!town) goToKhoni();
       inCar = false;
       [at.x, at.z] = yardToTown(x, z);
-      jobQueue.length = 0;
-      activeJob = null;
+      dropWork();
       stance = 'idle';
       return me();
     },
@@ -10005,8 +10042,7 @@ ${lit}`;
       at.x = x;
       at.z = z;
       facing = yaw;
-      jobQueue.length = 0;
-      activeJob = null;
+      dropWork();
       stance = 'idle';
       return { ...at };
     },

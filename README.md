@@ -36,7 +36,9 @@ stick is away from the camera whichever way you have orbited the shot, so
 the controls stay pointed at the screen rather than at the compass, and she
 turns to a new heading rather than pivoting on the spot. Walk up to
 something and the game offers what it is for ("Plant 🌾 Wheat", "Harvest",
-"Collect 🥛"); press that button, or the space bar, and she does it. Clearing
+"Collect 🥛"); press that button, or the space bar, and she does it. Hold it until its ring is
+full and she does all of them: picks every ripe bed, or sows every empty one, or feeds
+whatever is hungry, and it says beforehand how many and what it costs. Clearing
 a ripe field is a round she walks rather than four instant taps.
 
 It is a kitchen garden, as they are there: four long raised beds, with film over
@@ -1080,6 +1082,10 @@ seven sizes of screen and in wide letters: nothing one plays with further than 2
 from a thumb, nothing under 44 px, no letter under 12, never more than five controls, under
 a tenth of the picture covered, and nothing over anything else. Also that the seeds and all
 the rest are behind the two small buttons, and that what is pressed can be felt.
+
+`tests/round.spec.js` holds the button down: sixteen beds picked and sown with two
+presses, only as many as the money or the feed goes to, that it ends with a thumb on the
+stick, that let go of early it is for the one, and on a slow telephone too.
 
 `tests/sheets.spec.js` holds the other tabs to coming up over the farm there and not
 instead of it: that she is to be seen in what is left of it, that nothing on any of them is

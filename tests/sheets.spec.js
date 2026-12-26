@@ -119,6 +119,13 @@ test('trade is on one and the settings on another; in the page they are together
   expect(await up(page)).toBe(false); await expect(page.locator('#sellList')).toBeVisible(); await expect(page.locator('#difficultyChoice')).toBeVisible(); await expect(page.locator('#farmTab')).toBeHidden(); await expect(page.locator('#toSettings')).toBeHidden(); await expect(page.locator('#sheetTop')).toBeHidden();
 });
 
+test('how to play begins with how she is steered, in the words for what steers her, and says where things are', async ({ page }) => {
+  await load(page);
+  const said = () => page.evaluate(() => { document.getElementById('helpBtn').click(); const b = document.getElementById('helpBody'); const r = [b.querySelector('h3').textContent.trim(), b.querySelector('section').textContent, (b.textContent.match(/(Market|Settings) → Difficulty/) ?? [])[0]]; document.getElementById('helpCloseBtn').click(); return r; });
+  const thumbs = await said(); expect(thumbs[0]).toMatch(/Getting about$/); expect(thumbs[1]).toMatch(/left thumb/); expect(thumbs[1]).not.toMatch(/arrow keys/); expect(thumbs[2]).toBe('Settings → Difficulty');
+  await page.evaluate(() => document.querySelector('.menu-more[data-more="page"]').click()); expect((await said())[2]).toBe('Market → Difficulty');
+});
+
 test('with a keyboard it is read with the keys she is steered with, and she stays where she is', async ({ page }) => {
   await load(page);
   await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(0, 17), 0); document.querySelector('.tab-btn[data-tab="market"]').click(); }); await still(page);

@@ -53,7 +53,7 @@ What is taken is how a thing is worked. Nothing here looks like any of them.
 | [Stardew Valley on a telephone](https://www.cultofmac.com/news/stardew-valley-ios-new-control-options) | Touch the ground and the farmer walks there; touch a thing and they go and do it; the tool is chosen for them | Step 1: touch to go, touch to do. The button already knows what to do |
 | [Genshin Impact](https://www.touchtapplay.com/genshin-impact-mobile-controls-and-settings/) | Stick left, camera by dragging anywhere on the right, what one does most in the right-hand corner and what one does less round it | Step 2: one large button, and the others in an arc about it |
 | [PUBG Mobile](https://primagames.com/tips/pubg-mobile-how-sprint) | Push the stick past its edge to run; push on to a mark and let go, and the running goes on by itself | Step 1: walk, run, and keep going |
-| [Hay Day](https://www.aol.com/2012/06/22/hay-day-iphone-ipad/) | One stroke of a finger does a whole field | Step 4: keep the button down and she goes on to the next, and the next |
+| [Hay Day](https://www.aol.com/2012/06/22/hay-day-iphone-ipad/) | One stroke of a finger does a whole field | Step 4: hold the button until its ring is full and she goes on to the next, and the next |
 | [Asphalt 9](https://www.pocketgamer.com/asphalt-9-legends/asphalt-9-legends-cheats-and-tips-how-to-take-full-control-of-your-car) and [GRID](https://support.feralinteractive.com/en/mac-linux-games/gridautosport/faqs/ios_control_methods) | Turning under one thumb and going under the other; the car helps | Step 5: the wheel left, the pedals right, and it runs true down a street by itself |
 | [Fortnite's guide for telephones](https://dev.epicgames.com/documentation/fortnite/designing-for-mobile-in-fortnite) | No more than five or six controls to be seen at once | Step 2: never more than five |
 
@@ -64,7 +64,7 @@ What is taken is how a thing is worked. Nothing here looks like any of them.
 | 1 ✓ | **The thumbs.** The ring comes up where the thumb lands and goes with it. A little is a stroll, all of it a walk, past the edge a run, and on to the mark she keeps going by herself. Touch the ground and she goes there, round what is in the way; touch a bed, an animal, a door, somebody, and she goes and does it. The camera comes round behind. | From the gate everything in the yard is got to and done by touch alone; and from number 7 to the bazaar with one stroke of a thumb and a hand free |
 | 2 ✓ | **What lies over the picture.** One large button in the right-hand corner with a drawing on it, the seed in hand and the menu about it, coins and clock in one small thing at the top, the map round. What cannot be used is not there. What is pressed is seen, heard and felt. | Nothing one plays with is further than 200 px from a thumb; under 10 % covered; no letter under 12 px; never more than five controls |
 | 3 ✓ | **Sheets, not pages.** The market, the animals, the tools and the rest come up over the farm, with their names along the bottom where the thumb is, and go down again with a stroke. On its side they come in from the right. | Never off the farm; anything there is in two touches; no cartoon sun |
-| 4 | **The work.** Keep the button down and she goes from bed to bed: the picking, then the sowing; the feeding, then the milking. | Sixteen beds picked and sown with two presses, where it was thirty-two |
+| 4 ✓ | **The work.** Hold the button until its ring is full and she goes from bed to bed: the picking, then the sowing; the feeding, then the milking. | Sixteen beds picked and sown with two presses, where it was thirty-two |
 | 5 | **The wheel.** Turning under the left thumb, going and stopping under the right, and the car runs true down a street by itself. | From number 7 to the bazaar and back without a wheel off the road, by a hand that is out by as much as a hand is |
 | 6 | **The picture in the hand.** Nearer to her; a mark on the very thing the button is about, and one over where she is wanted; no more drawn than can be seen on it; and a choice to spare the battery. | She is a fifth of the picture, upright; the mark is on the right thing from everywhere; the worst view is a tenth less to draw |
 | 7 | **The front door, and the whole walk.** Both ways up on the home screen; the first things there are to do, told for thumbs; a day played through on six telephones, and the reckoning. | A day from bed to bed on each of the six, with nothing over anything else and nothing out of reach |
@@ -86,6 +86,11 @@ is covered: a button has to be a button there as well.
 it beside one, with her in the middle of that. Any of the six is two touches
 away and any other one more. They are put away by a stroke, by touching the farm,
 or by the telephone's own way back.
+
+*Done, step 4:* sixteen beds are picked in 13 seconds and sown in 14, with one
+press for each. It was going to be for as long as the button is kept down; that
+is a thumb held still for a quarter of a minute, so it is held for half a second
+and she sees to the rest.
 
 Each step is finished, tested, written up and on the page before the next is
 begun.

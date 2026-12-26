@@ -1673,6 +1673,23 @@ function helpSections() {
 
   return [
     {
+      emoji: '👣', title: 'Getting about',
+      lines: COARSE?.matches ? [
+        'Put your left thumb down anywhere on the left and push: a little is a stroll, all of it a walk, past the '
+        + 'edge a run. Push on up to the mark and let go, and she keeps going by herself.',
+        'Or touch where you want to go. Touch a bed, an animal, a bench, a door or somebody, and she goes and sees to it; '
+        + 'touch a place on the map, and she goes there. Touch her, and she stops.',
+        'Drag anywhere else to look round, and pinch to look closer.',
+        'The large button under your right thumb is whatever there is to do where she stands. Hold it until its ring is '
+        + 'full and she does all of them: every ripe bed, or every empty one, or everything that is hungry.',
+      ] : [
+        'The arrow keys or W A S D walk; drag to look round, and turn the wheel to look closer. Or click where you want to go.',
+        'Whatever there is to do where she stands is on the button, and on the space bar. Hold either of them and she does '
+        + 'all of them: every ripe bed, or every empty one, or everything that is hungry.',
+        'F fills the screen with the farm, and M opens the menu there.',
+      ],
+    },
+    {
       emoji: tier.emoji, title: `Difficulty: ${tier.name}`,
       lines: [
         tier.blurb,
@@ -1932,7 +1949,8 @@ function renderHelp() {
 
     section.lines.forEach((line) => {
       const p = document.createElement('p');
-      p.textContent = line;
+      // Over the farm those have a sheet of their own.
+      p.textContent = document.body.classList.contains('whole') ? line.replace(/Market → (?=Farmer|Difficulty|The clock|The picture|Save Data|Start Over)/g, 'Settings → ') : line;
       wrap.appendChild(p);
     });
     body.appendChild(wrap);
@@ -3062,6 +3080,7 @@ function plantSeed(idx) {
   plot.plantedAt = nowSec();
   plot.dug = state.compost > 0;
   if (plot.dug) state.compost -= 1;
+  ROUND.done += 1;
   SFX.plant();
   saveState();
   render();
@@ -3073,7 +3092,7 @@ function clearRottenPlot(idx) {
   const crop = CROPS[plot.crop];
   state.plots[idx] = emptyPlot();
   SFX.error();
-  showToast(`Cleared the rotten ${crop.name} — ripe crops keep for `
+  quietly(`Cleared the rotten ${crop.name} — ripe crops keep for `
     + `${CROP_SPOIL_DAYS === 1 ? 'a day' : `${CROP_SPOIL_DAYS} days`}, so harvest them before the bar runs out.`);
   saveState();
   render();
@@ -3089,7 +3108,7 @@ function harvestPlot(idx) {
   state.stats.totalHarvested += yielded;
   SFX.harvest();
   View.float({ plot: idx }, `+${yielded} ${crop.emoji}`, 'gain');
-  showToast(`Harvested ${yielded}x ${crop.emoji} ${crop.name}`
+  quietly(`Harvested ${yielded}x ${crop.emoji} ${crop.name}`
     + (isFarmerTired() ? ' — halved, the farmer is exhausted. Eat a pumpkin!' : ''));
   state.plots[idx] = emptyPlot();
   saveState();
@@ -3191,7 +3210,7 @@ function promptLabel(target) {
     return target.load ? '🚚 Load up and drive to market' : '🚗 Take the car out';
   }
   if (target.type === 'park') return '🅿️ Park and get out';
-  if (target.type === 'halt') return '✋ Stop here';
+  if (target.type === 'halt') return target.left === undefined ? '✋ Stop here' : target.left > 1 ? `✋ Stop, with ${target.left} to go` : '✋ Stop';
   /* A shop's door, and the way back out of it. */
   if (target.type === 'enter') {
     return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
@@ -3237,20 +3256,144 @@ function sayOnButton(target, label) {
 let promptTarget = null;
 let promptShown = '';
 
+/* Of one kind of work all there is, for the button held down. The rotten ones are
+   cleared with the picking; a bed that is not hers yet is never opened by it. */
+const GOES_WITH = { harvest: ['harvest', 'clear'], clear: ['harvest', 'clear'], plant: ['plant'], feed: ['feed'], collect: ['collect'] };
+/** What there is of it, how much of that the money or the feed goes to, and what it costs. */
+function roundOf(target) {
+  const does = target && ['plot', 'animal'].includes(target.type) && GOES_WITH[target.intent];
+  if (!does) return null;
+  let jobs = []; let cost = 0; let can;
+  if (target.type === 'plot') {
+    if (target.intent === 'plant' && !state.selectedSeed) return null;
+    for (let plot = 0; plot < state.unlockedPlots; plot += 1) { const kind = plotIntent(plot); if (does.includes(kind)) jobs.push({ type: 'plot', plot, kind }); }
+    const each = target.intent === 'plant' ? CROPS[state.selectedSeed].seedCost : 0;
+    can = each ? Math.min(jobs.length, Math.floor(state.coins / each)) : jobs.length;
+    cost = can * each;
+    return { does, jobs, all: jobs.length, can, cost };
+  }
+  const left = { ...state.inventory }; let all = 0;
+  for (const kind of LIVESTOCK_ORDER) {
+    const { feed, stateKey } = ANIMALS[kind];
+    for (const { id } of state[stateKey]) {
+      const action = animalIntent(kind, id);
+      if (!does.includes(action)) continue;
+      all += 1;
+      if (action === 'feed' && (left[feed.good] ?? 0) < feed.amount) continue; // not for her, and perhaps for the next
+      if (action === 'feed') left[feed.good] -= feed.amount;
+      jobs.push({ type: 'animal', kind, id, action });
+    }
+  }
+  return { does, jobs, all, can: jobs.length, cost };
+}
+/** What it would be, said on the button for as long as that is held. */
+function roundSays(target, r = roundOf(target)) {
+  const many = r.can < r.all ? `${r.can} of ${r.all}` : `all ${r.all}`;
+  return target.intent === 'plant' ? `Sow ${many} · ${r.cost}💰` : target.intent === 'feed' ? `Feed ${many}` : target.intent === 'collect' ? `See to ${many}` : `Pick ${many}`;
+}
+
+/* While that is going on nothing is told of every bed; at the end, all of it is. */
+const ROUND = { on: null, had: null, compost: 0, done: 0 };
+function roundBegins(target) {
+  ROUND.on = { type: target.type, intent: target.intent };
+  ROUND.had = { ...state.inventory }; ROUND.compost = state.compost; ROUND.done = 0;
+}
+function roundOver() {
+  const { on, had } = ROUND;
+  ROUND.on = null;
+  if (!on) return;
+  const left = roundOf(on);
+  const more = Object.keys(had).map((g) => [state.inventory[g] - had[g], GOODS[g]]).filter(([n]) => n > 0).map(([n, g]) => `${n} ${g.emoji}`)
+    .concat(state.compost > ROUND.compost ? `${state.compost - ROUND.compost} ${COMPOST.emoji}` : []).join('  ');
+  const say = on.intent === 'plant'
+    ? (left?.all && !left.can ? `That was all the money goes to: ${left.all} ${left.all === 1 ? 'bed is' : 'beds are'} still empty.` : ROUND.done > 1 ? `${ROUND.done} beds of ${CROPS[state.selectedSeed]?.emoji ?? ''} ${CROPS[state.selectedSeed]?.name.toLowerCase() ?? 'seed'} in the ground.` : '')
+    : on.intent === 'feed' ? (left?.all && !left.can ? `That was all the feed there is: ${left.all} still hungry.` : ROUND.done > 1 ? `All ${ROUND.done} fed.` : '')
+      : more && `In the storehouse: ${more}`;
+  if (say) showToast(say);
+}
+const quietly = (text) => { if (!ROUND.on) showToast(text); };
+
+/* Held down until its ring is full, the button is for all of them, and says so
+   while it fills; let go of before that, it is for the one. */
+const HOLD_MS = 480;
+const HOLD = { of: null, timer: 0, done: false, since: 0, was: null };
+function letGo() {
+  clearTimeout(HOLD.timer);
+  if (!HOLD.of) return;
+  HOLD.of = null;
+  document.getElementById('actionPrompt').classList.remove('holding');
+  showPrompt(promptTarget);
+}
+function holdDown(since) {
+  HOLD.done = false;
+  HOLD.since = since;
+  const target = promptTarget;
+  if (!((roundOf(target)?.can ?? 0) > 1)) return;
+  HOLD.of = HOLD.was = target;
+  document.getElementById('actionPrompt').classList.add('holding');
+  showPrompt(target);
+  HOLD.timer = setTimeout(() => {
+    HOLD.done = true; // and the finger coming up again is not another press
+    letGo();
+    if (window.Farm3DScene?.goRound(target)) { feel(24); knowsHow(); }
+  }, HOLD_MS);
+}
+/* A telephone with too much to do hears of the finger coming up after the time is
+   out, though it was up long before. It is when that was that counts. */
+function cameUp(at, off = false) {
+  letGo();
+  if (!HOLD.done || at - HOLD.since >= HOLD_MS) return;
+  window.Farm3DScene?.halt();
+  if (off) return; // and off it, for none
+  promptTarget = HOLD.was;
+  runPrompt();
+}
+/* Said once, to somebody who is doing them one by one. */
+const HOLD_KEY = 'farmLife3dHeld';
+const byOnes = { what: '', at: 0 };
+function knowsHow() { try { window.localStorage.setItem(HOLD_KEY, 'yes'); } catch { /* it will be said again */ } }
+function oneByOne(target, r) {
+  const now = performance.now(); const again = byOnes.what === target.intent && now - byOnes.at < 9000;
+  byOnes.what = target.intent; byOnes.at = now;
+  if (!again || !(r?.can > 2)) return;
+  try { if (window.localStorage.getItem(HOLD_KEY)) return; } catch { return; }
+  knowsHow();
+  showToast(`Keep ${COARSE?.matches ? 'the button' : 'the button, or space,'} pressed and she sees to all of them.`);
+}
+/* The same for the space bar. That does the one as it goes down, as it always
+   has, and held on to, the others after it. */
+const KEY = { of: null, since: 0 };
+function keyPressed() {
+  const target = promptTarget && { ...promptTarget };
+  const many = (roundOf(target)?.can ?? 0) > 1;
+  const did = runPrompt();
+  KEY.of = did && many ? target : null; KEY.since = performance.now();
+  return did;
+}
+function keyHeld() {
+  if (KEY.of && performance.now() - KEY.since > HOLD_MS) { const target = KEY.of; KEY.of = null; if (window.Farm3DScene?.goRound(target)) knowsHow(); }
+  return true; // or the page would scroll
+}
+const keyUp = () => { KEY.of = null; };
+
 function showPrompt(target) {
   promptTarget = target;
   const btn = document.getElementById('actionPrompt');
   if (!btn) return;
 
-  const label = promptLabel(target);
+  const r = target && roundOf(target);
+  const holding = HOLD.of !== null && r?.can > 1 && target.type === HOLD.of.type && target.intent === HOLD.of.intent;
+  const label = holding ? roundSays(target, r) : promptLabel(target);
+  const many = r?.can > 1 && !holding ? r.can : 0;
   /* Spelled out for a screen reader, because "Harvest" alone does not say
      harvest what: this button is the only thing announcing which of sixteen
      tiles she is currently standing on. */
   const described = !label ? ''
-    : target.type === 'plot' ? `${label}, plot ${target.plot + 1}`
+    : target.type === 'plot' && !holding ? `${label}, plot ${target.plot + 1}`
       : label;
-  if (described === promptShown) return;
-  promptShown = described;
+  if (`${described}|${many}` === promptShown) return;
+  const same = promptShown.startsWith(`${described}|`) || (target?.left !== undefined && promptShown.startsWith('✋'));
+  promptShown = `${described}|${many}`;
 
   btn.hidden = !label;
 
@@ -3262,10 +3405,11 @@ function showPrompt(target) {
      "nothing in reach" every time she steps off a tile is chatter, and the
      silence says it just as well. */
   const reach = document.getElementById('reachStatus');
-  if (reach && described) reach.textContent = described;
+  if (reach && described && !same) reach.textContent = described;
 
   if (!label) return;
   sayOnButton(target, label);
+  if (many) btn.dataset.many = `×${many}`; else delete btn.dataset.many; // in no words of its own: it is what is drawn there
   btn.setAttribute('aria-label', described);
 }
 
@@ -3285,20 +3429,36 @@ function runPrompt() {
   if (target.type === 'privy') return !!window.Farm3DScene?.privy();
   if (target.town) return !!window.Farm3DScene?.townAct(target);
   window.Farm3DScene?.handsFree();
+  const all = roundOf(target);
   if (target.type === 'plot') {
     const kind = plotIntent(target.plot);
     if (!kind) return false;
     /* She is already standing on it, so there is no walk to schedule — this
        is the arrival, not the tap that would have sent her. */
     runPlotIntent(target.plot, kind);
+    oneByOne(target, all);
     return true;
   }
   if (!animalActionStillValid(target.kind, target.id, target.intent)) return false;
   runAnimalAction(target.kind, target.id, target.intent);
+  oneByOne(target, all);
   return true;
 }
 
-document.getElementById('actionPrompt')?.addEventListener('click', runPrompt);
+{
+  const btn = document.getElementById('actionPrompt');
+  btn?.addEventListener('click', () => { if (HOLD.done) { HOLD.done = false; return; } runPrompt(); });
+  btn?.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0) holdDown(e.timeStamp); });
+  btn?.addEventListener('pointerup', (e) => cameUp(e.timeStamp));
+  btn?.addEventListener('pointercancel', letGo);
+  // A finger that slides off it has thought better of it.
+  btn?.addEventListener('pointerleave', (e) => cameUp(e.timeStamp, true));
+  btn?.addEventListener('pointermove', (e) => {
+    const b = btn.getBoundingClientRect();
+    if (e.clientX < b.left - 24 || e.clientX > b.right + 24 || e.clientY < b.top - 24 || e.clientY > b.bottom + 24) cameUp(e.timeStamp, true);
+  });
+  btn?.addEventListener('contextmenu', (e) => e.preventDefault()); // which is what holding on to something is to a telephone
+}
 
 /* ------------------------------------------------------------------ */
 /* Farm3D bridge — the seam scene.js reads through                       */
@@ -3482,7 +3642,7 @@ window.Farm3DBridge = {
      would mean, the interface offers it, and Space or the button runs it. */
   animalIntent,
   showPrompt,
-  runPrompt,
+  runPrompt, keyPressed, keyHeld, keyUp, roundOf, roundBegins, roundOver,
   /* Which plot the keyboard is on, or null when the grid does not have focus
      — step 12's other half. The scene tints that tile where it really
      stands, which is the whole reason the grid no longer needs to paint a
@@ -3731,6 +3891,7 @@ function feedAnimal(kind, id) {
   animal.starvesAt = null;
   animal.starvingWarned = false;
   SFX.feed();
+  ROUND.done += 1;
   saveState();
   render();
 }
@@ -4029,7 +4190,7 @@ function collectAnimal(kind, id) {
   else state.inventory[def.produceKey] += def.produceYield;
   SFX.collect();
   View.float({ animal: { kind, id } }, `+${def.produceYield} ${def.produceEmoji}`, 'gain');
-  showToast(def.forBeds
+  quietly(def.forBeds
     ? `Collected ${def.produceYield}x ${def.produceEmoji} compost. It goes into the next beds you sow, and they are ready a quarter sooner.`
     : `Collected ${def.produceYield}x ${def.produceEmoji}`);
   becomeHungry(animal);
