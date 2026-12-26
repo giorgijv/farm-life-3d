@@ -317,7 +317,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
      is between the two of them, or has it against their back, steps aside: for the
      picture, and not in the street. All of one at once, in a quarter of a second, and
      back as soon. Not whoever she is talking to, and not whoever is with her. */
-  let lookedAt = 0; let stubborn = false;
+  let lookedAt = 0; let stubborn = false; let lone = null;
   function inTheWay(p, was) {
     if (stubborn || !her.foot || p.saying > clock) return false;
     const [ex, ez] = [eye.x - her.x, eye.z - her.z]; const far = Math.hypot(ex, ez);
@@ -1220,6 +1220,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     ignoreCars(so) { deaf = so; },
     /** For a test: nobody steps aside. */
     stubborn(on) { stubborn = on; },
+    /** And: nobody is drawn but this one. */
+    alone(id) { lone = id; },
     /** Only those a camera can see are sent to be drawn. */
     look(camera) {
       eyeAt(camera);
@@ -1235,12 +1237,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       if (her.foot) folk.shade(her.x, under(her.x, her.z), her.z);
       if (crowd) {
         crowd.begin();
-        for (const [far, p] of list) if (p.out) { bodied(p); crowd.add(p.as, p.b, far, p.here); if (p.here > 0) folk.shade(p.x, p.y, p.z, p.who.height * p.here); }
+        for (const [far, p] of list) if (p.out && (lone === null || p.id === lone)) { bodied(p); crowd.add(p.as, p.b, far, p.here); if (p.here > 0) folk.shade(p.x, p.y, p.z, p.who.height * p.here); }
         drawn = crowd.end();
         folk.end();
         return drawn;
       }
-      for (const [far, p] of list) if (p.out) folk.add(p.x, p.y, p.z, p.yaw, p.who.height, p.who.girth, p.who.style, p.lit, p.inks, p.out, far > PLAIN, p.here);
+      for (const [far, p] of list) if (p.out && (lone === null || p.id === lone)) folk.add(p.x, p.y, p.z, p.yaw, p.who.height, p.who.girth, p.who.style, p.lit, p.inks, p.out, far > PLAIN, p.here);
       drawn = folk.end();
       return drawn;
     },

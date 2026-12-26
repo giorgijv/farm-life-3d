@@ -39,7 +39,7 @@ test('the market comes up over the farm, which goes on; and any other is one tou
   await expect(page.locator('#marketTab')).toBeVisible(); await expect(page.locator('#sheetTitle')).toHaveText('Market'); await still(page);
   // The farm is drawn, and she is to be seen in what is left of it.
   await expect.poll(() => page.evaluate(() => { const h = window.Farm3DScene.herOnScreen(); const t = document.getElementById('sheetTop').getBoundingClientRect().top; return h.ahead && h.y > 40 && h.y < t - 20 && Math.abs(h.x - innerWidth / 2) < 60; })).toBe(true);
-  const on = await page.evaluate(async () => { const s = window.Farm3DScene; const was = s.framesDrawn?.() ?? 0; const hour = window.Farm3DBridge.getState().hour; await new Promise((r) => { setTimeout(r, 900); }); return [s.drawCost().calls > 20, window.Farm3DBridge.getState().hour !== hour, was]; });
+  const on = await page.evaluate(async () => { const s = window.Farm3DScene; const was = s.framesDrawn?.() ?? 0; const hour = window.Farm3DBridge.getState().hour; await new Promise((r) => { setTimeout(r, 2600); }); /* the clock moves once a second, or when it gets to it */ return [s.drawCost().calls > 20, window.Farm3DBridge.getState().hour !== hour, was]; });
   expect(on.slice(0, 2)).toEqual([true, true]);
   for (const q of ['#driveStick', '#actionPrompt', '#seedHand', '#menuBtn', '#townMap']) await expect(page.locator(q)).toBeHidden();
   await expect(page.locator('#coinsLabel')).toBeVisible(); // what one has, where it is being spent

@@ -7450,6 +7450,8 @@ test.describe('the edges of the world, and the car left in it', () => {
 
       const read = () => page.evaluate(async () => {
         const s = window.Farm3DScene;
+        // From the same place each time: seventeen metres on there is a wall, and up against that nobody runs.
+        window.runsFrom ??= s.farmerAt(); s.putFarmerAt(window.runsFrom.x, window.runsFrom.z, Math.PI);
         s.drive(0, -1);
         // Once she is under way: her legs go by how fast she is going, and not by how fast she could.
         for (let i = 0, was = 0; i < 90 && !(s.onFoot().speed > s.walkSpeed() * 0.98 && Math.abs(s.walkClipRate() - was) < 0.01); i += 1) { was = s.walkClipRate(); await new Promise((r) => requestAnimationFrame(r)); }

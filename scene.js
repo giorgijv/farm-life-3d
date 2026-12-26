@@ -10044,7 +10044,7 @@ ${lit}`;
     going: () => ({ ...going.state(), long: going.long, jobs: jobQueue.length + (activeJob ? 1 : 0), round: round && { ...round } }),
     touchAt: (x, y) => touchAt(x, y),
     /** Where on the picture that is. */
-    onScreen: (x, y, z) => { const p = onScreen(x, y, z); return { x: p.x, y: p.y, ahead: p.ahead }; },
+    onScreen: (x, y, z) => { const p = onScreen(x, y, z); return { x: p.x, y: p.y, ahead: p.ahead, metre: p.metre }; },
     touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
     goTo: (x, z) => goTo(x, z),
     isSat: () => !!seat && !seat.leaving,
@@ -10054,6 +10054,7 @@ ${lit}`;
     nextJob: () => activeJob ?? jobQueue[0] ?? null,
     /** Whether nobody gives way to the lens; and everybody in the street out of sight, or back. */
     inTheirWay: (on) => khoniBuilt().people.stubborn(on),
+    onlyThem: (id) => khoniBuilt().people.alone(id),
     khoniPeopleOut: (out) => { for (const m of khoniBuilt().people.meshes) m.traverse((o) => o.layers.set(out ? 31 : 0)); },
     /** How long it was between the last few pictures. */
     lastGaps: (n) => pace.last(n),

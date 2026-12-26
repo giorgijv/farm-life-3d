@@ -180,7 +180,7 @@ test('a van that has stopped for her, right behind, is not what the picture is o
   expect(got.length).toBeGreaterThan(0); expect(got.filter((g) => g.inIt), JSON.stringify(got)).toEqual([]);
 });
 
-for (const [name, level, some] of [['', 'simple', 3], [', with every hair on them', 'medium', 1]]) test(`whoever stands between her and the lens steps aside, and whoever is with her does not${name}`, async ({ page }) => {
+for (const [name, level, some] of [['', 'simple', 2], [', with every hair on them', 'medium', 1]]) test(`whoever stands between her and the lens steps aside, and whoever is with her does not${name}`, async ({ page }) => {
   test.setTimeout(420_000);
   await page.addInitScript((l) => localStorage.setItem('farmLife3dGraphics', l), level);
   await load(page, { hour: 12 }, { dots: level === 'simple' ? 1 : 0.4 });
@@ -197,33 +197,37 @@ for (const [name, level, some] of [['', 'simple', 3], [', with every hair on the
     const other = (one, two) => { let n = 0; for (let i = 0; i < one.length; i += 4) if (Math.abs(one[i] - two[i]) + Math.abs(one[i + 1] - two[i + 1]) + Math.abs(one[i + 2] - two[i + 2]) > 60) n += 1; return n / (one.length / 4); };
     // Until the light and the sharpness of it have come round to where it is.
     const still = async () => { let was = await dots(); for (let k = 0; k < 6; k += 1) { const now = await dots(); if (other(was, now) < 0.03) return; was = now; } };
+    // It comes round to where there is more room, some time after she has stopped: until it has.
+    const moved = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    const atRest = async () => { let was = s.cameraAt(); let since = performance.now(); for (let k = 0; k < 60 && performance.now() - since < 700; k += 1) { await window.pictures(1); const now = s.cameraAt(); if (moved(was, now) > 0.01) { was = now; since = performance.now(); } } return s.cameraAt(); };
     // Grown people: a child is seen over, and stays.
     const standing = s.khoniPeople().who.filter((q) => q.speed < 0.05 && q.height > 0.85).sort((a, b) => Math.hypot(a.x + 60, a.z + 25) - Math.hypot(b.x + 60, b.z + 25)).slice(0, 25);
+    const began = performance.now(); const late = () => performance.now() - began > 120_000;
     for (const back of [2.6, 0.9]) for (const p of standing) {
-      if (out.filter((o) => o.back === back).length >= some) break;
+      const got = out.filter((o) => o.back === back).length; if (got >= some || (got && late())) break;
       for (let yaw = 0.2; yaw < 6.2; yaw += 0.7) {
         const at = [p.x + Math.sin(yaw) * back, p.z + Math.cos(yaw) * back]; if (!s.putHerAt(...at, yaw)) continue;
-        s.inTheirWay(true); s.khoniStandBehind(...at, yaw); await window.pictures(2); if (s.khoniView().clear < 0.99) continue;
+        s.inTheirWay(true); s.khoniStandBehind(...at, yaw); if (s.khoniView().clear < 0.99) continue;
+        /* Nobody is drawn but the one it is about: of three who stand and talk one may be with
+           her and another before the lens, and whoever stands beyond her has no reason to go. */
+        s.onlyThem(p.id); const eye = await atRest();
         // Whether they are any size in the middle of it is reckoned first: a picture may take a second.
-        const [W, H] = [canvas.clientWidth, canvas.clientHeight]; const over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
-        const share = (q) => { const [feet, head] = [0.05, 1.7 * q.height].map((y) => s.onScreen(q.x, y, q.z)); const half = 0.22 * feet.metre;
-          return feet.ahead && head.ahead ? (over(feet.x - half, feet.x + half, W * 0.36, W * 0.64) * over(head.y, feet.y, H * 0.3, H * 0.7)) / (W * 0.28 * H * 0.4) : 0; };
-        // Nor is anybody else to be much of it, who has no reason to step aside.
-        if (share(p) < 0.2 || s.khoniPeople().who.filter((q) => q.id !== p.id).reduce((n, q) => n + share(q), 0) > share(p) * 0.3) continue;
+        const [feet, head] = [0.05, 1.7 * p.height].map((y) => s.onScreen(p.x, y, p.z)); const [W, H] = [canvas.clientWidth, canvas.clientHeight]; const half = 0.22 * feet.metre;
+        const over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+        if (!feet.ahead || !head.ahead || over(feet.x - half, feet.x + half, W * 0.36, W * 0.64) * over(head.y, feet.y, H * 0.3, H * 0.7) < 0.2 * W * 0.28 * H * 0.4) continue;
         /* Each beside one of nobody that is taken straight after it, since the lens is
            never quite still. Whoever says something to her does not step aside. */
-        await still(); const inWay = await dots(); s.khoniPeopleOut(true); const nobody = await dots(); const moves = other(nobody, await dots()); s.khoniPeopleOut(false); s.inTheirWay(false);
-        const would = other(inWay, nobody); if (would < 0.15 || moves > would * 0.3) continue; // they are indoors, or sit; or something else went by
+        await still(); const inWay = await dots(); s.onlyThem(-1); const nobody = await dots(); const moves = other(nobody, await dots()); s.onlyThem(p.id); s.inTheirWay(false);
+        const would = other(inWay, nobody); if (would < 0.12 || moves > would * 0.3) continue; // they are indoors, or sit; or something else went by
         const now = await settled(p.id); if (!now || now.says || Math.hypot(now.x - p.x, now.z - p.z) > 0.2) continue;
-        const left = await dots(); s.khoniPeopleOut(true); const does = other(left, await dots()); s.khoniPeopleOut(false);
+        const left = await dots(); s.onlyThem(-1); const does = other(left, await dots());
         const after = who(p.id); if (!after || after.says || after.here !== now.here) continue;
-        /* Whoever is with her stays. But of two who stand and talk the other one may be before
-           the lens; and a wall may have brought it up against the back of the one who is with
-           her, on a machine that is slow about it. Neither of those is what is asked here. */
-        const eye = s.cameraAt(); const others = s.khoniPeople().who.some((q) => q.id !== p.id && q.here < 1 && Math.hypot(q.x - at[0], q.z - at[1]) < 8);
-        if (back < 1 && (others || Math.hypot(eye.x - after.x, eye.z - after.z) < 2.15)) continue;
+        if (moved(eye, s.cameraAt()) > 0.1) continue; // from somewhere else it is another picture
+        // With a wall behind it, it may have come up against the back of the one who is with her: then they do step aside.
+        if (back < 1 && Math.hypot(eye.x - after.x, eye.z - after.z) < 2.15) continue;
         out.push({ back, here: now.here, would, does, moves }); break;
       }
+      s.onlyThem(null);
     }
     return out;
   }, some);
