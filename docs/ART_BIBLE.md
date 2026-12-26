@@ -9107,6 +9107,18 @@ On top of that she leans into a bend and forwards as she sets off, and her head 
 
 **What it does not do.** A foot is turned with her and not held against turning, so in a sharp bend it swivels. When she turns right round at full pace one foot scuffs, about 12 cm of it. The others in the street, the car and the animals are as they were.
 
+## 104. A dot that is no number
+
+After dark a bright square was seen round what was moving, on a telephone: eighty dots across, and six times lighter than the picture round it. In the middle of it there was one black dot.
+
+**The dot.** A car's beam on the road fades with the power 1.3 of how much of it is left, and at its far end that is nought. A card that smooths edges asks for a dot on the edge at the middle of the dot, which may lie half a dot outside, and there it was a little less than nought. A power of less than nought has no answer, and what is written down is not a number.
+
+**The square.** The glow is made of the picture at a half, a quarter and an eighth of its size, each dot of it from thirteen others, and whatever has something in it that is no number is none either. So one dot became a square. What blurs the distance then asked how much lighter the picture was than before, no more than six times, and between that and no number the telephone chose six.
+
+**Why it was not seen here.** The machine all this is made on draws without a card, and never asks for anything outside a shape: across a beam the most it ever got was 0.993. Nor would it have been the same square. No number, and something else, whichever is more: that is left to each card, and here the square was black.
+
+**What was done.** The beam ends where it ends. Light that is no number, or less than none, is dark when it is read, before it is spread: one dot. And to find such sums there is a test now that makes every shader look half a dot past its edges, and tell when it is asked for a power or a root of less than nought, or for the direction of nothing at all. Before, that was one picture in four of a car after dark. Since, it was none in 800: by day, at night, at dawn, in rain and snow, in the town, the country and five of the rooms, at all three levels that have a glow.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

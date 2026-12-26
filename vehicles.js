@@ -325,7 +325,9 @@ export function buildVehicles(uniforms, most = 26) {
   const under = flat('under-vehicles', soft('void main() { vec2 q = pow( abs( vAt ), vec2( 3.0 ) ); gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.42 * ( 1.0 - smoothstep( 0.35, 1.0, q.x + q.y ) ) ); }'), 2, 2, 0);
   const beam = flat('headlights', soft(`
       void main() {
-        float far = 0.5 - 0.5 * vAt.y; // 0 at the car, 1 at the end of it
+        // 0 at the car, 1 at the end of it: and no more than that. A dot on the edge of a thing is
+        // asked for at its middle, which may be outside, and a power of less than nothing is no number.
+        float far = clamp( 0.5 - 0.5 * vAt.y, 0.0, 1.0 );
         float wide = abs( vAt.x ) / ( 0.32 + 0.68 * far );
         float a = ( 1.0 - smoothstep( 0.2, 1.0, wide ) ) * smoothstep( 0.0, 0.12, far ) * pow( 1.0 - far, 1.3 );
         gl_FragColor = vec4( vec3( 0.42, 0.37, 0.26 ) * a, 1.0 );

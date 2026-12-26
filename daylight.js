@@ -129,7 +129,7 @@ vec3 airBeyond( vec3 way ) {
    average of a white wall in the sun and a dark door is nearly the wall: the
    edge comes out in steps. So light is written down squeezed, all of it into
    0 to 1, averaged like that, and let out again in picture.js. */
-vec3 airSqueeze( vec3 c ) { return c / ( 1.0 + airHaze.w * max( c.r, max( c.g, c.b ) ) ); }
+vec3 airSqueeze( vec3 c ) { c = max( c, 0.0 ); return c / ( 1.0 + airHaze.w * max( c.r, max( c.g, c.b ) ) ); }
 #endif
 `;
 

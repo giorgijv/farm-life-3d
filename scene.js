@@ -10007,6 +10007,8 @@ ${lit}`;
     /* For whoever asks how it is running: see renderHowFast in script.js. */
     /** Sparing, even or smooth (pace.js), from now on. */
     howOften,
+    /** What is wrong with the last picture (picture.js). */
+    flaws: () => picture?.flaws() ?? null,
     howFast: () => ({ ...pace.read(), most: 1000 / every, since: { ...since }, level: level.level, card: level.card, dots: renderer.getDrawingBufferSize(pictureSize).toArray(), share: 1, ...(picture ? (({ width, height, share }) => ({ dots: [width, height], share }))(picture.state()) : null) }),
     graphics: () => ({ level: level.level, asked: level.asked, card: level.card, sheets: surfaces?.drawn ?? 0, sheetsTook: surfaces?.took, sheetsBytes: surfaces?.bytes, ...picture?.state() }),
     surfacesReady: () => surfaces?.ready ?? Promise.resolve(),

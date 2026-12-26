@@ -214,7 +214,7 @@ export function buildHerd({ figures, reach, middle }, { most = 12, name = 'herd'
       .replace('#include <normal_fragment_maps>', `if ( coatBump != 0.0 ) {
           vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ); float most = length( fwidth( vRest ) ) * 0.55; vec2 dh = clamp( vec2( dFdx( coatBump ), dFdy( coatBump ) ), - most, most ); // no steeper than that: where one hair ends is not a cliff
           vec3 r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 ) * faceDirection;
-          vec3 bent = normalize( abs( det ) * normal - sign( det ) * ( dh.x * r1 + dh.y * r2 ) ); normal = normalize( mix( normal, bent, 0.85 ) );
+          vec3 bent = normalize( ( abs( det ) + 1e-12 ) * normal - sign( det ) * ( dh.x * r1 + dh.y * r2 ) ); normal = normalize( mix( normal, bent, 0.85 ) );
         }`)
       // Hair stands up at the edge of things, and the light comes through it.
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>

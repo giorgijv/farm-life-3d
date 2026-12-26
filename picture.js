@@ -137,13 +137,25 @@ void main() {
   gl_FragColor = vec4( sum.x / k, here.yz, sum.y / k );
 }`;
 
+/* Light, let out again after it was squeezed (daylight.js). Now and then a dot of it is no
+   number at all, because somewhere a sum had no answer; and one of those, spread by the glow,
+   is a square eighty dots across, black on one machine and six times too bright on another.
+   Nothing is less than such a dot and nothing is more, so it fails to be either, and is
+   dark: one dot. */
+const OPEN = /* glsl */`
+vec3 open( vec3 c ) {
+  if ( ! all( lessThan( abs( c ), vec3( 1e5 ) ) ) ) return vec3( 0.0 );
+  c = max( c, 0.0 );
+  return c / max( 1.0 - squeezed * max( c.r, max( c.g, c.b ) ), 0.016 );
+}`;
+
 const GLOW_DOWN = /* glsl */`
 uniform sampler2D from;
 uniform vec2 dot1;
 uniform float first;
 uniform float squeezed;
 varying vec2 vUv;
-vec3 open( vec3 c ) { return c / max( 1.0 - squeezed * max( c.r, max( c.g, c.b ) ), 0.016 ); }
+${OPEN}
 vec3 at( float x, float y ) { vec3 c = texture2D( from, vUv + vec2( x, y ) * dot1 ).rgb; return first > 0.5 ? open( c ) : c; }
 void main() {
   vec3 a = at( -1.0, -1.0 ) + at( 1.0, -1.0 ) + at( -1.0, 1.0 ) + at( 1.0, 1.0 );
@@ -190,7 +202,7 @@ uniform vec3 focus;      // how far off it is focused, how much blur there is, a
 uniform float squeezed;
 uniform vec3 airInk; // what colour the light in the air is
 varying vec2 vUv;
-vec3 open( vec3 c ) { return c / max( 1.0 - squeezed * max( c.r, max( c.g, c.b ) ), 0.016 ); }
+${OPEN}
 vec3 lit( vec2 at ) { return open( texture2D( light, at ).rgb ); }
 #include <packing>
 const mat3 IN = mat3( 0.856627153315983, 0.137318972929847, 0.11189821299995, 0.0951212405381588, 0.761241990602591, 0.0767994186031903, 0.0482516061458583, 0.101439036467562, 0.811302368396859 );
@@ -500,6 +512,19 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
     /** Smaller, and without the dark in corners: about half the dots, and the most
         of what is worked out for each. Whether to, and back again. */
     spare(on) { least = on ? 2 : 0; step = on ? Math.max(step, least) : 0; bare = on; gap = behind = ahead = 0; fit(); },
+    /** For a test: which dots of the last picture are no number at all, from the lower left,
+        and the most light there is in any that is. */
+    flaws() {
+      const { x: w, y: h } = drawn;
+      const dots = new Uint16Array(w * h * 4);
+      renderer.readRenderTargetPixels(light, 0, 0, w, h, dots);
+      const none = []; let most = 0;
+      for (let i = 0; i < dots.length; i += 4) {
+        const v = Math.max(...[0, 1, 2].map((k) => ((dots[i + k] & 0x7c00) === 0x7c00 ? 0xffff : dots[i + k] < 0x8000 ? dots[i + k] : 0)));
+        if (v === 0xffff) none.push([(i / 4) % w, Math.floor(i / 4 / w)]); else if (v > most) most = v;
+      }
+      return { of: w * h, none, brightest: THREE.DataUtils.fromHalfFloat(most) };
+    },
     /** For a test, which has no card to be slow on. */
     giveWay(to) { step = Math.max(0, Math.min(SHARES.length - 1, to)); bare = to >= SHARES.length; fit(); },
     dispose() { for (const t of [light, c1, c2, ...glows]) t?.dispose(); },
