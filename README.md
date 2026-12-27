@@ -792,6 +792,10 @@ offline once loaded.
 - `speech.js` — the bubbles that is said in, and the slip an errand is on
 - `khonirooms.js` — the rooms behind the shop doors of Khoni, fetched when somebody comes
   near one: what is in each of them, and what is painted on its walls
+- `khonishops.js` — seven of those rooms: pharmacy, hairdresser, shoemaker, flowers, books,
+  post office and bank; `roomkit.js` is what all of them are put together out of
+- `deeds.js` — what comes of having something done there, from one day to the next: hair,
+  boots, roses, the bank, the post
 - `counters.js` — what there is over the counters: who stands behind it, what it costs, what
   it does; `counter.js` and `counter.css` are the list it is read from
 - `townlook.js` — how the town looks at an hour and in a season: lit windows,
@@ -1064,6 +1068,11 @@ at and out of again, with a touch and by walking on, that it fits into its house
 floor can be walked on, that the one behind the counter is within reach, who sits there and when,
 that nobody stands and talks in front of a door, that whoever is sent home to bed from beside a
 counter goes out first, and that a torch lights the road at night and not by day.
+
+`tests/deeds.spec.js` covers what comes of having something done there: that each cut and colour
+is to be seen on whoever is playing, and the boots; that a rose by the path grows and is in
+flower in a week; what the bank gives and what it comes for; that a parcel is answered; that the
+almanac is right about the sky; and that a save with nonsense in it is put right.
 
 `tests/day.spec.js` covers a day of it: that every shop is locked until it opens
 and once it has shut, says when it will be open, and turns its lamps off; that a

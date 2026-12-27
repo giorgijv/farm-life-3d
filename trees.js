@@ -376,7 +376,7 @@ Object.assign(KINDS, {
   standard: { h: 1.5, forms: 2, sprigs: ['rosered'], when: 4, bark: ['#6a5c40'], reach: 100, grow: (g, h) => crown(g, [[0, h * 0.78, 0, h * 0.2, h * 0.18, h * 0.2], [h * 0.05, h * 0.7, -h * 0.04, h * 0.17, h * 0.15, h * 0.17]], { trunk: 0.028, fork: h * 0.66, twig: 0.28, wide: 0.27, cover: 0.8, boughs: 6, droop: 0.1, lean: 0.01 }) },
   climber: { h: 2.4, forms: 2, sprigs: ['rosered'], when: 4, bark: ['#6a5c40'], reach: 120, grow: climbing },
 });
-const WHEN = { always: 0, falls: 1, flowers: 2, dies: 3, blooms: 4 };
+const WHEN = { always: 0, falls: 1, flowers: 2, dies: 3, blooms: 4, hardy: 5 };
 
 /* -------------------------------------------------------------------- */
 /* A grove of them                                                       */
@@ -419,7 +419,7 @@ void twig( out vec3 at, out vec3 facing ) {
   if ( d.w < 0.0 && kind > 1.5 && kind < 2.5 && uSpring > 0.5 && fract( b.w * 7.13 ) < 0.86 ) as = ${SPRIGS.indexOf('blossom')}.0;
   // Roses begin in the spring, are at their best in summer and go on into the autumn; the rest of the bush is leaves.
   if ( d.w < 0.0 && kind > 3.5 ) {
-    if ( uWinter > 0.5 ) as = ${SPRIGS.indexOf('twig')}.0;
+    if ( uWinter > 0.5 && kind < 4.5 ) as = ${SPRIGS.indexOf('twig')}.0; // but for the hardy ones
     else if ( fract( b.w * 7.13 ) > 0.36 + 0.16 * ( 1.0 - max( uSpring, uAutumn ) ) ) as = ${SPRIGS.indexOf('oval')}.0;
   }
   vec4 s = SPRIG[ int( as + 0.5 ) ];
@@ -539,7 +539,8 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
 
   const paint = new THREE.Color();
   /** Plants one. `kind` is a name in KINDS, or one of its own: { name, h, grow,
-      sprigs, when, bark }. `at` is [x, z] or [x, y, z]. */
+      sprigs, when, bark }. `at` is [x, z] or [x, y, z]. What comes back can be made
+      larger and smaller afterwards, and is not there while its `reach` is 0. */
   function plant(kind, at, { h, yaw = 0, seed = 1, tone = null, bark = null, sprig = null } = {}) {
     const k = typeof kind === 'string' ? KINDS[kind] : kind;
     const r = dice(seed * 7 + 3);
@@ -548,11 +549,13 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
     const light = r.range(0.88, 1.12);
     const warm = r.range(-0.08, 0.1);
     paint.set(bark ?? r.pick(k.bark));
-    planted.push({
+    const one = {
       form, x: at[0], y: at.length > 2 ? at[1] : 0, z: at[at.length - 1], yaw, size: (h ?? k.h) / k.h, tall: h ?? k.h, reach: k.reach ?? 1e9,
       sprig: SPRIGS.indexOf(sprig ?? k.sprigs[Math.floor(r() * k.sprigs.length)]) + 32 * (typeof k.when === 'string' ? WHEN[k.when] : k.when),
       tone: tone ?? [light * (1 + warm), light, light * (1 - warm)], hue: r(), bark: [paint.r, paint.g, paint.b],
-    });
+    };
+    planted.push(one);
+    return one;
   }
 
   /* ---------------------------------------------------------------- */
@@ -591,7 +594,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
           diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.12, 1.12, 0.88 ), uSpring * green * step( 0.5, vTurn.y ) );
           diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.82, 0.84, 0.84 ), uWinter * step( vTurn.y, 0.5 ) );
           diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.36, 0.56, 0.08 ) ) * vec3( 1.02, 1.0, 0.56 ), 0.34 * green ); // nor is any leaf
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * smoothstep( 0.1, 0.75, vTurn.z ) * ( vTurn.y > 0.5 ? 0.45 : 0.75 ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * smoothstep( 0.1, 0.75, vTurn.z ) * ( vTurn.y > 4.5 ? 0.12 : vTurn.y > 0.5 ? 0.45 : 0.75 ) );
         }`)
       /* A crown is lit as the round thing it is, not a card at a time, and has
          no wrong side. */
@@ -816,4 +819,4 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
     state: () => ({ ...counts, drawn: leaves && { twigs: leaves.shown[0] * BUNCH, sticks: wood.map((w) => w.shown[0] * STICKS), shade: [shade, wide].map((set, i) => ({ twigs: set.leaves.shown[i + 1] * BUNCH, sticks: set.wood.shown[i + 1] * STICKS })) } }),
   };
 }
-export { crown, column, spire, palm };
+export { WHEN, crown, column, spire, palm };

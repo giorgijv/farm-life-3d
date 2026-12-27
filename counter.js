@@ -91,9 +91,10 @@ export async function buildCounter(bridge) {
       face.textContent = line.emoji;
       text.children[0].textContent = line.name;
       text.children[1].textContent = line.why || line.tells;
-      price.textContent = `${line.price}💰`;
+      const back = line.gives !== undefined;
+      price.textContent = `${back ? `+${line.gives}` : line.price}💰`;
       price.classList.toggle('short', line.short > 0);
-      b.setAttribute('aria-label', `${line.name}, ${line.price} coins. ${line.why || (line.short ? `${line.short} coins more than you have. ` : '') + line.tells}`);
+      b.setAttribute('aria-label', `${line.name}, ${back ? `${line.gives} coins for you` : `${line.price} coins`}. ${line.why || (line.short ? `${line.short} coins more than you have. ` : '') + line.tells}`);
     });
     purse.replaceChildren(make('b', '', `${now.coins}💰`), ` in your purse${now.bag.length ? `, and ${now.bag.map((g) => `${g.n} ${g.emoji}`).join(' ')} in the bag` : ''}`);
   }

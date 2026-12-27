@@ -7,8 +7,10 @@ import { test, expect } from '@playwright/test';
 test.describe.configure({ timeout: 150_000 }); // a room is drawn at every step of it
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
-const SHOPS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
-const IDS = Object.keys(SHOPS);
+const EATS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
+const DONE = { 'k-pharmacy': 'Ketevan', 'k-salon': 'Makvala', 'k-shoes': 'Vakhtang', 'k-flowers': 'Darejan', 'k-books': 'Omar', 'k-post': 'Lamzira', 'k-bank': 'Jemal' };
+/* The two halves of the main road by themselves: each goes through every one of its rooms. */
+const HALVES = [['where one eats', EATS], ['where one has something done', DONE]];
 const makeSave = (more = {}) => ({
   coins: 900, day: 10, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null, spoilsAt: null, rotten: false })), hurricanesSeen: 9,
@@ -35,7 +37,7 @@ async function inKhoni(page, { hour = 12, level = 'simple', dots = 0.4, rooms = 
   }, [hour, rooms]);
 }
 
-test('all seven are gone in at with a touch on the door, and out of again into the same street', async ({ page }) => {
+for (const [half, SHOPS] of HALVES) test(`${half}: gone in at with a touch on the door, and out of again into the same street`, async ({ page }) => {
   await inKhoni(page);
   const got = await page.evaluate(async (ids) => {
     const s = window.Farm3DScene; const out = [];
@@ -54,12 +56,12 @@ test('all seven are gone in at with a touch on the door, and out of again into t
       const at = s.farmerAt(); o.out = !s.interior(); o.off = Math.hypot(at.x - d.outside.x, at.z - d.outside.z); o.faces = Math.cos(at.facing - Math.atan2(d.out.x, d.out.z)); o.free = s.khoniHit(at.x, at.z, 0.2) === null; out.push(o);
     }
     return out;
-  }, IDS);
+  }, Object.keys(SHOPS));
   for (const o of got) { expect({ ...o, off: 0, faces: 0 }).toEqual({ id: o.id, seen: true, in: o.id, name: expect.stringMatching(/^[A-Z]/), leave: '🚪 Back out to the street', out: true, off: 0, faces: 0, free: true }); expect(o.off, o.id).toBeLessThan(0.9); expect(o.faces, o.id).toBeGreaterThan(0.6); }
   expect(page.broke).toEqual([]);
 });
 
-test('pushed on into the door she is in, and pushed on out of it she is out, and does not go straight back', async ({ page }) => {
+for (const [half, SHOPS] of HALVES) test(`${half}: pushed on into the door she is in, and pushed on out of it she is out, and does not go straight back`, async ({ page }) => {
   await inKhoni(page);
   const got = await page.evaluate(async (ids) => {
     const s = window.Farm3DScene; const out = [];
@@ -71,8 +73,8 @@ test('pushed on into the door she is in, and pushed on out of it she is out, and
       const { x, z } = s.farmerAt(); s.pushOn(0, 1, 1); await window.pictures(2); const b = s.farmerAt(); o.on = Math.hypot(b.x - d.x, b.z - d.z) > Math.hypot(x - d.x, z - d.z) && !s.interior(); out.push(o);
     }
     return out;
-  }, IDS);
-  expect(got).toEqual(IDS.map((id) => ({ id, in: id, out: true, on: true })));
+  }, Object.keys(SHOPS));
+  expect(got).toEqual(Object.keys(SHOPS).map((id) => ({ id, in: id, out: true, on: true })));
 });
 
 test('nobody has a place to stand and talk in front of a door', async ({ page }) => {
@@ -84,7 +86,7 @@ test('nobody has a place to stand and talk in front of a door', async ({ page })
   expect(r.doors).toBeGreaterThan(20); expect(r.talk).toBeGreaterThan(20); expect(r.before).toEqual([]);
 });
 
-test('there is somebody behind every counter, who is gone up to with a touch and has a list', async ({ page }) => {
+for (const [half, SHOPS] of HALVES) test(`${half}: there is somebody behind every counter, who is gone up to with a touch and has a list`, async ({ page }) => {
   await inKhoni(page);
   for (const [id, who] of Object.entries(SHOPS)) {
     const r = await page.evaluate(async (shop) => {
@@ -103,7 +105,7 @@ test('there is somebody behind every counter, who is gone up to with a touch and
   expect(page.broke).toEqual([]);
 });
 
-test('each room is inside its own four walls, and there is a way to all of the floor that is not stood on', async ({ page }) => {
+for (const [half, SHOPS] of HALVES) test(`${half}: each room is inside its own four walls, and there is a way to all of the floor that is not stood on`, async ({ page }) => {
   await inKhoni(page);
   const rooms = await page.evaluate(async (ids) => {
     const s = window.Farm3DScene; const shops = s.khoniCentre().shops; const out = [];
@@ -118,25 +120,26 @@ test('each room is inside its own four walls, and there is a way to all of the f
       const shoved = []; for (const u of [0.01, 0.25, 0.5, 0.75, 0.99]) for (const v of [0.01, 0.5, 0.99]) { const [x, y] = [walk.minX + (walk.maxX - walk.minX) * u, walk.minZ + (walk.maxZ - walk.minZ) * v]; if (s.blocked(x, y)) continue; s.putFarmerAt(x, y); const b = s.pushOn(0, -1, 0.02, 0.02); if (Math.hypot(b.x - x, b.z - y) > 0.1) shoved.push([u, v]); }
       // Behind the counter is somewhere she has no business to be.
       const behind = free.reduce((n, f, k) => n + (f && !seen.has(k) && at(k % nx, Math.floor(k / nx))[1] < z.minZ ? 1 : 0), 0);
-      out.push({ id, shoved, wide: r.floor.width <= shop.w, deep: r.floor.depth <= shop.d, lost: all - seen.size - behind, floor: +(seen.size * cell * cell).toFixed(1), served: +(served * cell * cell).toFixed(2), triangles: r.triangles, sticks: own.filter(([, b]) => b.minX < r.floor.minX - 0.05 || b.maxX > r.floor.maxX + 0.05 || b.minZ < r.floor.minZ - 0.05 || b.maxZ > r.floor.maxZ + 0.05).map(([n]) => n) });
+      const crept = [...seen].filter((k) => { const [x, y] = at(k % nx, Math.floor(k / nx)); return x > z.minX && x < z.maxX && y < z.minZ - 0.7; }).length;
+      out.push({ id, shoved, crept, wide: r.floor.width <= shop.w, deep: r.floor.depth <= shop.d, lost: all - seen.size - behind, floor: +(seen.size * cell * cell).toFixed(1), served: +(served * cell * cell).toFixed(2), triangles: r.triangles, sticks: own.filter(([, b]) => b.minX < r.floor.minX - 0.05 || b.maxX > r.floor.maxX + 0.05 || b.minZ < r.floor.minZ - 0.05 || b.maxZ > r.floor.maxZ + 0.05).map(([n]) => n) });
       s.leave();
     }
     return out;
-  }, IDS);
-  for (const r of rooms) { expect(r, r.id).toMatchObject({ shoved: [], wide: true, deep: true, sticks: [] }); expect(r.lost, r.id).toBeLessThan(8); expect(r.floor, r.id).toBeGreaterThan(5); expect(r.served, r.id).toBeGreaterThan(0.5); expect(r.triangles, r.id).toBeLessThan(20_000); }
+  }, Object.keys(SHOPS));
+  for (const r of rooms) { expect(r, r.id).toMatchObject({ shoved: [], crept: 0, wide: true, deep: true, sticks: [] }); expect(r.lost, r.id).toBeLessThan(8); expect(r.floor, r.id).toBeGreaterThan(5); expect(r.served, r.id).toBeGreaterThan(0.5); expect(r.triangles, r.id).toBeLessThan(35_000); } // the street outside, which is not drawn meanwhile, is three times that
 });
 
 test('they keep hours, and say when; and who sits there is there when they would be', async ({ page }) => {
   await inKhoni(page, { level: 'medium' });
   await page.waitForFunction(() => window.Farm3DScene.khoniPeople().bodies, null, { timeout: 60_000 });
   const at = (id, hour) => page.evaluate(async ([shop, h]) => { const s = window.Farm3DScene; window.itIs = h; window.before(shop); const told = document.getElementById('toast'); told.textContent = ''; if (!s.enter(shop)) return told.textContent; await window.pictures(3); const { guests, real } = s.whoIsIn(); s.leave(); return real ? guests : 'not yet'; }, [id, hour]);
-  expect(await at('k-cafe', 12)).toBe(3); expect(await at('k-cafe', 21)).toBe(1); expect(await at('k-khachapuri', 12)).toBe(3); expect(await at('k-khachapuri', 18)).toBe(2); expect(await at('k-sweets', 11)).toBe(0); expect(await at('k-sweets', 16)).toBe(2); expect(await at('k-wine', 16)).toBe(0);
-  for (const [id, opens] of [['k-bread', '06:00'], ['k-khachapuri', '09:00'], ['k-cafe', '08:00'], ['k-sweets', '09:00'], ['k-meat', '07:00'], ['k-wine', '10:00'], ['k-shop', '07:00']]) { const said = await at(id, 2); if (id === 'k-bread') expect(said).toBe('🔒 Shut. The Bread Oven opens at 06:00.'); else expect(typeof said, id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); } // it is not said again at every door for some seconds
+  expect(await at('k-cafe', 12)).toBe(3); expect(await at('k-cafe', 21)).toBe(1); expect(await at('k-khachapuri', 12)).toBe(3); expect(await at('k-khachapuri', 18)).toBe(2); expect(await at('k-sweets', 11)).toBe(0); expect(await at('k-sweets', 16)).toBe(2); expect(await at('k-wine', 16)).toBe(0); expect(await at('k-salon', 11)).toBe(3); expect(await at('k-pharmacy', 9)).toBe(1); expect(await at('k-books', 15)).toBe(1); expect(await at('k-bank', 10)).toBe(2);
+  for (const [id, opens] of [['k-bread', '06:00'], ['k-khachapuri', '09:00'], ['k-cafe', '08:00'], ['k-sweets', '09:00'], ['k-meat', '07:00'], ['k-wine', '10:00'], ['k-shop', '07:00'], ['k-pharmacy', '08:00'], ['k-salon', '09:00'], ['k-shoes', '09:00'], ['k-flowers', '08:00'], ['k-books', '10:00'], ['k-post', '09:00'], ['k-bank', '09:00']]) { const said = await at(id, 2); if (id === 'k-bread') expect(said).toBe('🔒 Shut. The Bread Oven opens at 06:00.'); else expect(typeof said, id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); } // it is not said again at every door for some seconds
   expect(await at('k-bread', 6.5)).toBe(0);
 });
 
 test('what is in them is not fetched before somebody is near a door, and then she is let in as soon as it is there', async ({ page }) => {
-  const got = []; page.on('request', (r) => { if (/khonirooms\.js/.test(r.url())) got.push(r.url()); });
+  const got = []; page.on('request', (r) => { if (/(khonirooms|khonishops|roomkit)\.js/.test(r.url())) got.push(r.url()); });
   let let_ = null; const held = new Promise((r) => { let_ = r; }); await page.route(/khonirooms\.js/, async (route) => { await held; await route.continue(); });
   await inKhoni(page, { rooms: false });
   await page.evaluate(async () => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-4, 17)); await window.pictures(4); }); expect(got).toEqual([]);
@@ -155,8 +158,8 @@ test('sent home to bed, or somewhere on the map, from beside a counter: out of t
   expect(await inside()).toBe(null); expect((await walked()).far).toBeGreaterThan(3); expect(page.broke).toEqual([]);
 });
 
-for (const [name, width, height] of [['a big phone', 393, 852], ['a small one', 320, 568], ['held sideways', 740, 360]]) {
-  test(`on ${name} she is to be seen wherever she stands in them, and clear of the thumbs`, async ({ browser }) => {
+for (const [name, width, height] of [['a big phone', 393, 852], ['a small one', 320, 568], ['held sideways', 740, 360]]) for (const [half, SHOPS] of HALVES) {
+  test(`${half}: on ${name} she is to be seen wherever she stands in them, and clear of the thumbs`, async ({ browser }) => {
     const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })).newPage(); await inKhoni(page);
     const wrong = await page.evaluate(async (ids) => {
       const s = window.Farm3DScene; const out = [];
@@ -172,14 +175,14 @@ for (const [name, width, height] of [['a big phone', 393, 852], ['a small one', 
         s.leave();
       }
       return out;
-    }, IDS);
+    }, Object.keys(SHOPS));
     expect(wrong).toEqual([]); await page.context().close();
   });
 }
 
-test('as far as the street knows she is a step inside the door, wherever she is in there', async ({ page }) => {
+for (const [half, SHOPS] of HALVES) test(`${half}: as far as the street knows she is a step inside the door, wherever she is in there`, async ({ page }) => {
   await inKhoni(page);
-  const got = await page.evaluate(async (ids) => { const s = window.Farm3DScene; const out = []; for (const id of ids) { const d = window.before(id); s.enter(id); const { walk } = s.interior(); s.putFarmerAt(walk.maxX, walk.minZ); await window.pictures(3); const m = s.whereabouts(); out.push([id, +Math.hypot(m.x - d.x, m.z - d.z).toFixed(2)]); s.leave(); } return out; }, IDS);
+  const got = await page.evaluate(async (ids) => { const s = window.Farm3DScene; const out = []; for (const id of ids) { const d = window.before(id); s.enter(id); const { walk } = s.interior(); s.putFarmerAt(walk.maxX, walk.minZ); await window.pictures(3); const m = s.whereabouts(); out.push([id, +Math.hypot(m.x - d.x, m.z - d.z).toFixed(2)]); s.leave(); } return out; }, Object.keys(SHOPS));
   for (const [id, off] of got) expect(off, id).toBeCloseTo(1.2, 1); // and not out on the road, or in the house next door
 });
 

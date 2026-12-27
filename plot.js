@@ -96,6 +96,10 @@ export const PLAN = {
     ['white', 3, 2.1, 1.05], ['red', 3.75, 1.95, 1.2], ['pink', 3.6, 1.2, 1.1], ['gold', 2.75, 1.3, 1],
   ],
   standards: [['red', -7.25, 10.4, 1.5], ['white', -7.05, 9.2, 1.45]],
+  /* And four beds along the left of the path that are dug and have nothing in them.
+     What is bought in the flower shop goes there, and it is out after a week: a
+     sort that has never heard of winter. */
+  bought: { beds: [['red', -8.2, 11.2, 1.15], ['pink', -8.35, 10.1, 1.1], ['gold', -8.5, 9, 1.15], ['white', -8.65, 7.9, 1.1]], out: 7 },
   climbers: [['pink', -3.12, 2.25, Math.PI / 2, 2.5], ['red', -11.9, 6.18, 0, 2.6], ['white', 8.2, 4.93, 0, 2.2]],
   // Where she stands of a morning: at the near end of the beds.
   morning: { x: -8.3, z: -7.95 },

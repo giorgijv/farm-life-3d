@@ -396,6 +396,15 @@ for p, t in zip(parts, told):
     p['lod'] = []
     for n in t: p['lod'].append(L[at:at + n].reshape(-1, 3)); at += n
 
+# ---- a parting is not a gap -----------------------------------------------------------
+for p in parts:
+    if not p['loose']: continue
+    o = p['o']; V = o['V']; tri = p['lod'][0]; _, at_ = np.unique(np.round(V * 1e5).astype(np.int64), axis=0, return_inverse=True); at_ = at_.reshape(-1)
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]); mid = np.tile(V[tri].mean(1), (3, 1))
+    def count(k): _, i, n = np.unique(np.sort(k, 1), axis=0, return_inverse=True, return_counts=True); return n[i.reshape(-1)] # in how many triangles each edge is
+    seam = (count(e) == 1) & (count(at_[e]) > 1); a, b = V[e[seam, 0]], V[e[seam, 1]]; along = b - a; along /= np.maximum(1e-9, np.linalg.norm(along, axis=1, keepdims=True)); out = (a + b) / 2 - mid[seam]; out -= along * (out * along).sum(1, keepdims=True); out /= np.maximum(1e-9, np.linalg.norm(out, axis=1, keepdims=True))
+    push = np.zeros_like(V); np.add.at(push, e[seam, 0], out); np.add.at(push, e[seam, 1], out); l = np.linalg.norm(push, axis=1, keepdims=True); o['V'] = V + push / np.maximum(l, 1e-9) * (l > .3) * .004 # the picture on it is gone just before its edge, so the two halves go over one another
+
 # ---- written out ---------------------------------------------------------------------
 REACH = 1.2
 def planes(a, order):

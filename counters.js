@@ -2,7 +2,8 @@
  *
  * One entry for each place that sells something: who is behind the counter and what
  * they say, and the lines of the list. A line is what it is, what it costs, and in a
- * few words what it does; and `does` is the doing of it, which is script.js's (DOES).
+ * few words what it does; and `does` is the doing of it, which is script.js's (DOES)
+ * and deeds.js's. Where one is given something instead, `gives` says how much.
  * Nothing is here that only takes the money.
  *
  * What it costs goes by what else the money would do. Two pumpkins are a meal and
@@ -153,6 +154,82 @@ export const COUNTERS = {
       },
       { id: 'torch', emoji: '🔦', name: 'A torch', price: 55, does: { torch: 1 }, tells: 'It lights the road in front of you after dark, and goes on doing so. The battery is in it.' },
       { id: 'churchkhela', emoji: '🍡', name: 'Churchkhela, off the string', price: 16, does: { bag: { churchkhela: 1 } }, tells: `Walnuts in grape juice, as thick as a candle. Into the bag, and good for ${lasts(0.5, now)}.` },
+    ],
+  },
+
+  /* ---- And to have something done (deeds.js) ---- */
+
+  'k-pharmacy': {
+    who: 'Ketevan', says: 'Sit down first. Then tell me where it hurts, and how long, and what your mother put on it.',
+    paint: '#2f7d5b', stripe: '#449a73',
+    has: (now) => [
+      { id: 'drops', emoji: '💧', name: 'Valerian, twenty drops', price: 7, does: { quiet: 1 }, tells: 'On a lump of sugar. Tonight nothing wakes you, whoever is hammering at whatever.' },
+      { id: 'syrup', emoji: '🌹', name: 'Rose-hip syrup, a bottle', price: 42, does: { quick: { by: 0.1, hours: 72 } }, tells: 'Not as quick as coffee makes you. But for three whole days.' },
+      { id: 'salt', emoji: '🧂', name: 'Salt to lick, for the animals', price: 18 + Math.round((now.lick ?? 0) * 0.8), does: { lick: 1 }, tells: 'Whatever has eaten, at home, is a quarter of its time nearer to giving something for it. Once a day.' },
+    ],
+  },
+  'k-salon': {
+    who: 'Makvala', says: 'Who did this to you? … No, don’t say. I know their work.',
+    paint: '#a34d77', stripe: '#bd6a92',
+    has: ({ farmer = 'female', hair = { cut: 0, colour: 0, beard: 0 } }) => {
+      const [cut, colour] = [(hair.cut + 1) % 3, (hair.colour + 1) % 5];
+      const cuts = { female: [['tied up behind again', 'As you always had it, and it stays out of the milk.'], ['to the chin', 'Off with it, to just over the collar.'], ['left loose', 'Combed out, and all the way down your back.']], male: [['as it was', 'The way that you always had it.'], ['short all over', 'Nothing left that anybody could get hold of.'], ['short, and brushed up', 'With something in it, so that it stays there.']] }[farmer];
+      const tins = ['your own again', 'black', 'copper', 'fair', 'silver'];
+      return [
+        { id: 'cut', emoji: '✂️', name: `Cut: ${cuts[cut][0]}`, price: 24, does: { cut }, tells: `${cuts[cut][1]} After this one there is another.` },
+        { id: 'colour', emoji: '🎨', name: `Colour: ${tins[colour]}`, price: 35, does: { colour }, tells: colour ? 'Out of the tin, and forty minutes under the hood. After this one there is another.' : 'It has been there under it all the time.' },
+        ...(farmer === 'male' ? [hair.beard ? { id: 'beard', emoji: '🪒', name: 'A shave', price: 9, does: { beard: 0 }, tells: 'With a hot towel first, and nobody talks.' } : { id: 'beard', emoji: '🧔', name: 'A beard', price: 9, does: { beard: 1 }, tells: 'She has something that one rubs in. By the time you are at the door it is there.' }] : []),
+        { id: 'set', emoji: '🫧', name: 'Washed and set', price: 22, does: { looks: 2 }, tells: 'Nobody haggles with somebody who looks like that. A twentieth more at the bazaar, today and tomorrow.' },
+      ];
+    },
+  },
+  'k-shoes': {
+    who: 'Vakhtang', says: 'I can tell where you live by the left one. Clay, and you turn in at a gate.',
+    paint: '#7a4a2a', stripe: '#95613c',
+    has: () => [
+      { id: 'boots', emoji: '🥾', name: 'Good boots, up to the calf', price: 95, does: { boots: 1 }, tells: 'You are quicker on your feet for three weeks, whatever else you have had. And they are to be seen.' },
+      { id: 'mend', emoji: '🔨', name: 'New soles on the ones you have', price: 38, does: { mend: 1 }, tells: 'Two weeks more of them, and you can wait for it.' },
+      { id: 'shine', emoji: '✨', name: 'A shine, while you stand there', price: 9, does: { looks: 1 }, tells: 'They look at your shoes first, at the bazaar. A twentieth more there, for today.' },
+    ],
+  },
+  'k-flowers': {
+    who: 'Darejan', says: 'Odd numbers, always. Even ones are for the cemetery, and it’s too nice a day for that.',
+    paint: '#5c7f3a', stripe: '#78a04d',
+    has: () => [
+      { id: 'bunch', emoji: '💐', name: 'A bunch, in paper', price: 16, does: { bag: { flowers: 1 } }, tells: 'A present. There is none of the four houses round yours where they would not know what to do with it.' },
+      { id: 'pot', emoji: '🌹', name: 'A rose in a pot', price: 48, does: { rose: 1 }, tells: 'Her son plants it by your path. In a week it is in flower, and from then on you cut a bunch of it every week.' },
+      { id: 'mould', emoji: '🪣', name: 'Leaf mould, for four beds', price: 26, does: { compost: 4 }, tells: 'Goes in under the next four that you sow, and they are ready a quarter sooner.' },
+    ],
+  },
+  'k-books': {
+    who: 'Omar', says: 'You may read standing up. I only mind if you laugh and don’t say at what.',
+    paint: '#3f4a6e', stripe: '#56638c',
+    has: () => [
+      { id: 'almanac', emoji: '📖', name: 'The almanac', price: 30, does: { almanac: 14 }, tells: 'For two weeks, every morning: what the sky will do that day, and how far off the next storm is.' },
+      { id: 'novel', emoji: '📘', name: 'A novel, for this evening', price: 20, does: { book: 1 }, tells: 'Read in bed tonight. You are up as if you had slept for two, and quicker until the evening.' },
+      { id: 'goat', emoji: '📕', name: 'A picture book, about a goat', price: 18, does: { bag: { book: 1 } }, tells: 'A present. There are two children over the road from you who have read everything there is.' },
+    ],
+  },
+  'k-post': {
+    who: 'Lamzira', says: 'Write the street large. He delivers by the shape of it.',
+    paint: '#2d5f94', stripe: '#4279b2',
+    has: ({ wrote = 0 }) => [
+      { id: 'parcel', emoji: '📦', name: 'A small parcel, to the sea', price: 28, does: { parcel: 'small' }, tells: wrote ? 'To your grandmother: quince, and a pair of socks. She writes back in three days, and never with nothing in it.' : 'To your grandmother. A jar of something from the yard, and a pair of socks. In three days there is an answer.' },
+      { id: 'chest', emoji: '🧳', name: 'And a big one', price: 78, does: { parcel: 'big' }, tells: 'With cheese in it, and flour, and whatever else they do not have there. What comes back is bigger as well.' },
+      { id: 'notice', emoji: '📰', name: 'A line in the paper', price: 36, does: { notice: 1 }, tells: '“From St. Nino Street 7, picked this morning.” The whole of tomorrow, the bazaar pays you a tenth more.' },
+    ],
+  },
+  'k-bank': {
+    who: 'Jemal', says: 'It’s all still there. People come in to ask. I take them to the door of it, and we look at it.',
+    paint: '#3a4f48', stripe: '#50685f',
+    has: ({ coins, bank = { in: 0, owes: 0, days: 0 } }) => [
+      { id: 'put', emoji: '🏦', name: 'Put a hundred by', price: 100, does: { put: 100 }, tells: `${bank.in ? `There are ${bank.in}💰 of yours there. ` : ''}It grows by one in a hundred every night, up to twenty.` },
+      { id: 'more', emoji: '🏦', name: 'Put five hundred by', price: 500, does: { put: 500 }, tells: 'The same, only more of it. They write it in a book, and you get the book.' },
+      { id: 'fetch', emoji: '👛', name: 'Fetch a hundred', price: 0, gives: Math.min(100, bank.in), does: { fetch: 100 }, tells: 'Out of what you have there, and into your purse.' },
+      { id: 'all', emoji: '👛', name: 'Fetch all of it', price: 0, gives: bank.in, does: { fetch: 1e6 }, tells: 'He asks whether something has happened.' },
+      bank.owes
+        ? { id: 'loan', emoji: '🧾', name: 'Pay it back', price: bank.owes, does: { repay: 1 }, tells: `${bank.days ? `There ${bank.days > 1 ? `are ${bank.days} days` : 'is one day'} left. After that` : 'Tomorrow'} they come for it themselves.` }
+        : { id: 'loan', emoji: '🧾', name: 'Borrow three hundred', price: 0, gives: 300, does: { borrow: 1 }, tells: `Now. In a week it is 340💰 that you give back${coins < 50 ? ', and by then something will have come up' : ''}.` },
     ],
   },
 };

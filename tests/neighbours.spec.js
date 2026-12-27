@@ -250,7 +250,9 @@ test.describe('The neighbours: the people in them', () => {
       const [x, z] = s.nino7At(2, 16.4);
       s.putHerAt(x, z, Math.atan2(house.x - x, house.z - z));
     });
-    await frames(page, 30);
+    // It comes from the bus station, and so many pictures are half a second on one machine and five on another.
+    await expect.poll(() => page.evaluate(() => { const s = window.Farm3DScene; const [x, z] = s.nino7At(2, 16.4); const { to } = s.khoniView(); return Math.hypot(to.x - x, to.z - z); }), { timeout: 30_000 }).toBeLessThan(0.6);
+    await frames(page, 3);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const st = window.Farm3DBridge.getState();

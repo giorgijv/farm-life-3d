@@ -121,14 +121,16 @@ test('the ring comes to the thumb, and what it does depends on how far that goes
      step is taken for each and is as long as that took. */
   const pace = () => page.evaluate(() => new Promise((done) => {
     const s = window.Farm3DScene; let from = null; const seen = [];
-    const tick = (now) => { const p = s.farmerAt(); if (!from || p.x !== from.x || p.z !== from.z) { seen.push([now, p]); from = p; } if (seen.length > 14) { const [a, b] = [seen[2], seen[14]]; done(Math.hypot(b[1].x - a[1].x, b[1].z - a[1].z) / ((b[0] - a[0]) / 1000)); } else requestAnimationFrame(tick); };
+    const tick = (now) => { const p = s.farmerAt(); if (!from || p.x !== from.x || p.z !== from.z) { seen.push([now, p]); from = p; } if (seen.length > 38) { const [a, b] = [seen[2], seen[38]]; done(Math.hypot(b[1].x - a[1].x, b[1].z - a[1].z) / ((b[0] - a[0]) / 1000)); } else requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }));
+  await page.waitForTimeout(700); // she sets off from standing, and that is no pace yet
   const stroll = await pace();
   await h.move([150, 556]); const walk = await pace();
   await expect(ring).not.toHaveClass(/running/);
   await h.move([150, 530]); await expect(ring).toHaveClass(/running/); const run = await pace();
-  expect(stroll / walk).toBeGreaterThan(0.4); expect(stroll / walk).toBeLessThan(0.62);
+  // A gentle push is a walk, 1.6 metres a second, and a full one is a jog, at 4.
+  expect(stroll / walk).toBeGreaterThan(0.34); expect(stroll / walk).toBeLessThan(0.47);
   expect(run / walk).toBeGreaterThan(1.3); expect(run / walk).toBeLessThan(1.75);
   await h.up();
   await expect(ring).not.toHaveClass(/held/);

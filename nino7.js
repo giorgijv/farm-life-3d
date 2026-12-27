@@ -25,7 +25,8 @@ import { madeOf } from './surfaces.js';
 import { dice, standing, glazing, vines, LEAF } from './khonihomes.js';
 import { BULBS } from './farmyard.js';
 import { HOUSE, LOT, PLAN, STAIR_END, STAIR_OUT, doorSteps, houseToTown, lotToTown, stairAt, townToHouse, townToLot } from './plot.js';
-import { crown } from './trees.js';
+import { WHEN, crown } from './trees.js';
+import { SPRIGS } from './sprigs.js';
 
 export { LOT, PLAN, lotToTown, townToLot };
 
@@ -658,8 +659,8 @@ function hazel(pen, near, h, seed) {
 const ROSES = {
   red: ['#b3182c', '#c4243a'], pink: ['#e0708f', '#ea94aa'], white: ['#f3ebdd', '#f7e2d8'], gold: ['#ecb540', '#f0a24e'],
 };
-function rose(pen, near, h, colour, seed, how = 'rose') {
-  if (pen.blocks.grove) { pen.blocks.grove.plant(how, pen.world(0, 0), { h, yaw: pen.yaw, seed, sprig: `rose${colour}` }); return; }
+function rose(pen, near, h, colour, seed, how = 'rose', hardy = false) {
+  if (pen.blocks.grove) return pen.blocks.grove.plant(how, pen.world(0, 0), { h, yaw: pen.yaw, seed, sprig: `rose${colour}` });
   const r = dice(seed);
   const greens = ['#4f7a3a', '#5a8742', '#467034'];
   // Middle and size of each heap, going from the ground up.
@@ -672,8 +673,9 @@ function rose(pen, near, h, colour, seed, how = 'rose') {
   for (let i = 0; i < 3; i += 1) branch(pen, [(i - 1) * 0.05, 0, 0], [(i - 1) * h * (how === 'standard' ? 0.03 : 0.16), h * 0.72, 0.04], 0.018, 0.009, '#6a5c40');
   heaps.forEach(([x, y, z, a, b, c], i) => {
     const flat = how === 'climber' ? [x * h, y * h, z] : [x * h, y * h, z * h];
-    pen.of(KIND.falls(r.range(0, 0.4))).tone(r.range(0.92, 1.08)).ball(...flat, a * h, b * h, c * h, r.pick(greens), 0.2, seed + i);
-    near.of(KIND.blooms());
+    pen.of(hardy ? KIND.leaf(r.range(0, 0.4)) : KIND.falls(r.range(0, 0.4))).tone(r.range(0.92, 1.08)).ball(...flat, a * h, b * h, c * h, r.pick(greens), 0.2, seed + i);
+    if (!near) return; // it is not out yet
+    near.of(hardy ? KIND.dry() : KIND.blooms());
     // Without their undersides, which lie in the leaves: there are more than four hundred of them.
     for (let k = 0; k < 5; k += 1) {
       const v = r.range(-0.35, 0.95);
@@ -685,6 +687,7 @@ function rose(pen, near, h, colour, seed, how = 'rose') {
     near.tone(1).of(1);
   });
   pen.tone(1).of(1);
+  return null;
 }
 
 /* -------------------------------------------------------------------- */
@@ -809,6 +812,17 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     rose(pen.from(x, z, i), near.from(x, z, i), k, colour, 780 + i, 'standard');
     solids.post(...pen.world(x, z), 0.08, k, 'rose');
   });
+  /* What has been bought for the four beds by the path. Where there are twigs it is
+     there from the first, and so small as not to be there at all. */
+  const bought = PLAN.bought.beds.map(([colour, x, z, k], i) => {
+    dug(x, z, 0.42);
+    const [wx, wz] = pen.world(x, z);
+    const post = solids.post(wx, wz, 0.22, k, 'rose'); post.x = 1e6;
+    const twigs = blocks.grove ? rose(pen.from(x, z, i * 1.9), near, k, colour, 760 + i) : null;
+    if (twigs) twigs.reach = 0;
+    return { colour, x, z, k, wx, post, twigs };
+  });
+  let growing = ''; let up = []; let heaps = null;
   PLAN.climbers.forEach(([colour, x, z, turned, k], i) => rose(pen.from(x, z, turned), near.from(x, z, turned), k, colour, 790 + i, 'climber'));
 
   views.box(...pen.world((V.minX + V.maxX) / 2, (V.minZ + V.maxZ) / 2), V.maxX - V.minX + 0.6, V.maxZ - V.minZ + 0.6, LOT.yaw, V.h + 0.5, 'arbour').y0 = V.h - 0.1;
@@ -913,6 +927,28 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
       bar.x = leaves[0].open > 0.5 ? 1e6 : gx;
     },
     gates: () => leaves.map((l) => ({ car: l.car, open: l.open })),
+    /** The roses by the path, by the days they were planted on: a rose is a third of itself
+        on the first day, and in flower when it has been there for a week. */
+    plant(days = [], day = 0) {
+      const now = `${days.join()}/${day}`;
+      if (now === growing) return;
+      growing = now;
+      up = bought.map((b, i) => ({ ...b, i, age: days[i] === undefined ? -1 : Math.max(0, day - days[i]) })).filter((b) => b.age >= 0).map((b) => ({ ...b, tall: b.k * Math.min(1, 0.35 + (0.65 * b.age) / PLAN.bought.out), flowers: b.age >= PLAN.bought.out }));
+      bought.forEach((b) => { b.post.x = 1e6; if (b.twigs) b.twigs.reach = 0; });
+      for (const b of up) {
+        b.post.x = b.wx;
+        if (b.twigs) Object.assign(b.twigs, { size: (b.twigs.size / b.twigs.tall) * b.tall, tall: b.tall, reach: 100, sprig: SPRIGS.indexOf(b.flowers ? `rose${b.colour}` : 'oval') + 32 * WHEN.hardy });
+      }
+      if (blocks.grove) return;
+      heaps?.traverse((m) => m.geometry?.dispose()); heaps?.removeFromParent(); heaps = null;
+      if (!up.length) return;
+      const some = new Blocks(900); const [a, c] = ['solid', 'near'].map((l) => some.at(LOT.x, LOT.z, LOT.yaw).on(l));
+      for (const b of up) rose(a.from(b.x, b.z, b.i * 1.9), b.flowers ? c.from(b.x, b.z, b.i * 1.9) : null, b.tall, b.colour, 760 + b.i, 'rose', true);
+      heaps = some.build({ solid: materials.near, near: materials.near }); heaps.name = 'nino7-bought';
+      swing.add(heaps);
+    },
+    /** What is in the four beds: how tall, and whether it is out. */
+    bought: () => up.map((b) => ({ x: b.wx, z: b.post.z, tall: b.tall, flowers: b.flowers, twigs: b.twigs && { tall: b.twigs.tall, reach: b.twigs.reach, much: b.twigs.much } })),
     table: () => long.table?.is() ?? null,
     /** The long table under the grapes: null, 'bare' or 'laid' (feast.js, which is
         not fetched before there is to be one). */

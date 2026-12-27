@@ -91,7 +91,12 @@ Each is finished, tested and put up before the next is begun.
    tables when it is time to eat. New among what things do: presents, which each of the four neighbours has something
    to say to; bones that keep the dogs on duty; a torch. Found on the way: nobody might stand and talk in front of a
    door any more, and the edge of the farm, which was being held to inside a café, kept the farmer from its door.*
-3. **The main road, to have done.** Pharmacy, salon, shoes, flowers, books, post office, bank.
+3. ✓ **The main road, to have done.** Pharmacy, salon, shoes, flowers, books, post office, bank.
+   *Done: seven rooms more, and twenty-four things in them, most of which are not over when one is out of the door:
+   three cuts and five colours that are to be seen on the farmer from then on, and boots that are; a rose that is
+   planted by the path at number 7 and is in flower in a week; a parcel that is answered in three days; a line in
+   the paper for tomorrow; an almanac that says every morning what the sky then does; and a bank that gives one in a
+   hundred a night, never more than twenty, and comes for what it has lent.*
 4. **The town's own.** Town hall, museum, theatre, St. George's, the covered bazaar, the ticket office
    and the kiosks, the guest house.
 5. **The neighbours at home.** Merab's, Zhuzhuna's, Gela's and Shalva's: four rooms that could only be theirs.

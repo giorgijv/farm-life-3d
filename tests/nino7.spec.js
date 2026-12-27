@@ -762,9 +762,10 @@ test.describe('Number 7: the kitchen garden', () => {
       for (const o of bushes.slice(i + 1)) expect(Math.hypot(b.x - o.x, b.z - o.z), name).toBeGreaterThan(0.6);
       for (const t of trees) expect(Math.hypot(b.x - t.x, b.z - t.z), name).toBeGreaterThan(0.8);
     }
-    // And each of them there, to be walked round.
-    const there = await page.evaluate(() => window.Farm3DScene.khoniSolids().filter((q) => q.id === 'rose').length);
-    expect(there).toBe(bushes.length);
+    // And each of them there, to be walked round. The four beds by the path are empty until something is bought for them.
+    const there = await page.evaluate(() => window.Farm3DScene.khoniSolids().filter((q) => q.id === 'rose').map((q) => Math.abs(q.x) < 1e5));
+    expect(there.filter((so) => so)).toHaveLength(bushes.length);
+    expect(there.filter((so) => !so)).toHaveLength(PLAN.bought.beds.length);
   });
 
   test('the crib is as full as there is maize, and the hay goes down over the winter', async ({ page }) => {

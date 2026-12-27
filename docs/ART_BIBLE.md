@@ -9298,6 +9298,24 @@ They went about on bent knees, all of them, as one does under a low ceiling. Now
 
 **What it does not do.** Up a stair they walk as on the flat, only higher. Hair is one piece and does not swing. The thigh of the leg behind goes back by eight degrees where sixteen were measured. Fourteen figures do for the whole town, and none of them is very fat, very thin or very tall.
 
+## 114. Seven more, where one has something done
+
+*What was said:* every building is to be gone into, each with a room that is like it, and what is done there is to be paid for. The first seven sold something to eat (§112). In these one has something done, and the difference is that it is not over at the door.
+
+**The rooms** are put together as those in §112 are, and what the two have in common has a file of its own now (`roomkit.js`). Each has one thing that could stand nowhere else in the town, and that is what one sees from the door: seventy-six small drawers with a brass knob on each and only one person who knows what is in which; three hoods in a row with somebody under two of them; a machine that was his father's; thirty-six buckets on steps, one colour at a time; books up to the ceiling and a cat on the new ones; a hole in the wall for every street; and a round door as thick as an arm is long, ajar, so that one sees that it is.
+
+**A face is not to be behind anything.** The bank had a beam over the bars and the post office one over its windows, as they do. Both keepers were a pair of hands under it: the camera is above, and looks down. The bars stop now where he sits and the middle window has no top. The signs that hung there are on the counter and on the beam beside it.
+
+**What it does** is kept in one place (`deeds.js`), day by day, and comes with the first counter, or with the game if there is any of it in the save, since a bank does not wait to be gone into.
+
+- *Hair.* Three ways of having it and five colours, his beard besides. It is the same figure and another of the heads of hair that the townspeople have (§113), chosen by the number that says which is worn, so that a cut costs nothing to draw. On the simplest figure, which is of wood, it is the paint.
+- *Boots* are the same legs. How far up the leg is boot is one number for the whole figure, and the shaft is shaped in the shader: hers go over the trousers and his are under them, which is what trousers as wide as his do.
+- *The rose.* There are four beds along the path at number 7 that are dug and empty. What is bought is there the next moment, a third of its size, and in flower on the seventh day. In the grove (§75) it was planted when the town was built, and is only not drawn until it is paid for: nothing is built when it comes. **It is a sort that has never heard of winter.** By the clock in Khoni the season is the one outside, and whoever bought a rose in December would have looked at five sticks until April.
+- *Money* was measured before it was given out: a bed is worth some forty coins a day, and the bank gives twenty at the most, for two thousand that then buy nothing else. What is borrowed costs forty for the week. Whoever does not bring it back is left twenty in the purse.
+- *The almanac* does not guess. It asks the same function that makes the weather, and the test asks for a hundred and twenty days in four seasons whether it was right.
+
+**What it costs to draw:** six to thirty-two thousand triangles for a room, with the flowers the dearest, against some ninety-seven thousand for the street outside, which is not drawn while one is in there. Nothing of it is fetched with the first picture.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

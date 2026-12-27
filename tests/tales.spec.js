@@ -492,7 +492,7 @@ test.describe('Something out of the bag, for one of them', () => {
     const price = () => page.evaluate(() => bazaarPrice('tomato'));
     const low = await price();
     // To her face, and by the buttons: what she has seen today she has not seen.
-    const her = await talk(page, 'zhuzhuna'); expect(her.text).toContain('I can see that it’s a box'); expect(await page.evaluate(() => [...document.querySelectorAll('#answers button')].map((b) => b.textContent))).toEqual(['1🎁 They’re for you', '2🙂 It’s for somebody else']);
+    const her = await talk(page, 'zhuzhuna'); expect(her.text).toContain('I can see that it’s a box'); await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#answers button')].map((b) => b.textContent))).toEqual(['1🎁 They’re for you', '2🙂 It’s for somebody else']);
     expect(await answer(page, 'give')).toContain('They’re not stale'); expect(await bag(page)).toEqual({ cakes: 1, wine: 1, loaf: 1 });
     expect(await price()).toBeGreaterThan(low); const { tales } = await state(page); expect(tales.zhuzhuna.at.fault).toBe(9 + 8); expect(tales.zhuzhuna.gossip).toBeUndefined();
     // A jug to him, and nobody goes away from there with empty hands.
@@ -500,6 +500,15 @@ test.describe('Something out of the bag, for one of them', () => {
     expect(await give(page, 'merab', 'give')).toMatchObject({ ask: 'giftcakes' }); expect((await state(page)).tales.merab.fence).toBe(9 + 6); expect(await bag(page)).toEqual({ loaf: 1, churchkhela: 3 });
     // And nobody asks about somebody's loaf.
     for (const id of ['merab', 'nestan', 'gela', 'shalva', 'zhuzhuna']) expect((await give(page, id, 'give')).ask?.startsWith('gift') ?? false, id).toBe(false);
+  });
+
+  test('flowers are for any of them, and the book about the goat is for the house with the children', async ({ page }) => {
+    await inTheStreet(page, { ...four, bag: { flowers: 3 } });
+    expect(await give(page, 'gela', 'give')).toMatchObject({ ask: 'giftflowers', said: expect.stringContaining('look at them') }); expect((await bag(page)).flowers).toBe(2);
+    expect(await give(page, 'shalva', 'give')).toMatchObject({ ask: 'giftflowers' }); expect(await give(page, 'zhuzhuna', 'give')).toMatchObject({ ask: 'giftflowers', said: expect.stringContaining('a decent thing') });
+    // Two of them have the children, and each is asked about both, the one thing and then the other.
+    for (const id of ['merab', 'nestan']) { const all = []; await page.evaluate(() => Object.assign(window.Farm3DBridge.getState().bag, { flowers: 1, book: 1 })); for (const day of [10, 11]) { await itIs(page, { hour: 18, day }); all.push((await give(page, id, 'give')).ask); } expect(all.sort(), id).toEqual(['giftbook', 'giftflowers']); }
+    const { flowers, book, ...back } = await bag(page); expect([flowers, book]).toEqual([undefined, undefined]); expect(back.churchkhela).toBeGreaterThan(0);
   });
 
   test('is for somebody else, and stays in the bag, and is asked about again tomorrow', async ({ page }) => {
@@ -582,7 +591,7 @@ test.describe('What somebody is waiting for', () => {
       ];
       // What there has to be for each of them to come up at all.
       const pieces = { tales: { gela: { part: 1, on: 10, at: {}, seek: { belt: 0, hinge: 0, plug: 0 } } } };
-      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
+      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
       const say = (id, now, ask) => {
         const w = speak(id, now, { met: 1, last: now.day, told: {} });
         const at = `${id} ${ask}`;

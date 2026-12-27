@@ -92,6 +92,13 @@ const OPENING = {
   'k-meat': { from: 7, to: 19 },
   'k-wine': { from: 10, to: 22 },
   'k-shop': { from: 7, to: 22 },
+  'k-pharmacy': { from: 8, to: 22 },
+  'k-salon': { from: 9, to: 20 },
+  'k-shoes': { from: 9, to: 19 },
+  'k-flowers': { from: 8, to: 21 },
+  'k-books': { from: 10, to: 20 },
+  'k-post': { from: 9, to: 18 },
+  'k-bank': { from: 9, to: 17 },
 };
 function isOpen(place, hour = state.hour) {
   const h = OPENING[place];
@@ -261,6 +268,10 @@ function seasonIndex() {
 function currentSeason() {
   return SEASON_ORDER[seasonIndex()];
 }
+/** And what it will be, on a day that is not today. */
+function seasonOn(day) {
+  return state.clock === 'khoni' ? currentSeason() : SEASON_ORDER[Math.floor((day - 1) / SEASON_LENGTH_DAYS) % SEASON_ORDER.length];
+}
 /* What it was yesterday, which last night's weather goes by. */
 function seasonBefore() {
   if (state.clock === 'khoni' || state.day < 2) return currentSeason();
@@ -413,9 +424,12 @@ const BAG = {
   khachapuri: { emoji: '🫓', name: 'khachapuri', a: 'a khachapuri', feeds: 1.5 },
   sausage: { emoji: '🌭', name: 'sausage', a: 'a sausage', feeds: 0.8 },
   churchkhela: { emoji: '🍡', name: 'churchkhela', a: 'a churchkhela', feeds: 0.5 },
+  tangerine: { emoji: '🍊', name: 'tangerine', a: 'a tangerine', feeds: 0.4 },
   cakes: { emoji: '🎁', name: 'box of cakes' },
   wine: { emoji: '🏺', name: 'jug of wine' },
   oldwine: { emoji: '🍾', name: 'bottle from before' },
+  flowers: { emoji: '💐', name: 'bunch of flowers' },
+  book: { emoji: '📕', name: 'picture book' },
 };
 const BAG_HOLDS = 6;       // of each
 const SEED_BAG_HOLDS = 24; // beds' worth, of each
@@ -619,6 +633,8 @@ function freshState() {
     quiet: 0,
     read: 0,
     torch: false,
+    /* What goes on after one has left the shop: soles, roses, the bank (deeds.js). */
+    kept: {},
     unlockedAchievements: [],
     /* Derived from the order rather than listed, so the day a seventh
        upgrade is added it cannot be added here and forgotten there. The
@@ -1275,6 +1291,7 @@ function cleanBought(save) {
   save.quiet = Number.isFinite(save.quiet) ? Math.floor(save.quiet) : 0;
   save.read = Number.isFinite(save.read) ? save.read : 0;
   save.torch = save.torch === true;
+  if (!save.kept || typeof save.kept !== 'object') save.kept = {};
 }
 
 /* One of these for the loading above, which runs before the helpers below it
@@ -3895,7 +3912,9 @@ window.Farm3DBridge = {
     shut: () => counter?.shut(),
   },
   /** How much quicker than usual they are on their feet. */
-  pace: () => 1 + Math.max(state.quick && hoursSoFar() < state.quick.until ? state.quick.by : 0, upFresh() ? FRESH : 0),
+  pace: () => 1 + Math.max(state.quick && hoursSoFar() < state.quick.until ? state.quick.by : 0, upFresh()) + (state.kept.boots?.until >= state.day ? BOOTS_BY : 0),
+  /** Hair, boots, and the roses by the path: whatever of it is to be seen. */
+  kept: () => state.kept,
   /* Whoever lives round number 7, as far as it is kept. */
   neighbours: {
     about: () => ({ day: state.day, weekday: weekday(), tales: state.tales, feast: state.feast, helping, loud: gelaIsAtIt() }),
@@ -5087,7 +5106,11 @@ const talkedOf = () => state.tales.zhuzhuna?.gossip === state.day;
 /* And a tenth more, for as long as Shalva goes on about a certain bottle there. */
 const WELL_SPOKEN_OF = 1.1;
 const wellSpokenOf = () => state.tales.shalva?.praise >= state.day;
-const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1));
+/* The same for a day with a line about it in the paper; and half as much for somebody
+   who has been to have their hair seen to, or their shoes. */
+const WELL_TURNED_OUT = 1.05;
+const wellTurnedOut = () => (state.kept.notice === state.day ? WELL_SPOKEN_OF : 1) * (state.kept.looks >= state.day ? WELL_TURNED_OUT : 1);
+const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1) * wellTurnedOut());
 
 /** What there is to sell there: in her arms, and in the car if that is by. */
 function broughtTo(carIsBy) {
@@ -5462,7 +5485,13 @@ const sleepsSound = () => state.quiet >= night();
 /* Up with the sun after a night like that, until noon. By the clock in Khoni nobody
    is sent to bed, and the morning after it is a morning all the same. */
 const FRESH = 0.1;
-const upFresh = () => state.clock === 'khoni' && state.hour >= BED_TO && state.hour < 12 && state.quiet >= state.day - 1;
+const READ = 0.15; // after a good book, and that until the evening
+const BOOTS_BY = 0.08;
+const readInto = () => state.kept.book === night();
+const upFresh = () => {
+  if (state.clock !== 'khoni' || state.hour < BED_TO) return 0;
+  return state.kept.book === state.day - 1 && state.hour < BED_FROM ? READ : state.hour < 12 && state.quiet >= state.day - 1 ? FRESH : 0;
+};
 /** So much quicker on their feet, until then. */
 function quicken(by, until) {
   const has = state.quick && state.quick.until > hoursSoFar() ? state.quick : null;
@@ -5576,13 +5605,35 @@ const atCounterNow = () => ({
   fodder: waitingToEat().reduce((sum, { def }) => sum + def.feed.amount * GOODS[def.feed.good].sellPrice, 0),
   seed: (key) => ({ key, ...CROPS[key] }), seeds: CROP_ORDER,
   bag: Object.entries(state.bag).map(([key, n]) => ({ ...BAG[key], n })),
+  ...deeds?.now(),
 });
 /* The list itself comes with the first shop that is gone into, and is not there before. */
 let counter = null;
 let counterComing = null;
 function counterReady() {
-  counterComing ??= import('./counter.js').then((m) => m.buildCounter(window.Farm3DBridge)).then((c) => { counter = c; return c; });
+  counterComing ??= Promise.all([import('./counter.js').then((m) => m.buildCounter(window.Farm3DBridge)), deedsReady()]).then(([c]) => { counter = c; return c; });
   return counterComing;
+}
+/* And with it what goes on after one has left the shop. That comes by itself where
+   there is any of it in the save: a bank does not wait to be gone into. */
+let deeds = null;
+let deedsComing = null;
+function deedsReady() {
+  deedsComing ??= import('./deeds.js').then((m) => {
+    deeds = m.buildDeeds({
+      state: () => state, goods: GOODS, bagHolds: BAG_HOLDS, night, seasonOf: seasonOn, nextStorm: nextHurricaneDay, say: (text) => showToast(text),
+      livestock: () => LIVESTOCK_ORDER.flatMap((kind) => state[ANIMALS[kind].stateKey].map((animal) => ({ animal, def: ANIMALS[kind] }))),
+      takes: animalProduceTime, seeds: (key, n) => { state.seedBag[key] = Math.min(SEED_BAG_HOLDS, seedBought(key) + n); },
+    });
+    Object.assign(DOES, deeds.DOES);
+    return deeds;
+  }, (err) => { deedsComing = null; throw err; });
+  return deedsComing;
+}
+function keptMoves() {
+  if (state.gameOver || asleep || state.hour < 6 || state.kept.seen === state.day || !Object.keys(state.kept).length) return;
+  if (deeds) deeds.morning();
+  else deedsReady().then(keptMoves, () => {}); // and is asked for again at the next tick
 }
 const counterOpen = () => !!counter?.open();
 
@@ -6280,9 +6331,10 @@ function badNight() {
 
 /** Puts the farm on by the hours from now until she gets up. */
 function passTheNight() {
-  const sound = sleepsSound();
+  const sound = sleepsSound(); const read = readInto();
   const told = passTheTime((wakeHour() + (badNight()?.late ?? 0) - state.hour + DAY_HOURS) % DAY_HOURS);
   if (sound) quicken(FRESH, state.day * DAY_HOURS + 12); // and up with the sun, until noon
+  if (read) quicken(READ, state.day * DAY_HOURS + BED_FROM);
   return told;
 }
 
@@ -6811,6 +6863,7 @@ function tick() {
   updateFarmerHealth();
   updateRaids();
   updateNeighbours();
+  keptMoves();
   render();
   state.lastSeenAt = Date.now();
   saveState();

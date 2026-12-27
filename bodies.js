@@ -27,7 +27,7 @@ const ROW = BONES * 3 + INKS + 1;
 /* How far off a figure is made of fewer triangles, and then of very few. */
 const LEVELS = [8, 22]; // unless graphics.js says that it is to be nearer
 /* What can be put on, by the number it has in the file. */
-const HAIR_A = 1; const HAIR_B = 2; const SCARF = 4; const CAP = 5; const MOUSTACHE = 7; const BAG = 8; const APRON = 9; const TIGHTS = 10;
+const HAIR_A = 1; const HAIR_B = 2; const HAIR_C = 3; const SCARF = 4; const CAP = 5; const MOUSTACHE = 7; const BAG = 8; const APRON = 9; const TIGHTS = 10;
 
 /* -------------------------------------------------------------------- */
 /* Fetching them                                                         */
@@ -210,7 +210,18 @@ void body( out vec3 at, out vec3 facing ) {
   if ( pull.z > 0.0 ) m += bodyBone( int( bone.z ) ) * pull.z;
   if ( pull.w > 0.0 ) m += bodyBone( int( bone.w ) ) * pull.w;
   m /= m[ 3 ].w;
-  at = ( m * vec4( position.xyz * bodyReach.x + vec3( 0.0, bodyReach.y, 0.0 ), 1.0 ) ).xyz;
+  vec3 cut = position.xyz * bodyReach.x + vec3( 0.0, bodyReach.y, 0.0 );
+  /* His trousers are wide, and hang about his feet. In a boot there is a leg, and round
+     it as much room as a boot has: about the middle of his shin, where it is in the file. */
+  if ( bone.x > 13.5 && cut.y < 0.44 && bodyInk( 1 ).a > 1.5 && abs( mod( kind.x, 16.0 ) - 3.0 ) < 0.5 ) {
+    float up = clamp( ( cut.y - 0.1 ) / 0.46, 0.0, 1.0 );
+    vec2 shin = vec2( sign( cut.x ) * mix( 0.083, 0.0923, up ), mix( - 0.021, - 0.012, up ) );
+    vec2 from = cut.xz - shin;
+    float into = smoothstep( 0.44, 0.33, cut.y );
+    cut.xz = shin + from * mix( 1.0, min( 1.0, mix( 0.043, 0.062, smoothstep( 0.1, 0.32, cut.y ) ) / max( length( from ), 0.001 ) ), into );
+    cut.y -= 0.045 * smoothstep( 0.2, 0.08, cut.y );
+  }
+  at = ( m * vec4( cut, 1.0 ) ).xyz;
   facing = normalize( mat3( m ) * normal.xyz );
   // What is not being worn is nowhere, all of it in the one place.
   if ( kind.y > 0.5 && mod( floor( bodyInk( ${INKS} ).x / exp2( kind.y ) ), 2.0 ) < 0.5 ) at = bodyBone( 0 )[ 3 ].xyz;
@@ -218,7 +229,7 @@ void body( out vec3 at, out vec3 facing ) {
 
 const SHEETS = /* glsl */`
 uniform sampler2D skins; uniform sampler2D cloths;
-varying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;`;
+varying vec2 vBody; varying vec4 vPaint; varying vec4 vSort; varying float vBoot;`;
 /* Hair and lashes are pictures with holes in them; what is cloth has none. */
 const COVER = /* glsl */`
   vec4 covering = texture2D( skins, vBody );
@@ -241,7 +252,7 @@ export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, str
   paint.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;${aside ? ' varying float vHere;' : ''}`)
+      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort; varying float vBoot;${aside ? ' varying float vHere;' : ''}`)
       .replace('#include <beginnormal_vertex>', `vec3 bodyAt; vec3 objectNormal; body( bodyAt, objectNormal );${aside ? ' vHere = bodyInk( 0 ).a;' : ''}`)
       .replace('#include <begin_vertex>', `vec3 transformed = bodyAt;
         vBody = uv;
@@ -256,11 +267,14 @@ export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, str
           vPaint = vec4( mix( tone, bodyInk( 1 ).rgb * 0.8, hairy ), brow ? 1.0 : 0.0 );
           float onHead = step( 3.5, bone.x ) * step( bone.x, 5.5 );
           vSort = vec4( step( 15.5, kind.x ), ink == 0 && ! tights ? 1.0 - hairy : 0.0, ink == 5 ? onHead : 0.0, ink == 1 || brow ? 1.0 : hairy );
+          // Boots go over the shoes there are, and up the leg as far as that is less than so high.
+          vBoot = bodyInk( 1 ).a < 0.5 || bone.x < 13.5 ? 0.0 : ink == 5 ? 1.0 : ink == 3 ? 0.84 - ( position.y * bodyReach.x + bodyReach.y ) : 0.0;
         }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHEETS}`)
       .replace('#include <map_fragment>', `${COVER}
-        diffuseColor = vec4( covering.rgb * vPaint.rgb * diffuse, covering.a );`)
+        diffuseColor = vec4( covering.rgb * vPaint.rgb * diffuse, covering.a );
+        if ( vBoot > 0.5 ) diffuseColor.rgb = ( 0.25 + 0.75 * dot( covering.rgb, vec3( 0.34 ) ) ) * vec3( 0.115, 0.05, 0.022 ) * ( vBoot < 0.53 ? 1.9 : 1.0 ) * diffuse;`)
       // Stepped aside, for the lens: all of them alike, a dot here and a dot there on the way (people.js).
       .replace('void main() {', aside ? `varying float vHere;\nvoid main() {\n  if ( vHere < 0.99 && vHere <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;` : 'void main() {')
       // A lock of hair is there or it is not; but a brow thins out into the skin it is on.
@@ -268,14 +282,14 @@ export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, str
         else {\n#include <alphatest_fragment>\n}`)
       /* Skin has a little oil on it and an eye is wet. */
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
-        roughnessFactor = mix( roughnessFactor, 0.52, vSort.y ); roughnessFactor = mix( roughnessFactor, 0.12, vSort.z ); roughnessFactor = mix( roughnessFactor, 0.55, vSort.w * ( 1.0 - isCloth ) );`);
+        roughnessFactor = mix( roughnessFactor, 0.52, vSort.y ); roughnessFactor = mix( roughnessFactor, 0.12, vSort.z ); roughnessFactor = mix( roughnessFactor, 0.55, vSort.w * ( 1.0 - isCloth ) ); if ( vBoot > 0.5 ) roughnessFactor = 0.42;`);
   };
   const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.5, name: 'bodies-shade' });
   shade.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed; vec3 unused; body( transformed, unused ); vBody = uv; vPaint = vec4( 1.0 ); vSort = vec4( step( 15.5, kind.x ), 0.0, 0.0, 0.0 );');
+      .replace('#include <common>', `#include <common>\n${BENT}\nvarying vec2 vBody; varying vec4 vPaint; varying vec4 vSort; varying float vBoot;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed; vec3 unused; body( transformed, unused ); vBody = uv; vPaint = vec4( 1.0 ); vSort = vec4( step( 15.5, kind.x ), 0.0, 0.0, 0.0 ); vBoot = 0.0;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHEETS}`)
       .replace('#include <map_fragment>', `${COVER}\n\tdiffuseColor.a = covering.a;`);
@@ -324,6 +338,7 @@ export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, str
       let o = at + BONES * 12;
       rows[o + 3] = here;
       for (const ink of as.inks) { rows[o] = ink[0]; rows[o + 1] = ink[1]; rows[o + 2] = ink[2]; o += 4; }
+      rows[at + BONES * 12 + 7] = as.boots ?? 0;
       rows[o] = as.wear; rows[o + 1] = as.scalp; rows[o + 2] = as.beard; rows[o + 3] = as.lip;
       const set = setFor(figure, far < near[0] ? 0 : far < near[1] ? 1 : 2);
       set.row.array[set.n] = row;
@@ -439,3 +454,15 @@ export const FARMERS = {
   female: { sort: 'woman', figure: 'her', style: 0, tall: 1.63, build: 1, skin: '#d8a882', hair: '#5a3a22', top: '#8a56ab', bottom: '#4f6180' },
   male: { sort: 'man', figure: 'him', style: 0, tall: 1.74, build: 1, skin: '#c99468', hair: '#35271a', top: '#3f8f5f', bottom: '#6b5a45' },
 };
+/** The colours that Makvala has in tins (deeds.js), after the one that is their own. */
+export const TINS = ['', '#17120f', '#8c3c17', '#b58a4b', '#9d9890'];
+/** One of them as they have it now: hair cut and coloured, a beard or none, and
+    good boots, for whoever has bought any (`kept` in the save). */
+export function asTheyAre(gender, { hair: { cut = 0, colour = 0, beard = 0 } = {}, boots } = {}) {
+  const who = FARMERS[gender] ?? FARMERS.female;
+  const as = dress({ ...who, hair: TINS[colour] || who.hair }, {});
+  as.wear = 2 ** ([HAIR_A, HAIR_B, HAIR_C][cut] ?? HAIR_A);
+  if (beard && who.sort === 'man') { as.beard = 0.92; as.lip = 0.85; }
+  as.boots = !boots ? 0 : who.sort === 'man' ? 2 : 1; // and 2 is over wide trousers
+  return as;
+}

@@ -17,10 +17,10 @@ FORMS = [
   # the farmer, and the other farmer
   dict(name='her', fine=1.5, tucked=True, shape=dict(male=0, age=1.08, muscle=.62, weight=.5, height=.62, ideal=.8, details=nose(.25, .15) + both('bones-incr', .4) + [('mouth/mouth-angles-up', .35)]), skin=FY, brow='eyebrow001', eyes='darkbrown',
        hide=['outfit_female_elegantsuit01', 'outfit_female_casualsuit01', 'shoes_shoes01'],
-       wear=[cloth('female_elegantsuit01', 'top', [0], (1900, 620, 150)), jeans('female_casualsuit01', up=.6), dict(make='under'), shoe(1), hair('ponytail01', want=(1500, 520, 150))]),
+       wear=[cloth('female_elegantsuit01', 'top', [0], (1900, 620, 150)), jeans('female_casualsuit01', up=.6), dict(make='under'), shoe(1), hair('ponytail01', want=(1500, 520, 150)), hair('bob02', 'hairB', (560, 240, 90)), hair('long01', 'hairC', (900, 400, 140))]), # the others are the salon's
   dict(name='him', fine=1.5, shape=dict(male=1, age=1.2, muscle=.68, weight=.55, height=.55, ideal=.7, details=nose(.5, .3) + [('chin/chin-width-incr', .4)]), skin=MY, brow='eyebrow008', eyes='darkbrown',
        hide=['outfit_male_casualsuit01', 'shoes_shoes03'],
-       wear=[cloth('male_casualsuit01', 'top', only=(belt, lambda J: 99), want=(1700, 560, 140)), cloth('male_casualsuit01', 'bottom', only=(lambda J: -99, belt), want=(1000, 340, 90)), shoe(3), hair('short02', want=(1100, 460, 140))]),
+       wear=[cloth('male_casualsuit01', 'top', only=(belt, lambda J: 99), want=(1700, 560, 140)), cloth('male_casualsuit01', 'bottom', only=(lambda J: -99, belt), want=(1000, 340, 90)), shoe(3), hair('short02', want=(1100, 460, 140)), hair('short04', 'hairB', (440, 220, 70)), hair('short01', 'hairC', (640, 280, 90))]),
   # women
   dict(name='ana', shape=dict(male=0, age=1.0, muscle=.45, weight=.45, height=.55, ideal=.7, details=nose(.3, .2) + [('head/head-oval', .5), ('mouth/mouth-angles-up', .3)]), skin=FY, brow='eyebrow002', eyes='brownlight',
        hide=['outfit_female_casualsuit01', 'shoes_shoes06'],

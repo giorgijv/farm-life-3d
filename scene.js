@@ -39,7 +39,7 @@ import { buildDaylight } from './daylight.js';
 import { buildPicture } from './picture.js';
 import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } from './assets.js';
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
-import { atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
+import { asTheyAre, atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
 import { AT_HOME, SHOULDER, focused, held as handsOf, lookAt as aimFor, lowest, nearness, settle, wide as takenIn } from './shoulder.js';
 import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
 import { buildGale } from './gale.js';
@@ -5233,9 +5233,10 @@ ${lit}`;
 
   const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
   const figures = new Map(); // gender -> her figure, and his
+  let doneUp = '';
   function figureOf(gender, stock = herStock) {
     if (!stock) return null;
-    if (!figures.has(gender)) figures.set(gender, buildFigure(stock, clothe(FARMERS[gender] ?? FARMERS.female, {}), { toneMapped: false }));
+    if (!figures.has(gender)) figures.set(gender, buildFigure(stock, asTheyAre(gender, bridge.kept?.()), { toneMapped: false }));
     return figures.get(gender);
   }
   /** Her, and nobody else. */
@@ -7192,7 +7193,7 @@ ${lit}`;
   const carKit = () => { let n = 0; carObject?.traverse((o) => { if (o.isMesh && o.visible && o.layers.test(camera.layers) && o.material.name !== 'coachwork' && !coach?.own.getObjectById(o.id)) n += 1; }); return n; };
   function seatHer(stock) {
     if (!coach) return;
-    coach.riders = outThere.buildRiders(stock, { most: 1, driver: () => ({ ...clothe(FARMERS[bodyGender ?? 'female'] ?? FARMERS.female, {}) }) });
+    coach.riders = outThere.buildRiders(stock, { most: 1, driver: () => asTheyAre(bodyGender, bridge.kept?.()) });
     coach.own.add(coach.riders.group);
   }
   function drawCoach(brake) {
@@ -8115,6 +8116,8 @@ ${lit}`;
   const KHONI_NAMES = {
     'k-bread': 'Bread Oven', 'k-khachapuri': 'Khachapuri House', 'k-cafe': 'Café', 'k-sweets': 'Cake Shop',
     'k-meat': 'Butcher’s', 'k-wine': 'Wine Cellar', 'k-shop': 'General Shop',
+    'k-pharmacy': 'Pharmacy', 'k-salon': 'Hairdresser’s', 'k-shoes': 'Shoemaker’s', 'k-flowers': 'Flower Shop',
+    'k-books': 'Bookshop', 'k-post': 'Post Office', 'k-bank': 'Bank',
   };
   const shopInKhoni = (id) => khoni?.centre.shops.find((k) => `k-${k.trade}` === id) ?? null;
   function khoniDoorOf(id) {
@@ -9902,6 +9905,7 @@ ${lit}`;
     town.people.update(dt, now);
     town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());
     const table = bridge.neighbours.table(); town.nino7.lay(table); town.people.offer('nino7.front0', !!table);
+    town.nino7.plant(bridge.kept().roses, now.day);
     lendAHand(dt);
     town.traffic.update(dt, now);
     now.cars = townCars();
@@ -10010,6 +10014,17 @@ ${lit}`;
       if (figure) farmer.add(figure.object);
     }
     body.object.visible = !figure;
+    // As they were last done up: at the hairdresser's, and at the shoemaker's.
+    const { hair, boots } = bridge.kept?.() ?? {};
+    const how = `${gender} ${hair?.cut} ${hair?.colour} ${hair?.beard} ${!!boots}`;
+    if (how !== doneUp) {
+      doneUp = how;
+      const now = asTheyAre(gender, { hair, boots });
+      if (figure) Object.assign(figure.as, now);
+      // One cut of wood does for the other: but it can be painted.
+      const paint = { 'farmer-hair': now.inks[1], 'farmer-brow': now.inks[1], ...(boots && { 'farmer-boots': [0.115, 0.05, 0.022] }) };
+      body.object.traverse(({ material: m }) => { if (m?.name in paint) m.color.setRGB(...paint[m.name]); });
+    }
 
     /* Not drawn at the wheel. The sedan is a solid low-poly body with a
        painted-on windscreen and no cabin to sit in — measured the direct
@@ -10483,7 +10498,9 @@ ${lit}`;
     khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
     /* Number 7: where it is, how its gates stand, and a point of its own
        ground plan on the town's. */
-    nino7: () => { const n = khoniBuilt().nino7; return JSON.parse(JSON.stringify({ lot: n.lot, house: n.house, gate: n.gate, wicket: n.wicket, door: n.door, doorsteps: n.doorsteps, gates: n.gates() })); },
+    nino7: () => { const n = khoniBuilt().nino7; return JSON.parse(JSON.stringify({ lot: n.lot, house: n.house, gate: n.gate, wicket: n.wicket, door: n.door, doorsteps: n.doorsteps, gates: n.gates(), bought: n.bought() })); },
+    /** How whoever plays is done up: the real figure, and the wooden one that does for it. */
+    herLooks: () => ({ figure: figure && { cut: figure.as.wear, hair: figure.as.inks[1], beard: figure.as.beard ?? 0, boots: figure.as.boots }, doll: (() => { const out = {}; body?.object.traverse(({ material: m }) => { if (m?.name?.startsWith('farmer-')) out[m.name] = m.color.getHexString(); }); return out; })() }),
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
     inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
     khoniCentre: () => {
