@@ -37,6 +37,7 @@ async function street(page, { day = 10, hour = 12 } = {}) {
     const ask = window.requestAnimationFrame.bind(window); let waiting = null;
     window.requestAnimationFrame = (f) => { if (!waiting) return ask(f); waiting.push(f); return 0; };
     window.held = async (work) => { waiting = []; try { return await work(); } finally { const all = waiting; waiting = null; all.forEach((f) => ask(f)); } };
+    Element.prototype.requestFullscreen = () => Promise.resolve(); // of a window that is as large as it can be the size cannot be changed any more
   });
   let held = false;
   await page.route('**/picture.js', async (route) => { const got = await route.fetch(); const text = await got.text(); held = text.includes('behind = gap > 43 ?'); await route.fulfill({ response: got, body: text.replace('behind = gap > 43 ?', 'behind = gap > 1e9 ?') }); });
