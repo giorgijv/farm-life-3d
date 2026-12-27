@@ -6426,6 +6426,7 @@ ${lit}`;
       out.push({ is: 'leave', x: (door.inside.x + door.outside.x) / 2, z: (door.inside.z + door.outside.z) / 2, low: 0, high: 2, wide: 0.6, stand: door.inside, fits: (t) => t.type === 'leave' });
       // Whoever serves there, and one is served.
       const { counter, counterZone } = inside.report;
+      for (const l of seat ? [] : inside.looks ?? []) out.push({ is: 'look', id: l.id, x: l.x, z: l.z, low: l.y - 0.45, high: l.y + 0.45, wide: 0.5, stand: l.stand, fits: (t) => t.look === l.id });
       if (inside.sells && counterZone) out.push({ is: 'counter', x: inside.keeper.x, z: inside.keeper.z, low: 0.5, high: 1.8, wide: 0.6, stand: { x: (counterZone.minX + counterZone.maxX) / 2 * 0.5 + counter.x * 0.5, z: (counterZone.minZ + counterZone.maxZ) / 2 * 0.5 + counter.z * 0.5 }, fits: (t) => t.type === 'counter' });
       return out;
     }
@@ -6525,6 +6526,7 @@ ${lit}`;
   }
   /** The picture has been touched. True if that meant something. */
   function touchAt(x, y) {
+    if (sitsIn()) { further?.(); return true; }
     if (door.is || door.since || inCar || contextLost || !bridge.getState().farmer || bridge.busy?.()) return false;
     const ground = groundUnder(x, y);
     const mine = ground && atHome() && !inside ? townToYard(ground.x, ground.z) : null;
@@ -6888,7 +6890,7 @@ ${lit}`;
        the same thing as shopping in it — and made the counter in there,
        once there was one, a piece of furniture. */
     // The list is put down by walking away from what it is about.
-    if (bridge.counter.open() && !inside?.atCounter?.(at.x, at.z)) bridge.counter.shut();
+    if (bridge.counter.open()) { const about = bridge.counter.spot(); if (about ? Math.hypot(about.x - at.x, about.z - at.z) > 1.4 : !inside?.atCounter?.(at.x, at.z)) bridge.counter.shut(); }
     const cityNow = !!(inside && inside.sells === 'tools' && inside.atCounter(at.x, at.z));
     if (cityNow !== cityOpen) {
       cityOpen = cityNow;
@@ -7537,13 +7539,20 @@ ${lit}`;
     /* In a shop there is one thing to do, and it is to leave — offered on
        the mat inside the door. */
     if (inside) {
+      if (seat) return seat.leaving ? null : inTown('stand', '🚪 Slip out');
       const d = Math.hypot(inside.door.inside.x - at.x, inside.door.inside.z - at.z);
       if (d <= DOOR_REACH) return { type: 'leave', id: inside.report.id, name: inside.report.name, distance: d };
       /* And at a counter that sells something, to be served. */
       if (inside.sells && inside.atCounter(at.x, at.z)) {
         return { type: 'counter', id: inside.report.id, name: inside.report.name, sells: inside.sells, distance: 0 };
       }
-      return null;
+      // Or before something that there is more to be said about than one sees.
+      let best = null;
+      for (const l of inside.looks ?? []) {
+        const far = Math.hypot(l.stand.x - at.x, l.stand.z - at.z);
+        if (far < Math.min(l.wide, best?.distance ?? 9)) best = { type: 'look', id: inside.report.id, name: inside.report.name, look: l.id, label: `🔎 Look at ${l.name}`, spot: l.stand, distance: far };
+      }
+      return best;
     }
 
     if (privy.on) return privy.done ? { type: 'privy', act: 'out', distance: 0 } : null;
@@ -7673,15 +7682,23 @@ ${lit}`;
   /* With a sheet up over the farm (sheets.css) she is in the middle of what is
      left of the picture, and not behind it. It goes with the sheet as that is
      pulled, and comes back a little after it. */
-  const over = { x: 0, y: 0, at: 0 };
+  const over = { x: 0, y: 0, back: 0, at: 0 };
   function moveOver(now) {
     const { right = 0, bottom = 0 } = bridge.covered?.() ?? {};
     const k = 1 - Math.exp(-Math.min(0.1, (now - over.at) / 1000) / 0.07);
     over.at = now;
-    over.x += (right / 2 - over.x) * k; over.y += (bottom / 2 - over.y) * k;
-    if (over.x < 0.001 && over.y < 0.001) { if (camera.view?.enabled) { camera.zoom = 1; camera.clearViewOffset(); } return; }
-    camera.zoom = 1 - over.y * 0.8; // and from a little further off, where what is left is low and wide
     const { width, height } = container.getBoundingClientRect();
+    let [x, y] = [right / 2, bottom / 2];
+    /* A room is looked at as it is, and she may be at the far end of it: then as far over
+       as it takes for her to be in what is left, from head to foot. */
+    if (inside && (right || bottom)) {
+      const [head, foot] = [1.8, 0].map((h) => onScreen(at.x, h + raised(), at.z));
+      const [u, v0, v1] = [head.x / width + over.x, head.y / height + over.y, foot.y / height + over.y];
+      if (head.ahead) { x = Math.min(u - 0.09, Math.max(u + 0.09 - (1 - right), x)); y = Math.min(v0 - 0.09, Math.max(v1 + 0.03 - (1 - bottom), y)); }
+    }
+    over.x += (x - over.x) * k; over.y += (y - over.y) * k; over.back += (bottom / 2 - over.back) * k;
+    if (Math.max(Math.abs(over.x), Math.abs(over.y), over.back) < 0.001) { if (camera.view?.enabled) { camera.zoom = 1; camera.clearViewOffset(); } return; }
+    camera.zoom = 1 - over.back * 0.8; // and from a little further off, where what is left is low and wide
     camera.setViewOffset(width, height, over.x * width, over.y * height, width, height);
   }
 
@@ -8118,13 +8135,17 @@ ${lit}`;
     'k-meat': 'Butcher’s', 'k-wine': 'Wine Cellar', 'k-shop': 'General Shop',
     'k-pharmacy': 'Pharmacy', 'k-salon': 'Hairdresser’s', 'k-shoes': 'Shoemaker’s', 'k-flowers': 'Flower Shop',
     'k-books': 'Bookshop', 'k-post': 'Post Office', 'k-bank': 'Bank',
+    // And the town's own.
+    'k-church': 'Church of St. George', 'k-museum': 'Museum', 'k-theatre': 'Theatre', 'k-townhall': 'Town Hall',
   };
-  const shopInKhoni = (id) => khoni?.centre.shops.find((k) => `k-${k.trade}` === id) ?? null;
+  /* As khonicentre.js says it. The front of a shop is the front of its plot; of the
+     others it is known how far out from the middle it is (`face`). */
+  const shopInKhoni = (id) => khoni?.centre.shops.find((k) => `k-${k.trade}` === id) ?? khoni?.centre.places.find((k) => k.face && `k-${k.id}` === id) ?? null;
   function khoniDoorOf(id) {
     const shop = shopInKhoni(id);
     if (!shop) return null;
     const out = { x: Math.sin(shop.yaw), z: Math.cos(shop.yaw) };
-    const [x, z] = [shop.door.x - out.x * 0.5, shop.door.z - out.z * 0.5];
+    const [x, z] = shop.face ? [shop.x + out.x * shop.face + out.z * shop.along, shop.z + out.z * shop.face - out.x * shop.along] : [shop.door.x - out.x * 0.5, shop.door.z - out.z * 0.5];
     const door = { name: KHONI_NAMES[id], x, z, outside: { x: x + out.x * 0.75, z: z + out.z * 0.75 }, out, half: 0.43 };
     doorCache.set(id, door);
     return door;
@@ -8156,7 +8177,7 @@ ${lit}`;
 
   /* The room the shop's block leaves inside its walls. */
   function roomSpec(id) {
-    if (KHONI_NAMES[id]) return khoniRooms && shopInKhoni(id) ? khoniRooms.roomSpecOf(id, KHONI_NAMES[id], shopInKhoni(id)) : null;
+    if (KHONI_NAMES[id]) return khoniRooms && shopInKhoni(id) ? khoniRooms.roomSpecOf(id, KHONI_NAMES[id], shopInKhoni(id), { town: khoni, home: LOT }) : null;
     const def = ENTERABLE[id];
     const f = shopFrame(id);
     const block = blockOf(def.block);
@@ -8733,6 +8754,7 @@ ${lit}`;
   function frameInterior(dt = 1) {
     const room = inside;
     const v = room.view;
+    if (room.show?.on) { fromTheBack(room.show); return; }
     if (v.wide && room.framedAt === camera.aspect && room.alongside) { besideHer(room, dt); return; }
     controls.target.set(v.centre.x, v.centre.y, v.centre.z);
     if (room.framedAt !== camera.aspect) {
@@ -8777,13 +8799,21 @@ ${lit}`;
     camera.lookAt(controls.target);
   }
   const MOST_AWAY = 11.5;
+  /** From the back of the hall, over everybody's heads, for as long as she is one of them:
+      as far back as it has to be for the two on the stage to be in the picture, both. */
+  function fromTheBack({ from, at: to, both }) {
+    controls.target.copy(to);
+    camera.position.copy(from).sub(to); const d = camera.position.length();
+    camera.position.multiplyScalar(Math.max(1, both / (Math.tan((24 * Math.PI) / 180) * camera.aspect) / d)).add(to);
+    camera.lookAt(controls.target);
+  }
   function besideHer(room, dt) {
     const { view: v, report: { floor } } = room; const eye = room.alongside;
     const along = { x: v.out.z, z: -v.out.x };
     const [dx, dz] = [at.x - v.centre.x, at.z - v.centre.z];
     const across = Math.tan((24 * Math.PI) / 180) * MOST_AWAY * camera.aspect;
     const reach = Math.max(0, floor.width / 2 + 0.35 - across);
-    const want = [Math.min(reach, Math.max(-reach, dx * along.x + dz * along.z)), 0.35 + 0.22 * (dx * v.out.x + dz * v.out.z)];
+    const want = [Math.min(reach, Math.max(-reach, dx * along.x + dz * along.z)), 0.35 + (floor.depth > 7 ? 0.5 : 0.22) * (dx * v.out.x + dz * v.out.z)];
     const k = eye.u === null || reducedMotion() ? 1 : 1 - Math.exp(-3.4 * Math.min(dt, 0.2));
     eye.u = (eye.u ?? want[0]) + (want[0] - (eye.u ?? want[0])) * k; eye.v += (want[1] - eye.v) * k;
     controls.target.set(v.centre.x + along.x * eye.u + v.out.x * eye.v, 0.6, v.centre.z + along.z * eye.u + v.out.z * eye.v);
@@ -9410,6 +9440,7 @@ ${lit}`;
 
   /** What the button does. */
   function townAct(target) {
+    if (target.what === 'stand') { getUp(); return true; } // which one does in a theatre as well, where there is no town round one
     if (inCar || !around()) return false;
     const { people, traffic } = around();
     if (target.what === 'talk') {
@@ -9467,7 +9498,6 @@ ${lit}`;
       seat = { spot: target.spot, t: 0, from: { x: at.x, z: at.z, yaw: facing }, leaving: false, share: 0, turn: seatView(target.spot), since: performance.now() };
       return true;
     }
-    if (target.what === 'stand') { getUp(); return true; }
     if (target.what === 'wave') {
       traffic.hail(target.place);
       bridge.announce('🚐 There’s a minibus on its way.');
@@ -9523,10 +9553,28 @@ ${lit}`;
     if (!seat.leaving) facing = from.yaw + wrapped(spot.yaw - from.yaw) * k;
     stance = 'sitting';
     if (seat.leaving && f >= 1) {
-      town.people.rise();
+      town.people.rise(); if (inside?.show) inside.show.on = false;
       seat = null;
       stance = 'idle';
     }
+  }
+  /* In the theatre she is in her seat, or out of it, before the light comes back
+     (evening.js); and what is said on the stage is said over whoever says it. */
+  function sitIn(on) {
+    const show = inside?.show; if (!show) return;
+    show.on = on; show.who = null; speech?.quiet();
+    const { x, z, yaw, stand } = show.seat;
+    seat = on ? { spot: show.seat, t: 1, from: { x, z, yaw }, leaving: false, share: 1, since: 0 } : null;
+    Object.assign(at, on ? { x, z } : stand); facing = on ? yaw : yaw + Math.PI;
+    if (!on) stance = 'idle';
+  }
+  const sitsIn = () => !!(seat && !seat.leaving && inside?.show?.on);
+  let further = null; // for whoever has read it already
+  function onStage(who, name, en, seconds) {
+    if (!sitsIn()) return;
+    inside.show.who = who;
+    if (who === null) { speech?.quiet(); cry('claps', at.x, at.z); return; }
+    speech?.say({ name, en, seconds, at: () => inside.show.heads[who], now: performance.now() });
   }
   /* In at the door of the toilet and out of it again (privy.js). The stick gets
      her out, and so does anything there is for her to do. */
@@ -9891,6 +9939,16 @@ ${lit}`;
     if (!shutOut() && callsRound(now) && town.people.isAt('shalva', 'nino7.gate')) bridge.neighbours.called('shalva', '🍷 There is somebody at your gate. It is Shalva, and he has something behind his back.');
     return now;
   };
+  /** The one at the bazaar that is theirs, if they have one: of those with nobody else's
+      in front of them the nearest to the bus. */
+  let ownStall = null;
+  function theirStall() {
+    if (ownStall) return ownStall;
+    const { stalls, stop } = town.centre; const off = (s) => Math.hypot(s.x - stop.x, s.z - stop.z);
+    const first = stalls.filter((s) => !town.solids.hit(s.x + Math.sin(s.yaw) * 2.6, s.z + Math.cos(s.yaw) * 2.6, BODY_RADIUS));
+    ownStall = (first.length ? first : stalls).reduce((a, b) => (off(b) < off(a) ? b : a));
+    return ownStall;
+  }
   /* Whoever is picking for her: a bed every so often, while they are at the end of
      the row it is in. */
   let picked = 0;
@@ -9905,7 +9963,8 @@ ${lit}`;
     town.people.update(dt, now);
     town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());
     const table = bridge.neighbours.table(); town.nino7.lay(table); town.people.offer('nino7.front0', !!table);
-    town.nino7.plant(bridge.kept().roses, now.day);
+    const { roses, name, stall } = bridge.kept();
+    town.nino7.plant(roses, now.day); town.nino7.call(name, stall ? theirStall() : null);
     lendAHand(dt);
     town.traffic.update(dt, now);
     now.cars = townCars();
@@ -9944,7 +10003,7 @@ ${lit}`;
       townMap.built = true;
       townMap.drawSheet([...town.homes.map((h) => h.house), town.nino7.house, ...town.centre.shops, ...town.centre.places]);
     }
-    if (inside) speech?.quiet(); else syncSpeech(now);
+    if (!inside) syncSpeech(now); else if (sitsIn()) speech?.draw(camera, now, at); else speech?.quiet();
     if (!townMap) return;
     townMap.name(town.placeName(who.x, who.z), now);
     townMap.draw({
@@ -10313,6 +10372,7 @@ ${lit}`;
     touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
     goTo: (x, z) => goTo(x, z),
     isSat: () => !!seat && !seat.leaving,
+    sitIn, sitsIn, onStage, further: (f) => { further = f; }, cry: (what) => cry(what, at.x, at.z),
     herOnScreen: (high = 0.9) => onScreen(at.x, high, at.z),
     /** What the marks are on (marks.js), and what she is about to do. */
     marksNow: () => marks?.state() ?? null,
@@ -10497,7 +10557,7 @@ ${lit}`;
     khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
     /* Number 7: where it is, how its gates stand, and a point of its own
        ground plan on the town's. */
-    nino7: () => { const n = khoniBuilt().nino7; return JSON.parse(JSON.stringify({ lot: n.lot, house: n.house, gate: n.gate, wicket: n.wicket, door: n.door, doorsteps: n.doorsteps, gates: n.gates(), bought: n.bought() })); },
+    nino7: () => { const n = khoniBuilt().nino7; return JSON.parse(JSON.stringify({ lot: n.lot, house: n.house, gate: n.gate, wicket: n.wicket, door: n.door, doorsteps: n.doorsteps, gates: n.gates(), bought: n.bought(), called: n.called() })); },
     /** How whoever plays is done up: the real figure, and the wooden one that does for it. */
     herLooks: () => ({ figure: figure && { cut: figure.as.wear, hair: figure.as.inks[1], beard: figure.as.beard ?? 0, boots: figure.as.boots }, doll: (() => { const out = {}; body?.object.traverse(({ material: m }) => { if (m?.name?.startsWith('farmer-')) out[m.name] = m.color.getHexString(); }); return out; })() }),
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
@@ -10715,7 +10775,7 @@ ${lit}`;
       lying.in = on && inside?.house ? inside.beds.filter((b) => far(b) < 1.6).sort((a, b) => far(a) - far(b))[0] ?? null : null; lying.on = !!lying.in;
       return lying.on;
     },
-    interior: () => (inside ? { ...inside.report, at: { ...at } } : null),
+    interior: () => (inside ? { ...inside.report, at: { ...at }, stage: inside.show?.heads } : null),
     /* The shop windows that show their rooms: what each has photographed,
        and whether its glass is being drawn this frame. */
     shopWindows: () => [...shopWindows.values()].map(({ win, holder, shaders }) => ({
@@ -11617,7 +11677,7 @@ ${lit}`;
       // A shop's own camera, and its lamps, by the farm's own clock.
       const since = lastInteriorDraw ? (now - lastInteriorDraw) / 1000 : 0;
       if (inside.house) frameHouse(armDt); else frameInterior(since);
-      inside.update(skyNight, since, bridge.currentSeason(), bridge.daySkyState().hour);
+      inside.update(skyNight, since, bridge.currentSeason(), bridge.daySkyState().hour, { kept: bridge.kept?.(), day: bridge.getState().day });
       inside.stock(bridge.getState().upgrades);
       lastInteriorDraw = now;
     } else if (!atTheDoor(now)) {

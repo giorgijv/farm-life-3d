@@ -144,7 +144,7 @@ test.describe('The bus station: what goes on there', () => {
         if (seen.order.at(-1) !== which) seen.order.push(which);
         if (!which) seen.off = Math.hypot(b.x - station.x, b.z - station.z);
       }
-      seen.uninvited = s.khoniTraffic().uninvited;
+      ({ uninvited: seen.uninvited, how: seen.how } = s.khoniTraffic());
       return seen;
     });
     expect(r.id).not.toBeNull();
@@ -156,7 +156,7 @@ test.describe('The bus station: what goes on there', () => {
     // Near enough to the platform to step into, though it has gone round somebody.
     expect(r.off).toBeLessThan(4.4);
     expect(r.gone).toBe(true);
-    expect(r.uninvited).toBe(0);
+    expect(r.uninvited, JSON.stringify(r.how)).toBe(0);
   });
 
   test('nobody else drives in there, and people wait on the benches', async ({ page }) => {

@@ -1,4 +1,4 @@
-/* The list at the counter.
+/* The list at the counter, and the card beside a thing that one stands before.
  *
  * What there is, what it costs and what it does, one under another, under the awning
  * of the shop it is in. One touch buys a line of it; the coins it takes and what is in
@@ -7,11 +7,14 @@
  *
  * It is not a page. Whoever walks away from the counter has put it down.
  *
+ * A card is the same thing with something to read on it in place of the list, or with
+ * the one line that has to be bought first.
+ *
  * This comes with the first shop that is gone into, and none of it before. What there
  * is where is in counters.js; whether it can be had, and what comes of it, is
  * script.js's, through the bridge.
  */
-import { COUNTERS } from './counters.js';
+import { COUNTERS, LOOKS } from './counters.js';
 
 const make = (tag, cls, text) => {
   const el = document.createElement(tag);
@@ -46,22 +49,28 @@ export async function buildCounter(bridge) {
   says.setAttribute('aria-live', 'polite');
   const shutBtn = make('button', 'counter-shut');
   shutBtn.type = 'button';
-  shutBtn.setAttribute('aria-label', 'Leave the counter');
   shutBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const head = make('header', 'counter-head');
   head.append(name, says, shutBtn);
+  const card = make('div', 'counter-card');
+  card.id = 'counterCard';
+  card.tabIndex = 0; // where it is longer than there is room for, the arrow keys go down it
   const list = make('ul', 'counter-list');
   const purse = make('p', 'counter-purse');
-  box.append(awning, head, list, purse);
+  box.append(awning, head, card, list, purse);
   document.getElementById('farmScene').append(box);
 
   let at = null; // whose counter, while it is up
+  let where = null; // and for what, if it was for a thing: { id, name, look, spot }
   let drawn = '';
   let took = { id: null, until: 0 };
 
+  /** The lines there are; and in one that is written in, what has been written. */
+  const linesNow = (now) => (at?.has(now) ?? []).map((line) => (line.write === undefined ? line : { ...line, does: { [line.id]: written || line.write } }));
+
   function draw() {
     const now = bridge.counter.now();
-    const lines = at.has(now).map((line) => ({ ...line, why: bridge.counter.whyNot(line.does), short: Math.max(0, line.price - now.coins) }));
+    const lines = linesNow(now).map((line) => ({ ...line, why: bridge.counter.whyNot(line.does), short: Math.max(0, line.price - now.coins) }));
     const key = JSON.stringify([lines, now.coins, now.bag, took.id]);
     if (key === drawn) return;
     drawn = key;
@@ -81,7 +90,8 @@ export async function buildCounter(bridge) {
         li.append(b);
         list.append(li);
       }
-      const b = list.children[i].firstChild;
+      const b = list.children[i].querySelector('button');
+      pen(list.children[i], line);
       const [face, text, price] = b.children;
       const no = !!line.why || line.short > 0;
       b.dataset.id = line.id;
@@ -96,34 +106,77 @@ export async function buildCounter(bridge) {
       price.classList.toggle('short', line.short > 0);
       b.setAttribute('aria-label', `${line.name}, ${back ? `${line.gives} coins for you` : `${line.price} coins`}. ${line.why || (line.short ? `${line.short} coins more than you have. ` : '') + line.tells}`);
     });
-    purse.replaceChildren(make('b', '', `${now.coins}💰`), ` in your purse${now.bag.length ? `, and ${now.bag.map((g) => `${g.n} ${g.emoji}`).join(' ')} in the bag` : ''}`);
+    if (!at.card) purse.replaceChildren(make('b', '', `${now.coins}💰`), ` in your purse${now.bag.length ? `, and ${now.bag.map((g) => `${g.n} ${g.emoji}`).join(' ')} in the bag` : ''}`);
+  }
+
+  /* Something that is written in, for whoever knows what they want it to say: over the
+     line that it belongs to, and with something in it already. */
+  let written = '';
+  function pen(li, line) {
+    let field = li.querySelector('input');
+    if (line.write === undefined) { field?.remove(); return; }
+    if (field) return;
+    field = make('input', 'counter-write');
+    field.type = 'text';
+    field.maxLength = 22;
+    field.autocomplete = 'off';
+    field.spellcheck = false;
+    field.setAttribute('aria-label', line.name);
+    field.value = written || line.write || line.suggest[bridge.counter.now().day % line.suggest.length];
+    written = field.value;
+    field.addEventListener('input', () => { written = field.value; drawn = ''; });
+    // Whoever writes a 1 has not asked for the first line, nor the stick for a step.
+    field.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); field.blur(); buy(line.id); } if (e.key === 'Escape') { field.blur(); box.focus({ preventScroll: true }); } });
+    field.addEventListener('keyup', (e) => e.stopPropagation());
+    li.prepend(field);
   }
 
   function buy(id) {
-    const line = at?.has(bridge.counter.now()).find((l) => l.id === id);
+    const line = linesNow(bridge.counter.now()).find((l) => l.id === id);
     if (!line) return;
     const { done, says: word } = bridge.counter.buy(line.price, line.does);
     says.textContent = word || (done ? at.thanks ?? 'There you are.' : '');
     says.classList.toggle('no', !done);
     took = done ? { id, until: performance.now() + 900 } : took;
     if (done) bridge.feel?.(14);
+    if (done && line.write !== undefined) { written = linesNow(bridge.counter.now()).find((l) => l.id === id)?.write ?? ''; const field = list.querySelector('input'); if (field) field.value = written; } // as it is in her book now
     /* What is sat over takes its time, and that is not spent in front of a list. But
        there is time to read what they said first (sitAWhile in script.js). */
-    if (done && line.does.sit) setTimeout(shut, 2200);
+    if (done && (line.does.sit || line.does.seat)) setTimeout(shut, 2200);
+    // What it was wanted for is there to be read.
+    if (done && at?.card) { show(where); return; }
     if (at) draw();
   }
 
-  function show({ id, name: called }) {
-    const what = COUNTERS[id];
-    if (!what) return false;
-    at = what;
+  function show(what) {
+    const { id, name: called, look = null, spot = null } = what;
+    const theirs = COUNTERS[id]; const thing = look && LOOKS[id]?.[look];
+    if (!theirs || (look && !thing)) return false;
+    const now = bridge.counter.now();
+    const needs = look && LOOKS[id].needs; const first = needs && bridge.counter.whyNot({ [needs]: 1 }) === '' ? needs : null; // there would be some use in buying it
+    at = look ? { ...theirs, card: true, has: (n) => (first ? theirs.has(n).filter((l) => l.id === first) : []) } : theirs;
+    where = { id, name: called, look, spot };
     drawn = '';
     took = { id: null, until: 0 };
-    box.style.setProperty('--paint', what.paint);
-    box.style.setProperty('--stripe', what.stripe);
-    name.textContent = called;
-    says.textContent = `${what.who}: “${what.says}”`;
+    box.style.setProperty('--paint', theirs.paint);
+    box.style.setProperty('--stripe', theirs.stripe);
+    box.classList.toggle('card', !!look);
+    if (look) box.setAttribute('aria-describedby', card.id); else box.removeAttribute('aria-describedby');
+    shutBtn.setAttribute('aria-label', look ? 'Enough of that' : 'Leave the counter');
+    name.textContent = look ? thing.name : called;
+    const word = typeof theirs.says === 'function' ? theirs.says(now) : theirs.says;
+    says.textContent = !look ? `${theirs.who}: “${word}”` : first ? `${theirs.who}: “${LOOKS[id].asks}”` : '';
+    says.hidden = !!look && !first;
     says.classList.remove('no');
+    const text = look && !first ? (typeof thing.says === 'function' ? thing.says(now) : thing.says) : [];
+    card.replaceChildren(...text.map((t) => make('p', '', t)));
+    card.hidden = !text.length;
+    card.scrollTop = 0;
+    list.hidden = !!look && !first;
+    // And how many of them that is, where somebody has counted.
+    const { seen = 0, of = 0 } = (text.length && look && bridge.counter.saw?.(id, look)) || {};
+    if (look) purse.replaceChildren(...(of ? [make('b', '', `${seen} of ${of}`), seen === of ? `. ${theirs.who}: “${LOOKS[id].all}”` : ' seen'] : []));
+    purse.hidden = !!look && !of;
     draw();
     box.hidden = false;
     document.body.classList.add('at-counter');
@@ -138,7 +191,7 @@ export async function buildCounter(bridge) {
   }
   function shut() {
     if (!at) return;
-    at = null;
+    at = null; where = null;
     const had = box.contains(document.activeElement);
     box.hidden = true;
     document.body.classList.remove('at-counter');
@@ -150,7 +203,7 @@ export async function buildCounter(bridge) {
   document.addEventListener('keydown', (e) => {
     if (!at || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.key === 'Escape') { shut(); return; }
-    const line = list.children[Number(e.key) - 1]?.firstChild;
+    const line = list.children[Number(e.key) - 1]?.querySelector('button');
     if (line) { e.preventDefault(); line.focus({ preventScroll: true }); buy(line.dataset.id); }
   });
   // What it costs, and what of it there is any use for, goes on changing while one reads.
@@ -168,5 +221,5 @@ export async function buildCounter(bridge) {
     if (b.width > host.width * 0.8) return { bottom: of((host.bottom - b.top) / host.height, 0.75) };
     return { right: of((host.right - b.left) / host.width, 0.6) };
   }
-  return { show, shut, covers, open: () => !!at };
+  return { show, shut, covers, open: () => !!at, spot: () => where?.spot ?? null };
 }

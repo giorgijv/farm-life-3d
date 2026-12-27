@@ -1,5 +1,5 @@
 /* What comes of what is done for somebody in Khoni: hair, soles, roses, books, the
- * post and the bank.
+ * post and the bank; and what the town itself has to give.
  *
  * counters.js says what there is and what it costs. The simple things that a line of it
  * can do are script.js's (DOES); these are the ones that go on after one has left the
@@ -17,12 +17,20 @@
  *   wrote    how many times she has written back
  *   notice   the day that the paper has it in
  *   bank     { in, owes, by }: put by; to be paid back, and by when
+ *   candles  { day, up, down }: how many of the farmer's are burning in the church
+ *   ticket   the day that there was one for the museum, and it is good for ever
+ *   cases    which of the things there have been looked at: a bit for each (CASES)
+ *   seat     the day that they were last in the theatre
+ *   plays    which of the three they have seen: a bit for each (PLAYS)
+ *   stall    the day that there was one of their own at the bazaar
+ *   name     what the farm is called
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
  * save, and it is not in the first picture either way.
  */
 import { TINS } from './bodies.js';
+import { CASES, PLAYS, playOf } from './counters.js';
 import { showers } from './weather.js';
 import { PLAN } from './plot.js';
 
@@ -37,6 +45,8 @@ const MOST_A_NIGHT = 20;
 const HOLDS = 5000;
 export const LOAN = { sum: 300, back: 340, days: 7 };
 const LEAVES = 20; // the bank does not take the last of anybody's money
+const CANDLES = 3; // of each sort, that are burning for one person
+const LONGEST = 22; // letters: there is no more room for them on the board
 
 const LETTERS = [
   'It came, and nothing in it was broken but the string. I have put the jar where I can see it from bed.',
@@ -47,13 +57,17 @@ const LETTERS = [
   'The neighbour here has a cow that looks at one just as ours did, and I go past there on purpose.',
 ];
 
+/** What a farm may be called: anything that can be written on a board, and one line of it. */
+export const nameOf = (v) => (typeof v === 'string' ? [...v.replace(/[^\p{L}\p{M}\p{N} .,’'&!-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, LONGEST).join('').trim() : '');
 const whole = (v, most = 1e6) => (Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0);
 /** What there is of it in a save, and nothing that could not be. */
 export function clean(kept) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const out = {};
   const put = (name, v) => { if (v) out[name] = v; };
-  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen']) put(name, whole(k[name]));
+  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall']) put(name, whole(k[name]));
+  put('cases', whole(k.cases, 2 ** CASES.length - 1)); put('plays', whole(k.plays, 2 ** PLAYS.length - 1)); put('name', nameOf(k.name));
+  if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
   if (whole(k.boots?.until)) out.boots = { until: whole(k.boots.until) };
   if (Array.isArray(k.roses)) { const r = k.roses.map((d) => whole(d)).filter(Boolean).slice(0, ROSES); if (r.length) out.roses = r; }
@@ -92,7 +106,35 @@ export function buildDeeds(farm) {
     return `${skyOf(d, farm.seasonOf(d))}. ${storm - day() <= 0 ? 'And today is the storm' : `The next storm is on day ${storm}, ${storm - day() === 1 ? 'which is tomorrow' : `in ${storm - day()} days`}`}.`;
   };
 
+  const lit = () => { const c = kept().candles; return c?.day === day() ? c : { day: day(), up: 0, down: 0 }; };
   const DOES = {
+    /** One that is lit in the church, `up` or `down`: that is all it does. */
+    candle: {
+      idle: (where) => (lit()[where] >= CANDLES ? 'There are three of yours burning there.' : ''),
+      now: (where) => { const c = lit(); c[where] += 1; kept().candles = c; },
+    },
+    ticket: {
+      idle: () => (kept().ticket ? 'You have one. Your name is on it.' : ''),
+      now: () => { kept().ticket = day(); },
+    },
+    /** This evening's play, seen from the second row; and a good night after it. */
+    seat: {
+      idle: () => (kept().seat === day() ? 'You have seen it today. It ended as it always does.' : !farm.real() && farm.state().hour >= 20.5 ? 'It is all but over. Tomorrow there is another, at seven.' : ''),
+      now: () => {
+        const k = kept(); k.seat = day(); k.book = farm.night(); k.plays = (k.plays ?? 0) | (2 ** PLAYS.indexOf(playOf(day())));
+        farm.evening(playOf(day()));
+        return 'The second row, on the aisle. If you have sweets with you, unwrap them now.';
+      },
+    },
+    stall: {
+      idle: () => (kept().stall ? 'You have one, and it says so in the large book. The one by the bus stop.' : ''),
+      now: () => { kept().stall = day(); return 'The one by the bus stop. The board is up already: somebody had a ladder.'; },
+    },
+    /** What the farm is called, from now on. */
+    name: {
+      idle: (what) => (!nameOf(what) ? 'She looks at you over her glasses. Something has to be written there.' : kept().name === nameOf(what) ? 'That is what it is called.' : ''),
+      now: (what) => { kept().name = nameOf(what); return `“${kept().name}”. She blots it, and reads it out to the whole room.`; },
+    },
     /** Another way of having it: `cut` is which. */
     cut: {
       idle: (cut) => ((kept().hair?.cut ?? 0) === cut ? 'That is how you have it.' : ''),
@@ -176,8 +218,15 @@ export function buildDeeds(farm) {
     const k = kept(); const b = k.bank ?? {};
     return {
       farmer: farm.state().farmer === 'male' ? 'male' : 'female', hair: { cut: 0, colour: 0, beard: 0, ...k.hair }, lick: atIt().worth,
-      bank: { in: b.in ?? 0, owes: b.owes ?? 0, days: b.owes ? Math.max(0, b.by - day()) : 0 }, wrote: k.wrote ?? 0,
+      bank: { in: b.in ?? 0, owes: b.owes ?? 0, days: b.owes ? Math.max(0, b.by - day()) : 0 }, wrote: k.wrote ?? 0, called: k.name ?? '',
     };
+  }
+  /** One of the things in the museum has been read about: how many of them that makes. */
+  function saw(place, look) {
+    const i = CASES.indexOf(look);
+    if (place !== 'k-museum' || i < 0) return null;
+    const k = kept(); k.cases = (k.cases ?? 0) | (2 ** i);
+    return { seen: CASES.filter((_, n) => k.cases & (2 ** n)).length, of: CASES.length };
   }
 
   /* Once for each day there has been, on the first look at it that is taken. What there
@@ -222,5 +271,5 @@ export function buildDeeds(farm) {
     if (k.almanac >= today && nights) queue.push(`📖 The almanac, for today: ${almanacSays(today)}`);
     if (first) sayNext();
   }
-  return { DOES, now, morning };
+  return { DOES, now, morning, saw };
 }

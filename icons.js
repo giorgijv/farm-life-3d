@@ -38,6 +38,7 @@
     coins: 'M19 6.5c0 1.7-3.1 3-7 3s-7-1.3-7-3 3.1-3 7-3 7 1.3 7 3zM5 6.5v5.2c0 1.7 3.1 3 7 3s7-1.3 7-3V6.5M5 11.7v5.2c0 1.7 3.1 3 7 3s7-1.3 7-3v-5.2',
     moon: 'M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z',
     seeds: 'M6 4h12v16H6zM6 8h12M12 17.5v-4.3M12 13.2c0-1.9-1.2-2.7-3-2.7 0 1.9 1.1 2.7 3 2.7zM12 12.6c0-1.4 1-2.1 2.7-2.1 0 1.5-1 2.1-2.7 2.1',
+    look: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.2 15.2L20 20',
     menu: 'M5 7h14M5 12h14M5 17h14',
   };
   const leaf = (d, c = '#6fae4a') => `<path d="${d}" fill="${c}"/>`;
@@ -65,7 +66,7 @@
     if (t.type === 'animal') return t.intent === 'collect' ? GIVES[t.kind] ?? 'pick' : 'feed';
     if (t.type === 'store') return t.act === 'take' ? 'load' : 'unload';
     if (t.type === 'privy') return t.act === 'in' ? 'wash' : 'out';
-    return { car: 'car', park: 'park', halt: 'stop', enter: t.shut ? 'lock' : 'door', leave: 'out', counter: 'tools', bed: 'bed', shelves: 'pick' }[t.type] ?? 'yes';
+    return { car: 'car', park: 'park', halt: 'stop', enter: t.shut ? 'lock' : 'door', leave: 'out', counter: 'tools', look: 'look', bed: 'bed', shelves: 'pick' }[t.type] ?? 'yes';
   }
   window.FarmIcons = {
     names: Object.keys(LINES),

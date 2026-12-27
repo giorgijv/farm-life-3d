@@ -37,11 +37,13 @@ async function load(page, save = {}, level = 'simple') {
 }
 
 test('what is kept of it is looked through when it is loaded, whatever is in there', async ({ page }) => {
-  await load(page, { kept: { hair: { cut: 9, colour: -1, beard: 'yes' }, boots: { until: 'x' }, roses: [3, 'x', -4, 5, 6, 7, 8, 9], post: { what: 'cow', back: 2 }, bank: { in: 1e12, owes: 'all', by: null }, book: {}, nothing: 5, looks: 12.7 } });
+  await load(page, { kept: { hair: { cut: 9, colour: -1, beard: 'yes' }, boots: { until: 'x' }, roses: [3, 'x', -4, 5, 6, 7, 8, 9], post: { what: 'cow', back: 2 }, bank: { in: 1e12, owes: 'all', by: null }, book: {}, nothing: 5, looks: 12.7, candles: { day: 9, up: 99, down: -2 }, ticket: 'yes', cases: 1e9, plays: 2.5, seat: null, stall: Infinity, name: '  <i>Any   farm at all, and a good deal more than that' } });
   const kept = await page.evaluate(() => { window.Farm3DBridge.counter.now(); return structuredClone(window.st.kept); });
   // There is such a cut, such a colour, and a beard or none.
   const { cut, colour, beard } = kept.hair; expect([0, 1, 2]).toContain(cut); expect([0, 1, 2, 3, 4]).toContain(colour); expect([0, 1]).toContain(beard); expect(kept.boots).toBeUndefined(); expect(kept.roses).toEqual([3, 5, 6, 7]); expect(kept.post).toBeUndefined();
   expect(kept.bank ?? { in: 5000 }).toEqual({ in: expect.any(Number) }); expect(kept.bank?.in ?? 0).toBeLessThanOrEqual(5000); expect(kept).not.toHaveProperty('nothing'); expect(page.broke).toEqual([]);
+  // Three candles are the most, there are six things in the museum, and a board is only so long.
+  expect(kept).toMatchObject({ candles: { day: 9, up: 3, down: 0 }, cases: 63, plays: 2, name: 'iAny farm at all, and' }); for (const k of ['ticket', 'seat', 'stall']) expect(kept, k).not.toHaveProperty(k);
   for (const bad of [null, 7, 'x', []]) expect(await page.evaluate((k) => { window.st.kept = k; return typeof window.Farm3DBridge.counter.now().hair.cut; }, bad), String(bad)).toBe('number');
 });
 
@@ -71,15 +73,16 @@ test('boots are three weeks of quicker feet, new soles two more, and it is said 
   await expect.poll(() => page.evaluate(() => window.told.filter((t) => t.includes('let the water in')).length)).toBe(1);
 });
 
-test('the bazaar pays more to somebody who is well turned out, and the day after a line in the paper', async ({ page }) => {
+test('the bazaar pays more to somebody who is well turned out, the day after a line in the paper, and at a stall of one’s own', async ({ page }) => {
   await load(page);
   const r = await page.evaluate(async () => {
     // The dearest there is, so that a twentieth of it is not lost in the rounding.
     const pays = () => Object.keys(GOODS).map((k) => bazaarPrice(k)).reduce((a, b) => a + b, 0); const { day } = window.st; const at = (n) => { window.st.day = day + n; return pays(); }; const o = {}; const plain = [0, 1, 2].map(at); window.st.day = day;
     window.buy('k-salon', 'set'); o.set = [0, 1, 2].map((n) => at(n) / plain[n]); window.st.day = day; window.st.kept = {}; window.buy('k-shoes', 'shine'); o.shine = [0, 1].map((n) => at(n) / plain[n]); window.st.day = day; window.st.kept = {};
-    window.buy('k-post', 'notice'); o.notice = [0, 1, 2].map((n) => at(n) / plain[n]); return o;
+    window.buy('k-post', 'notice'); o.notice = [0, 1, 2].map((n) => at(n) / plain[n]); window.st.day = day; window.st.kept = {};
+    window.buy('k-townhall', 'stall'); o.stall = [0, 1, 2].map((n) => at(n) / plain[n]); return o; // and that is for good
   });
-  const near = (list, want) => list.forEach((v, i) => expect(v, `${list}`).toBeCloseTo(want[i], 1.6)); near(r.set, [1.05, 1.05, 1]); near(r.shine, [1.05, 1]); near(r.notice, [1, 1.1, 1]);
+  const near = (list, want) => list.forEach((v, i) => expect(v, `${list}`).toBeCloseTo(want[i], 1.6)); near(r.set, [1.05, 1.05, 1]); near(r.shine, [1.05, 1]); near(r.notice, [1, 1.1, 1]); near(r.stall, [1.1, 1.1, 1.1]);
 });
 
 test('a rose is planted by the path, grows, and is in flower in a week: and from then on there is a bunch every week', async ({ page }) => {

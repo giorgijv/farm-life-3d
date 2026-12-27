@@ -162,7 +162,7 @@ const SPOTS = {
   talk: { from: 7.5, to: 22.5, full: 0.4, stay: [30, 90], who: { woman: 4, man: 4, bebia: 2, papa: 3, girl: 1, boy: 1 } },
   cafe: { from: 8, to: 22, full: 0.7, stay: [70, 200], who: { woman: 4, man: 4, bebia: 1, papa: 2 } },
   keep: { from: 8, to: 20, full: 0.35, stay: [30, 90], who: { woman: 3, man: 3, papa: 1 } },
-  priest: { from: 8, to: 20, full: 0.9, stay: [90, 200], who: { man: 1 } },
+  priest: { from: 10, to: 17, full: 0.9, stay: [90, 200], who: { man: 1 } }, // at nine and at five they are inside, and singing
   // Waiting for something she has been asked to bring, at any hour.
   meet: { from: 0, to: 24, full: 1, stay: [1e6, 1e6], who: { woman: 1 } },
 };
@@ -252,7 +252,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   }
   {
     const c = walks.doors.find((d) => d.id === 'church');
-    if (c) spot('priest', c.node.x + Math.sin(c.yaw) * 0.9, c.node.z + Math.cos(c.yaw) * 0.9, c.yaw + 0.5);
+    // Beside the door, and not before it: one can go in there.
+    if (c) { const [s, k] = [Math.sin(c.yaw), Math.cos(c.yaw)]; const e = [1.7, -1.7, 2.2, -2.2].find((u) => !solids.hit(c.node.x + s * 0.6 + k * u, c.node.z + k * 0.6 - s * u, BODY + 0.1)) ?? 1.7; spot('priest', c.node.x + s * 0.6 + k * e, c.node.z + k * 0.6 - s * e, c.yaw - Math.sign(e) * 0.4); }
   }
   /* Good corners to talk on: here and there along the pavements and about
      the open places, two or three facing in, off the line others walk. */

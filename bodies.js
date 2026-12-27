@@ -379,6 +379,7 @@ const DOES = {
   sit: both(-0.14, -1.02, 0.09, 0.25, { lean: 0.04 }),
   serve: both(-0.38, -1.00, 0.10, 0.55, { lean: 0.05 }), // hands on the counter, or near it
   folded: { ...both(-0.5, -1.75, -0.14, 0.9), rollR: 0.75 },
+  still: both(-0.30, -1.02, 0.02, 0.62, { nod: 0.16 }), // hands together before them, and looking down a little
 };
 /** The farmer, or whoever is behind a counter. Their own ground is nought, and
     they face the way the group they are in does. */

@@ -960,7 +960,7 @@ export function makeAtlas(spec) {
    it faces the viewer standing on the left of the line looking along it.
    UVs in world units along the wall over WALL_TILE, and up the wall over
    the room's whole height, so every wall's dado rail is at the same 1.0. */
-export function wallQuad(x0, z0, x1, z1, y0, y1, along0 = 0) {
+export function wallQuad(x0, z0, x1, z1, y0, y1, along0 = 0, high = ROOM.height) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const g = new THREE.BufferGeometry();
   const p = [
@@ -969,8 +969,8 @@ export function wallQuad(x0, z0, x1, z1, y0, y1, along0 = 0) {
   ];
   const u0 = along0 / WALL_TILE;
   const u1 = (along0 + len) / WALL_TILE;
-  const v0 = y0 / ROOM.height;
-  const v1 = y1 / ROOM.height;
+  const v0 = y0 / high;
+  const v1 = y1 / high;
   const uv = [u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1];
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -1169,7 +1169,8 @@ const OPENINGS = {
 
 function buildShell(kit, spec) {
   const { minX, maxX, back } = spec.room;
-  const { wall, height, cut } = ROOM;
+  const { wall, cut } = ROOM;
+  const height = spec.tall ?? ROOM.height;
   const front = -wall; // the street wall's inner face
   const W = kit.parts.wall;
   // Three full-height walls, inner faces only: from the camera's side of
@@ -1182,10 +1183,10 @@ function buildShell(kit, spec) {
     W.push(wallQuad(o0, back, o1, back, oh, height, o0 - minX));
     if (sill > 0) W.push(wallQuad(o0, back, o1, back, 0, sill, o0 - minX));
   } else {
-    W.push(wallQuad(minX, back, maxX, back, 0, height));           // back, facing +z
+    W.push(wallQuad(minX, back, maxX, back, 0, height, 0, height)); // back, facing +z
   }
-  W.push(wallQuad(minX, front, minX, back, 0, height, 0));          // left, facing +x
-  W.push(wallQuad(maxX, back, maxX, front, 0, height, 0));          // right, facing -x
+  W.push(wallQuad(minX, front, minX, back, 0, height, 0, height));  // left, facing +x
+  W.push(wallQuad(maxX, back, maxX, front, 0, height, 0, height));  // right, facing -x
   // Their tops, cut and capped dark, and the side walls' front ends above
   // the street wall, where the cut runs down them.
   kit.block('cut', [minX - wall, maxX + wall], [height, height + 0.03], [back - wall, back]);
@@ -1201,7 +1202,7 @@ function buildShell(kit, spec) {
     for (const [a, b] of [[minX - wall, d0], [d1, maxX + wall]]) {
       if (b - a < 0.01) continue;
       kit.block('paint', [a, b], [0, cut], [front, 0]);
-      kit.block('woodLight', [a - 0.01, b + 0.01], [cut, cut + 0.04], [front - 0.03, 0.03]);
+      kit.block(spec.sill ?? 'woodLight', [a - 0.01, b + 0.01], [cut, cut + 0.04], [front - 0.03, 0.03]);
     }
     // The door's frame, cut at the same height, and a stone threshold.
     for (const x of [d0, d1]) kit.block('trim', [x - 0.05, x + 0.05], [0, cut + 0.12], [front - 0.02, 0.02]);
@@ -2538,8 +2539,10 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   const atlasTex = new THREE.CanvasTexture(A.canvas);
   atlasTex.colorSpace = THREE.SRGBColorSpace;
   atlasTex.anisotropy = anisotropy;
+  const papered = tiled(spec.walls?.() ?? wallCanvas(spec.colours), anisotropy, false);
+  papered.repeat.x = 256 / papered.image.width; // what is painted all along a wall, and not over and over, is on a wider picture
   const mats = {
-    wall: material('wall', { map: tiled(spec.walls?.() ?? wallCanvas(spec.colours), anisotropy, false), roughness: 0.92 }),
+    wall: material('wall', { map: papered, roughness: 0.92 }),
     floor: material('floor', {
       map: tiled(spec.ground?.() ?? {
         checker: () => checkerCanvas(spec.colours.tileA, spec.colours.tileB),
@@ -2601,32 +2604,38 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
     for (const m of [o.material ?? []].flat()) m.toneMapped = false;
   });
   keeper.object.position.set(design.keeper.x, 0, design.keeper.z);
+  keeper.object.rotation.y = design.keeper.turn ?? 0;
   keeper.object.name = `shopkeeper:${spec.id}`;
   group.add(keeper.object);
   keeper.actions.idle?.play();
   /* Or somebody realer than that, once there is anybody (bodies.js). */
   let served = null;
   /* And whoever is sitting there, in a shop where one sits: only as somebody real,
-     and only between the hours when they would be. */
+     and only between the hours when they would be. Or who stands about in some way that
+     bodies.js has a word for (`does`), looking where they are turned (`yaw`). */
   const sitting = [];
+  /* What they have on that people.js has a number for, said here in words: { scarf: true }. */
+  const worn = (as = {}) => Object.fromEntries(['scarf', 'cap', 'skirt', 'robe', 'coat', 'moustache', 'bag'].filter((k) => as[k]).map((k) => [k, -1]));
   function embody(stock) {
     if (served) return;
     const { look, who } = design.keeper; const woman = design.keeper.figure === 'female';
-    served = buildFigure(stock, dress({ sort: woman ? 'woman' : 'man', figure: woman ? 'lali' : 'keeper', style: 0, tall: woman ? 1.64 : 1.76, build: 1.02, beat: spec.id.length * 0.9, skin: '#d9a57e', hair: look.hair ?? 0x35271a, top: look.shirt ?? 0xe9e1cf, bottom: look.trousers ?? 0x3a3a3e, extra: look.apron ?? 0xe9e1cf, apron: look.apron, whiskers: look.beard, ...who }, {}), { toneMapped: false, beat: spec.id.length * 1.7 });
+    served = buildFigure(stock, dress({ sort: woman ? 'woman' : 'man', figure: woman ? 'lali' : 'keeper', style: 1, tall: woman ? 1.64 : 1.76, build: 1.02, beat: spec.id.length * 0.9, skin: '#d9a57e', hair: look.hair ?? 0x35271a, top: look.shirt ?? 0xe9e1cf, bottom: look.trousers ?? 0x3a3a3e, extra: look.apron ?? 0xe9e1cf, apron: look.apron, whiskers: look.beard, ...who }, worn(who)), { toneMapped: false, beat: spec.id.length * 1.7 });
     served.object.position.copy(keeper.object.position);
     served.object.rotation.copy(keeper.object.rotation);
     served.object.name = keeper.object.name;
     group.add(served.object);
     keeper.object.visible = false;
-    (design.guests ?? []).forEach(({ at: [x, z, side], sort, style, from, to }, i) => {
-      const body = buildFigure(stock, dress({ sort, style: 0, tall: { woman: 1.64, bebia: 1.58, papa: 1.7, girl: 1.3, boy: 1.3 }[sort] ?? 1.75, build: 1, beat: i * 1.3 + 0.4, skin: ['#d9a57e', '#c99468', '#e0b48e'][i % 3], ...style }, {}), { toneMapped: false, beat: i * 2.1 + 0.7 });
-      body.object.position.set(x, 0, z);
-      body.object.rotation.y = -side * Math.PI / 2; // across the table, with their back to `side`
+    (design.guests ?? []).forEach(({ at: [x, z, side = 0], yaw = -side * Math.PI / 2, up = 0, seat = 0.46, does = 'sit', talks = 0.45, sort, style, part = null, from, to, hours = [[from, to]] }, i) => {
+      const body = buildFigure(stock, dress({ sort, style: 1, tall: { woman: 1.64, bebia: 1.58, papa: 1.7, girl: 1.3, boy: 1.3 }[sort] ?? 1.75, build: 1, beat: i * 1.3 + 0.4, skin: ['#d9a57e', '#c99468', '#e0b48e'][i % 3], ...style }, worn(style)), { toneMapped: false, beat: i * 2.1 + 0.7 });
+      body.object.position.set(x, up, z);
+      body.object.rotation.y = yaw; // or across the table, with their back to `side`
       body.object.name = `guest:${spec.id}:${i}`;
       group.add(body.object);
-      sitting.push({ body, from, to, beat: i * 2.6 });
+      sitting.push({ body, hours, beat: i * 2.6, does: [does].flat(), seat, talks, part });
     });
-    if (sitting.length) update(nightNow, 0, null, hourNow);
+    // Who stands is in the way, for as long as they are there; who sits is where the chair is.
+    for (const g of sitting) if (!g.does.includes('sit')) g.post = { id: 'guest', ...toWorld(g.body.object.position.x, g.body.object.position.z), r: 0.22 };
+    if (sitting.length) update(nightNow, 0);
   }
 
   /* The light. A sky-and-floor fill for the whole room; daylight through
@@ -2779,7 +2788,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   for (const [lx, lz] of [[minX, back], [maxX, back], [minX, 0], [maxX, 0]]) {
     const p = toWorld(lx, lz);
     box.expandByPoint(new THREE.Vector3(p.x, 0, p.z));
-    box.expandByPoint(new THREE.Vector3(p.x, ROOM.height, p.z));
+    box.expandByPoint(new THREE.Vector3(p.x, spec.tall ?? ROOM.height, p.z));
   }
   const centre = toWorld((minX + maxX) / 2, back / 2);
   /* Where she stands to be served: a strip along the front of the counter, in
@@ -2797,22 +2806,36 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
      whatever moment of their flicker the shutter happened on. */
   let steady = false;
   const flickerNow = (i) => (steady ? FLICKER_MEAN : flicker(clock, i));
-  let nightNow = 0; let hourNow = 12;
+  let nightNow = 0; let hourNow = 12; let moreNow = {};
+  /* What there is in a room that is not always the same: a curtain, a candle that
+     somebody has lit. The room has made it, and moves it itself. */
+  const hall = { light: 1 }; // and how much of the light there is, if that is turned down for a play
+  /* A room in which one sits down and has something shown to one: from which seat, which
+     way one goes when one gets up, and where whoever looks on stands. */
+  const show = design.show && (({ seat: [x, z, high], out, from: [fx, fy, fz], at: [ax, ay, az], heads, hour, both }) => {
+    const p = (a, y, b) => ({ ...toWorld(a, b), y });
+    return { on: false, who: null, hour, both, seat: { ...toWorld(x, z), high, yaw: spec.yaw + Math.PI, stand: toWorld(...out) }, from: p(fx, fy, fz), at: p(ax, ay, az), heads: heads.map(([a, y, b]) => p(a, y, b)) };
+  })(design.show);
+  const moves = design.moves?.({ group, material, mats, A, rich, hall });
+  let moved = null; // and how it is just now
   /* night: 0 by day, 1 at midnight, the scene's skyNight. dt: seconds. And the
-     hour, where there is somebody who goes home. */
-  function update(night, dt, season = null, hour = hourNow) {
-    nightNow = night; hourNow = hour;
+     hour, where there is somebody who goes home; and `more`, the day and what is
+     kept in the save, for what `moves`. */
+  function update(night, dt, season = null, hour = hourNow, more = moreNow) {
+    if (show?.on) [night, hour] = [1, show.hour]; // whatever it is outside
+    nightNow = night; hourNow = hour; moreNow = more;
     lit = lampsLit(night);
-    sun.intensity = 0.25 + 1.45 * (1 - lit);
-    hemi.intensity = 0.55 + 0.5 * (1 - lit);
-    for (const l of lamps) l.intensity = (2.5 + 7 * lit) * (design.lampPower ?? 1);
-    mats.glow.emissiveIntensity = 0.8 + 2.2 * lit;
+    sun.intensity = (0.25 + 1.45 * (1 - lit)) * (design.daylight ?? 1) * hall.light;
+    hemi.intensity = (0.55 + 0.5 * (1 - lit)) * (design.fill ?? 1) * hall.light;
+    for (const l of lamps) l.intensity = (2.5 + 7 * lit) * (design.lampPower ?? 1) * hall.light;
+    mats.glow.emissiveIntensity = (0.8 + 2.2 * lit) * hall.light;
     if (served) served.play(Math.min(dt, 0.1), { does: 'serve' }); else keeper.mixer.update(Math.min(dt, 0.1));
     for (const g of sitting) {
-      g.body.object.visible = hour >= g.from && hour < g.to;
+      g.body.object.visible = g.hours.some(([from, to]) => hour >= from && hour < to);
+      if (g.post && solids.posts.includes(g.post) !== g.body.object.visible) { if (g.body.object.visible) solids.posts.push(g.post); else solids.posts.splice(solids.posts.indexOf(g.post), 1); }
       // They look at each other, and now and then at what is on the table, and take turns to talk.
-      const t = clock * 0.5 + g.beat;
-      if (g.body.object.visible) g.body.play(Math.min(dt, 0.1), { does: 'sit', sat: 1, seat: 0.46, turn: 0.22 * Math.sin(t * 0.7), talking: Math.sin(t) > 0.45 });
+      const t = clock * 0.5 + g.beat; const does = g.does[Math.floor(t / 3) % g.does.length];
+      if (g.body.object.visible) g.body.play(Math.min(dt, 0.1), { does, sat: does === 'sit' ? 1 : 0, seat: g.seat, turn: 0.22 * Math.sin(t * 0.7), talking: show?.on && g.part !== null ? show.who === g.part : Math.sin(t) > g.talks });
     }
     clock += Math.min(dt, 0.25);
     /* Candles are lit at dusk, not before: a candle burning at noon is a
@@ -2837,11 +2860,15 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
       }
       steam.instanceMatrix.needsUpdate = true;
     }
+    moved = moves?.({ ...more, night, lit, hour, clock, dt: Math.min(dt, 0.1), flicker }) ?? null;
   }
   update(0, 0);
 
+  /* And what there is to be looked at, from where one stands to look at it. */
+  const looks = (design.looks ?? []).map(({ id, name, at: [x, y, z], from: [a, b], wide = 0.8 }) => ({ id, name, ...toWorld(x, z), y, wide, stand: toWorld(a, b) }));
+
   return {
-    scene, solids, walk, door, toLocal, update, atCounter, stock,
+    scene, solids, walk, door, toLocal, update, atCounter, stock, looks, show,
     // The window display's extent in the room's frame, or null.
     display: displayBox.isEmpty() ? null : { min: displayBox.min.toArray(), max: displayBox.max.toArray() },
     /* The room as its shop window shows it: without the street wall and
@@ -2866,6 +2893,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
       candles: candleLights.map((l) => l.intensity),
       flame: flameMeshes.length ? (flameMeshes[0].visible ? mats.flame.emissiveIntensity : 0) : null,
       steam: !!steam,
+      moved,
     }),
     report: {
       id: spec.id,

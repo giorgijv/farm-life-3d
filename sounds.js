@@ -240,7 +240,18 @@ export function buildSounds(ctx, out = ctx.destination) {
     if (rough) { const [f, much] = rough; const m = ctx.createGain(); m.gain.value = 1 - much / 2; const r = ctx.createOscillator(); r.frequency.value = f; r.connect(gain(much / 2, m.gain)); r.start(when); r.stop(at + tail + 0.02); m.connect(g); o.connect(m); } else o.connect(g);
     o.start(when); o.stop(at + tail + 0.02); return at + tail;
   }
+  const IN_HERE = new Set(['claps', 'chonguri']); // and not from outside, through the wall
   const CRIES = {
+    claps(to, now) { // some twenty people, and no two of them together
+      for (let k = 0; k < 80; k += 1) { const u = Math.random(); burst(to, now + 0.2 + 2.8 * u, ['bandpass', range(900, 2100), 1.1, range(0.3, 0.9) * Math.sin(Math.PI * (0.1 + 0.88 * u)), 0.024]); }
+    },
+    chonguri(to, now) { // its four strings, and over before one has got to know it
+      for (const [at, f, how] of [[0, 196, 0.8], [0.03, 294, 1], [0.06, 392, 1], [0.42, 440, 0.9], [0.70, 494, 1], [0.72, 330, 0.7], [1.12, 440, 0.9], [1.40, 392, 1], [1.43, 294, 0.8], [1.46, 196, 0.9]]) {
+        const g = ctx.createGain(); g.connect(to); g.gain.setValueAtTime(0.0001, now + at); g.gain.linearRampToValueAtTime(0.5 * how, now + at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, now + at + 1.3);
+        for (const [n, much] of [[1, 1], [2, 0.45], [3, 0.2]]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f * n * 1.0006 ** (n * n); o.connect(gain(much, g)); o.start(now + at); o.stop(now + at + 1.4); }
+        burst(to, now + at, ['bandpass', 2600, 0.9, 0.16 * how, 0.012]);
+      }
+    },
     caw(to, now) {
       const f = range(430, 520); const throat = filter('bandpass', 1450, 0.9, to); let at = now;
       for (let k = 0, n = 1 + Math.floor(range(1, 3.6)); k < n; k += 1) { burst(throat, at, ['bandpass', 1700, 0.7, 0.16, 0.24], 1, 0.02); at = note(throat, at, [[f * 0.92, 0], [f, 0.05], [f * 0.80, 0.21]], { level: 0.80, tail: 0.04, rough: [range(62, 84), 0.9] }) + range(0.10, 0.24); }
@@ -277,7 +288,7 @@ export function buildSounds(ctx, out = ctx.destination) {
     if (!CRIES[what] || said < 0) return false; // nobody is listening
     const { d, pan, much, dull } = from(where); told.calls[what] = (told.calls[what] ?? 0) + 1; told.lastCall = { what, d, pan };
     const loud = how * 0.20 * Math.max(much, 0.02 * (d < 80 ? 1 : 0)); if (loud < 0.002) return true;
-    const s = side(outside); if (s.pan) s.pan.value = pan; CRIES[what](filter('lowpass', dull, 0.3, gain(loud, s.node)), at0() + 0.01); return true;
+    const s = side(IN_HERE.has(what) ? feet : outside); if (s.pan) s.pan.value = pan; CRIES[what](filter('lowpass', dull, 0.3, gain(loud, s.node)), at0() + 0.01); return true;
   }
 
   return { frame, step, call, state: () => JSON.parse(JSON.stringify(told)), 

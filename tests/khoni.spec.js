@@ -1657,12 +1657,12 @@ test.describe('Khoni: the traffic', () => {
           if (c.keeps) seen.kept += 1;
         }
       }
-      return { ...seen, uninvited: s.khoniTraffic().uninvited };
+      return { ...seen, uninvited: s.khoniTraffic().uninvited, how: s.khoniTraffic().how };
     });
     expect(r.waits).toBeGreaterThan(50);
     expect(r.kept).toBe(0);
     expect(r.longest).toBeLessThan(150);
-    expect(r.uninvited).toBe(0);
+    expect(r.uninvited, JSON.stringify(r.how)).toBe(0);
   });
 
   /* Once in a few hours of it a dog came into the town under a car, or a car on
@@ -2194,7 +2194,7 @@ test.describe('Khoni: living there', () => {
     // As many days as there are goods: every one of them wished for, once.
     // With every award won already, or some of what comes in is prizes.
     const awards = [...fs.readFileSync('script.js', 'utf8').matchAll(/^    id: '(\w+)', emoji/gm)].map((m) => m[1]);
-    expect(awards.length).toBe(13);
+    expect(awards.length).toBeGreaterThan(12); // all of them, however many that is by now
     await among(page, [-33, -5], { hour: 12, inventory: goods, coins: 0, unlockedAchievements: awards });
     const pays = await page.evaluate((all) => {
       const b = window.Farm3DBridge;

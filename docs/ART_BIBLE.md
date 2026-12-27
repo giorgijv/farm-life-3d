@@ -9364,6 +9364,34 @@ There was not one cause, there were nine.
 To make room for this in what is fetched before the first picture, what the neighbours say (§105 to §109) went out of the file that says who they are and where they live, into one that comes with the town (`sayings.js`): eight thousand bytes that nobody needed yet.
 
 
+## 117. Four doors that are nobody's shop
+
+*What was said:* every building is to be gone into, each with a room that is like it, and what is done there is to be paid for. The shops were the easy part (§112, §114). The church, the museum, the theatre and the town hall belong to the town, nobody in them lives by selling, and so there had to be something else that one goes in for.
+
+**To look at something** is that. There are thirteen things in the four rooms that one can stand before: the button says what it is, and there is a card with what one does not see by looking. It is two short paragraphs and no more, since whoever wants to read goes home and reads. It is put away when she walks on.
+
+**St. George's** (`khonitown.js`, as all four are) is the only one of them with its light from above: it comes down from the drum in two shafts, and they are gone by evening. Between those who pray and what is behind it stands the screen, with six paintings. There are two places for candles, the round stand for the living and the low table under the cross for the dead, and at any hour there are others' there. **Hers are the long ones**, three of each at the most, and they burn until the day is over. What one pays is what one puts in the box, and whoever has nothing puts in nothing. That is all that is for sale in there. The priest, who used to stand before the door, stands beside it now that it is one, and at nine and at five he has three men singing with him.
+
+**The museum** has a ticket, good for ever, and it is sold where one stands: whoever comes to the axe first is asked for it at the axe. On the table is the town itself, a hundred and twenty-seven times smaller, out of the same numbers that it is built from (`khonimap.js`), with a red pin in number 7. What is told about the other five things is so, and was looked up: that Mose Khoneli was by tradition from here and is said to have written *Amiran-Darejaniani* in the twelfth century ([1](https://en.wikipedia.org/wiki/Mose_Khoneli)); the engraved axes, and that they are found many together ([2](https://golden-fleece.fitzmuseum.cam.ac.uk/explore/metal-working), [3](https://en.wikipedia.org/wiki/Colchian_culture)); eight thousand years of wine, and beeswax in the jars ([4](https://www.smithsonianmag.com/smart-news/oldest-evidence-wine-making-found-georgia-180967199/), [5](https://www.npr.org/sections/thesalt/2017/11/13/563281665/georgian-jars-hold-8-000-year-old-winemaking-clues)); silk ([6](https://georgia.travel/khoni-historical-museum)); the chonguri ([7](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/1840)); singing in three voices ([8](https://en.unesco.org/silkroad/silk-road-themes/intangible-cultural-heritage/georgian-polyphonic-singing)); three alphabets ([9](https://en.wikipedia.org/wiki/Georgian_scripts)). Where they do not agree with each other, on how old the cathedral is, nothing is said. What Eteri thinks about all of it is made up, and so is she.
+
+**The theatre** has three plays, one after the other from day to day, and they were written for it. A seat is in the second row. The picture goes dark, it is seven, the light goes from the hall to the stage, the curtain opens, and what they say is over whoever says it. A line stays as long as it takes to read it in peace, and **a touch on the picture is the next one**: whoever reads fast is through in half a minute. It is half past nine when one comes out, and one sleeps well on it. By the clock in Khoni nobody can have the evening come, so there they are always just about to go through the whole of it; that takes as long as it takes to read. From three to five they rehearse, and somebody in the first row knows better.
+
+**The town hall** gives two things, and both are to be seen from the street.
+
+- *A stall of one's own*, for 650. A tenth more for whatever is sold at the bazaar, and for good: that is the dearest thing in the town and is meant to be, being a good week in the beds. It is the one nearest to the bus that has no other stall before it. The first try chose the nearest, which stands in the second row, and the board hung where nobody will ever go.
+- *What the farm is called.* It is written with whatever keys one has, in any alphabet, twenty-two letters of it, and what cannot be painted on a board is left out before it is kept. The board hangs over the car's gate from a frame of its own, with a vine leaf at each end, 2.4 metres clear for a van, and over the stall it hangs as well. Whoever cannot think of anything finds a name in the field already.
+
+**What was wrong with it, and who found it.**
+
+- The button to *slip out* of the theatre did nothing. It asked who was in the street first, and inside there is no street. The stick got her out, so nobody had noticed; the test that presses it did.
+- On a telephone held sideways the list lies over the right half of the picture, and the picture made way for it by half of that, wherever she stood. In a shop that is right. In a hall seventeen steps wide she stood at the notices and was under the list. It goes over now as far as it takes for her to be in what is left, from head to foot.
+- The theatre was black. A camera had been told to look at something that was the numbers of a place and not a place, and looked nowhere.
+- "Nobody can get behind the counter" is a rule for shops. In a hall the counter is in a corner of it, and behind it is the hall: there the rule is that one cannot stand where somebody is standing.
+
+**What it costs to draw:** the church some 6,600 triangles, the town hall 7,600, the theatre 9,400 and the museum 16,600, against 97,000 for the street outside, which is not drawn meanwhile. The rooms are fetched when somebody comes near a door, the evening with the first seat and the board with the first name. A farm without a name fetches nothing.
+
+And one for whoever tests this next: the browser that GitHub has is not the one that was being used here. It is the smaller build of the same version, and refuses to change the size of a window that is in full screen. A test of §116 failed there twice and passed here every time. What runs here is the same build now.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

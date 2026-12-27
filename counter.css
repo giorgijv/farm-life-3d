@@ -93,6 +93,15 @@
 .counter-line:active { background: rgb(120 84 40 / 0.18); }
 .counter :is(.counter-line, .counter-shut):focus-visible { outline: 3px solid var(--stripe); outline-offset: -3px; }
 
+/* A card beside something, to be read: as much of it as there is, and it goes up and down. */
+.counter-card { flex: 0 1 auto; min-height: 0; padding: 2px 18px 6px; overflow: hidden auto; overscroll-behavior: contain; }
+.counter-card p { margin: 0 0 0.75em; font-size: 0.98rem; line-height: 1.5; }
+.counter-card:focus-visible { outline: 3px solid var(--stripe); outline-offset: -3px; }
+.counter.card .counter-head { padding-bottom: 4px; }
+/* And a line that is written in. */
+.counter-write { display: block; box-sizing: border-box; width: calc(100% - 16px); height: 50px; margin: 8px 8px 0; padding: 0 14px; border: 2px solid var(--stripe); border-radius: 10px; background: #fff; color: var(--ink); font: 700 1.12rem Georgia, 'Noto Serif Georgian', serif; }
+.counter-write:focus { outline: 3px solid var(--stripe); outline-offset: 1px; }
+
 .counter-purse { flex: none; margin: 0; padding: 9px 18px 11px; border-top: 2px solid rgb(120 84 40 / 0.25); font-size: 0.88rem; }
 
 /* With it up there is nothing else to press: what would lie under it makes room. */

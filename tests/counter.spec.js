@@ -66,7 +66,7 @@ test('whatever is on a list does something, for those who need it; and is not so
     };
     const seen = () => { const { coins, ...rest } = structuredClone({ coins: st.coins, bag: st.bag, seedBag: st.seedBag, quick: st.quick, quiet: st.quiet, read: st.read, torch: st.torch, dog: [st.dogs[0].state, st.dogs[0].shiftHours], fed: st.farmerFedUntil > Date.now(), hen: [st.chickens[0].state, st.chickens[0].starvesAt], cow: st.cows[0].feedAt, compost: st.compost, kept: st.kept, bed: st.plots[0].spoilsAt }); return { coins, rest: JSON.stringify(rest) }; };
     for (const [id, c, owes] of [...Object.entries(COUNTERS), ['k-bank', COUNTERS['k-bank'], true]]) for (const line of (owing = !!owes, need(), c.has(counter.now())).map((l) => l.id).filter((l) => !owes || l === 'loan')) {
-      need(); const it = c.has(counter.now()).find((l) => l.id === line); const before = seen(); const said = counter.buy(it.price, it.does); const after = seen();
+      need(); const it = c.has(counter.now()).find((l) => l.id === line); if (it.write !== undefined) it.does = { name: 'Three Roses' }; const before = seen(); const said = counter.buy(it.price, it.does); const after = seen();
       const o = { of: `${id} ${line}`, done: said.done, paid: before.coins - after.coins === it.price - (it.gives ?? 0), does: before.rest !== after.rest || said.says.length > 10, tells: it.tells.length > 20 };
       // Over and over, until there is no use for any more of it: and then no coin is taken.
       let n = 0; while (n < 60 && counter.buy(0, it.does).done) n += 1; st.coins = 5000; const { coins } = st; const no = counter.buy(it.price, it.does); o.enough = n < 60 && !no.done && no.says.length > 10 && st.coins === coins;
@@ -75,7 +75,7 @@ test('whatever is on a list does something, for those who need it; and is not so
     }
     return out;
   });
-  expect(r.length).toBeGreaterThanOrEqual(59); // five shops in Farm City, and fourteen in Khoni
+  expect(r.length).toBeGreaterThanOrEqual(67); // five shops in Farm City, and in Khoni fourteen and four that are nobody's shop
   for (const o of r) expect(o).toEqual({ of: o.of, done: true, paid: true, does: true, tells: true, enough: true, poor: true });
 });
 

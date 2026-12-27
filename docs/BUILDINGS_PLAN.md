@@ -97,8 +97,14 @@ Each is finished, tested and put up before the next is begun.
    planted by the path at number 7 and is in flower in a week; a parcel that is answered in three days; a line in
    the paper for tomorrow; an almanac that says every morning what the sky then does; and a bank that gives one in a
    hundred a night, never more than twenty, and comes for what it has lent.*
-4. **The town's own.** Town hall, museum, theatre, St. George's, the covered bazaar, the ticket office
-   and the kiosks, the guest house.
+4. **The town's own**, in two halves.
+   - ✓ *Town hall, museum, theatre, St. George's.*
+     *Done: four halls, each with a door of its own; and in them thirteen things to stand before, with a card to
+     each that says what one does not see. Candles that burn until the day is over. A ticket that is good for ever,
+     and what is told in the museum was looked up. Three plays, one every evening, seen from the second row, and a
+     touch on the picture is the next line. A stall of one's own that pays a tenth more for good, and a name for
+     the farm, on a board over the gate and over the stall.*
+   - *The covered bazaar, the ticket office and the kiosks, the guest house.*
 5. **The neighbours at home.** Merab's, Zhuzhuna's, Gela's and Shalva's: four rooms that could only be theirs.
 6. **Everybody else's.** The houses and the flats: laid out by what each house measures, furnished by who
    lives there, and each with the one thing that it makes.

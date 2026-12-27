@@ -12,6 +12,10 @@
  *
  * `now` is atCounterNow() in script.js. Where the clock is the one in Khoni (`real`)
  * nobody can sit an hour away, and nothing says that they do.
+ *
+ * And LOOKS, at the end: what there is to be read about the things that one stands before
+ * in the town's own rooms (khonitown.js), and pays nothing for. What is said there of the
+ * country is so, or it says that it is only told.
  */
 
 /** So many meals, said as how long nobody is hungry after it. */
@@ -33,6 +37,49 @@ function seedOfTheDay({ day, seeds, seed }) {
     does: { seeds: { [key]: BEDS } }, tells: 'Six for the price of five, and sown before anything is taken out of your purse.',
   };
 }
+
+/* What the theatre has: three plays, and another of them every evening. They were written
+   for this town, and nobody has put them on anywhere else. */
+export const PLAYS = [
+  {
+    id: 'bridges', name: 'Two Bridges', ka: 'ორი ხიდი', of: 'Two brothers, one river, and a bridge each, because neither of them will walk over the other one’s.',
+    irma: 'You will laugh, and then you will go home and ring your brother up.',
+    // Who says it, and what: 0 is Ia, who stands on the left, and 1 is Dato.
+    lines: [
+      [0, 'Your brother says that his bridge is the shorter one.'], [1, 'It is. He has built it where the river is narrow. Anybody can do that.'],
+      [0, 'He says that yours has a hole in it.'], [1, 'That is for fishing.'],
+      [0, 'Forty years, and you have not once been over to see us!'], [1, 'How would I? There is no bridge.'],
+      [0, 'There are two.'], [1, 'That is what I mean.'],
+      [0, 'Last night the water took both of them.'], [1, '… Both? Then he will be wanting wood.'],
+      [0, 'He is standing on the other side, and asks whether you have any.'], [1, 'Tell him … No. Give me my hat. I will shout it across myself.'],
+    ],
+  },
+  {
+    id: 'goat', name: 'The Goat Is at the Door', ka: 'თხა კართან', of: 'A family sits down to supper. Somebody knocks. It is the goat, and it is right.',
+    irma: 'It is a true story. The goat has been to see it twice.',
+    lines: [
+      [1, 'Somebody is knocking.'], [0, 'It is the goat.'],
+      [1, 'What does it want, at this hour?'], [0, 'It says that it was here before the house was.'],
+      [1, 'That was its grandmother.'], [0, 'It says that this is what it has come about.'],
+      [1, 'Tell it that we are eating.'], [0, 'It can see that. It asks what.'],
+      [1, '… Cabbage.'], [0, 'It asks whose.'],
+      [1, 'Well?'], [0, 'I have already put down another plate.'],
+    ],
+  },
+  {
+    id: 'bus', name: 'The Last Bus', ka: 'ბოლო ავტობუსი', of: 'Two people wait at a stop at night for the bus to Kutaisi, and each of them hopes that it is late.',
+    irma: 'There is no bus in it. People write to us about that.',
+    lines: [
+      [0, 'Is this where it stops?'], [1, 'This is where it is late.'],
+      [0, 'Have you been waiting long?'], [1, 'Since the one before. I let that one go. I had not finished thinking.'],
+      [0, 'And where are you going?'], [1, 'To Kutaisi. And you?'],
+      [0, 'Home. It is up there, behind the church.'], [1, 'Then why are you standing at the stop?'],
+      [0, 'There! Two lights.'], [1, 'It is empty. There would be room for everybody.'],
+      [0, 'Then one of us has to say something now.'], [1, '… The next one goes at seven.'],
+    ],
+  },
+];
+export const playOf = (day) => PLAYS[(((day + 1) % PLAYS.length) + PLAYS.length) % PLAYS.length];
 
 export const COUNTERS = {
   bakery: {
@@ -232,4 +279,123 @@ export const COUNTERS = {
         : { id: 'loan', emoji: '🧾', name: 'Borrow three hundred', price: 0, gives: 300, does: { borrow: 1 }, tells: `Now. In a week it is 340💰 that you give back${coins < 50 ? ', and by then something will have come up' : ''}.` },
     ],
   },
+
+  /* ---- The town's own: khonitown.js ---- */
+
+  // Nothing in here is for sale but these, and what they cost is whatever one puts in the box.
+  'k-church': {
+    who: 'Elene', says: 'Take as long as you like. It is quiet at this time of the day, and there is somewhere to sit.',
+    paint: '#5a2028', stripe: '#7c3a40', thanks: 'It burns until the evening.',
+    has: ({ coins }) => {
+      const price = Math.min(2, coins); const box = price ? 'What you pay is what you put in the box.' : 'Nobody looks what is put in the box, or whether.';
+      return [
+        { id: 'up', emoji: '🕯️', name: 'A candle, for somebody', price, does: { candle: 'up' }, tells: `It goes on the round stand before the screen. ${box}` },
+        { id: 'down', emoji: '🕯️', name: 'A candle, for somebody who has died', price, does: { candle: 'down' }, tells: 'It goes on the low table, on the left, under the cross. Nobody asks for whom.' },
+      ];
+    },
+  },
+  'k-museum': {
+    who: 'Eteri', says: 'Number 7, St. Nino Street? Then you are in it already. On the table, with the red pin.',
+    paint: '#4f6b4a', stripe: '#6c8a64', thanks: 'There you are. Begin with the town. Everybody does.',
+    has: () => [
+      { id: 'ticket', emoji: '🎟️', name: 'A ticket', price: 12, does: { ticket: 1 }, tells: 'For all six things there are, and for as often as you like. She writes your name on it.' },
+      { id: 'write', emoji: '📗', name: 'The book about the town', price: 21, does: { book: 1 }, tells: 'By the man who comes about the jar. Read in bed tonight, and you are up as if you had slept for two.' },
+    ],
+  },
+  'k-theatre': {
+    who: 'Irma', says: ({ day }) => playOf(day).irma,
+    paint: '#7a1f2e', stripe: '#9c3a47',
+    has: (now) => {
+      const { name } = playOf(now.day);
+      return [
+        { id: 'seat', emoji: '🎭', name: `A seat for “${name}”`, price: 35, does: { seat: 1 }, tells: now.real ? 'They are just about to go through it from beginning to end. Nobody leaves before then, and the morning after is a good one.' : `${now.hour < 19 ? 'The curtain goes up at seven, and until then it is not long.' : 'It has only just begun.'} Afterwards it is late, and the morning is a good one.` },
+        { id: 'plate', emoji: '🥪', name: 'Something small, from the buffet', price: 15, does: { feed: 0.6 }, tells: `A sandwich, a meringue, and lemonade out of a glass with a stem. Good for ${lasts(0.6, now)}.` },
+      ];
+    },
+  },
+  'k-townhall': {
+    who: 'Guranda', says: 'Forty-seven. That is you. You have been it for some time.',
+    paint: '#2f4f5a', stripe: '#4a6e7a',
+    has: ({ called = '' }) => [
+      { id: 'stall', emoji: '🏪', name: 'A stall of your own', price: 650, does: { stall: 1 }, tells: 'At the bazaar, with a board over it that says whose it is. From then on you are paid a tenth more there. For good.' },
+      { id: 'name', emoji: '🪧', name: 'What the farm is called', price: 40, does: { name: '' }, write: called, suggest: CALLED, tells: 'She writes it in the large book, and you get a board over your gate.' },
+    ],
+  },
 };
+/** What a farm could be called, for whoever cannot think of anything. */
+const CALLED = ['Under the Vine', 'The Quince Tree', 'Three Roses', 'Good Morning', 'The Sunny Yard'];
+
+/* A look at something: what is written on the card beside it, and what is not. `says` is
+   one paragraph after another, or how they come out just now. */
+export const LOOKS = {
+  'k-church': {
+    cross: {
+      name: 'The cross of vine wood',
+      says: ['Two pieces of a vine, and the arms of it hang down a little. St. Nino had one like it when she came to Georgia, in the fourth century, and it was tied together with her own hair. So it is told, and that is how it has been drawn ever since.', 'The street that you live in is called after her.'],
+    },
+    paintings: {
+      name: 'The paintings',
+      says: ['Somebody stood on a ladder for three summers to do these. The red and the yellow are earth, and the black is soot. The blue came from a long way off, and cost the most: so there is a little of it everywhere, and nowhere very much.', 'They all look at you, wherever you stand. It is meant kindly.'],
+    },
+    giorgi: {
+      name: 'St. George',
+      says: ['It is his church. There are so many in this country that are called after him that it is said there is one for every day of the year.', 'Somebody has put a flower there. There is always one, and nobody has ever seen who does it.'],
+    },
+  },
+  'k-museum': {
+    needs: 'ticket', // or else this, and the line that sells it
+    asks: 'A ticket first, if you would be so kind. I have brought the roll with me.',
+    all: 'That was all of it. Now you know more about the town than the mayor does.',
+    town: {
+      name: 'The town, on a table',
+      says: ['Khoni, a hundred and twenty-seven times smaller than it is, by the upper form of the school. The red pin is number 7, St. Nino Street: the glue was still wet when you came, Eteri says, and so they put one in.', 'Every house is on it that there was room for on the table. The people out of the others come in now and then and ask about it.'],
+    },
+    axe: {
+      name: 'An axe',
+      says: ['Bronze, and nearly three thousand years old. They are found all over the west of Georgia, and often many of them lie together in one hole. Somebody put them there and wanted to come back for them.', 'There is an animal scratched into the blade. Eteri says that it is a dog. Somebody came from Tbilisi and said that it was a wolf. But they had no dog, she says.'],
+    },
+    jar: {
+      name: 'A jar for wine',
+      says: ['A qvevri. It is dug in up to its neck, and down there it is as cool in August as in March. Inside it is lined with beeswax. The grapes go in with their skins, and then one waits.', 'In the clay of jars that were dug up south of Tbilisi there were traces of wine, and they are some eight thousand years old. So far nobody has found any that are older.'],
+    },
+    letters: {
+      name: 'Three alphabets, and a book',
+      says: ['Georgian has been written in three ways. The first of them has been there since the fifth century and the second since the ninth. The third, the round one, came in the eleventh, and that is the one that is over the shops. It has thirty-three letters.', 'The book was written by somebody from here, or so it has always been said: Mose Khoneli means Mose from Khoni. It is more than eight hundred years old, and it is about knights. There are twelve chapters of it, and hardly a quiet page.'],
+    },
+    silk: {
+      name: 'A dress',
+      says: ['Khoni lived by silk. In many a house there was one room where nobody was allowed to talk loudly: there were silkworms in it, eating mulberry leaves, and it was said that they do not like a noise.', 'What came out at the other end was this. It was worn once, to a wedding. Eteri will not say to whose.'],
+    },
+    chonguri: {
+      name: 'A chonguri',
+      says: ['Four strings, which used to be of silk as well, and a belly made of ribs, like a boat. It belongs to the west of the country, and to whoever is singing.', 'They sing in three voices here. Each of them goes its own way, and at the end they all arrive. That is on the list of what the whole world ought to look after.'],
+    },
+  },
+  'k-theatre': {
+    stage: {
+      name: 'The stage',
+      says: ({ day, hour }) => {
+        const { name } = playOf(day);
+        if (hour >= 19 && hour < 21.25) return [`“${name}”. It has begun, and somebody in the second row has turned round to look at you.`];
+        if (hour >= 15 && hour < 17) return [`They are trying out “${name}”. He has forgotten the same line for the third time. The gentleman in the first row says it along with him, and louder.`, 'In the evening it is lit, and he will know it. He always does.'];
+        return ['The curtain is down. Somebody is hammering behind it, and somebody else says that it was straight before.', `This evening it is “${name}”, at seven.`];
+      },
+    },
+    posters: {
+      name: 'What is on',
+      says: ({ day }) => [[day, 'This evening, at seven'], [day + 1, 'Tomorrow'], [day + 2, 'The day after']].map(([d, when]) => { const { name, of } = playOf(d); return `${when}: “${name}”. ${of}`; }),
+    },
+  },
+  'k-townhall': {
+    map: {
+      name: 'The town, by the town',
+      says: ['Every house is on it that pays its rates, and so are four that do not. The red dot is where you are standing. The blue one is where you live.', 'Somebody has written “Here?” in pencil in the middle of the park. Nobody has rubbed it out, and nobody has asked.'],
+    },
+    notices: {
+      name: 'The notices',
+      says: ['“Water. On Thursday there is none between ten and twelve. Fill a bucket.”', '“Vines, two years old, from somebody who has too many. Ask for Tamaz.”', '“Lost: a dog. Brown. He does not answer to anything, but he does to cheese.”', '“The bazaar is open from seven to six. This has not changed. Please do not ask at window one.”', '“A wedding! On Saturday. Everybody.”', '“The last bus. It is late. This is known.”'],
+    },
+  },
+};
+/** Of the six there are in the museum, which is which: a bit for each in the save. */
+export const CASES = ['town', 'axe', 'jar', 'letters', 'silk', 'chonguri'];

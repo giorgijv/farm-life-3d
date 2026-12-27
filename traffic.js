@@ -678,7 +678,10 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       c.past = [was, ...c.past.slice(0, 2)];
       if (was.turn) c.left.set(was, clock);
       // Into a junction that is not its own, which is luck until two of them are.
-      if (c.way[0].turn) for (const t of [c.way[0], straightAfter(c, c.way[0])]) if (t?.against.size && !c.holds.includes(t)) tally.uninvited += 1;
+      if (c.way[0].turn) for (const t of [c.way[0], straightAfter(c, c.way[0])]) if (t?.against.size && !c.holds.includes(t)) {
+        tally.uninvited += 1; // once in a day and a night of it, as far as anybody has seen; and so it is written down how that was
+        tally.how = { bus: !!c.bus, kind: c.kind, v: c.v, s: c.s, why: c.why, waited: c.waited, next: t !== c.way[0], holds: c.holds.length, off: c.off, way: c.way.slice(0, 5).map((l) => (l.turn ? 'turn' : +l.length.toFixed(1))) };
+      }
       if (!was.turn) for (const t of c.holds) if (!c.way.includes(t)) letGo(c, t);
     }
     /* Clear of the junction once its tail is, and that also where its way comes

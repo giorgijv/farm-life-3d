@@ -99,6 +99,11 @@ const OPENING = {
   'k-books': { from: 10, to: 20 },
   'k-post': { from: 9, to: 18 },
   'k-bank': { from: 9, to: 17 },
+  // And what is the town's own: khonitown.js.
+  'k-church': { from: 8, to: 20 },
+  'k-museum': { from: 10, to: 18 },
+  'k-theatre': { from: 12, to: 22 },
+  'k-townhall': { from: 9, to: 18 },
 };
 function isOpen(place, hour = state.hour) {
   const h = OPENING[place];
@@ -552,6 +557,16 @@ const ACHIEVEMENTS = [
     id: 'wealthy_farmer', emoji: '💰', name: 'Wealthy Farmer', reward: 100,
     description: 'Hold 1000 coins at once.',
     check: (s) => s.coins >= 1000,
+  },
+  {
+    id: 'local_knowledge', emoji: '🏛️', name: 'Local Knowledge', reward: 40,
+    description: 'Look at all six things in the museum in Khoni.',
+    check: (s) => s.kept.cases === 63,
+  },
+  {
+    id: 'a_regular', emoji: '🎭', name: 'A Regular', reward: 60,
+    description: 'See all three plays that the theatre in Khoni has.',
+    check: (s) => s.kept.plays === 7,
   },
   {
     id: 'week_one', emoji: '📅', name: 'Week One', reward: 80,
@@ -3731,7 +3746,7 @@ function runPrompt() {
   if (target.type === 'leave') return !!window.Farm3DScene?.leave(target.id);
   /* At Hardware & Feed's counter: the tools are on the Farm City tab, and
      standing here is what opens it for buying. */
-  if (target.type === 'counter' && target.sells === 'list') { SFX.click(); window.Farm3DBridge.counter.show(target); return true; }
+  if (target.type === 'look' || (target.type === 'counter' && target.sells === 'list')) { SFX.click(); window.Farm3DBridge.counter.show(target); return true; }
   if (target.type === 'counter' && plugWanted()) return buyPlug();
   if (target.type === 'counter') { setActiveTab('city'); return true; }
   if (target.type === 'bed') return sleepUntilMorning();
@@ -3910,6 +3925,8 @@ window.Farm3DBridge = {
     now: () => atCounterNow(), whyNot, buy: buyOver, ready: counterReady, open: () => counterOpen(),
     show: (at) => counterReady().then((c) => { c.show(at); armBack(); }),
     shut: () => counter?.shut(),
+    spot: () => counter?.spot(), // where one stands for it, if that is not the counter
+    saw: (place, look) => { if (look === 'chonguri') window.Farm3DScene?.cry(look); const n = deeds.saw(place, look); if (n) { saveState(); checkAchievements(); } return n; },
   },
   /** How much quicker than usual they are on their feet. */
   pace: () => 1 + Math.max(state.quick && hoursSoFar() < state.quick.until ? state.quick.by : 0, upFresh()) + (state.kept.boots?.until >= state.day ? BOOTS_BY : 0),
@@ -5105,11 +5122,12 @@ const TALKED_OF = 0.9;
 const talkedOf = () => state.tales.zhuzhuna?.gossip === state.day;
 /* And a tenth more, for as long as Shalva goes on about a certain bottle there. */
 const WELL_SPOKEN_OF = 1.1;
+const OWN_STALL = 1.1; // for good (the town hall)
 const wellSpokenOf = () => state.tales.shalva?.praise >= state.day;
 /* The same for a day with a line about it in the paper; and half as much for somebody
    who has been to have their hair seen to, or their shoes. */
 const WELL_TURNED_OUT = 1.05;
-const wellTurnedOut = () => (state.kept.notice === state.day ? WELL_SPOKEN_OF : 1) * (state.kept.looks >= state.day ? WELL_TURNED_OUT : 1);
+const wellTurnedOut = () => (state.kept.stall ? OWN_STALL : 1) * (state.kept.notice === state.day ? WELL_SPOKEN_OF : 1) * (state.kept.looks >= state.day ? WELL_TURNED_OUT : 1);
 const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1) * wellTurnedOut());
 
 /** What there is to sell there: in her arms, and in the car if that is by. */
@@ -5472,6 +5490,22 @@ function sitAWhile(hours, { until = 0, says = null }) {
   }, reducedMotion() ? 0 : 2600); // when they have said what there is to say to it
 }
 
+/** The picture goes dark, `work` is done, and the light comes back: or none of it, if it is dark already. */
+const inTheDark = (work) => new Promise((done) => {
+  if (asleep) { done(false); return; }
+  asleep = true;
+  const veil = document.getElementById('sleepVeil');
+  veil.classList.add('down');
+  setTimeout(() => { work(); asleep = false; tick(); veil.classList.remove('down'); done(true); }, reducedMotion() ? 0 : NIGHT_FADE_MS);
+});
+/** At the theatre (evening.js), and `play` is what is on. */
+function eveningOut(play) {
+  import('./evening.js').then((m) => m.evening(play, {
+    scene: window.Farm3DScene, dark: inTheDark, real: () => state.clock === 'khoni', hour: () => state.hour, pass: passTheTime, clock: clockText, say: showToast,
+    first: [1, 2, 4].includes(state.kept.plays), // the first of the three, whichever that was
+  })).catch((err) => console.warn('farm: there is no performance today', err));
+}
+
 /* ------------------------------------------------------------------ */
 /* Over a counter                                                        */
 /* ------------------------------------------------------------------ */
@@ -5623,7 +5657,7 @@ function deedsReady() {
     deeds = m.buildDeeds({
       state: () => state, goods: GOODS, bagHolds: BAG_HOLDS, night, seasonOf: seasonOn, nextStorm: nextHurricaneDay, say: (text) => showToast(text),
       livestock: () => LIVESTOCK_ORDER.flatMap((kind) => state[ANIMALS[kind].stateKey].map((animal) => ({ animal, def: ANIMALS[kind] }))),
-      takes: animalProduceTime, seeds: (key, n) => { state.seedBag[key] = Math.min(SEED_BAG_HOLDS, seedBought(key) + n); },
+      real: () => state.clock === 'khoni', evening: eveningOut, takes: animalProduceTime, seeds: (key, n) => { state.seedBag[key] = Math.min(SEED_BAG_HOLDS, seedBought(key) + n); },
     });
     Object.assign(DOES, deeds.DOES);
     return deeds;

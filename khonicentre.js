@@ -267,7 +267,7 @@ function church(pen, solids, views, site) {
   solids.box(...pen.world(0, 0), aw, d, yaw, high, 'church');
   solids.post(...pen.world(0, -d / 2 + 0.1), aw * 0.4, high, 'church');
   views.box(...pen.world(0, 0), w + 0.8, d + 0.6, yaw, high + 1.4, 'church').y0 = low;
-  return { door: [0, d / 2 + 1.4] };
+  return { door: [0, d / 2 + 1.4], leaf: d / 2 };
 }
 
 /* A bell tower: two open storeys on a square base. */
@@ -334,7 +334,7 @@ function townHall(pen, solids, views, signs, site, roll) {
   solids.post(...pen.world(-w / 2 + 0.6, d / 2 + 0.7), 0.1, 6, 'flagpole');
   solids.box(...pen.world(0, body.z), w, body.d, yaw, h + 2, 'townhall');
   views.box(...pen.world(0, 0), w + 0.7, d, yaw, h + 1.6, 'townhall').y0 = h - 0.2;
-  return { door: [0, front + 0.6] };
+  return { door: [0, front + 0.6], leaf: front };
 }
 
 function theatre(pen, solids, views, signs, site, roll) {
@@ -361,7 +361,7 @@ function theatre(pen, solids, views, signs, site, roll) {
   windowsAcross(pen, body, 'k', w, 3.2, 4, 0.95, 1.4, TRIM, roll);
   solids.box(...pen.world(0, body.z), w, body.d, yaw, h + 2, 'theatre');
   views.box(...pen.world(0, 0), w + 0.6, d, yaw, h + 1.6, 'theatre').y0 = h - 0.2;
-  return { door: [0, front + 0.6] };
+  return { door: [0, front + 0.6], leaf: front };
 }
 
 function museum(pen, solids, views, signs, site, roll) {
@@ -383,7 +383,7 @@ function museum(pen, solids, views, signs, site, roll) {
   }
   solids.box(...pen.world(0, 0), w, d, yaw, h + 1.5, 'museum');
   views.box(...pen.world(0, 0), w + 0.7, d + 0.7, yaw, h + 1.4, 'museum').y0 = h - 0.2;
-  return { door: [0, d / 2 + 0.7] };
+  return { door: [0, d / 2 + 0.7], leaf: d / 2 };
 }
 
 /* The covered market: a roof on posts, open at the front, stalls beneath. */
@@ -1195,9 +1195,11 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
     const s = SITES[id];
     return [blocks.at(s.x, s.z, s.yaw).on('solid'), blocks.at(s.x, s.z, s.yaw).on('near'), s];
   };
+  /* `door` is where one stands before it, and `leaf`, for those that can be gone into
+     (khonitown.js), how far out from the middle the wall is that it hangs in. */
   const say = (id, pen, s, made, name = SIGNS[id]?.[1] ?? '', ka = SIGNS[id]?.[0] ?? '') => {
     const [x, z] = pen.world(...made.door);
-    places.push({ id, name, ka, x: s.x, z: s.z, w: s.w, d: s.d, yaw: s.yaw, door: { x, z, yaw: s.yaw }, doors: made.doors?.map((p) => pen.world(...p)) });
+    places.push({ id, name, ka, x: s.x, z: s.z, w: s.w, d: s.d, yaw: s.yaw, door: { x, z, yaw: s.yaw }, doors: made.doors?.map((p) => pen.world(...p)), ...(made.leaf && { face: made.leaf, along: made.door[0] }) });
     return { x, z };
   };
 

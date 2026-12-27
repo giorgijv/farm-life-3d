@@ -15,6 +15,7 @@ import { paint } from './signs.js';
 import { hello, noise } from './interiors.js';
 import { PI, FRONT, COLOURS, limewash, tiledWall, brickWall, clayFloor, flags, DRAWN, board, photo, label, pieces } from './roomkit.js';
 import { SHOPS } from './khonishops.js';
+import { TOWNS } from './khonitown.js';
 
 /** A loaf of the bread that is baked here: long, and drawn out to a point at both ends. */
 const shoti = (p, x, y, z, yaw = 0, dark = false, s = 1) => { p.ball(dark ? 'goldDark' : 'gold', 0.07 * s, x, y + 0.035 * s, z, [2.9, 0.5, 0.95], yaw); p.ball(dark ? 'gold' : 'dough', 0.045 * s, x, y + 0.055 * s, z, [2.2, 0.35, 0.6], yaw, 0); };
@@ -468,16 +469,18 @@ const ROOMS = {
     design: shop, deep: 5.75, colours: { wall: '#f1e7c9', dado: '#8fb0c4', rail: '#3f6fa8', paint: '#b23a32', trim: '#7a241e' },
     cells: [board('მაღაზია', 'and what else?', [['თესლი', 'seed'], ['საკვები', 'feed'], ['ფარანი', 'a torch']], '#f7f1df', '#b23a32', '#3f6fa8'), label('seeds', 'თესლი', '#efe0b4', '#2f6b35'), label('feed', 'საკვები', '#e6d3a4', '#7a3b1c')],
   },
-  ...SHOPS,
+  ...SHOPS, ...TOWNS,
 };
 export const HAS_ROOM = Object.keys(ROOMS);
 
-/** What interiors.js is to build, for one of the shops as khonicentre.js has put it up. */
-export function roomSpecOf(id, name, at) {
-  const room = ROOMS[at.trade];
+/** What interiors.js is to build, for one of the shops as khonicentre.js has put it up;
+    or for one of the houses that are everybody's, which are not as big inside as the
+    ground they stand on, and say themselves how big they are (khonitown.js). */
+export function roomSpecOf(id, name, at, { town = null, home = null } = {}) {
+  const room = ROOMS[at.trade ?? at.id];
   if (!room) return null;
   const [s, c] = [Math.sin(at.yaw), Math.cos(at.yaw)];
-  const half = at.w / 2 - 0.16;
+  const half = room.half ?? at.w / 2 - 0.16; const face = at.face ?? at.d / 2;
   // The doorway is half a step in front of the wall, as one stands there.
   const along = (at.door.x - at.x) * c - (at.door.z - at.z) * s;
   return {
@@ -485,9 +488,10 @@ export function roomSpecOf(id, name, at) {
     /* No two of them on that road are quite square to each other, and a room is walked about in
        as if it were square to the map. It is a picture of its own, so it is: which way it lies
        from the street is a matter for the door (scene.js). */
-    x: at.x + s * (at.d / 2), z: at.z + c * (at.d / 2), yaw: 0,
-    room: { minX: -half, maxX: half, back: -Math.min(room.deep, at.d - 0.16) },
-    door: { x: along, w: 1.05 },
+    x: at.x + s * face, z: at.z + c * face, yaw: 0,
+    room: { minX: -half, maxX: half, back: -Math.min(room.deep, at.d - 0.16) }, tall: room.tall, sill: room.sill,
+    door: { x: along, w: room.door ?? 1.05 },
+    town, home, // which is on a table in the museum
     colours: room.colours, floor: room.floorOf ?? 'boards', underfoot: room.underfoot, walls: room.wall, ground: room.floor,
     cells: [...COMMON, ...room.cells], draw: room.draw ? { ...DRAWN, ...room.draw } : DRAWN, paint: room.more ? { ...COLOURS, ...room.more } : COLOURS, wide: true,
   };

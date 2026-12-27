@@ -9,8 +9,10 @@ test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTo
 const SAVE_KEY = 'farmLife3dSave_v1';
 const EATS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
 const DONE = { 'k-pharmacy': 'Ketevan', 'k-salon': 'Makvala', 'k-shoes': 'Vakhtang', 'k-flowers': 'Darejan', 'k-books': 'Omar', 'k-post': 'Lamzira', 'k-bank': 'Jemal' };
-/* The two halves of the main road by themselves: each goes through every one of its rooms. */
-const HALVES = [['where one eats', EATS], ['where one has something done', DONE]];
+const TOWN = { 'k-church': 'Elene', 'k-museum': 'Eteri', 'k-theatre': 'Irma', 'k-townhall': 'Guranda' };
+/* The two halves of the main road by themselves, and what belongs to the town (khonitown.js;
+   more of that is in townrooms.spec.js): each goes through every one of its rooms. */
+const HALVES = [['where one eats', EATS], ['where one has something done', DONE], ['what is the town’s own', TOWN]];
 const makeSave = (more = {}) => ({
   coins: 900, day: 10, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null, spoilsAt: null, rotten: false })), hurricanesSeen: 9,
@@ -97,9 +99,9 @@ for (const [half, SHOPS] of HALVES) test(`${half}: there is somebody behind ever
     }, id);
     expect(r, id).toEqual({ near: true, in: true });
     const list = page.locator('#counter'); await expect(list).toBeVisible(); await expect(list.locator('.counter-says')).toContainText(`${who}: “`);
-    // A line of it bought, there and then.
-    const before = await page.evaluate(() => window.Farm3DBridge.getState().coins); const line = list.locator('.counter-line:not(.no)').first(); const price = parseInt(await line.locator('.counter-price').textContent(), 10); await line.tap();
-    await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().coins)).toBe(before - price);
+    // A line of it bought, there and then. (After a seat at the theatre there is a play.)
+    if (id !== 'k-theatre') { const before = await page.evaluate(() => window.Farm3DBridge.getState().coins); const line = list.locator('.counter-line:not(.no)').first(); const price = parseInt(await line.locator('.counter-price').textContent(), 10); await line.tap();
+    await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().coins)).toBe(before - price); }
     await list.getByRole('button', { name: 'Leave the counter' }).tap(); await expect(list).toBeHidden(); await page.evaluate(() => window.Farm3DScene.leave());
   }
   expect(page.broke).toEqual([]);
@@ -108,9 +110,9 @@ for (const [half, SHOPS] of HALVES) test(`${half}: there is somebody behind ever
 for (const [half, SHOPS] of HALVES) test(`${half}: each room is inside its own four walls, and there is a way to all of the floor that is not stood on`, async ({ page }) => {
   await inKhoni(page);
   const rooms = await page.evaluate(async (ids) => {
-    const s = window.Farm3DScene; const shops = s.khoniCentre().shops; const out = [];
+    const s = window.Farm3DScene; const { shops, places } = s.khoniCentre(); const out = [];
     for (const id of ids) {
-      window.before(id); s.enter(id); const r = s.interior(); const shop = shops.find((q) => `k-${q.trade}` === id); const { walk } = r; const own = Object.entries(r.pieces);
+      window.before(id); s.enter(id); const r = s.interior(); const shop = shops.find((q) => `k-${q.trade}` === id) ?? places.find((q) => `k-${q.id}` === id); const { walk } = r; const own = Object.entries(r.pieces);
       const cell = 0.1; const nx = Math.floor((walk.maxX - walk.minX) / cell); const nz = Math.floor((walk.maxZ - walk.minZ) / cell); const at = (i, j) => [walk.minX + (i + 0.5) * cell, walk.minZ + (j + 0.5) * cell];
       const free = []; for (let j = 0; j < nz; j += 1) for (let i = 0; i < nx; i += 1) free.push(!s.blocked(...at(i, j)));
       const first = Math.floor((r.door.inside.z - walk.minZ) / cell - 0.5) * nx + Math.floor((r.door.inside.x - walk.minX) / cell); const seen = new Set([first]); const todo = [first];
@@ -120,7 +122,8 @@ for (const [half, SHOPS] of HALVES) test(`${half}: each room is inside its own f
       const shoved = []; for (const u of [0.01, 0.25, 0.5, 0.75, 0.99]) for (const v of [0.01, 0.5, 0.99]) { const [x, y] = [walk.minX + (walk.maxX - walk.minX) * u, walk.minZ + (walk.maxZ - walk.minZ) * v]; if (s.blocked(x, y)) continue; s.putFarmerAt(x, y); const b = s.pushOn(0, -1, 0.02, 0.02); if (Math.hypot(b.x - x, b.z - y) > 0.1) shoved.push([u, v]); }
       // Behind the counter is somewhere she has no business to be.
       const behind = free.reduce((n, f, k) => n + (f && !seen.has(k) && at(k % nx, Math.floor(k / nx))[1] < z.minZ ? 1 : 0), 0);
-      const crept = [...seen].filter((k) => { const [x, y] = at(k % nx, Math.floor(k / nx)); return x > z.minX && x < z.maxX && y < z.minZ - 0.7; }).length;
+      // (A shop ends there. In a hall the counter is in a corner of it, and what is behind that is the hall: there it is only not where somebody stands already.)
+      const crept = [...seen].filter((k) => { const [x, y] = at(k % nx, Math.floor(k / nx)); return x > z.minX && x < z.maxX && y < z.minZ - 0.7 && (shops.includes(shop) || Math.hypot(x - r.keeper.x, y - r.keeper.z) < 0.4); }).length;
       out.push({ id, shoved, crept, wide: r.floor.width <= shop.w, deep: r.floor.depth <= shop.d, lost: all - seen.size - behind, floor: +(seen.size * cell * cell).toFixed(1), served: +(served * cell * cell).toFixed(2), triangles: r.triangles, sticks: own.filter(([, b]) => b.minX < r.floor.minX - 0.05 || b.maxX > r.floor.maxX + 0.05 || b.minZ < r.floor.minZ - 0.05 || b.maxZ > r.floor.maxZ + 0.05).map(([n]) => n) });
       s.leave();
     }
@@ -136,6 +139,9 @@ test('they keep hours, and say when; and who sits there is there when they would
   expect(await at('k-cafe', 12)).toBe(3); expect(await at('k-cafe', 21)).toBe(1); expect(await at('k-khachapuri', 12)).toBe(3); expect(await at('k-khachapuri', 18)).toBe(2); expect(await at('k-sweets', 11)).toBe(0); expect(await at('k-sweets', 16)).toBe(2); expect(await at('k-wine', 16)).toBe(0); expect(await at('k-salon', 11)).toBe(3); expect(await at('k-pharmacy', 9)).toBe(1); expect(await at('k-books', 15)).toBe(1); expect(await at('k-bank', 10)).toBe(2);
   for (const [id, opens] of [['k-bread', '06:00'], ['k-khachapuri', '09:00'], ['k-cafe', '08:00'], ['k-sweets', '09:00'], ['k-meat', '07:00'], ['k-wine', '10:00'], ['k-shop', '07:00'], ['k-pharmacy', '08:00'], ['k-salon', '09:00'], ['k-shoes', '09:00'], ['k-flowers', '08:00'], ['k-books', '10:00'], ['k-post', '09:00'], ['k-bank', '09:00']]) { const said = await at(id, 2); if (id === 'k-bread') expect(said).toBe('🔒 Shut. The Bread Oven opens at 06:00.'); else expect(typeof said, id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); } // it is not said again at every door for some seconds
   expect(await at('k-bread', 6.5)).toBe(0);
+  // In the church in the morning, and with three singing at five, with a class in the museum, and at a rehearsal; at the play itself; and at the town hall there is always somebody waiting.
+  for (const [id, hour, n] of [['k-church', 8.5, 1], ['k-church', 13, 1], ['k-church', 17, 4], ['k-church', 18.5, 1], ['k-museum', 12, 3], ['k-museum', 15, 1], ['k-theatre', 13, 0], ['k-theatre', 16, 4], ['k-theatre', 20, 9], ['k-townhall', 12, 3]]) expect(await at(id, hour), `${id} at ${hour}`).toBe(n);
+  for (const [id, opens] of [['k-church', '08:00'], ['k-museum', '10:00'], ['k-theatre', '12:00'], ['k-townhall', '09:00']]) { expect(typeof await at(id, 3), id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); }
 });
 
 test('what is in them is not fetched before somebody is near a door, and then she is let in as soon as it is there', async ({ page }) => {
