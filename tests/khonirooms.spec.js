@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
    and out of it, up to whoever is behind the counter, and who else is there. What they
    sell is in counter.spec.js, and what the neighbours say to it in tales.spec.js. */
 
-test.describe.configure({ timeout: 150_000 }); // a room is drawn at every step of it
+test.describe.configure({ timeout: 210_000 }); // a room is drawn at every step of it, and GitHub's slowest machine takes a minute and a half
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const EATS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };

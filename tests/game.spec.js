@@ -3140,18 +3140,28 @@ test.describe('the clock', () => {
       nextAnimalId: 3,
       farmerFedUntil: now + 0.7 * FARMER_MEAL_MS,
     }));
-    const read = () => page.evaluate(() => [
-      plotProgress(state.plots[0]), freshness(state.plots[1]), animalProgress(state.cows[0], ANIMALS.cow),
-      fedness(state.chickens[0]), farmerEnergy(),
-    ]);
-    const before = await read();
-    await page.evaluate(() => setClock('khoni'));
-    const there = await read();
-    await page.evaluate(() => setClock('quick'));
-    const back = await read();
+    // And no time goes by while that is looked at: on a slow machine it was two seconds, and a cow is done in forty.
+    const { before, there, back } = await page.evaluate(([day, meal]) => {
+      const read = () => [
+        plotProgress(state.plots[0]), freshness(state.plots[1]), animalProgress(state.cows[0], ANIMALS.cow),
+        fedness(state.chickens[0]), farmerEnergy(),
+      ];
+      const real = Date.now; const at = real();
+      Date.now = () => at;
+      try {
+        // However long it has taken to load.
+        state.plots[0].plantedAt = at / 1000 - 48; state.plots[1].spoilsAt = at + 0.6 * day;
+        Object.assign(state.cows[0], { state: 'producing', feedAt: at / 1000 - 18 }); state.chickens[0].starvesAt = at + 0.5 * day; state.farmerFedUntil = at + 0.7 * meal;
+        const got = { before: read() };
+        setClock('khoni'); got.there = read();
+        setClock('quick'); got.back = read();
+        return got;
+      } finally { Date.now = real; }
+    }, [DAY_LENGTH_MS, FARMER_MEAL_MS]);
     before.forEach((v, i) => {
-      expect(Math.abs(there[i] - v), `${i} on Khoni's`).toBeLessThan(0.03);
-      expect(Math.abs(back[i] - v), `${i} and back`).toBeLessThan(0.06);
+      expect(v, `${i} before`).toBeGreaterThan(0.1); expect(v, `${i} before`).toBeLessThan(0.99);
+      expect(Math.abs(there[i] - v), `${i} on Khoni's`).toBeLessThan(0.002);
+      expect(Math.abs(back[i] - v), `${i} and back`).toBeLessThan(0.002);
     });
     // And on Khoni's it is hours that they have left, not minutes.
     const left = await page.evaluate(() => { setClock('khoni'); return cropGrowTime(CROPS.pumpkin); });
@@ -4440,57 +4450,42 @@ test.describe('animals that roam', () => {
       return s.putHerAt(...s.yardPoint(from.x, from.z));
     })).toBe(true);
 
-    /* Steered at the cow's own live position rather than in a fixed
-       direction, and re-aimed every tick: the cow is, by design, not staying
-       still while she walks up. A player working the stick would correct the
-       same way.
+    /* Steered at the cow's own live position rather than in a fixed direction, and
+       re-aimed every step: the cow is, by design, not staying still while she walks up.
+       A player working the stick would correct the same way, and push it less when she is
+       close.
 
-       The stick is pushed at less than full deflection once she is close —
-       drive()'s magnitude scales her speed (see steer() in scene.js), and a
-       full-speed straight line at a slow-moving target massively overshoots
-       at WALK_SPEED's 4.2 units/second in a pen barely two wide, so the
-       first version of this loop mostly saw her fly through REACH and out
-       the other side rather than land in it.
-
-       And it all runs as one page.evaluate rather than a Node-side loop of
-       many small ones. That was tried first and it was doubly wrong: every
-       tick's round trip left a gap between "yes, in reach" and "so what does
-       the button say now" for the still-roaming cow to wander back out of in
-       — an intermittent real failure, not a flaky assertion — and the sheer
-       number of round trips (driving alone was one per tick) was slow enough
-       to starve this page's own rAF under the two workers CI runs this
-       suite at, which is exactly the contention this project's render loop
-       has needed defending against before (see the walk-timing bug in the
-       art bible). Every read and every drive call below happens in the same
-       browser-side tick they are decided from, and only the final, settled
-       outcome ever crosses back to Node. */
-    const landedOn = await page.evaluate(() => new Promise((resolve) => {
+       In steps of her own, a twentieth of a second each, and not in pictures. By the
+       picture, on a machine that has one of them a second, she went four metres at a time
+       and past the cow, and past it again coming back: a minute and a half of that, and
+       once two, which is all the time there is. What the button says is there with the
+       next picture; and if the cow has gone somewhere else by then, so does she. */
+    const landedOn = await page.evaluate(async () => {
       const scene = window.Farm3DScene;
-      let tick = 0;
-      function step() {
+      const picture = () => new Promise((done) => {
+        const n = scene.drawn();
+        const look = () => (scene.drawn() === n ? requestAnimationFrame(look) : done());
+        requestAnimationFrame(look);
+      });
+      const near = () => { const r = scene.reachable(); return r?.type === 'animal' && r.distance < 0.5 ? r : null; };
+      const { lot } = scene.nino7();
+      for (let tick = 0; tick < 1200; tick += 1) {
+        if (near()) {
+          await picture();
+          const reach = near();
+          if (reach) return { reach, promptText: document.getElementById('actionPrompt')?.textContent ?? '' };
+        }
         const cow = scene.animalAt('cow', 0);
         const here = scene.yardAt();
-        const dx = cow.x - here.x;
-        const dz = cow.z - here.z;
+        const [dx, dz] = [cow.x - here.x, cow.z - here.z];
         const dist = Math.hypot(dx, dz) || 1;
-        const mag = dist < 0.6 ? 0.15 : 1;
-        scene.driveInYard((dx / dist) * mag, (dz / dist) * mag);
-
-        const reach = scene.reachable();
-        if (reach?.type === 'animal' && reach.distance < 0.5) {
-          scene.drive(0, 0);
-          resolve({
-            reach,
-            promptText: document.getElementById('actionPrompt')?.textContent ?? '',
-          });
-          return;
-        }
-        tick += 1;
-        if (tick >= 1200) { scene.drive(0, 0); resolve(null); return; }
-        requestAnimationFrame(step);
+        const mag = (dist < 0.6 ? 0.15 : 1) / dist;
+        const turn = lot.yaw - scene.cameraYaw();
+        scene.pushOn((dx * Math.cos(turn) + dz * Math.sin(turn)) * mag, (dz * Math.cos(turn) - dx * Math.sin(turn)) * mag, 0.05);
+        if (tick % 40 === 39) await picture();
       }
-      requestAnimationFrame(step);
-    }));
+      return null;
+    });
 
     expect(landedOn).not.toBeNull();
     expect(landedOn.reach.kind).toBe('cow');
@@ -7448,30 +7443,25 @@ test.describe('the edges of the world, and the car left in it', () => {
       await ready(page);
       await page.evaluate(() => window.Farm3DBridge.setCityOpen(true));
 
-      const read = () => page.evaluate(async () => {
+      /* Run up, and looked at when her legs have come to it: they go by how fast she is going, and
+         not by how fast she could, and they take a third of a second over it. Pictures of her own,
+         and not those that the machine has time for: as many as sixty in a second, and as few as
+         that each of them takes longer than half of one. (With so few her legs stood still.)
+         Seventeen metres on there is a wall, and so she is put back each time. */
+      const PICTURES = [1 / 60, 1 / 20, 0.3, 0.6];
+      await expect.poll(() => page.evaluate(() => window.Farm3DScene.walkClipRate())).not.toBeNull();
+      const read = () => page.evaluate((all) => {
         const s = window.Farm3DScene;
         window.runsFrom ??= s.farmerAt();
-        let out;
-        /* Run up, and looked at when her legs have come to it: they go by how fast she is going, and
-           not by how fast she could, and they take a third of a second over it. (It was two pictures
-           once, and those can be next to nothing: half as quick after the tractor as before it, on a
-           quick machine with a slow start.) Seventeen metres on there is a wall, and up against that
-           nobody runs. A picture stands for as long as the one before it took, which after the
-           tractor has been bought was three seconds once: then she is put back, and it is done again. */
-        for (let i = 0; i < 30; i += 1) {
-          s.putFarmerAt(window.runsFrom.x, window.runsFrom.z, Math.PI);
-          s.pushOn(0, -1, 0.7); s.drive(0, -1);
-          const since = performance.now(); let was = 0; let come = false;
-          for (let k = 0; k < 60 && !come; k += 1) {
-            await new Promise((r) => requestAnimationFrame(r));
-            const now = s.walkClipRate(); come = performance.now() - since > 400 && Math.abs(now - was) < now * 0.01; was = now;
-          }
-          out = { speed: s.walkSpeed(), rate: s.walkClipRate(), went: s.onFoot().speed };
-          if (come && out.went > out.speed * 0.95) break;
-        }
-        s.drive(0, 0);
-        return out;
-      });
+        return {
+          speed: s.walkSpeed(),
+          runs: all.map((dt) => {
+            s.putFarmerAt(window.runsFrom.x, window.runsFrom.z, Math.PI);
+            s.pushOn(0, -1, 1.5, dt, true);
+            return { rate: s.walkClipRate(), went: s.onFoot().speed };
+          }),
+        };
+      }, PICTURES);
 
       const before = await read();
       await page.evaluate(() => {
@@ -7480,7 +7470,7 @@ test.describe('the edges of the world, and the car left in it', () => {
       expect(await page.evaluate(() => state.upgrades.tractor)).toBe(3);
       const after = await read();
 
-      for (const r of [before, after]) expect(r.went).toBeGreaterThan(r.speed * 0.95);
+      for (const r of [before, after]) for (const one of r.runs) expect(one.went).toBeGreaterThan(r.speed * 0.95);
       // She is genuinely faster...
       expect(after.speed).toBeGreaterThan(before.speed * 1.4);
       /* ...and her legs go faster too, but not in proportion. The clip is
@@ -7489,9 +7479,12 @@ test.describe('the edges of the world, and the car left in it', () => {
          is 4.7 steps a second, and §34 measured 5.5 and called it a
          cartoon. Past her own pace the rate follows the square root, which
          trades a little foot slide for legs that still read as running. */
-      expect(before.rate).toBeCloseTo(before.speed / 2.6, 1);
-      expect(after.rate).toBeGreaterThan(before.rate * 1.12);
-      expect(after.rate).toBeLessThan(2);
+      PICTURES.forEach((dt, i) => {
+        const [was, is] = [before.runs[i].rate, after.runs[i].rate];
+        expect(was, `${dt} s to a picture`).toBeCloseTo(before.speed / 2.6, 1);
+        expect(is, `${dt} s to a picture`).toBeGreaterThan(was * 1.12);
+        expect(is, `${dt} s to a picture`).toBeLessThan(2);
+      });
     });
 });
 

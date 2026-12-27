@@ -10043,8 +10043,10 @@ ${lit}`;
     const poseDt = Math.min(since, 0.1);
     lastPoseAt = now;
     /* How far the ground says she has come since the last picture, and so how
-       fast: by the whole of the time there was between them. */
-    let gone = Math.hypot(at.x - wasAt.x, at.z - wasAt.z); if (gone > 3) gone = 0;
+       fast: by the whole of the time there was between them. What is more than anybody
+       runs in that time she was put there. (It was more than three metres, and so with half
+       a second to a picture her legs stood still while she ran.) */
+    let gone = Math.hypot(at.x - wasAt.x, at.z - wasAt.z); if (gone > Math.max(3, 9 * Math.min(since, 3))) gone = 0;
     wasAt.x = at.x; wasAt.z = at.z;
 
     if (!gender) {
@@ -10395,7 +10397,8 @@ ${lit}`;
     walkOn: (seconds, dt = 0.05) => { for (let t = 0; t < seconds && (going.is() || jobQueue.length || activeJob || round); t += dt) advanceFarmer(dt); return { ...at, facing }; },
     /* And so many of being pushed with the stick, which stays where the picture
        has it for as long as that. */
-    pushOn: (x, z, seconds, dt = 0.05) => { setDrive(x, z); for (let t = 0; t < seconds; t += dt) advanceFarmer(dt); setDrive(0, 0); return { ...at, inside: inside?.report.id ?? null }; },
+    pushOn: (x, z, seconds, dt = 0.05, seen = false) => { // and with a picture of her each time, if they are to be `seen`
+      const now = performance.now(); setDrive(x, z); for (let t = 0; t < seconds; t += dt) { advanceFarmer(dt); if (seen) poseFarmer(now + (t + dt) * 1000); } setDrive(0, 0); if (seen) lastPoseAt = now; return { ...at, inside: inside?.report.id ?? null }; },
     /** The house: how far up a stair she is, and in which of its rooms. */
     house: () => ({ up: raised(), floor: inside?.house ? inside.floor : null, room: inside?.house ? inside.roomAt(at.x, at.z) : null, lying: lying.on, bed: lying.on ? lying.in.id : null, lights: inside?.house ? inside.state() : null }),
     thumbs: () => thumbs?.state() ?? null,

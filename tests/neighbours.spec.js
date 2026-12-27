@@ -471,7 +471,7 @@ test.describe('The neighbours: the people in them', () => {
 
 test.describe('The neighbours: what there is to say to them', () => {
   test('is clear of everything else on the screen, on any of them', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000); // which GitHub's slowest machine needs half of
     // The browser's part of it is the browser's: over the whole screen for real, a window is not to be had in another size.
     await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.resolve(); });
     await inTheStreet(page);

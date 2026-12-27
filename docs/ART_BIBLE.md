@@ -9392,6 +9392,12 @@ To make room for this in what is fetched before the first picture, what the neig
 
 And one for whoever tests this next: the browser that GitHub has is not the one that was being used here. It is the smaller build of the same version, and refuses to change the size of a window that is in full screen. A test of §116 failed there twice and passed here every time. What runs here is the same build now.
 
+**And what a slow machine found.** The twenty machines at GitHub are not alike, and this time two of them were slow enough to say so. Three tests did not get through there, and each had been counting on how many pictures there are in a second.
+
+- How far a crop had come was read, the clock was changed, and it was read again: two seconds later, and a cow is done in forty. The time stands still now while that is looked at.
+- Her legs were looked at before there was a picture with her legs in it. That one was half right, though. Tried here with four games on one processor, two seconds to a picture, *her legs stood still while she ran*: more than three metres between two pictures was taken for having been put somewhere else, and at a run with the tractor that is less than half a second. It is now more than anybody could have run in the time there was. The test makes its own pictures, from sixty in a second to less than two, and the old rule does not pass it.
+- Steered at the cow once in each picture, she went past it, and past it again coming back. She is steered twenty times to a second of her own.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

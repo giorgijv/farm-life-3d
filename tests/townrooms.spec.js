@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
    Here it is what there is to be looked at, the candles, an evening at the play, and what
    the town hall gives one: a name for the farm, and a stall. */
 
-test.describe.configure({ timeout: 150_000 }); // a room is drawn at every step of it
+test.describe.configure({ timeout: 210_000 }); // a room is drawn at every step of it
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const ROOMS = ['k-church', 'k-museum', 'k-theatre', 'k-townhall'];
