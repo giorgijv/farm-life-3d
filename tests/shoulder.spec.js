@@ -43,7 +43,7 @@ test('the camera settles behind her, stays out of the ground, and is held by som
     const hands = (pace) => { let most = 0; let jump = 0; let was = null; for (let t = 0; t < 30; t += 1 / 30) { const h = H.held(t, pace * t, pace, 1); most = Math.max(most, ...Object.values(h).map(Math.abs)); if (was) jump = Math.max(jump, ...Object.keys(h).map((k) => Math.abs(h[k] - was[k]))); was = h; } return { most, jump }; };
     const across = (aspect, near = 1) => 2 * Math.atan(Math.tan((H.wide(aspect, near) * Math.PI) / 360) * aspect) * (180 / Math.PI);
     return {
-      smooth: come(30, 4), slow: come(5, 4), half: [come(30, 0.6), come(5, 0.6)], low, still: hands(0), walking: hands(1.4), running: hands(4), far: H.held(3.3, 5, 2, 0),
+      smooth: come(30, 4), slow: come(5, 4), half: [come(30, 0.6), come(5, 0.6)], low, still: hands(0), strolling: hands(0.5), walking: hands(1.4), running: hands(4), far: H.held(3.3, 5, 2, 0),
       near: [2, 4.2, 7, 12].map(H.nearness), fov: [0.5, 1, 1.78].map((a) => H.wide(a, 0)), across: across(0.5), square: across(1),
       aside: [H.lookAt(1, 0.5).right, H.lookAt(1, 1.78).right, H.lookAt(0, 1.78).right], focus: [H.focused(4.2, 1), H.focused(4.2, 1, 1), H.focused(12, 0), H.focused(4.2, 1, 0, 1)],
     };
@@ -54,8 +54,9 @@ test('the camera settles behind her, stays out of the ground, and is held by som
   expect(Math.abs(got.half[0].away - got.half[1].away)).toBeLessThan(0.01);
   for (const y of got.low) expect(y).toBeGreaterThan(0.4); // over the grass, from anywhere
   expect(got.low[1]).toBeLessThan(0.6); // and low enough to look up from
-  expect(got.still.most).toBeGreaterThan(0.001); expect(got.still.most).toBeLessThan(0.004); // a tenth of a degree or two
-  expect(got.still.jump).toBeLessThan(0.0002);
+  // While she stands nobody's hands move at all: that was what made the road glitter.
+  expect(got.still.most).toBe(0); expect(got.still.jump).toBe(0);
+  expect(got.strolling.most).toBeGreaterThan(0.0005); expect(got.strolling.most).toBeLessThan(got.walking.most); // and they start with her, and not at once
   expect(got.walking.most).toBeGreaterThan(got.still.most); expect(got.running.most).toBeGreaterThan(got.walking.most);
   expect(got.running.most).toBeLessThan(0.009);
   expect(Object.values(got.far).every((v) => Math.abs(v) < 1e-9)).toBe(true); // from up there it is on a tripod, as it was

@@ -74,7 +74,7 @@ import { buildMarks } from './marks.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
 import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
-import { NEIGHBOURS, hasAll, reply, speak } from './neighbours.js';
+import { NEIGHBOURS, hasAll } from './neighbours.js';
 import { callsRound, partOf, sought, wanted } from './tales.js';
 import { buildFields, hedgerows } from './land.js';
 import { HOW_OFTEN, NOBODY, buildPace, isDue } from './pace.js';
@@ -6318,7 +6318,7 @@ ${lit}`;
   function goToBed() {
     if (!town || inCar) return false;
     outOfTheShop();
-    const [x, z] = floorOf('up') ? houseToTown(...NO7.bed.by) : [town.nino7.door.x, town.nino7.door.z];
+    const [x, z] = floorOf('up') ? houseToTown(...NO7.beds[0].by) : [town.nino7.door.x, town.nino7.door.z];
     if (!goTo(x, z, null, { floor: floorOf('up') ? 'up' : null })) return false;
     going.bed = true;
     return true;
@@ -7569,7 +7569,7 @@ ${lit}`;
         yardTarget(world, consider);
         for (const d of mayGoIn() ? town.nino7.doors : []) {
           const far = Math.hypot(d.x - at.x, d.z - at.z);
-          if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.4 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : '🚪 Down into the cellar', distance: far };
+          if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.4 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : '🚪 Down to the kitchen', distance: far };
         }
       }
       return best ?? townTarget();
@@ -7604,7 +7604,7 @@ ${lit}`;
     let best = null;
     const near = (p, reach, what) => { const d = Math.hypot(p.x - at.x, p.z - at.z); if (d <= reach && (!best || d < best.distance)) best = { ...what, distance: d }; };
     for (const d of inside.doors) near(d.inside, DOOR_REACH - 0.25, { type: 'leave', id: d.id, label: `🚪 ${inside.floor === 'up' ? 'Out' : 'Up and out'} at the ${d.side > 0 ? 'front' : 'back'}` });
-    if (inside.bed && bridge.canSleep()) near(inside.bed, 1.1, { type: 'bed' });
+    if (bridge.canSleep()) for (const b of inside.beds) near(b, b.id === 'hers' ? 1.1 : 0.85, { type: 'bed' });
     if (inside.shelves) near(inside.shelves, 0.9, { type: 'shelves' });
     return best;
   }
@@ -8650,7 +8650,7 @@ ${lit}`;
     frameHouse(1);
     leftAt = performance.now();
     fadeThrough();
-    if (!floor.told) bridge.announce(d.floor === 'up' ? '🏠 A bed, a kitchen, and a table for guests' : '🍷 Wine, the winter stores, and a workbench');
+    if (!floor.told) bridge.announce(d.floor === 'up' ? '🏠 A table for guests, your bed, and a room for whoever stays' : '🍳 The kitchen, a table by the hearth, and a bed where it’s cool');
     floor.told = true;
     return true;
   }
@@ -9258,7 +9258,7 @@ ${lit}`;
   function neighbourSays(p) {
     const id = p.own;
     const now = { ...townNow(), ...bridge.neighbours.now(carIsBy(at.x, at.z)) };
-    const words = speak(id, now, { ...bridge.neighbours.memory(id), heard: heard[id] });
+    const words = outThere.speak(id, now, { ...bridge.neighbours.memory(id), heard: heard[id] });
     heard[id] = [words.en, ...(heard[id] ?? [])].slice(0, 3);
     bridge.neighbours.spoke(id);
     const seconds = says(p, words, words.answers ? ANSWER_IN : 0);
@@ -9273,7 +9273,7 @@ ${lit}`;
     if (!p || !answers.some((a) => a.key === key)) return false;
     asked = null;
     // What they say to it depends on how things were, and not on what comes of it.
-    const words = reply(p.own, ask, key, { ...townNow(), ...bridge.neighbours.now(carIsBy(at.x, at.z)) });
+    const words = outThere.reply(p.own, ask, key, { ...townNow(), ...bridge.neighbours.now(carIsBy(at.x, at.z)) });
     bridge.neighbours.told(p.own, ask, key, NEIGHBOURS[p.own].home, words?.deed);
     if (words) { heard[p.own] = [words.en, ...(heard[p.own] ?? [])].slice(0, 3); says(p, words); }
     return true;
@@ -9415,7 +9415,7 @@ ${lit}`;
     if (target.what === 'talk') {
       const { p } = target;
       if (p.gone) return false;
-      if (p.own && !shutOut()) return neighbourSays(p);
+      if (p.own && !shutOut()) return !!outThere && neighbourSays(p);
       // Nobody out here asks for anything: what is wanted, and where, is in Khoni.
       const words = town ? talk.speak(p, townNow()) : citizens.talk.speak(p, { ...townNow(), errand: null, busy: true });
       const seconds = says(p, words);
@@ -10090,9 +10090,8 @@ ${lit}`;
     farmer.rotation.set(onFoot.push(), facing + MODEL_FACING_OFFSET, onFoot.lean(), 'YXZ');
     if (!lying.on) return;
     // On her back, with her head on the pillow.
-    const [fx, fz] = houseToTown(NO7.bed.in[0], NO7.bed.in[1] + 0.86);
-    farmer.position.set(fx, 0.68, fz);
-    farmer.rotation.set(-Math.PI / 2, LOT.yaw, 0, 'YXZ');
+    farmer.position.set(lying.in.feet.x, 0.68, lying.in.feet.z);
+    farmer.rotation.set(-Math.PI / 2, lying.in.yaw, 0, 'YXZ');
   }
 
   /* Every material but the sky's opts out of the tone mapping the renderer
@@ -10338,7 +10337,7 @@ ${lit}`;
        has it for as long as that. */
     pushOn: (x, z, seconds, dt = 0.05) => { setDrive(x, z); for (let t = 0; t < seconds; t += dt) advanceFarmer(dt); setDrive(0, 0); return { ...at, inside: inside?.report.id ?? null }; },
     /** The house: how far up a stair she is, and in which of its rooms. */
-    house: () => ({ up: raised(), floor: inside?.house ? inside.floor : null, room: inside?.house ? inside.roomAt(at.x, at.z) : null, lying: lying.on, lights: inside?.house ? inside.state() : null }),
+    house: () => ({ up: raised(), floor: inside?.house ? inside.floor : null, room: inside?.house ? inside.roomAt(at.x, at.z) : null, lying: lying.on, bed: lying.on ? lying.in.id : null, lights: inside?.house ? inside.state() : null }),
     thumbs: () => thumbs?.state() ?? null,
     /* The two the prompt button calls, and what a test drives the whole
        errand through. `driving()` already means "the stick is pushed" in
@@ -10711,7 +10710,11 @@ ${lit}`;
     enter: (id) => (id in NO7.doors ? enterHouse(id) : enterShop(id)),
     leave: (id) => (inside?.house ? leaveHouse(id) : leaveShop()),
     /** Into her bed and out of it, if it is there that she is going to sleep. */
-    abed: (on) => { lying.on = !!on && !!inside?.bed && Math.hypot(inside.bed.x - at.x, inside.bed.z - at.z) < 1.6; return lying.on; },
+    abed: (on) => {
+      const far = (b) => Math.hypot(b.x - at.x, b.z - at.z);
+      lying.in = on && inside?.house ? inside.beds.filter((b) => far(b) < 1.6).sort((a, b) => far(a) - far(b))[0] ?? null : null; lying.on = !!lying.in;
+      return lying.on;
+    },
     interior: () => (inside ? { ...inside.report, at: { ...at } } : null),
     /* The shop windows that show their rooms: what each has photographed,
        and whether its glass is being drawn this frame. */

@@ -198,7 +198,8 @@ function flowers(kit, spec) {
     for (let k = 0; k < n; k += 1) {
       const a = k * 2.4 + seed; const out = Math.sqrt((k + 0.5) / n); const up = h * (1.08 - out * 0.28 + noise(seed + k) * 0.12);
       const [tx, tz] = [Math.cos(a) * out * r, Math.sin(a) * out * r];
-      p.add(new THREE.CylinderGeometry(0.0035, 0.004, up, 3, 1, true).translate(0, up / 2, 0).rotateZ(-tx / h * 0.7).rotateX(tz / h * 0.7).translate(x + tx * 0.3, y, z + tz * 0.3), 'herb');
+      const stalk = new THREE.CylinderGeometry(0.0035, 0.004, up, 3, 1, true).translate(0, up / 2, 0).rotateZ(-tx / h * 0.7).rotateX(tz / h * 0.7).translate(x + tx * 0.3, y, z + tz * 0.3);
+      stalk.userData.stalk = true; p.add(stalk, 'herb');
       p.ball(noise(seed + k * 3) > 0.86 ? 'petalWhite' : colour, head * (0.85 + noise(seed * 3 + k) * 0.4), x + tx, y + up, z + tz, tulip ? [0.8, 1.35, 0.8] : [1, 0.75, 1], a, 0);
       if (k % 2) p.ball(k % 3 ? 'leaf' : 'herb', 0.045, x + tx * 0.85, y + up * 0.62, z + tz * 0.85, [1.2, 0.5, 0.8], a, 0);
     }

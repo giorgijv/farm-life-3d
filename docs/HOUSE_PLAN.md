@@ -29,13 +29,19 @@ The street is at the bottom. It is the same on both floors.
     |           |                             |
     +-----------+-----------------[ ]---------+
 
-| | Upstairs | In the cellar |
+| | Upstairs | In the half basement |
 | --- | --- | --- |
-| Long room | a table for guests, a stove, the good china | wine: jars let into the floor, a press, barrels |
-| Back room | the kitchen | what is put by for the winter |
-| Front room | her bed | the workbench, the firewood |
-| Front hall | the front door, coats | the door to the street side, three steps down |
-| Back hall | the back door | the door under the back landing |
+| Long room | a table for guests, a stove, the good china, **books in the top left corner** | a table for every day, a hearth, **the television in the top left corner**, the wine: jars let into the floor, a barrel |
+| Back room | the second bedroom, with two beds | **the kitchen, and the only one** |
+| Front room | her bed | the third bedroom |
+| Front hall | the front door, coats | the door to the street side, three steps down; firewood |
+| Back hall | the back door | the door under the back landing; what is put by for the winter |
+
+That is how it is since it was asked for a second time: the lower floor lived in as the
+upper one is, room for room, the kitchen only there, and a bedroom upstairs in its place.
+And a third time: books in the corner of the long room upstairs, and nothing to watch in there;
+the television is in the same corner of the room below it.
+Before that the kitchen was upstairs, and below were the wine, the winter stores and a workbench.
 
 Three things that are not on the drawing, and what was done about them:
 
@@ -61,9 +67,9 @@ Three things that are not on the drawing, and what was done about them:
 
 | | The yard | Upstairs | The cellar |
 | --- | --- | --- | --- |
-| Triangles in the picture | 331,000 | 40,000 | 56,000 |
-| Things drawn | 152 | 26 | 20 |
+| Triangles in the picture | 288,000 | 25,000 | 39,000 |
+| Things drawn | 120 | 23 | 23 |
 
 That is with the middle graphics, on a telephone held upright. Each floor is built the first time she
-goes in, which took 64 ms and 48 ms here, on a computer; what a telephone needs for it
-has not been measured. It is another 19 KB to fetch, after the first picture is up.
+goes in, which took 121 ms and 51 ms here with a test running beside it, on a computer; what a telephone needs for it
+has not been measured. It is another 20 KB to fetch, after the first picture is up.

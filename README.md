@@ -27,10 +27,12 @@ building goes down the right-hand side, in four parts. The town is all round, an
 below): the game opens in the yard, and the gate is open.
 
 **The house can be gone into.** Up the stair and in at the front door, or by the one behind: a
-long room with a table for guests, a kitchen, a bedroom, and a hall at each end. Under it is a half cellar,
-50 cm in the ground, with a door of its own at the front and one at the back: wine, what is put by for the
-winter, and a workbench. There is no stair inside; the way from one to the other is
-outside. When it is late, *Home to bed* takes her to her own bed. `docs/HOUSE_PLAN.md` has the plan.
+long room with a table for guests, her bedroom, another for whoever stays, and a hall at each end. Under it is
+a half basement, 50 cm in the ground, with the same rooms and a door of its own at the front and one at the back:
+the kitchen, which is the only one, a room to sit in with a hearth and the wine in its floor, a third bedroom,
+and in the halls the firewood and what is put by for the winter. There is no stair inside; the way from one to
+the other is outside. When it is late, *Home to bed* takes her to her own bed, and any other is slept in by going
+up to it. `docs/HOUSE_PLAN.md` has the plan.
 
 **What's 3D:** the yard is, and you walk the farmer around it —
 on a telephone the stick comes up wherever your left thumb lands: a little is a
@@ -762,14 +764,15 @@ offline once loaded.
   and what is on the horizon
 - `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
 - `nextdoor.js` — the four houses round number 7, and what is in their yards
-- `neighbours.js` — whoever lives in them: how they look, where they are when, and what they say
+- `neighbours.js` — whoever lives in them: how they look and where they are when
+- `sayings.js` — and what they say
 - `tales.js` — what comes of knowing them: the parts of each story, what comes round again, and
   what each answer does, for `script.js` to do
 - `feast.js` — the long table under the grapes, for the evening they are all at it
 - `nino7.js` — number 7, St. Nino Street: its wall, gates, house, grapes and trees
 - `plot.js` — the ground plan of it: where everything stands, in one place, and the plan of the house
 - `indoors.js` — the inside of the house: a floor of it, with its walls, doors, windows and light
-- `furnish.js` — and what stands in its rooms, up there and in the cellar
+- `furnish.js` — and what stands in its rooms, up there and down below
 - `garage.js` — the garage, which is the storehouse
 - `longhouse.js` — the long house: toilet, sty, cows and hens
 - `privy.js` — the toilet's door, and going in and out at it
@@ -1031,7 +1034,11 @@ player the one they choose, that a picture that falls behind gives way and gets 
 back, and that sun and shade, noon, dusk and night come out in the right order.
 `tests/dots.spec.js` looks for light that is no number: every shader is made to look half a
 dot past the edges of a thing, as a real card does and this one does not, and one bad dot
-put into a picture on purpose has to stay one dot.
+put into a picture on purpose has to stay one dot. `tests/steady.spec.js` looks for whatever
+blinks: a camera creeps along the street by millimetres, on asphalt at noon and with the sun
+low, in the wet at night and in the snow, and what jumps up and back is counted. While she
+stands the picture stands, dot for dot; it does not get darker when the sun comes up; the walls
+in the house have clean edges; and of whatever is closed only the outside is drawn.
 
 `tests/surfaces.spec.js` covers what things are made of: that each surface is as
 bright as the paint it goes on and has no seam in it, that bricks lie level whichever

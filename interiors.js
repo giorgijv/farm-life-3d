@@ -31,7 +31,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paint, labelledBox, placed } from './signs.js';
+import { paint, labelledBox, outsides, placed } from './signs.js';
 import { buildFigure, dress } from './bodies.js';
 import { buildFarmer } from './farmer.js';
 
@@ -2548,8 +2548,9 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
       roughness: { checker: 0.5, carpet: 0.98 }[spec.floor] ?? (spec.ground ? 0.7 : 0.78),
     }),
     pave: material('pave', { map: tiled(paveCanvas(), anisotropy), roughness: 0.95 }),
-    atlas: material('atlas', { map: atlasTex, roughness: 0.74, side: THREE.DoubleSide }),
-    glow: material('glow', { color: 0xfff1d6, emissive: 0xffc77a, emissiveIntensity: 1 }),
+    atlas: material('atlas', { map: atlasTex, roughness: 0.74, shadowSide: THREE.DoubleSide }), // of `outsides` only
+    // Set back where a bulb curves away, or its edge comes out through the shade before it, one dot of it.
+    glow: material('glow', { color: 0xfff1d6, emissive: 0xffc77a, emissiveIntensity: 1, polygonOffset: true, polygonOffsetFactor: 1 }),
     glass: material('glass', {
       color: 0xe6f2f2, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false,
     }),
@@ -2569,7 +2570,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   const merge = (parts, display) => {
     for (const [key, list] of Object.entries(parts)) {
       if (!list.length) continue;
-      const geos = list.map((g) => (g.index ? g.toNonIndexed() : g));
+      const geos = key === 'atlas' || key === 'front' ? outsides(list) : list.map((g) => (g.index ? g.toNonIndexed() : g));
       const merged = mergeGeometries(geos, false);
       for (const g of list) g.dispose();
       const mesh = new THREE.Mesh(merged, mats[key]);

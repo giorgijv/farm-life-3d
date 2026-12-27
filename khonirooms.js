@@ -32,10 +32,12 @@ function bread(kit, spec) {
 
   // The oven, with what is baking in it, and the fire.
   const [ox, oz] = [-2.95, -4.1];
-  cylinder('lime', 0.98, 1.1, 0.82, ox, 0, oz, 22, true);
+  cylinder('lime', 0.99, 1.1, 0.77, ox, 0, oz, 24, true);
   cylinder('clay', 0.7, 0.56, 0.86, ox, 0.02, oz, 22, true);
-  kit.parts.atlas.push(paint(new THREE.RingGeometry(0.69, 0.99, 24).rotateX(-PI / 2), kit.sw('clayPale')).translate(ox, 0.825, oz));
-  p.ring('clayDark', 0.71, 0.05, ox, 0.85, oz, 24);
+  // Its top is a slab, out over the wall a little: a sheet flush with it had the wall coming out along its edge.
+  cylinder('clayPale', 1.03, 1.02, 0.1, ox, 0.75, oz, 24, true);
+  kit.parts.atlas.push(paint(new THREE.RingGeometry(0.69, 1.03, 24).rotateX(-PI / 2), kit.sw('clayPale')).translate(ox, 0.85, oz));
+  p.ring('clayDark', 0.71, 0.05, ox, 0.865, oz, 24);
   kit.parts.glow.push(new THREE.CircleGeometry(0.5, 16).rotateX(-PI / 2).toNonIndexed().translate(ox, 0.06, oz));
   for (let i = 0; i < 9; i += 1) p.ball(i % 2 ? 'ember' : 'soot', 0.075, ox + Math.cos(i * 2.4) * 0.09 * (i % 5), 0.09, oz + Math.sin(i * 2.4) * 0.09 * (i % 5), [1.3, 0.6, 1], i, 0);
   for (let i = 0; i < 9; i += 1) {

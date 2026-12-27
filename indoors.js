@@ -1,10 +1,10 @@
 /* indoors.js — the inside of the farm house: its two floors.
  *
  * Both have the plan that was drawn for them by hand (HOUSE in plot.js): three
- * rooms and two halls, a door in front and a door behind. Below is the half
- * cellar, its floor half a metre under the ground and three steps down from
- * either door, where the wine is, what is put by for the winter, and the bench.
- * Above it is where somebody lives: the long room, the kitchen, the bedroom.
+ * rooms and two halls, a door in front and a door behind. Above are the long
+ * room and two bedrooms. Below, its floor half a metre under the ground and three
+ * steps down from either door, is the same again with stone in the walls: a room
+ * to sit in with the wine in its floor, a bedroom, and the kitchen of the house.
  *
  * Each floor is a room as a shop's is (interiors.js): a scene of its own, drawn
  * instead of the town while she is in it, and standing where the house stands.
@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { labelledBox, paint, placed } from './signs.js';
+import { labelledBox, outsides, paint, placed } from './signs.js';
 import { checkerCanvas, floorCanvas, floorQuad, handled, lampsLit, makeAtlas, makeKit, noise, tiled, topLabelled, wallCanvas, wallQuad } from './interiors.js';
 import { Solids } from './khoni.js';
 import { furnish } from './furnish.js';
@@ -35,7 +35,7 @@ const BENEATH = HOUSE.up; // from the upper floor down to the ground
 /* What the house is painted, besides what a shop is. */
 const PAINT = {
   lime: '#d8d2c4', limeDark: '#b9b1a0', cream2: '#eadcb8', plaster2: '#cfc8b9', plasterLow: '#a49d8e', pink2: '#c98f93', plank: '#7d6650', plankDark: '#5a4636',
-  walnut: '#6a4429', walnutDark: '#4a2e1b', oak: '#a87b4a', enamel: '#eef0ec', enamelBlue: '#9fc3cf', quilt: '#a8433f', quiltDark: '#7e2f31', pillow: '#f6f2e8', sheet: '#e9e4d8', stoveIron: '#3a3a3c', ember: '#ff8a3a',
+  walnut: '#6a4429', walnutDark: '#4a2e1b', oak: '#a87b4a', enamel: '#eef0ec', enamelBlue: '#9fc3cf', quilt: '#a8433f', quiltDark: '#7e2f31', quiltBlue: '#5f7f9e', quiltGreen: '#6f8a5c', gingham: '#c2655a', pillow: '#f6f2e8', sheet: '#e9e4d8', stoveIron: '#3a3a3c', ember: '#ff8a3a',
   clay: '#b4623f', clayDark: '#8d4a30', sand: '#c4ad84', barrel: '#8d5c33', barrelDark: '#6f4526', hoop: '#4b4c50', wineRed: '#5a1526', firewood: '#8b6844', firewoodEnd: '#cfa873', sofa: '#7a5240', sofaDark: '#5e3d30', cushion: '#c8973f', screen: '#22282b', tin: '#9fa6a8', walnuts: '#6b4a35', grape: '#46284e', bootBlack: '#23262a', coat: '#4a5a6a', coat2: '#7a4a3a', broom: '#c8a85a', jeans: '#4d5f7d', honeyJar: '#c98a1c', cloth: '#f4efe2', redCloth: '#a63c34', slate: '#5a5f63', rakeWood: '#b08a5a', churchkhela: '#6d2b2b', churchkhela2: '#8f5a2a',
 };
 
@@ -85,6 +85,19 @@ const DRAWN = {
     ctx.strokeStyle = '#23201c'; ctx.lineWidth = 3;
     for (let i = 0; i < 12; i += 1) { const a = (i / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(x + w / 2 + Math.cos(a) * w * 0.34, y + h / 2 + Math.sin(a) * w * 0.34); ctx.lineTo(x + w / 2 + Math.cos(a) * w * 0.4, y + h / 2 + Math.sin(a) * w * 0.4); ctx.stroke(); }
   },
+  /* What is on of an evening: somebody with the news. */
+  news(ctx, { x, y, w, h }) {
+    const sky = ctx.createLinearGradient(x, y, x + w, y + h); sky.addColorStop(0, '#5b9bd0'); sky.addColorStop(1, '#234f8c');
+    ctx.fillStyle = sky; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#a9d2ea'; ctx.beginPath(); ctx.moveTo(x + w * 0.06, y + h * 0.3); for (const [a, b] of [[0.2, 0.16], [0.34, 0.24], [0.44, 0.2], [0.46, 0.42], [0.3, 0.52], [0.14, 0.46]]) ctx.lineTo(x + w * a, y + h * b); ctx.fill();
+    const [cx, r] = [x + w * 0.68, h * 0.15];
+    ctx.fillStyle = '#262c3a'; ctx.beginPath(); ctx.ellipse(cx, y + h * 0.84, r * 2.1, r * 2, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#f1ede2'; ctx.beginPath(); ctx.moveTo(cx - r * 0.5, y + h * 0.52); ctx.lineTo(cx + r * 0.5, y + h * 0.52); ctx.lineTo(cx, y + h * 0.78); ctx.fill();
+    ctx.fillStyle = '#4a2f22'; ctx.beginPath(); ctx.ellipse(cx, y + h * 0.31, r * 1.05, r * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e3ad88'; ctx.beginPath(); ctx.ellipse(cx, y + h * 0.36, r * 0.82, r * 1.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b63a30'; ctx.fillRect(x, y + h * 0.8, w, h * 0.2);
+    ctx.fillStyle = '#f6f1e6'; ctx.fillRect(x + w * 0.06, y + h * 0.86, w * 0.52, h * 0.045); ctx.fillRect(x + w * 0.06, y + h * 0.93, w * 0.34, h * 0.03);
+  },
   /* A page a day, torn off. */
   calendar(ctx, { x, y, w, h }) {
     ctx.fillStyle = '#f7f3e8'; ctx.fillRect(x, y, w, h);
@@ -100,6 +113,7 @@ const CELLS = [
   { kind: 'photo', key: 'photo:hills', w: 192, h: 144, arg: 'hills' },
   { kind: 'clock', w: 96, h: 96 },
   { kind: 'calendar', w: 96, h: 128 },
+  { kind: 'news', w: 160, h: 96 },
 ];
 
 /* Stone laid by hand and limewashed every other spring; and what the cellar's
@@ -149,9 +163,11 @@ function lawnCanvas() {
 
 const WALLS = {
   long: { wall: '#e6d3a6', dado: '#8d6440', rail: '#6d4a2d', pattern: 'floral', bloom: '#b3543f', bloom2: '#c98a3a', leaf: '#7f8a55' },
-  back: { wall: '#e4e7d8', dado: '#8fb3aa', rail: '#f4f1e6', clean: true },
+  back: { wall: '#dfe5d3', dado: '#efe9dc', rail: '#cfd6bf', pattern: 'floral', bloom: '#8aa36f', bloom2: '#c9a24e', leaf: '#9db08a' },
   front: { wall: '#dbe0e8', dado: '#efe9dc', rail: '#d7cdb8', pattern: 'floral', bloom: '#c97a92', bloom2: '#7f97c4', leaf: '#8aa07a' },
   hall: { wall: '#e0c995', dado: '#87967a', rail: '#66745a' },
+  kitchen: { wall: '#e4e7d8', dado: '#8fb3aa', rail: '#f4f1e6', clean: true },
+  below: { wall: '#e9dfc9', dado: '#b98f76', rail: '#8d6650' },
 };
 
 /* -------------------------------------------------------------------- */
@@ -173,6 +189,13 @@ function hang(kit, side, u, y, w, h, uv, edge = 'walnutDark') {
   else kit.parts.atlas.push(placed(g, (side === 'l' ? -1 : 1) * (U - 0.014), y, u, side === 'l' ? Math.PI / 2 : -Math.PI / 2));
 }
 
+/** The picture on a television, a hair before its glass: there when it is on. */
+function telly(kit, x, y, z, yaw, w, h) {
+  const g = new THREE.PlaneGeometry(w, h).toNonIndexed(); const uv = g.getAttribute('uv'); const { u0, u1, v0, v1 } = kit.A.uv.news;
+  for (let i = 0; i < uv.count; i += 1) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+  kit.parts.telly.push(placed(g.translate(0, 0, 0.058), x, y, z, yaw));
+}
+
 /* The walls all round and between, and the floor. What is cut away is capped
    dark, as a model's walls are. */
 function shell(kit, floor) {
@@ -181,7 +204,7 @@ function shell(kit, floor) {
   const { parts, block } = kit;
   const into = (room) => (parts[`wall-${room}`] ??= []);
   const [bv, fv, hu, nv] = [-1.85, 1.85, -1.76, 0.2];
-  const face = up ? ['back', 'hall', 'long', 'front'] : ['lime', 'lime', 'lime', 'lime'];
+  const face = up ? ['back', 'hall', 'long', 'front'] : ['kitchen', 'lime', 'lime', 'below'];
   // Behind, from left to right; down the left; and down the right.
   into(face[0]).push(wallQuad(-U, -V, hu, -V, 0, high));
   into(face[1]).push(wallQuad(hu, -V, U, -V, 0, high));
@@ -291,6 +314,7 @@ function doorsOut(kit, floor) {
   }
 }
 const STEP = 0.27;
+const TALL = 1.62; // from her crown to her heels, lying down
 /** How far above the floor of the cellar its steps are: where she stands on them. */
 export function stepsUp(u, v) {
   for (const d of Object.values(HOUSE.doors)) {
@@ -368,18 +392,22 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     colours: { paint: '#8fb3aa', trim: '#f4f1e6' },
   };
   const kit = makeKit(makeAtlas(spec));
-  Object.assign(kit.parts, { sky: [], lawn: [] });
+  Object.assign(kit.parts, { sky: [], lawn: [], telly: [] });
   shell(kit, floor);
   doorsOut(kit, floor);
   around(kit, floor);
-  const h = { kit, turned: (x, z, yaw) => turnedKit(kit, x, z, yaw), hang: (...a) => hang(kit, ...a), window: (side, u, cloth) => windowIn(kit, side, u, floor, cloth) };
+  const h = { kit, turned: (x, z, yaw) => turnedKit(kit, x, z, yaw), hang: (...a) => hang(kit, ...a), window: (side, u, cloth) => windowIn(kit, side, u, floor, cloth), telly: (...a) => telly(kit, ...a) };
   const made = furnish(h, floor);
-  // The floors of the rooms: boards above, tiles where it is wet; and below, brick.
+  // The floors of the rooms: boards above, and tiles by the back door; below old
+  // brick, and tiles where there is cooking, and boards where there is sleeping.
   const lay = (key, [x0, x1, z0, z1]) => (kit.parts[key] ??= []).push(floorQuad(x0, x1, z0, z1, 0, 1.6));
   if (up) {
     lay('boards', [-1.76, HU, 1.85, V]); lay('boards', [0.6, U, -1.85, 1.85]); lay('boards', [-U, -1.76, 0.2, V]); lay('boards', [-1.76, 0.6, 0.2, 1.85]);
-    lay('tiles', [-U, -1.76, -V, 0.2]); lay('tiles', [-1.76, 0.6, -1.85, 0.2]); lay('tiles', [-1.76, U, -V, -1.85]);
-  } else lay('brick', [-U, U, -V, V]);
+    lay('boards', [-U, -1.76, -V, 0.2]); lay('boards', [-1.76, 0.6, -1.85, 0.2]); lay('tiles', [-1.76, U, -V, -1.85]);
+  } else {
+    lay('brick', [-1.76, HU, 1.85, V]); lay('brick', [0.6, U, -1.85, 1.85]); lay('brick', [-1.76, U, -V, -1.85]);
+    lay('tiles', [-U, -1.76, -V, 0.2]); lay('tiles', [-1.76, 0.6, -1.85, 0.2]); lay('boards', [-U, -1.76, 0.2, V]); lay('boards', [-1.76, 0.6, 0.2, 1.85]);
+  }
 
   const material = (name, opts, feel = null) => {
     const m = new THREE.MeshStandardMaterial({ name: `indoors-${name}`, roughness: 0.84, metalness: 0, ...opts });
@@ -391,16 +419,17 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = anisotropy;
   const mats = {
-    atlas: () => material('atlas', { map: atlas, roughness: 0.76, side: THREE.DoubleSide }, 'atlas'),
+    atlas: () => material('atlas', { map: atlas, roughness: 0.76, shadowSide: THREE.DoubleSide }, 'atlas'), // of `outsides` only
     front: () => mats.atlas,
     boards: () => material('boards', { map: tiled(floorCanvas(), anisotropy) }, 'floor'),
     tiles: () => material('tiles', { map: tiled(checkerCanvas('#d9cfb8', '#a9b9ab'), anisotropy), roughness: 0.55 }, 'floor'),
     brick: () => material('brick', { map: tiled(brickCanvas(), anisotropy), roughness: 0.95 }, 'floor'),
     lawn: () => material('lawn', { map: tiled(lawnCanvas(), anisotropy), roughness: 1, vertexColors: true, transparent: true, depthWrite: false }),
-    glow: () => material('glow', { color: 0xfff1d6, emissive: 0xffc77a, emissiveIntensity: 1 }),
+    glow: () => material('glow', { color: 0xfff1d6, emissive: 0xffc77a, emissiveIntensity: 1, polygonOffset: true, polygonOffsetFactor: 1 }), // as in interiors.js
     glass: () => material('glass', { color: 0xe6f2f2, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false }),
-    flame: () => material('flame', { color: 0xffd27a, emissive: 0xff9a2a, emissiveIntensity: 2 }),
+    flame: () => material('flame', { color: 0x5a2a0c, emissive: 0xff8a2c, emissiveIntensity: 1.7 }),
     sky: () => { const m = new THREE.MeshBasicMaterial({ name: 'indoors-sky' }); m.toneMapped = false; return m; },
+    telly: () => { const m = new THREE.MeshBasicMaterial({ name: 'indoors-telly', map: atlas }); m.toneMapped = false; return m; },
   };
   for (const [room, colours] of Object.entries(WALLS)) mats[`wall-${room}`] = () => material(`wall-${room}`, { map: tiled(wallCanvas(colours), anisotropy, false), roughness: 0.93 }, 'wall');
   mats['wall-lime'] = () => material('wall-lime', { map: tiled(limeCanvas(), anisotropy, false), roughness: 0.96 }, 'wall');
@@ -414,12 +443,12 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   const meshes = {};
   for (const [key, list] of Object.entries(kit.parts)) {
     if (!list.length) continue;
-    const merged = mergeGeometries(list.map((g) => { const one = g.index ? g.toNonIndexed() : g; return one; }), false);
+    const merged = mergeGeometries(['atlas', 'front'].includes(key) ? outsides(list) : list.map((g) => (g.index ? g.toNonIndexed() : g)), false);
     for (const g of list) g.dispose();
     if (typeof mats[key] === 'function') mats[key] = mats[key]();
     const mesh = new THREE.Mesh(merged, mats[key]);
     mesh.name = `indoors-${floor}-${key}`;
-    mesh.receiveShadow = !['glass', 'sky', 'lawn'].includes(key);
+    mesh.receiveShadow = !['glass', 'sky', 'lawn', 'telly'].includes(key);
     mesh.castShadow = key === 'atlas';
     if (key === 'glass') mesh.renderOrder = 1;
     if (key === 'lawn') mesh.renderOrder = -1;
@@ -509,25 +538,28 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     const least = up ? 0.12 : 0.42;
     lamps.forEach((l, i) => { l.intensity = 9 * (least + (1 - least) * lit) * made.power * made.lamps[i][3]; });
     if (mats.glow.isMaterial) mats.glow.emissiveIntensity = 0.8 + 2.2 * Math.max(lit, least);
-    if (mats.flame.isMaterial) mats.flame.emissiveIntensity = 2.1 + 0.4 * Math.sin(clock * 13.7) * Math.sin(clock * 5.1);
+    if (mats.flame.isMaterial) mats.flame.emissiveIntensity = 1.7 + 0.25 * Math.sin(clock * 13.7) * Math.sin(clock * 5.1);
     candles.forEach((l) => { l.intensity = (0.5 + 0.7 * lit) * (0.86 + 0.14 * Math.sin(clock * 13.7) * Math.sin(clock * 5.1)); });
+    // It is on when the lamps are; and what is on keeps still.
+    if (meshes.telly) meshes.telly.visible = lit > 0.5;
     mats.sky.color.copy(day).lerp(night, Math.min(1, dark * 1.4));
     mats.lawn.color.copy(season === 'winter' ? white : green).multiplyScalar(season === 'winter' ? 1.7 : season === 'autumn' ? 0.9 : 1).multiplyScalar(1 - 0.82 * Math.min(1, dark * 1.2));
   }
   update(0, 0);
 
-  const bed = made.bed ? { ...spot(...HOUSE.bed.by), in: spot(...HOUSE.bed.in), yaw: LOT.yaw } : null;
+  const beds = HOUSE.beds.filter((b) => b.floor === floor).map((b) => ({ id: b.id, ...spot(...b.by), feet: spot(b.head[0] + Math.sin(b.turn) * TALL, b.head[1] + Math.cos(b.turn) * TALL), yaw: LOT.yaw + b.turn }));
   return {
     house: true, floor, scene, filed, middle: spot(0, 0), doors, move, under, holds, roomAt, toLocal: local, update,
     height: (x, z) => (up ? 0 : stepsUp(...townToHouse(x, z))),
-    underfoot: (x, z) => (!up ? 'tile' : ['back', 'back hall'].includes(roomAt(x, z)) ? 'tile' : 'wood'),
-    bed,
+    underfoot: (x, z) => { const room = roomAt(x, z); return (up ? room === 'back hall' : room !== 'front') ? 'tile' : 'wood'; },
+    beds,
     shelves: made.shelves ? { ...spot(made.shelves.x, made.shelves.z), at: spot(made.shelves.x, -V + 0.2) } : null,
     stock() {}, atCounter: () => false,
-    state: () => ({ lit, sun: sun.intensity, lamps: lamps.map((l) => l.intensity), sky: mats.sky.color.getHexString() }),
+    state: () => ({ lit, telly: meshes.telly?.visible ?? null, sun: sun.intensity, lamps: lamps.map((l) => l.intensity), sky: mats.sky.color.getHexString() }),
     report: {
-      id: spec.id, name: up ? 'the house' : 'the cellar', floor, underfoot: up ? 'wood' : 'tile', triangles, draws: Object.keys(meshes).length,
-      doors, furniture: [...new Set(kit.furniture)].filter((id) => !['wall', 'outside'].includes(id)), bed,
+      id: spec.id, name: up ? 'the house' : 'downstairs', floor, underfoot: up ? 'wood' : 'tile', triangles, draws: Object.keys(meshes).length,
+      doors, furniture: [...new Set(kit.furniture)].filter((id) => !['wall', 'outside'].includes(id)), beds,
+      stands: Object.fromEntries(kit.solids.map((s) => [s.id, [s.x0, s.x1, s.z0, s.z1, s.h]])), // what stands where, in the house's own frame
       atlas: { width: kit.A.width, height: kit.A.height },
     },
   };

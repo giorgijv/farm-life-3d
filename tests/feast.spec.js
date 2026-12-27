@@ -71,7 +71,7 @@ test('each of the four is told, does something about it, and the mark goes on to
   await load(page, { day: 16, hour: 18, feast: { at: 'coming', on: 15, told: {} } });
   await itIs(page, 16, 18); await inTown(page); await stand(page, -6.7, 15.5);
   const r = await page.evaluate(async () => {
-    const { speak, reply, NEIGHBOURS } = await import('./neighbours.js'); const { neighbours, story } = window.Farm3DBridge;
+    const { NEIGHBOURS } = await import('./neighbours.js'); const { speak, reply } = await import('./sayings.js'); const { neighbours, story } = window.Farm3DBridge;
     const out = [];
     for (const id of ['merab', 'zhuzhuna', 'gela', 'shalva']) {
       const n = { hour: 18, rain: 0, season: 'spring', ...neighbours.now(false) };
@@ -137,13 +137,13 @@ test('nine of them at one table, a seat free, a word from every one, and whose h
   await expect.poll(async () => { const now = await page.evaluate(() => { const { x, z } = window.Farm3DScene.cameraAt(); return [x, z]; }); const still = !!was && Math.hypot(now[0] - was[0], now[1] - was[1]) < 0.02; was = now; return still; }, { timeout: 15000, intervals: [400] }).toBe(true);
   expect(await page.evaluate(() => { const s = window.Farm3DScene; const { x, z } = s.farmerAt(); return [s.khoniPost({ x, z }, s.cameraAt(), 0.1), s.khoniClear({ x, y: 1.1, z }, s.cameraAt()) > 0.95]; })).toEqual([false, true]);
   const words = await page.evaluate(async () => {
-    const { speak } = await import('./neighbours.js'); const { neighbours } = window.Farm3DBridge; const n = { hour: 19, rain: 0, season: 'spring', ...neighbours.now(false) };
+    const { speak } = await import('./sayings.js'); const { neighbours } = window.Farm3DBridge; const n = { hour: 19, rain: 0, season: 'spring', ...neighbours.now(false) };
     return ['merab', 'nestan', 'tako', 'vato', 'tsiala', 'zhuzhuna', 'gela', 'shalva'].map((id) => { const m = neighbours.memory(id); const a = speak(id, n, m); const b = speak(id, n, { ...m, heard: [a.en] }); return [a.en.length > 20, b.en !== a.en, !a.ask, speak(id, n, null).en === a.en]; });
   });
   for (const w of words) expect(w).toEqual([true, true, true, true]);
   await expect.poll(() => page.evaluate(() => window.Farm3DScene.reachable()?.label), { timeout: 15000 }).toMatch(/^💬 Talk to (Natela|Nestan)$/);
   const asked = await page.evaluate(async () => {
-    const { speak, reply } = await import('./neighbours.js'); const { neighbours, getState } = window.Farm3DBridge; const n = { hour: 19, rain: 0, season: 'spring', ...neighbours.now(false) };
+    const { speak, reply } = await import('./sayings.js'); const { neighbours, getState } = window.Farm3DBridge; const n = { hour: 19, rain: 0, season: 'spring', ...neighbours.now(false) };
     const q = speak('natela', n, neighbours.memory('natela')); const st = getState();
     delete st.hour; st.hour = 19; const { coins } = st;
     neighbours.told('natela', q.ask, 'ours', 'merab', reply('natela', 'first', 'ours', n).deed);
@@ -164,7 +164,7 @@ test('the table stays, and so do they, every one of them; and she comes back on 
   await expect.poll(table).toEqual({ table: true, laid: false });
   expect(await page.evaluate(() => window.Farm3DScene.reachable()?.label)).toBe('🪑 Sit down'); // whenever she likes
   const who = await page.evaluate(async () => {
-    const { NEIGHBOURS, speak } = await import('./neighbours.js'); const { neighbours } = window.Farm3DBridge;
+    const { NEIGHBOURS } = await import('./neighbours.js'); const { speak } = await import('./sayings.js'); const { neighbours } = window.Farm3DBridge;
     const at = (day, weekday, hour) => { const n = { ...neighbours.now(false), hour, rain: 0, season: 'spring', day, weekday }; return Object.keys(NEIGHBOURS).filter((id) => NEIGHBOURS[id].where(n)); };
     const n = { ...neighbours.now(false), hour: 16, rain: 0, season: 'spring', day: 28, weekday: 0 };
     return { friday: at(26, 5, 18), sunday: at(28, 0, 16), where: NEIGHBOURS.natela.where(n), says: speak('natela', n, neighbours.memory('natela')).en.length > 10 };

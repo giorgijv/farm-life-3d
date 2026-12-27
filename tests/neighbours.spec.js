@@ -349,7 +349,7 @@ test.describe('The neighbours: the people in them', () => {
   test('have something to say on every kind of day, and nobody else has their names', async ({ page }) => {
     await load(page);
     const r = await page.evaluate(async () => {
-      const { NEIGHBOURS, speak, reply } = await import('./neighbours.js');
+      const { NEIGHBOURS } = await import('./neighbours.js'); const { speak, reply } = await import('./sayings.js');
       const { buildTalk } = await import('./talk.js');
       const wrong = [];
       const lines = new Set();
@@ -465,7 +465,7 @@ test.describe('The neighbours: what there is to say to them', () => {
     await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.resolve(); });
     await inTheStreet(page);
     const longest = await page.evaluate(async () => {
-      const { NEIGHBOURS, speak } = await import('./neighbours.js');
+      const { NEIGHBOURS } = await import('./neighbours.js'); const { speak } = await import('./sayings.js');
       const all = Object.keys(NEIGHBOURS).map((id) => speak(id, { hour: 12, weekday: 2, season: 'summer', rain: 0, day: 3, farm: {} }, null).answers);
       return all.sort((a, b) => b.reduce((n, k) => n + k.label.length, 0) - a.reduce((n, k) => n + k.label.length, 0))[0];
     });

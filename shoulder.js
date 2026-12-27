@@ -49,7 +49,7 @@ export function settle({ up, away }, want, dt) {
 /** Somebody's hands. `walked` is how far she has gone, in metres; `pace` how
     fast, in metres a second. Radians, up and down, side to side, and over. */
 export function held(t, walked, pace, near) {
-  const drift = 0.0022 * near;
+  const drift = 0.0022 * near * Math.min(1, pace / 1.4);
   const p = walked * (Math.PI / 0.72); // half a turn to each step
   const jog = near * Math.min(1, pace / 1.4) * (pace > 2.2 ? 0.0034 : 0.0017);
   return {

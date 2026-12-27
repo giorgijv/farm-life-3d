@@ -144,7 +144,7 @@ test.describe('Merab over the road', () => {
     expect(await raid(15)).toBe(2);
     // A dog is only spoken of where there is somewhere to keep one.
     const offers = await page.evaluate(async () => {
-      const { speak } = await import('./neighbours.js');
+      const { speak } = await import('./sayings.js');
       const n = { hour: 18, weekday: 2, rain: 0, season: 'summer', day: 9, farm: { can: [] }, tales: { merab: { part: 0, on: 8, at: {} } } };
       return [true, false].map((home) => speak('merab', { ...n, farm: { ...n.farm, home } }, { met: 8, last: 8, told: {} }).answers.map((a) => a.key));
     });
@@ -464,13 +464,13 @@ test.describe('Shalva, and his table', () => {
   test('presses the grapes in the autumn, and only then', async ({ page }) => {
     await inTheStreet(page, { hour: 14, day: 12, neighbours: met('shalva'), tales: { shalva: tale(2) } });
     const { speaks, coins } = await page.evaluate(async () => {
-      const { speak } = await import('./neighbours.js');
+      const { speak } = await import('./sayings.js');
       const n = { hour: 14, weekday: 5, rain: 0, day: 12, farm: { can: [] }, tales: { shalva: { part: 2, on: 8, at: {} } } };
       return { speaks: ['spring', 'summer', 'autumn', 'winter'].map((season) => speak('shalva', { ...n, season }, { met: 8, last: 8, told: {} }).ask ?? null), coins: window.Farm3DBridge.getState().coins };
     });
     expect(speaks).toEqual([null, null, 'grapes', null]);
     await letGo(page, 14);
-    await page.evaluate(async () => { const { reply } = await import('./neighbours.js'); const { deed } = reply('shalva', 'grapes', 'yes', { tales: {} }); window.Farm3DBridge.neighbours.told('shalva', 'grapes', 'yes', 'shalva', deed); });
+    await page.evaluate(async () => { const { reply } = await import('./sayings.js'); const { deed } = reply('shalva', 'grapes', 'yes', { tales: {} }); window.Farm3DBridge.neighbours.told('shalva', 'grapes', 'yes', 'shalva', deed); });
     await over(page, 18);
     const now = await state(page);
     expect([now.coins - coins, now.tales.shalva.part, now.tales.shalva.jar]).toEqual([90, 3, 12]);
@@ -482,7 +482,7 @@ test.describe('Something out of the bag, for one of them', () => {
   const bag = (page) => page.evaluate(() => ({ ...window.Farm3DBridge.getState().bag }));
   /** Whoever it is, wherever they are just now: what they ask, and what they say to an answer. */
   const give = (page, id, key) => page.evaluate(async ([who, k]) => {
-    const { NEIGHBOURS, speak, reply } = await import('./neighbours.js'); const { neighbours, daySkyState } = window.Farm3DBridge; const now = { hour: daySkyState().hour, season: 'summer', rain: 0, ...neighbours.now() }; const w = speak(who, now, { met: 8, last: 8, told: {} });
+    const { NEIGHBOURS } = await import('./neighbours.js'); const { speak, reply } = await import('./sayings.js'); const { neighbours, daySkyState } = window.Farm3DBridge; const now = { hour: daySkyState().hour, season: 'summer', rain: 0, ...neighbours.now() }; const w = speak(who, now, { met: 8, last: 8, told: {} });
     if (!w.answers || !w.ask?.startsWith('gift')) return { ask: w.ask ?? null };
     const said = reply(who, w.ask, k, now); neighbours.told(who, w.ask, k, NEIGHBOURS[who].home, said.deed); return { ask: w.ask, said: said.en };
   }, [id, key]);
@@ -581,7 +581,7 @@ test.describe('What somebody is waiting for', () => {
     await load(page);
     const r = await page.evaluate(async () => {
       const { TALES, TURNS, faultWith } = await import('./tales.js');
-      const { NEIGHBOURS, reply, speak } = await import('./neighbours.js');
+      const { NEIGHBOURS } = await import('./neighbours.js'); const { reply, speak } = await import('./sayings.js');
       const wrong = [];
       const deeds = new Set();
       let n = 0;

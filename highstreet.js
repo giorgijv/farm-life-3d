@@ -30,7 +30,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paint, labelledBox, placed } from './signs.js';
+import { paint, labelledBox, outsides, placed } from './signs.js';
 
 /* A shopfront, in world units measured out from the face of the wall.
 
@@ -712,8 +712,13 @@ function awningParts(u, A) {
     cheek.translate(s * (width / 2) + (s > 0 ? 0.02 : 0), 0, 0);
     parts.push(paint(cheek, solid));
   }
-  const val = labelledBox(width, W.valance, 0.02, { front: A.valanceUV(u), back: A.valanceUV(u) }, solid);
-  parts.push(at(val, 0, lipY - W.valance / 2, lipZ));
+  /* One sheet of cloth. It was a thin box once, and the box's own underside
+     hung there as a line in the air wherever the scallops are cut away. */
+  const hem = new THREE.PlaneGeometry(width, W.valance).toNonIndexed();
+  const cell = A.valanceUV(u);
+  const uv = hem.getAttribute('uv');
+  for (let i = 0; i < uv.count; i += 1) uv.setXY(i, cell.u0 + uv.getX(i) * (cell.u1 - cell.u0), cell.v0 + uv.getY(i) * (cell.v1 - cell.v0));
+  parts.push(at(hem, 0, lipY - W.valance / 2, lipZ));
   // The roller box at the top, and the arms.
   parts.push(at(box(width + 0.04, 0.09, 0.12, A.swatch(u.colours.trim)), 0, W.hinge + 0.02, W.wall));
   const iron = A.swatch(PAINT.iron);
@@ -1012,24 +1017,23 @@ export function buildHighStreet({ units, anisotropy = 1 }) {
     return t;
   };
   /* alphaTest for the valances' scallops, and nowhere else: every other
-     texel in the atlas is opaque. Double-sided because so much of this is
-     seen from underneath — an awning's canvas, a parasol's canopy — and a
-     second copy of each turned inside out would be more triangles for the
-     same picture. */
+     texel in the atlas is opaque. What is a sheet and is seen from both
+     sides — a parasol's canopy, an awning's hem — is in it twice, once for
+     each (`outsides`), and all the rest is drawn from outside only. */
   const material = new THREE.MeshStandardMaterial({
     name: 'high-street', map: tex(A.canvas), roughness: 0.78, metalness: 0,
     emissive: 0xffe2b0, emissiveMap: tex(A.glow), emissiveIntensity: 0.55,
-    alphaTest: 0.5, side: THREE.DoubleSide,
+    alphaTest: 0.5,
   });
   const group = new THREE.Group();
   group.name = 'high-street';
-  const mesh = new THREE.Mesh(mergeGeometries(parts, false), material);
+  const mesh = new THREE.Mesh(mergeGeometries(outsides(parts), false), material);
   for (const g of parts) g.dispose();
   mesh.name = 'high-street-fronts';
   group.add(mesh);
   let triangles = mesh.geometry.getAttribute('position').count / 3;
   const detail = furniture.map((f) => {
-    const m = new THREE.Mesh(mergeGeometries(f.parts, false), material);
+    const m = new THREE.Mesh(mergeGeometries(outsides(f.parts), false), material);
     for (const g of f.parts) g.dispose();
     m.name = `high-street-furniture:${f.id}`;
     group.add(m);

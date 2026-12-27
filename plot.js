@@ -200,7 +200,15 @@ export const HOUSE = {
     cellar: { floor: 'low', u: 0.15, side: 1, w: 0.94, off: 0.55 },
     under: { floor: 'low', u: 3.5, side: -1, w: 0.94, off: 1.35 }, // below the back door's landing
   },
-  bed: { by: [-2.4, 1.4], in: [-3.52, 1.28] }, // upstairs in the front room: beside it, and in it
+  /* The beds: on which floor, where one stands beside it, where the crown of her
+     head is on the pillow, and which way she lies from there (nought: to the
+     street). The first is her own, and what going home to bed means. */
+  beds: [
+    { id: 'hers', floor: 'up', by: [-2.4, 1.4], head: [-3.52, 0.52], turn: 0 },
+    { id: 'window', floor: 'up', by: [-2.8, -1.7], head: [-3.7, -2.88], turn: 0 },
+    { id: 'wall', floor: 'up', by: [-2.7, -1.12], head: [-3.98, -0.28], turn: Math.PI / 2 },
+    { id: 'below', floor: 'low', by: [-2.4, 1.4], head: [-3.52, 0.46], turn: 0 },
+  ],
   /* The stairs outside. Each has a landing before its door, `deck` along the way
      down from it, and `n` rises of `run`. The one in front comes straight down
      towards the street; the one behind goes along the wall, to the left. */

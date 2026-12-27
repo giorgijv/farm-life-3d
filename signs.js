@@ -322,11 +322,53 @@ function drawBoard(ctx, c) {
    the place no filter can reach out of. */
 export function paint(geometry, uv) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  g.userData = geometry.userData;
   const attr = g.getAttribute('uv');
   const u = (uv.u0 + uv.u1) / 2;
   const v = (uv.v0 + uv.v1) / 2;
   for (let i = 0; i < attr.count; i += 1) attr.setXY(i, u, v);
   return g;
+}
+
+/* Whether something is closed all round, with its outside out. Of a thing that is, the
+   faces taken together point nowhere, and what they enclose is the same whichever way it
+   is worked out: by how wide it is, how high, or how deep. A sheet, a shade or a pipe
+   without ends fails one or the other. */
+function closed(g) {
+  const { array: p } = g.getAttribute('position');
+  const way = [0, 0, 0]; const holds = [0, 0, 0, 0, 0, 0, 0, 0, 0]; let all = 0;
+  for (let i = 0; i < p.length; i += 9) {
+    const [a, b, c, d, e, f] = [3, 4, 5, 6, 7, 8].map((k) => p[i + k] - p[i + (k % 3)]);
+    const n = [(b * f - c * e) / 2, (c * d - a * f) / 2, (a * e - b * d) / 2];
+    all += Math.hypot(...n);
+    for (let j = 0; j < 3; j += 1) { way[j] += n[j]; for (let k = 0; k < 3; k += 1) holds[j * 3 + k] += n[j] * ((p[i + k] + p[i + 3 + k] + p[i + 6 + k]) / 3 - p[k]); }
+  }
+  const [x, y, z] = [holds[0], holds[4], holds[8]]; const near = all * Math.sqrt(all) * 1e-4;
+  return Math.hypot(...way) < all * 1e-4 && x > 0 && Math.abs(x - y) < near && Math.abs(x - z) < near && [1, 2, 3, 5, 6, 7].every((k) => Math.abs(holds[k]) < near);
+}
+/* What lies flat, face up: water in a bucket, a letter on a counter. Nobody sees it from below. */
+function lying(g) {
+  const { array: n } = g.getAttribute('normal');
+  for (let i = 1; i < n.length; i += 3) if (n[i] < 0.999) return false;
+  return true;
+}
+/** What is to be drawn of some things by a material that draws outsides only: of whatever
+    is closed that is all there is to see, and what is open is there a second time, inside out
+    (but not a stalk, `userData.stalk`, which is too thin for anybody to look into).
+    With one that draws both sides of everything, the side of a wall that is turned away comes
+    out along its edge, a dot here and a dot there. */
+export function outsides(list) {
+  return list.flatMap((one) => {
+    const g = one.index ? one.toNonIndexed() : one;
+    if (one.userData.stalk || lying(g) || closed(g)) return [g];
+    const back = g.clone();
+    for (const [name, attr] of Object.entries(back.attributes)) {
+      const { array: v, itemSize: n } = attr;
+      for (let i = 0; i < v.length; i += n * 3) for (let k = 0; k < n; k += 1) [v[i + n + k], v[i + 2 * n + k]] = [v[i + 2 * n + k], v[i + n + k]];
+      if (name === 'normal') for (let i = 0; i < v.length; i += 1) v[i] = -v[i];
+    }
+    return [g, back];
+  });
 }
 
 /* A box whose two big faces carry a label and whose other four are a

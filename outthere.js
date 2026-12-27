@@ -20,4 +20,5 @@ export { buildCitizens } from './citizens.js';
 export { buildCoaches } from './coachwork.js';
 export { buildRiders } from './riders.js';
 export { buildPens } from './pens.js';
+export { reply, speak } from './sayings.js';
 export { buildSounds, footOn } from './sounds.js';

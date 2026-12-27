@@ -21,7 +21,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paint, placed } from './signs.js';
+import { outsides, paint, placed } from './signs.js';
 
 const PAINT = {
   iron: '#1f2124',
@@ -344,10 +344,10 @@ export function buildStreetscape({ strips = [], lamps = [], crossings = [], bunt
   };
   meshOf(paveParts, new THREE.MeshStandardMaterial({ name: 'pavement', map: paveTex, roughness: 0.95 }), 'pavement');
   const detailMat = new THREE.MeshStandardMaterial({
-    name: 'street-detail', map: swatchTex, roughness: 0.6, metalness: 0, side: THREE.DoubleSide,
+    name: 'street-detail', map: swatchTex, roughness: 0.6, metalness: 0,
   });
   const detailMeshes = [...groups]
-    .map(([key, parts]) => meshOf(parts, detailMat, `street-detail:${key}`))
+    .map(([key, parts]) => meshOf(outsides(parts), detailMat, `street-detail:${key}`)) // bunting is two-sided, a lamp post is not
     .filter((m) => m && !m.name.includes('always:'));
   const glassMat = new THREE.MeshStandardMaterial({
     name: 'lamp-glass', color: 0xfff1d6, roughness: 0.2, emissive: 0xffc77a, emissiveIntensity: 0.1,

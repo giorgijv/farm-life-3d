@@ -7452,16 +7452,22 @@ test.describe('the edges of the world, and the car left in it', () => {
         const s = window.Farm3DScene;
         window.runsFrom ??= s.farmerAt();
         let out;
-        /* Run up, and looked at two pictures later: her legs go by how fast she is going, and not by
-           how fast she could. Seventeen metres on there is a wall, and up against that nobody runs. A
-           picture stands for as long as the one before it took, which after the tractor has been
-           bought was three seconds once: then she is put back, and it is done again. */
+        /* Run up, and looked at when her legs have come to it: they go by how fast she is going, and
+           not by how fast she could, and they take a third of a second over it. (It was two pictures
+           once, and those can be next to nothing: half as quick after the tractor as before it, on a
+           quick machine with a slow start.) Seventeen metres on there is a wall, and up against that
+           nobody runs. A picture stands for as long as the one before it took, which after the
+           tractor has been bought was three seconds once: then she is put back, and it is done again. */
         for (let i = 0; i < 30; i += 1) {
           s.putFarmerAt(window.runsFrom.x, window.runsFrom.z, Math.PI);
           s.pushOn(0, -1, 0.7); s.drive(0, -1);
-          for (let k = 0; k < 2; k += 1) await new Promise((r) => requestAnimationFrame(r));
+          const since = performance.now(); let was = 0; let come = false;
+          for (let k = 0; k < 60 && !come; k += 1) {
+            await new Promise((r) => requestAnimationFrame(r));
+            const now = s.walkClipRate(); come = performance.now() - since > 400 && Math.abs(now - was) < now * 0.01; was = now;
+          }
           out = { speed: s.walkSpeed(), rate: s.walkClipRate(), went: s.onFoot().speed };
-          if (out.went > out.speed * 0.95) break;
+          if (come && out.went > out.speed * 0.95) break;
         }
         s.drive(0, 0);
         return out;
@@ -7483,7 +7489,8 @@ test.describe('the edges of the world, and the car left in it', () => {
          is 4.7 steps a second, and §34 measured 5.5 and called it a
          cartoon. Past her own pace the rate follows the square root, which
          trades a little foot slide for legs that still read as running. */
-      expect(after.rate).toBeGreaterThan(before.rate);
+      expect(before.rate).toBeCloseTo(before.speed / 2.6, 1);
+      expect(after.rate).toBeGreaterThan(before.rate * 1.12);
       expect(after.rate).toBeLessThan(2);
     });
 });

@@ -21,8 +21,11 @@ import { buildLamps, lampPars, lampLight } from './lamps.js';
 
 /* How bright a picture is, by how high the sun is: 1 at noon. What it is
    judged by is partly the ground and partly a wall that faces the sun, which
-   is as bright an hour before sunset as it was at noon. */
-const KEY = [[-16, 0], [-12, 0.012], [-9, 0.029], [-6, 0.046], [-4, 0.06], [-2, 0.078], [0, 0.105], [2, 0.4], [5, 0.67], [10, 0.83], [20, 0.92], [40, 1]];
+   is as bright an hour before sunset as it was at noon. The first of the sun is
+   a tenfold more than the sky, and lies on nothing yet but the tops of things: an
+   eye that shut on that made the street darker at sunrise, and lighter again
+   once the sun had set. So it is let in as fast there as the light comes. */
+const KEY = [[-16, 0], [-12, 0.012], [-9, 0.029], [-6, 0.046], [-4, 0.06], [-2, 0.078], [-0.3, 0.1], [0, 0.146], [0.25, 0.23], [1, 0.323], [2, 0.42], [3, 0.5], [5, 0.67], [10, 0.83], [20, 0.92], [40, 1]];
 const NOON = 4.4;
 const judged = (alt) => 0.35 + 0.65 * Math.max(0, Math.sin(alt * DEG));
 const LOWEST = -8; // below which the sky's shape is taken to stay as it is
@@ -37,6 +40,9 @@ function along(stops, x) {
   }
   return stops[stops.length - 1][1];
 }
+/** How far an eye is open: what the light is to be multiplied by, with the sun so
+    high, and so much light from it and from the sky. */
+export const eyeOpen = (alt, sun, sky) => { const all = sun * judged(alt) + sky; return all > 0 ? (NOON * along(KEY, alt)) / all : 0; };
 const luma = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
 
 /* A value every material holds the same one of. three.js gives each material
@@ -160,10 +166,15 @@ vec2 airAgree( vec2 v ) {
   v += dFdx( v ) * q.x * 0.5;
   return v + dFdy( v ) * q.y * 0.5;
 }
+float airByChance = 0.0; // how far the four dots of a square have looked in different places
 float airShade( highp sampler2DShadow picture, vec3 at, vec2 slope, vec4 size, float turn, float found ) {
   slope = clamp( slope, - 6.0 * size.y / size.z, 6.0 * size.y / size.z );
   at.z -= ( abs( slope.x ) + abs( slope.y ) ) * size.x; // a dot of it is one depth all over
   float wide = max( found, size.x * 1.3 );
+  /* An edge a dot or two across is even without every dot of ours looking in places of its
+     own: that is for the wide soft ones, and on a sharp one it is a comb, which jumps as she walks. */
+  float chance = smoothstep( 2.0, 5.0, wide / size.x );
+  turn *= chance; airByChance = max( airByChance, chance );
   float lit = 0.0;
   for ( float i = 0.0; i < ${taps.toFixed(1)}; i ++ ) {
     vec2 off = airSpot( i, ${taps.toFixed(1)}, turn ) * wide;
@@ -187,7 +198,12 @@ float airFind( sampler2D depths, vec3 at, vec2 slope, vec4 size, float turn ) {
 }
 #endif
 float airShadow( bool facing ) {
-  float turn = airNoise( gl_FragCoord.xy ) * 6.2831853;
+  /* The four dots of a square look in four directions a quarter turn apart, and the ones
+     that lie crosswise in opposite ones. airAgree() is told by some cards how the upper two
+     differ and not how the lower two do, and then the fourth is only right if either
+     crossing pair comes to the same. */
+  vec2 one = mod( floor( gl_FragCoord.xy ), 2.0 );
+  float turn = ( airNoise( floor( gl_FragCoord.xy * 0.5 ) ) + 0.5 * one.y + 0.25 * abs( one.x - one.y ) ) * 6.2831853;
   vec3 a = vDirectionalShadowCoord[ 0 ].xyz; a.z += directionalLightShadows[ 0 ].shadowBias;
   vec3 b = vDirectionalShadowCoord[ 1 ].xyz; b.z += directionalLightShadows[ 1 ].shadowBias;
   vec2 sa = airSlope( a ); vec2 sb = airSlope( b );
@@ -209,7 +225,7 @@ float airShadow( bool facing ) {
       lit = mix( lit, mix( wide, 1.0, smoothstep( 0.85, 1.0, end ) ), over );
     }
   }
-  return clamp( airAgree( vec2( lit ) ).x, 0.0, 1.0 );
+  return clamp( mix( lit, airAgree( vec2( lit ) ).x, airByChance ), 0.0, 1.0 );
 }
 #endif
 `;
@@ -453,7 +469,7 @@ export function buildDaylight(renderer, spec, { sun }) {
     const share = judged(a);
     const flat = luma(beam) * share + luma(bare.level);
     const key = along(KEY, alt) * (snow ? 0.74 : 1); // and an eye narrows on snow
-    const much = flat > 0 ? (NOON * key) / flat : 0;
+    const much = eyeOpen(alt, luma(beam), luma(bare.level)) * (snow ? 0.74 : 1);
     /* And an eye takes the colour of the light for white, though not all the
        way: a red evening is still red. */
     const tint = [0, 1, 2].map((c) => (beam[c] * share + bare.level[c]) / flat);

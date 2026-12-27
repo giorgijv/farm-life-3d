@@ -9316,6 +9316,54 @@ They went about on bent knees, all of them, as one does under a low ceiling. Now
 
 **What it costs to draw:** six to thirty-two thousand triangles for a room, with the flowers the dearest, against some ninety-seven thousand for the street outside, which is not drawn while one is in there. Nothing of it is fetched with the first picture.
 
+## 115. The kitchen goes downstairs
+
+*What was asked for:* a half basement with the same rooms as the floor over it; the kitchen there and nowhere else; and upstairs a bedroom where the kitchen was.
+
+There was a floor under the house already (§102), with the same walls, since both are built from the one plan. But it was a cellar: jars, a press, shelves, a bench, and nothing to sit down on. It read as a place one keeps things in, and the house as a house with one floor. Now it is lived in. **The kitchen went down as it stood**, piece by piece to the same places, since the room is the same. In the long room there is a table of every day with four chairs that were never one lot, a hearth of the same stone as the walls, a wide bench with a rug over it, and the three wine jars are still in the floor behind the table, which is where they are in houses there. The third room has a bed in it.
+
+**What is different is what it is made of,** so that one knows at a glance which floor one is on: rough stone with lime over it, old brick underfoot, slits with bars up under a low ceiling; and tiles only where there is cooking and boards where there is sleeping. More of its light comes from lamps, at noon as well.
+
+**The room over it** has two beds for one, in an L, with a table between their heads; a suitcase under the window; a sewing machine; and a shelf of books along the wall to the front, low, because it stands between the room and whoever looks in.
+
+**A bed is a bed.** She could sleep in one, which was written down as *the* bed. Now they are a list, each with where one stands, where the crown of her head is and which way she lies from there, and she lies down in the one she is standing at. *Home to bed* is still her own. The test asks of each that there is bed under her from crown to heels, in the room she lay down in.
+
+**Books upstairs, and the television down.** Asked for with a finger on the picture: the top left corner of the long room upstairs is for books, with nothing to watch in there. The bookcase that stands there is no higher than her chest, because behind that wall is the back hall, and whoever goes along it is seen over the top of it from the belt up. The television went to the same corner of the room below, on a chest. It is on when the lamps are and not otherwise, and what is on is the news: a blue room, a map, somebody's head and shoulders, and nothing written, since a picture that small could only pretend to letters. It keeps still. A set that lights up a room by fits and starts is what one expects of it and is also the one thing that was being hunted in this house at the time (§116).
+
+**A fire is a fire.** In the hearth and behind the window of the stove there was a red board. There are tongues now, and embers under them, and they are the only light in the house that moves.
+
+## 116. Nothing blinks that ought to keep still
+
+*What was asked for:* when everything else was done, to try whether anything glitters: the asphalt had shone, or blinked, or something of the sort; and to see that the light is right by day and by night.
+
+**What a blink is** had to be settled first, or one repairs what one happens to have seen. The camera goes along Saint Nino Street as she would, eight millimetres to a picture. Whatever dot gets lighter by more than three hundredths and darker again in the next picture, or the other way about, blinks; nothing in a street does that. And whatever dot is unlike all eight round it stands alone, which is a blink that waits for her to move. Both are given in a hundred dots.
+
+| | it blinked | now | stood alone | now |
+| --- | --- | --- | --- | --- |
+| asphalt, noon | 0.5 | 0.11 | 4.0 | 2.5 |
+| asphalt, low sun | 1.0 | 0.36 | 4.8 | 2.6 |
+| wet, at night | not measured | 0.17 | 0.78 | 0.26 |
+| snow, tree shade | 0.11 | 0.029 | 2.0 | 0.27 |
+
+There was not one cause, there were nine.
+
+- *Stones smaller than a dot.* The road has them painted and has them in relief, and both were looked up as sharply as they come. A stone in one dot now is in the next one after the least step. They are asked for a little softer, the relief twice as much as the paint: the asphalt looks the same from where she is and holds still.
+- *Grain that ran.* Something was done to every dot by chance, so that a sky has no steps in it, and the chance was drawn anew sixty times a second, as film does it. On a road that is a swarm. It is the same chance each time now, and while she stands, the picture is dot for dot the one before.
+- *The hand that holds the camera* breathed while she stood. It does when she walks.
+- *Lamps without a size.* Worked out as points, they were a pin of no end of brightness in a puddle, and on a road that is only wet a white field with ragged edges (one dot in a hundred of it was plain white). A lamp is as wide as it is, and there is an end to it.
+- *What a wet road shows of a house far off* was looked for by every dot from a place of its own. One finds the house and its neighbour misses it, and that is a grid of dots across the street. Far off they all start alike.
+- *The shade of a bare tree* is a sharp edge, and was being softened in the way that wide soft ones are, each dot looking in another direction. On something a dot wide that is a comb. Sharp ones are left alone. And the four dots of a square, which help each other out with this, look in four directions a quarter turn apart, so that whichever two are compared come to the same.
+- *Snow glittered* by flakes too small to be seen. Those that can be, still do.
+- *It got darker when the sun came up.* The first of the sun is ten times the light of the sky, and it lies on the tops of things: an eye that shut on that left the street darker at sunrise than the minute before. It shuts as fast as light comes now, and no faster. In the snow it is a little less open than it was.
+- *Dots along the edges of things in the rooms.* The walls between the rooms are cut off above the knee and dark on top, and there were pale dots all along: one in twenty. Every box in a room was drawn from both sides, so the side of the wall that is turned away was there as well, exactly under the edge, and won a dot here and there. **Of what is closed only the outside is drawn, and what is open, a lampshade, a basket, a sheet, is there twice, once for each side** (`outsides` in `signs.js`). Which is which is worked out and not written down: the faces of a closed thing taken together point nowhere, and it holds as much whether one reckons by width, height or depth. The street furniture of Farm City is made the same way now. A strip that had hung in the air under every awning there turned out to be the underside of its hem, seen through the scallops, and went with it.
+
+**What was tried and thrown out.** To make a road duller the more uneven it is, which is what one does: it blinked more, not less (1.85 in a hundred of an evening, against 1.69 without it). To set the sides of the walls back a little by the depth they are given: that cleaned the walls, and made the hoops of the barrels thin and broken in the wine shop. And one that was not the game at all: the test that a tractor makes her quicker failed one time in fourteen, because it counted her steps while she was still falling into the new pace. She was right, and it waits for her now.
+
+**What is left** at the simplest of the four levels is as good as nothing, and was before: there the road is all but one colour. On the others some two in a hundred dots of the road still stand alone. That is asphalt.
+
+To make room for this in what is fetched before the first picture, what the neighbours say (§105 to §109) went out of the file that says who they are and where they live, into one that comes with the town (`sayings.js`): eight thousand bytes that nobody needed yet.
+
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

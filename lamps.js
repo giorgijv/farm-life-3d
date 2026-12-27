@@ -78,7 +78,18 @@ const one = /* glsl */`
       #ifdef THROUGH
         reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.1, 1.1, 0.6 ) * 0.09;
       #endif
-      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );`;
+      /* A lamp is a hand or two across, and worked out as if it were a point: in a
+         puddle that would be a pin with no end to how bright it is, and on a road that is
+         only wet a white field with ragged edges, which jumps as she walks. It is as wide
+         as it is, and there is an end to it. */
+      #ifdef STANDARD
+        lampShone = reflectedLight.directSpecular; lampDull = material.roughness; material.roughness = max( lampDull, 0.17 );
+      #endif
+      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      #ifdef STANDARD
+        material.roughness = lampDull; lampShone = reflectedLight.directSpecular - lampShone;
+        reflectedLight.directSpecular -= lampShone * ( 1.0 - 1.0 / ( 1.0 + dot( lampShone, vec3( 0.2126, 0.7152, 0.0722 ) ) / 0.45 ) );
+      #endif`;
 
 /** Goes after the rest of what lights a dot. */
 export const lampLight = ({ each, beams }) => /* glsl */`
@@ -86,6 +97,7 @@ export const lampLight = ({ each, beams }) => /* glsl */`
 if ( lampOn.w > 0.0 ) {
   vec3 lampHere = geometryPosition * mat3( viewMatrix ) + cameraPosition;
   vec3 lampRound = vec3( 0.0 ); // what comes back off everything else that is lit
+  vec3 lampShone; float lampDull;
   ivec2 lampCell = ivec2( floor( ( lampHere.xz - lampAt.xy ) * lampAt.z ) );
   ivec2 lampCells = textureSize( lampGrid, 0 );
   if ( lampCell.x >= 0 && lampCell.y >= 0 && lampCell.x < lampCells.x && lampCell.y < lampCells.y ) {

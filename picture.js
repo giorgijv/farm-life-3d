@@ -197,7 +197,6 @@ uniform float cornered;  // whether there are any, or they have been given up
 uniform vec4 lens;
 uniform vec2 aside;
 uniform vec4 look;       // exposure, sharpness, how dark the toe is, colour
-uniform float grain;
 uniform vec3 focus;      // how far off it is focused, how much blur there is, and what passes for sharp
 uniform float squeezed;
 uniform vec3 airInk; // what colour the light in the air is
@@ -237,7 +236,10 @@ vec3 gleam( vec3 c, float much ) {
   vec3 v = normalize( p );
   vec3 there = ( back * vec4( p, 1.0 ) ).xyz;
   float sharp = smoothstep( 0.42, 0.9, much );
-  float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  /* Close to, every dot sets out along its own way from a little further on, which is
+     how rough water is. Far off one of them would find a house in it that the next one
+     misses, and that is a grid of dots: there they all set out alike. */
+  float noise = mix( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ), 0.5, smoothstep( 4.0, 10.0, z ) );
   vec2 lean = wetHow.y > 0.0 && z < 16.0 ? wetRings( there.xz, wetHow.z, wetHow.y ) * 0.055 * ( 1.0 - smoothstep( 7.0, 16.0, z ) ) * sharp : vec2( 0.0 );
   lean += ( noise - 0.5 ) * 0.09 * ( 1.0 - sharp );
   vec3 n = normalize( vec3( lean.x, 1.0, lean.y ) * mat3( back ) );
@@ -303,7 +305,7 @@ void main() {
     // How far out of focus it is: nought at what is looked at, and for a way on either side.
     float z = deep( vUv ) * lens.w; float blur = min( max( abs( z - focus.x ) / z - focus.z, 0.0 ), 1.3 ) * focus.y;
     if ( blur > dot1.y * 0.5 ) {
-      float turn = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy + grain, vec2( 0.06711056, 0.00583715 ) ) ) );
+      float turn = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
       vec3 sum = here; float k = 1.0; float back = step( focus.x, z );
       for ( int i = 0; i < ${focus}; i ++ ) {
         float f = float( i ) + 0.5; float r = sqrt( f / ${focus}.0 ) * blur; float a = turn + f * 2.3999632;
@@ -327,7 +329,7 @@ void main() {
   c *= 1.0 - dot( edge, edge ) * 0.28;
   c = mix( c * 12.92, 1.055 * pow( max( c, 1e-6 ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) );
   // A sky has more shades of blue in it than a screen has.
-  c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy + grain, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 170.0;
+  c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 170.0;
   gl_FragColor = vec4( c, 1.0 );
 }`;
 
@@ -380,7 +382,7 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
   const developMat = made('develop', DEVELOP({ corners: cornersOn, glow: spec.glow, mirror: spec.mirror, focus: spec.focus ?? 0, pars: daylight.pars }), {
     ...daylight.uniforms, ...wet, back,
     light: { value: light.texture }, depths: { value: depth }, corners: { value: c2?.texture ?? null }, cornered: { value: 1 }, glow: { value: glows[0]?.texture ?? null },
-    dot1: v2(), dotC: v2(), lens, aside, airInk: daylight.airy.ink, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, grain: { value: 0 }, squeezed,
+    dot1: v2(), dotC: v2(), lens, aside, airInk: daylight.airy.ink, look: { value: new THREE.Vector4(EXPOSURE, 0, 1.33, 1.04) }, squeezed,
     focus: { value: new THREE.Vector3(5, 0, 1) },
   });
 
@@ -451,7 +453,6 @@ export function buildPicture(renderer, spec, { pixelRatio, daylight, wet, tooMuc
       pass(upMat, glows[i - 1]);
     }
     renderer.autoClear = autoClear;
-    developMat.uniforms.grain.value = (developMat.uniforms.grain.value + 5.588238) % 64;
     pass(developMat, target);
     renderer.setRenderTarget(target);
   }

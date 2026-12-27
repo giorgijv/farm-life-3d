@@ -656,10 +656,11 @@ const FRAGMENT_PARS = /* glsl */`
     surfRough = mix( surfRough, 0.8, much );
     vec3 snow = vec3( 0.87, 0.875, 0.895 ) * ( 0.90 + 0.10 * wide.z + 0.08 * close_.z );
     vec3 to = cameraPosition - p; float far = length( to );
+    vec2 dots = fwidth( p.xz ) * 70.0; // a flake smaller than a dot of the picture blinks: none of those
     if ( far < 14.0 ) {
       float own = wetHash( floor( p.xz * 70.0 ) );
       float turned = fract( own * 57.0 + dot( to / far, vec3( 5.0, 9.0, 7.0 ) ) );
-      snow *= 1.0 + 2.2 * step( 0.93, own ) * ( 1.0 - smoothstep( 0.0, 0.09, abs( turned - 0.5 ) ) ) * ( 1.0 - far / 14.0 );
+      snow *= 1.0 + 2.2 * ( 1.0 - smoothstep( 0.35, 0.9, max( dots.x, dots.y ) ) ) * step( 0.93, own ) * ( 1.0 - smoothstep( 0.0, 0.09, abs( turned - 0.5 ) ) ) * ( 1.0 - far / 14.0 );
     }
     return mix( c, snow, much );
   }`;
@@ -673,8 +674,8 @@ const FRAGMENT = (ground) => /* glsl */`
     ${ground === 'grass' ? /* glsl */`
     // Where it has been painted some other colour than grass, there is none.
     if ( diffuseColor.g < max( diffuseColor.r, diffuseColor.b ) * 1.04 ) { below.w = ${SHEET_NAMES.indexOf('earth')}.0; ways.x = -1.0; ways.y = 0.0; }` : ''}
-    vec4 t = texture( surfTint, vec3( vGrain.xy, below.w ) );
-    vec4 f = texture( surfForm, vec3( vGrain.xy, below.w ) );
+    vec4 t = texture( surfTint, vec3( vGrain.xy, below.w ), 0.5 );
+    vec4 f = texture( surfForm, vec3( vGrain.xy, below.w ), 1.0 );
     /* Patches a street long and patches a stride long. Slanting, so that a
        wall has them as well as the ground, and no two walls the same. */
     vec2 spot = vWhere.xz + vWhere.y * vec2( 0.61, 0.83 );
