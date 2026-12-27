@@ -186,20 +186,24 @@ test.describe('The bus station: what goes on there', () => {
     await frames(page);
     await expect(page.locator('#actionPrompt')).toHaveText('🚐 Wave for the minibus');
     await page.evaluate(() => document.getElementById('actionPrompt').click());
-    const bus = await page.evaluate(() => {
-      const s = window.Farm3DScene;
+    /* It is pressed as soon as the button says so. It stands there for seven seconds, and on
+       a slow machine that is three pictures. */
+    const bus = await page.evaluate(async () => {
+      const s = window.Farm3DScene; const button = document.getElementById('actionPrompt');
       const { platform } = s.khoniTraffic();
       const now = () => s.khoniTraffic().cars.find((c) => c.bus);
       let t = 0;
       for (; t < 110 && !(now()?.stopped > 0.3); t += 0.25) s.khoniPeopleRun(0.24, 0.05);
-      const b = now();
-      return b && { t, off: Math.hypot(b.x - platform.x, b.z - platform.z), target: s.khoniLife().target?.what };
+      const b = now(); if (!b) return null;
+      const off = Math.hypot(b.x - platform.x, b.z - platform.z); const target = s.khoniLife().target?.what;
+      for (let i = 0; i < 20 && !button.textContent.includes('Get on'); i += 1) await new Promise((r) => requestAnimationFrame(r));
+      const says = button.textContent; button.click();
+      return { t, off, target, says, then: [s.place(), s.atHome()] };
     });
     expect(bus).not.toBeNull();
     expect(bus.off).toBeLessThan(1);
     expect(bus.target).toBe('ride'); // from where she stood on the platform
-    await frames(page);
-    await page.evaluate(() => document.getElementById('actionPrompt').click());
-    expect(await page.evaluate(() => [window.Farm3DScene.place(), window.Farm3DScene.atHome()])).toEqual(['khoni', true]);
+    expect(bus.says).toBe('🚐 Get on, and home');
+    expect(bus.then).toEqual(['khoni', true]);
   });
 });

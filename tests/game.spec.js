@@ -8374,9 +8374,10 @@ test.describe('the livestock has a place each', () => {
       expect(await open(id), `${id}, with nobody near`).toBeLessThan(0.02);
       const at = await page.evaluate((k) => window.Farm3DScene.waysIn()[k], way);
       expect(await page.evaluate(([x, z]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.yardPoint(x, z)), [at.x, at.z]), `she can stand in the ${id} gate`).toBe(true);
-      await expect.poll(() => open(id), { message: `${id}, with her in it` }).toBeGreaterThan(0.9);
+      // It swings by the picture, and a slow machine is a second and more over each of them.
+      await expect.poll(() => open(id), { message: `${id}, with her in it`, timeout: 30_000 }).toBeGreaterThan(0.9);
       await page.evaluate(() => { const s = window.Farm3DScene; const p = s.planAt(4.4, 0.5); s.putHerAt(...s.yardPoint(p.x, p.z)); });
-      await expect.poll(() => open(id), { message: `${id}, with her gone` }).toBeLessThan(0.02);
+      await expect.poll(() => open(id), { message: `${id}, with her gone`, timeout: 30_000 }).toBeLessThan(0.02);
     }
   });
 });

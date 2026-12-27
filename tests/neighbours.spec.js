@@ -250,16 +250,26 @@ test.describe('The neighbours: the people in them', () => {
       const [x, z] = s.nino7At(2, 16.4);
       s.putHerAt(x, z, Math.atan2(house.x - x, house.z - z));
     });
-    // It comes from the bus station, and so many pictures are half a second on one machine and five on another.
-    await expect.poll(() => page.evaluate(() => { const s = window.Farm3DScene; const [x, z] = s.nino7At(2, 16.4); const { to } = s.khoniView(); return Math.hypot(to.x - x, to.z - z); }), { timeout: 30_000 }).toBeLessThan(0.6);
-    await frames(page, 3);
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate(async () => {
       const s = window.Farm3DScene;
+      const home = s.khoniHomes().find((h) => h.who === 'merab'); const { bench } = home.places;
+      /* It comes from the bus station, and close behind her, and then goes back as far as it
+         has room for: so many pictures, which are half a second on one machine and ten on
+         another. Until their bench is in it, and it has come to rest, nobody is looking at
+         that, and then whoever comes out is simply there. */
+      const { clientWidth, clientHeight } = document.getElementById('farmCanvas');
+      const inIt = (eye) => { const p = s.onScreen(bench.x, 1.1, bench.z); return p.ahead && p.x > 0 && p.x < clientWidth && p.y > 0 && p.y < clientHeight && s.khoniClear({ x: bench.x, y: 1.1, z: bench.z }, eye) > 0.99; };
+      let still = 0; let last = null;
+      for (let i = 0; i < 300 && still < 4; i += 1) {
+        await new Promise((q) => requestAnimationFrame(q));
+        const { from } = s.khoniView();
+        still = last && inIt(from) && Math.hypot(from.x - last.x, from.y - last.y, from.z - last.z) < 0.03 ? still + 1 : 0; last = from;
+      }
+      if (still < 4) return { looking: false };
       const st = window.Farm3DBridge.getState();
       let hour = 14.2;
       Object.defineProperty(st, 'hour', { get: () => hour, set() {}, configurable: true });
-      const home = s.khoniHomes().find((h) => h.who === 'merab');
-      const out = { before: s.khoniPeopleRun(1).filter((p) => p.own === 'tsiala').length, from: null, sat: false, walked: 0, back: null };
+      const out = { looking: true, before: s.khoniPeopleRun(1).filter((p) => p.own === 'tsiala').length, from: null, sat: false, walked: 0, back: null };
       hour = 15.6;
       let was = null;
       for (let i = 0; i < 1200 && !out.sat; i += 1) {
@@ -276,6 +286,7 @@ test.describe('The neighbours: the people in them', () => {
       }
       return out;
     });
+    expect(r.looking).toBe(true);
     expect(r.before).toBe(0);
     expect(r.sat).toBe(true);
     // Out through the doorway, there in steps, and in through it.
