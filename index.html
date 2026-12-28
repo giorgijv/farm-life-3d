@@ -1,7 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-version="v113">
 <head>
 <meta charset="UTF-8">
+<!-- Which version this page is of is said up there, and in sw.js: a test keeps the two the
+     same. Up to v112 a page straight from the net was given the scripts that were put by
+     with the version before it, and so everybody saw what was new on their second visit.
+     Whoever comes from there is seen to here, once: before anything else of the page is
+     asked for, all that is out of the way, and it is begun again. -->
+<script>
+  try {
+    if (!localStorage.getItem('farm-whole') && !sessionStorage.getItem('farm-whole')) {
+      localStorage.setItem('farm-whole', '1');
+      sessionStorage.setItem('farm-whole', '1');
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        window.stop();
+        caches.keys()
+          .then((names) => Promise.all(names.filter((name) => Number(/-v(\d+)$/.exec(name)?.[1]) < 113).map((name) => caches.delete(name))))
+          .catch(() => {})
+          .then(() => window.location.reload());
+      }
+    }
+  } catch { /* nothing may be kept here, and so there is nothing old either */ }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Farm Life 3D</title>
 <meta name="description" content="A farming game in 3D: walk the yard, work the field, raise animals and sell what you produce.">
@@ -65,8 +85,6 @@
 <link rel="modulepreload" href="gait.js">
 <link rel="modulepreload" href="beasts.js">
 <link rel="modulepreload" href="paces.js">
-<link rel="modulepreload" href="raiders.js">
-<link rel="modulepreload" href="gale.js">
 <link rel="modulepreload" href="assets.js">
 <link rel="modulepreload" href="farmer.js">
 <link rel="modulepreload" href="garage.js">
@@ -406,6 +424,10 @@
         </label>
       </div>
 
+      <h2 class="group-title">This Version</h2>
+      <div class="story-choice"><button id="newerBtn" type="button" hidden>🆕 Take the newer one</button></div>
+      <p class="sky-today" id="versionSays"></p>
+
       <h2 class="group-title">Save Data</h2>
       <div class="save-controls">
         <button id="downloadSaveBtn">⬇️ Download Save</button>
@@ -565,6 +587,7 @@
   <div id="sleepVeil" class="sleep-veil" aria-hidden="true"></div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <button id="newerNote" class="newer-note hidden" type="button">🆕 A newer version is here. <b>Take it</b></button>
   <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
 
 <script src="almanac.js"></script>

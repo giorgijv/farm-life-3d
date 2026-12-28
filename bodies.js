@@ -16,7 +16,7 @@
  * (folk.js, farmer.js).
  */
 import * as THREE from 'three';
-import { buildFeet, stepOut } from './legs.js';
+import { buildFeet, spring, stepOut, wrapped } from './legs.js';
 import { bear, measure, MORE, POSE, runOf, strideOf, jointAt } from './gait.js';
 
 const FROM = './people/';
@@ -189,6 +189,7 @@ export function dress(who, bits, cold = false) {
     inks: [skinOf(who.skin), linear(who.hair), worn(who.top), worn(who.bottom), worn(who.extra ?? who.top)],
     tall: who.tall ?? METRES * who.height, girth: who.build ?? 1 + (who.girth - (STOUT[who.sort] ?? 1)) * 0.6,
     apart: on.skirt || on.robe ? 0.9 : who.sort === 'woman' || who.sort === 'girl' ? 1.05 : 1.5,
+    hip: who.sort === 'woman' ? 1.25 : who.sort === 'bebia' ? 1.1 : 1, // how much they go from side to side
   };
 }
 
@@ -360,7 +361,7 @@ export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, str
 }
 
 /** Somebody standing about with nothing in their hands: to start from. */
-export const atEase = () => ({ x: 0, y: 0, z: 0, yaw: 0, tall: 1.7, girth: 1, p: new Float32Array(POSE), phase: 0, stride: 0, speed: 0, sat: 0, seat: 0.45, crouch: 0, beat: 0, t: 0, apart: 1.2 });
+export const atEase = () => ({ x: 0, y: 0, z: 0, yaw: 0, tall: 1.7, girth: 1, p: new Float32Array(POSE), phase: 0, stride: 0, speed: 0, sat: 0, seat: 0.45, crouch: 0, bank: 0, push: 0, beat: 0, t: 0, apart: 1.2 });
 
 /* -------------------------------------------------------------------- */
 /* One of them, by themselves                                            */
@@ -369,25 +370,31 @@ export const atEase = () => ({ x: 0, y: 0, z: 0, yaw: 0, tall: 1.7, girth: 1, p:
 /* What the farmer and the shopkeepers do with their arms and backs. The names
    are what farmer.js calls the same things. Each is some of the numbers of a
    pose; the rest are nothing. */
+const TAU = Math.PI * 2; const BOTH = [1, 1]; const NONE = [0, 0];
 const N = { armL: 4, armR: 5, elbowL: 6, elbowR: 7, lean: 8, turn: 9, nod: 10, outL: 12, outR: 13, twist: 14, ...MORE };
 const both = (arm, elbow, out, roll, more = {}) => ({ armL: arm, armR: arm, elbowL: elbow, elbowR: elbow, outL: out, outR: out, rollL: roll, rollR: roll, ...more });
 const DOES = {
-  idle: both(0.02, -0.20, 0.10, 0.1),
+  idle: { armL: 0.02, armR: 0.05, elbowL: -0.20, elbowR: -0.29, outL: 0.095, outR: 0.115, rollL: 0.10, rollR: 0.16 }, // loose, and not the same on both sides
   'pick-up': both(-0.95, -0.50, 0.10, 0.15, { lean: 0.55, nod: 0.25 }),
   heft: both(-0.40, -0.52, 0.22, 0.05, { lean: -0.05, nod: 0.05 }), // a crate by its ends
   hold: both(-0.20, -0.92, 0.06, 0.02, { lean: -0.02, nod: 0.08 }), // a box by its sides
   sit: both(-0.14, -1.02, 0.09, 0.25, { lean: 0.04 }),
   serve: both(-0.38, -1.00, 0.10, 0.55, { lean: 0.05 }), // hands on the counter, or near it
-  folded: { ...both(-0.5, -1.75, -0.14, 0.9), rollR: 0.75 },
+  folded: { armL: -0.36, elbowL: -1.30, outL: -0.03, rollL: 1.42, armR: -0.30, elbowR: -1.47, outR: -0.01, rollR: 1.38, nod: 0.04 },
   still: both(-0.30, -1.02, 0.02, 0.62, { nod: 0.16 }), // hands together before them, and looking down a little
+  hips: both(0.16, -1.28, 0.67, 1.45, { lean: -0.03 }), // hands on them, as whoever has a field to look at
 };
+/* What somebody does who has nothing to do, and for how many seconds: nobody stands
+   with their arms by their sides for a minute. */
+const WAITS = [['idle', 11], ['hips', 8], ['idle', 14], ['folded', 9]]; const ROUND = 42;
+const waiting = (t) => { let left = t % ROUND; for (const [does, long] of WAITS) { if (left < long) return does; left -= long; } return 'idle'; };
 /** The farmer, or whoever is behind a counter. Their own ground is nought, and
     they face the way the group they are in does. */
 export function buildFigure(stock, as, more = {}) {
   const crowd = buildCrowd({ ...stock, near: LEVELS }, { most: 1, name: 'body', ...more }); // who is looked at is not to be stinted
-  const b = { ...atEase(), tall: as.tall, girth: as.girth, apart: as.apart, beat: more.beat ?? 1 };
-  const q = new Float32Array(POSE);
-  let look = 0;
+  const b = { ...atEase(), tall: as.tall, girth: as.girth, apart: as.apart, hip: as.hip, beat: more.beat ?? 1 };
+  const q = Array.from({ length: POSE }, () => ({ x: 0, v: 0 }));
+  const look = { x: 0, v: 0 }; let idle = 0;
   return {
     object: crowd.group, crowd, b, as,
     /** One picture's worth: `does` is a name above; `speed` how fast they are
@@ -395,28 +402,31 @@ export function buildFigure(stock, as, more = {}) {
         they sit on is; `full` whether their arms are; `turn` which way they
         look; `far` how far off they are seen from. Whoever really goes about says
         how far they have `gone` since the last picture and where they are `at`
-        ({ x, z, yaw }), and their feet stay on that ground. */
-    play(dt, { does = 'idle', speed = 0, sat = 0, seat = 0.45, crouch = 0, full = false, turn = 0, far = 0, talking = false, gone = null, at = null }) {
+        ({ x, z, yaw }), and their feet stay on that ground; how fast they mean to go
+        (`goal`); and `bank`, `push` and `arms` are what of them is still on its way
+        (legs.js, `seen`), and `ahead` how far round their head is already. */
+    play(dt, { does = 'idle', speed = 0, sat = 0, seat = 0.45, crouch = 0, full = false, turn = 0, ahead = 0, far = 0, talking = false, gone = null, at = null, bank = 0, push = 0, arms = 0, goal }) {
       b.t += dt;
-      const want = DOES[does]; const k = 1 - Math.exp(-9 * dt) || 0;
+      idle = does === 'idle' && b.stride < 0.05 && !full ? idle + dt : 0;
+      const want = DOES[gone !== null && idle ? waiting(idle) : does];
       const near = (v, to, how) => v + (to - v) * (1 - Math.exp(-how * dt));
       if (gone === null) {
         b.speed = near(b.speed, speed, 12);
         b.stride = sat > 0.3 || crouch > 0.3 ? near(b.stride, 0, 14) : near(b.stride, Math.min(1, speed / 1.1), 10);
         b.phase = (b.phase + (b.speed / strideOf(b.speed, b.tall)) * dt) % 1;
       } else {
-        stepOut(b, dt, speed, gone, sat > 0.3 || crouch > 0.3);
+        stepOut(b, dt, speed, gone, sat > 0.3 || crouch > 0.3, goal, at ? Math.abs(wrapped(at.yaw - (b.faced ?? at.yaw))) : 0); if (at) b.faced = at.yaw;
       }
-      if (at) { b.feet ??= buildFeet(); b.feet.at(at.x, at.z, at.yaw, dt, sat > 0.05); }
-      b.sat = sat; b.seat = seat; b.crouch = crouch;
-      look = near(look, turn, 6);
-      for (const [name, i] of Object.entries(N)) q[i] += ((want[name] ?? 0) - q[i]) * k;
-      const run = runOf(b.speed);
-      const c = Math.cos(b.phase * Math.PI * 2);
-      b.p.set(q);
-      if (!full) swingArms(b.p, c, run, b.stride);
-      b.p[N.lean] += (0.03 + 0.10 * run) * b.stride;
-      b.p[N.turn] = look * 0.8; b.p[N.twist] += look * 0.2;
+      if (at) { b.feet ??= buildFeet(); b.feet.at(at.x, at.z, at.yaw, dt, sat > 0.05, (b.last ?? null) !== null); }
+      b.sat = sat; b.seat = seat; b.crouch = crouch; b.bank = bank * (1 - sat); b.push = push * (1 - sat);
+      spring(look, turn, 9, 1, dt);
+      // From one thing to the next: it starts gently, and it ends gently.
+      const soon = does !== 'idle' ? 13 : idle ? 6 : 10;
+      for (const [name, i] of Object.entries(N)) b.p[i] = spring(q[i], want[name] ?? 0, soon, 1, dt);
+      if (!full) swingArms(b.p, b.phase, b.speed, b.stride, 1, 1, b.run);
+      b.free = full ? NONE : BOTH;
+      if (!full) { b.p[N.armL] += arms; b.p[N.armR] += arms * 0.9; b.p[N.elbowL] -= Math.max(0, -arms) * 0.5; b.p[N.elbowR] -= Math.max(0, -arms) * 0.5; }
+      b.p[N.turn] = (look.x + ahead) * 0.75; b.p[N.twist] += (look.x + ahead) * 0.3;
       if (talking) b.p[N.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(b.t * 17) + 0.35 * Math.sin(b.t * 11.3));
       crowd.begin(); crowd.add(as, b, far); crowd.end();
     },
@@ -438,16 +448,23 @@ export function buildFigure(stock, as, more = {}) {
   };
 }
 
-/* An arm goes with the other leg: a little ahead of somebody and rather further
-   behind, bent more on its way to the front. Running it is bent at a right angle
-   all the way. `c` is 1 as the left heel comes down; `left` and `right` are how free each
-   of them is: whoever has something in a hand swings it less. */
-export function swingArms(p, c, run, go, left = 1, right = 1) {
-  const swing = (0.36 + 0.26 * run) * go; const back = (0.07 + 0.08 * run) * go;
-  p[N.armL] += (swing * c + back) * left; p[N.armR] += (-swing * c + back) * right;
-  const bent = (0.10 + 0.95 * run) * go; const more = (0.16 + 0.12 * run) * go;
-  p[N.elbowL] -= (bent + more * (1 - c)) * left; p[N.elbowR] -= (bent + more * (1 + c)) * right;
-  p[N.rollL] += 0.35 * run * go * left; p[N.rollR] += 0.35 * run * go * right;
+/* An arm goes with the other leg, and hangs from a shoulder: so the elbow comes
+   after the shoulder, and the hand after the elbow. Bent more in front, and going a
+   little out behind and across in front; running at a right angle all the way.
+   `phase` is as in gait.js, 0 as the left heel comes down; `left` and `right` are how
+   free each of them is: whoever has something in a hand swings it less. */
+export function swingArms(p, phase, speed, go, left = 1, right = 1, run = runOf(speed)) {
+  const fast = Math.min(1, Math.max(0, (speed - 0.7) / 1.4)); const mix = (a, b) => a + (b - a) * run;
+  for (let s = 0; s < 2; s += 1) {
+    const free = (s ? right : left) * go; if (!free) continue;
+    const at = phase + s * 0.5; const wave = (late) => Math.cos(TAU * (at - late)); // 1 is as far back as it goes
+    const [shoulder, elbow] = [wave(0.03), wave(mix(0.12, 0.09))];
+    p[N.armL + s] += (mix(0.25 + 0.17 * fast, 0.56) * shoulder + mix(0.06, 0.10)) * free;
+    p[N.elbowL + s] -= (mix(0.05 + 0.08 * fast, 1.22) + mix(0.15 + 0.13 * fast, 0.24) * (1 - elbow)) * free;
+    p[N.outL + s] += (mix(0.0, 0.09) + mix(0.03, 0.04) * wave(0.06)) * free;
+    p[N.rollL + s] += (mix(0.02, 0.32) - mix(0.06, 0.22) * wave(0.07)) * free;
+    p[N.handL + s] += mix(0.13, 0.07) * Math.sin(TAU * (at - 0.10)) * free;
+  }
 }
 
 /** The two farmers, in the clothes they always had. */

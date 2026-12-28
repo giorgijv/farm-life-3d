@@ -4,11 +4,11 @@
  * served from this origin, so the whole app shell is precached on install and
  * the game runs fully offline.
  *
- * Bump CACHE_VERSION whenever the shell changes; the activate step clears
- * every older cache.
+ * Bump CACHE_VERSION whenever the shell changes, and data-version in index.html
+ * with it; the activate step clears every older cache.
  */
 
-const CACHE_VERSION = 'farm-life-3d-v112';
+const CACHE_VERSION = 'farm-life-3d-v113'; // and in index.html, which says it as well
 
 // Relative so the worker works both at a domain root and under a project
 // path such as /farm-game/ on GitHub Pages.
@@ -153,22 +153,101 @@ async function assetUrls() {
   }
 }
 
+/* As it is on the server now, and not as the browser has it from ten minutes ago. */
+const asItIs = (what) => new Request(what, { cache: 'no-cache' });
+const numberOf = (name) => Number(/-v(\d+)$/.exec(name ?? '')?.[1] ?? 0);
+
+/* The page that is open may be of a newer version than this worker: it came from the net,
+   and its own worker is not there yet. Then all it asks for is fetched as well, and put
+   by where that worker will look for it. Which version that is, is written down, for a
+   worker is stopped whenever it has nothing to do. */
+const WRITTEN = './newer-than-this';
+let newer = null;
+const whose = () => {
+  newer ??= caches.open(CACHE_VERSION).then((own) => own.match(WRITTEN)).then((note) => note?.text() ?? null, () => null);
+  return newer;
+};
+async function belongsTo(own, name) {
+  newer = Promise.resolve(name);
+  if (name) await own.put(WRITTEN, new Response(name)); else await own.delete(WRITTEN);
+}
+/* What is put by is fetched again behind it, in case it was put by wrong; but only for
+   the minute after a page that was the same on the server as here. Later there may be
+   something else on the server, and half of one version and half of another is worse
+   than either. */
+let same = 0;
+const A_MINUTE = 60_000;
+
+/** Which version a page says that it is of, in its first lines. */
+async function versionOf(response) {
+  const reader = response.body?.getReader(); const words = new TextDecoder();
+  let [text, says] = ['', null];
+  while (reader && !says && text.length < 2000) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += words.decode(value, { stream: true });
+    says = /data-version="(v\d+)"/.exec(text);
+  }
+  reader?.cancel().catch(() => {});
+  return says && `farm-life-3d-${says[1]}`;
+}
+
+/* A page: from the net, so that what is new is there on the first visit after it; and
+   what was put by if there is no net, or none to speak of. */
+const PATIENCE = 6000;
+async function pageFor(request) {
+  const own = await caches.open(CACHE_VERSION);
+  const net = (async () => {
+    const response = await fetch(new Request(request.url, { cache: 'no-cache', redirect: 'manual' }));
+    if (response.status >= 500) throw new Error(`the server says ${response.status}`);
+    const name = await versionOf(response.clone());
+    const ahead = numberOf(name) > numberOf(CACHE_VERSION);
+    if (response.ok && (ahead || name === CACHE_VERSION)) await (ahead ? await caches.open(name) : own).put(request, response.clone()).catch(() => {});
+    return { response, name, ahead };
+  })();
+  const got = await Promise.race([net.catch(() => null), new Promise((r) => { setTimeout(r, PATIENCE, null); })]);
+  const kept = !got && ((await own.match(request)) || (await own.match('./index.html')));
+  if (kept) { await belongsTo(own, null); return kept; }
+  const { response, name, ahead } = got ?? (await net);
+  if (name === CACHE_VERSION) same = Date.now();
+  await belongsTo(own, ahead ? name : null);
+  return response;
+}
+
+/* And everything else: from what was put by with this version; or, for a page that is
+   newer than this, with that one. */
+async function thingFor(request) {
+  const name = await whose();
+  const cache = await caches.open(name ?? CACHE_VERSION);
+  const hit = await cache.match(request);
+  if (hit && (name || Date.now() - same > A_MINUTE)) return hit;
+  const network = fetch(name ? asItIs(request) : request).then((response) => {
+    if (response.ok) cache.put(request, response.clone()).catch(() => {});
+    return response;
+  });
+  if (hit) { network.catch(() => {}); return hit; }
+  // Most things are the same in two versions: better the last one's than none.
+  return network.catch(async (e) => { const old = await caches.match(request); if (old) return old; throw e; });
+}
+
+/* It is all fetched, and then this waits. Whoever is playing goes on with the version
+   that they began with, all of it, until their page says that it may take over. */
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_VERSION);
       const urls = [...SHELL, ...(await assetUrls())];
       // Individually, so one failed entry cannot abort the whole install.
-      await Promise.allSettled(urls.map((url) => cache.add(url)));
-      await self.skipWaiting();
+      await Promise.allSettled(urls.map((url) => cache.add(asItIs(url))));
     })(),
   );
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data === 'take over') { event.waitUntil(self.skipWaiting()); return; }
   if (event.data !== 'drawn') return;
   event.waitUntil(caches.open(CACHE_VERSION).then((cache) => Promise.allSettled(
-    DRAWN.map(async (url) => (await cache.match(url)) || cache.add(url)),
+    DRAWN.map(async (url) => (await cache.match(url)) || cache.add(asItIs(url))),
   )));
 });
 
@@ -177,7 +256,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)),
+        keys.filter((k) => k !== CACHE_VERSION && numberOf(k) <= numberOf(CACHE_VERSION)).map((k) => caches.delete(k)),
       ))
       .then(() => self.clients.claim()),
   );
@@ -190,35 +269,5 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigations go to the network first so a deployed update is picked up
-  // promptly, falling back to the cached shell when offline.
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match('./index.html'))),
-    );
-    return;
-  }
-
-  // Everything else: serve from cache, and refresh the entry in the
-  // background so the next load gets any newer copy.
-  event.respondWith(
-    caches.match(request).then((hit) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => hit);
-      return hit || network;
-    }),
-  );
+  event.respondWith(request.mode === 'navigate' ? pageFor(request) : thingFor(request));
 });

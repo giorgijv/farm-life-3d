@@ -13,29 +13,37 @@
  * and is told what came of it.
  */
 
-import { aheadOf, dutyOf, runOf, strideOf } from './gait.js';
+import { aheadOf, dutyOf, leadsBy, runOf, strideOf } from './gait.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-/** Metres a second, each second: getting up to a pace, and down from it. */
-export const GATHER = 13;
-export const SLOW = 17;
+/** Metres a second, each second: getting up to a pace, and down from it. It was twice
+    as much, and she went off like something on rails and stopped like something that
+    has been switched off. */
+export const GATHER = 7;
+export const SLOW = 10;
 /** A brisk walk, in metres a second. More than that is running. */
-export const WALK = 2.1;
+export const WALK = 1.8;
+/** And coming to a stand from there, gentler: it takes them a step. */
+export const EASES = 5.5;
 /** How fast to go for how far the stick is pushed, 0 to 1, where `full` is as fast
     as it gets: two gears. For most of the way it is a walk, and near the edge of the
     ring she breaks into a run; what there is in between is over in a moment. */
 export function gear(push, full) {
-  const walk = Math.min(full, WALK * (full / 4.2)); const m = clamp(push, 0, 1);
+  const k0 = full / 4.2; const walk = Math.min(full, WALK * Math.min(k0, Math.sqrt(k0))); const m = clamp(push, 0, 1);
   if (m <= 0.66) return (walk * m) / 0.66;
   const k = clamp((m - 0.66) / 0.14, 0, 1);
   return m < 0.8 ? walk + (full * 0.8 - walk) * k * k * (3 - 2 * k) : full * m;
 }
+/** Between four walls all of it is a walk, and past the ring she hurries: nobody
+    runs round a kitchen table. */
+export const indoors = (push, hurry, full) => (hurry ? 3 : 2) * Math.min(1, full / 4.2) * clamp(push / 0.85, 0, 1);
 /** And with `far` metres to go by herself: nobody runs across a room. */
 export const forTheWay = (far, full) => (far < 5 ? gear(0.66, full) : full);
-/** Radians a second: no quicker round than that. */
-export const TURN_RATE = 10;
-const COMES = 15; // how keenly she comes round: the higher, the sooner
+/** Radians a second: no quicker round than that. Right about in two thirds of a second. */
+export const TURN_RATE = 6.5;
+const COMES = 10; // how keenly she comes round: the higher, the sooner
+const JOLT = 60; // and how soon she is at it, in radians a second, each second: her head is there first
 const PIECE = 1 / 60;
 const G = 9.8;
 
@@ -43,24 +51,51 @@ export const wrapped = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 /** How much of her pace she keeps while she still has `off` to turn: all of it for
     a bend, and hardly any for going back the way she came. */
-export const through = (off) => { const k = clamp((Math.abs(wrapped(off)) - 0.5) / 1.4, 0, 1); return 1 - 0.92 * k * k * (3 - 2 * k); };
+export const through = (off) => { const k = clamp((Math.abs(wrapped(off)) - 0.35) / 1.35, 0, 1); return 1 - 0.92 * k * k * (3 - 2 * k); };
 
 /** And how much of it round a corner in a way that is known, which she sees coming. */
 export const corner = (off) => { const k = clamp(Math.abs(wrapped(off)) / 1.9, 0, 1); return 1 - 0.7 * k * k * (3 - 2 * k); };
 
 /** How fast somebody may still be going with `left` metres to go to where they
-    have to be down to `then`. */
-export const inTimeFor = (left, then = 0) => Math.sqrt(then * then + 2 * SLOW * 0.8 * Math.max(0, left));
+    have to be down to `then`. It leaves them something in hand. */
+export function inTimeFor(left, then = 0) {
+  const [a, b, w] = [2 * SLOW * 0.8, 2 * EASES * 0.8, WALK * WALK]; // off a run, off a walk
+  const far = (then <= WALK ? (then * then) / b : w / b + (then * then - w) / a) + Math.max(0, left); // from there to a stand
+  return far <= w / b ? Math.sqrt(far * b) : Math.sqrt(w + (far - w / b) * a);
+}
+
+/** Something that hangs on a spring, `dt` later: `s` is { x, v }, `to` where it would come
+    to rest, `w` how stiff the spring is, in radians a second, and `z` how much it is held
+    back: with less than 1 it goes past, and comes back. This is what it comes to and not
+    the sum of small steps, so it is the same for any number of pictures a second. */
+export function spring(s, to, w, z, dt) {
+  const d = s.x - to;
+  if (z >= 1) { const e = Math.exp(-w * dt); const a = s.v + w * d; s.x = to + (d + a * dt) * e; s.v = (s.v - w * a * dt) * e; return s.x; }
+  const q = w * Math.sqrt(1 - z * z); const e = Math.exp(-z * w * dt); const a = (s.v + z * w * d) / q; const [c, n] = [Math.cos(q * dt), Math.sin(q * dt)];
+  s.x = to + e * (d * c + a * n); s.v = e * ((a * q - z * w * d) * c - (d * q + z * w * a) * n);
+  return s.x;
+}
+const loose = () => ({ x: 0, v: 0 });
+/** Getting down to something, and up again: `s` hangs on a spring, and says how far down
+    they are. Down by the time that what they stooped for is done, which is in half a
+    second, and up as they go on from there. It was down and up in that half second, like
+    a toy on a string. */
+export const stoops = (s, at, dt) => Math.max(0, spring(s, at ? 0.9 : 0, at ? 11 : 9, 1, dt));
 
 export function buildLegs() {
-  const me = { v: 0, w: 0, off: 0, lean: 0, push: 0, look: 0, wasV: 0 }; // how fast, how fast round, how much there is to turn yet; and what is to be seen of them
+  const me = { v: 0, w: 0, off: 0, wasV: 0, goal: 0 }; // how fast, how fast round, how much there is to turn yet; and how fast she means to go
+  /* And what is to be seen of that: nobody is one piece. Leaning into a bend, and
+     forwards to get going, comes a moment after; the arms are left behind, and swing
+     on when the rest has stopped; and the head is there first. */
+  const [lean, push, arms, look] = [loose(), loose(), loose(), loose()];
   let was = null;
 
-  const pace = (want, dt) => { me.v = want > me.v ? Math.min(want, me.v + GATHER * dt) : Math.max(want, me.v - SLOW * dt); };
+  const pace = (want, dt) => { me.v = want > me.v ? Math.min(want, me.v + GATHER * dt) : Math.max(want, me.v - (me.v > WALK ? SLOW : EASES) * dt); };
   /* Like a door on a good closer: it starts gently, and it does not bang. */
   function round(facing, to, dt) {
     const off = wrapped(to - facing); me.off = off;
-    me.w = clamp(me.w + (COMES * COMES * off - 2 * COMES * me.w) * dt, -TURN_RATE, TURN_RATE);
+    let more = COMES * COMES * off - 2 * COMES * me.w; if (more * me.w >= 0) more = clamp(more, -JOLT, JOLT);
+    me.w = clamp(me.w + more * dt, -TURN_RATE, TURN_RATE);
     // Not past it, whatever a slow machine makes of the sum.
     if (Math.abs(me.w * dt) > Math.abs(off) && me.w * off > 0) { me.w = off / dt; }
     return facing + me.w * dt;
@@ -68,12 +103,14 @@ export function buildLegs() {
   const each = (dt, does) => { const n = Math.max(1, Math.ceil(dt / PIECE - 1e-6)); for (let i = 0; i < n; i += 1) does(dt / n); };
 
   return {
-    speed: () => me.v,
+    speed: () => me.v, goal: () => me.goal,
     /** What leaning she does: into a bend, and forwards as she gets going. */
-    lean: () => me.lean, push: () => me.push,
+    lean: () => lean.x, push: () => push.x,
+    /** How far behind her arms have been left, or ahead of her. */
+    arms: () => arms.x,
     /** Where her head has got to already. */
-    ahead: () => me.look,
-    still() { me.v = 0; me.w = 0; me.off = 0; },
+    ahead: () => look.x,
+    still() { me.v = 0; me.w = 0; me.off = 0; me.goal = 0; },
     /** Put down somewhere else, she does not arrive there running. */
     from(at) { if (was && Math.hypot(at.x - was.x, at.z - was.z) > 0.6) this.still(); },
     /** Where she came to in the end, `dt` later, of the `meant` metres. Up against
@@ -88,7 +125,7 @@ export function buildLegs() {
     /** With the stick: `want` metres a second, `to` which way. She goes where she
         faces, and faces where she is asked to as soon as she can. */
     steer(facing, to, want, dt) {
-      let [x, z] = [0, 0];
+      let [x, z] = [0, 0]; me.goal = want;
       each(dt, (d) => {
         facing = round(facing, to, d);
         pace(want * through(to - facing), d);
@@ -101,7 +138,7 @@ export function buildLegs() {
         if that is the end of it. How far she gets in `dt`, and how much of it that
         took: no further than `left`. */
     along(facing, to, want, dt, { left = Infinity, next = null, stops = false } = {}) {
-      let [far, took] = [0, 0]; const most = next !== null ? want * corner(next - to) : stops ? 0 : null;
+      me.goal = stops ? Math.min(want, inTimeFor(left)) : want; let [far, took] = [0, 0]; const most = next !== null ? want * corner(next - to) : stops ? 0 : null;
       const n = Math.max(1, Math.ceil(dt / PIECE - 1e-6)); const d = dt / n;
       for (let i = 0; i < n && far < left; i += 1) {
         // She looks into a corner before she is at it.
@@ -115,17 +152,17 @@ export function buildLegs() {
       return { far, facing, took: Math.min(took, dt) };
     },
     /** Let go of: she does not stop dead. How far she still goes. */
-    ease(dt) { let far = 0; each(dt, (d) => { pace(0, d); far += me.v * d; }); me.w *= Math.exp(-12 * dt); me.off = 0; return far; },
+    ease(dt) { let far = 0; me.goal = 0; each(dt, (d) => { pace(0, d); far += me.v * d; }); me.w *= Math.exp(-12 * dt); me.off = 0; return far; },
     /** Standing, and turning to something. */
     face(facing, to, dt) { each(dt, (d) => { facing = round(facing, to, d); }); return facing; },
     /** Once a picture, for whoever draws her. */
     seen(dt) {
-      const k = 1 - Math.exp(-9 * dt);
-      const side = clamp((-me.v * me.w) / G * 0.55, -0.2, 0.2);
-      me.lean += (side - me.lean) * k;
-      const on = dt > 0 ? clamp((me.v - me.wasV) / dt / G * 0.12, -0.09, 0.11) : 0; me.wasV = me.v;
-      me.push += (on - me.push) * k;
-      me.look += (clamp(me.off * 0.7, -0.9, 0.9) - me.look) * k;
+      if (!(dt > 0)) return;
+      const on = clamp((me.v - me.wasV) / dt / G, -1, 1); me.wasV = me.v;
+      spring(lean, clamp((-me.v * me.w) / G * 0.30, -0.17, 0.17), 9, 0.8, dt);
+      spring(push, clamp(on * 0.20, -0.10, 0.15), 10, 0.55, dt);
+      spring(arms, clamp(on * 0.20, -0.14, 0.14), 7, 0.35, dt);
+      spring(look, clamp(me.off * 0.75, -0.95, 0.95), 24, 1, dt);
     },
   };
 }
@@ -135,14 +172,36 @@ export function buildLegs() {
 /* -------------------------------------------------------------------- */
 
 /** Somebody `b` (as in gait.js) who has `gone` that many metres in `dt`, at
-    `speed`: how much of a walk that is, and how far through it they are. */
-export function stepOut(b, dt, speed, gone, still = false) {
-  const near = (v, to, how) => v + (to - v) * (1 - Math.exp(-how * dt));
+    `speed`, and means to be at `goal`, and has `turned` that far: how much of a walk
+    that is, how much of a run, and how far through it they are. */
+export function stepOut(b, dt, speed, gone, still = false, goal = speed, turned = 0) {
+  const near = (v, to, how) => v + (to - v) * (1 - Math.exp(-how * dt)); const go = still ? 0 : Math.min(1, speed / 0.9);
+  /* Who is off to run does not walk first, faster and faster: it is a run from the
+     second step on. And going slower they are back at a walk only when they are slow. */
+  const runs = runOf(Math.max(speed, Math.min(goal, speed + 1.7)));
   // The first step is taken from where they stand: one foot under them, and the other on its way past it.
-  if (b.stride < 0.05 && speed > 0.05) { const run = runOf(speed); const half = dutyOf(run) * aheadOf(run); b.phase = Math.abs(b.phase - half - 0.5) < 0.25 ? half + 0.5 : half; }
-  b.speed = near(b.speed, speed, 24);
-  b.stride = near(b.stride, still ? 0 : Math.min(1, speed / 0.9), 18);
-  b.phase = (b.phase + gone / strideOf(b.speed, b.tall)) % 1;
+  if (b.stride < 0.05 && speed > 0.05) { const run = runs; const half = dutyOf(run) * aheadOf(run); b.phase = Math.abs(b.phase - half - 0.5) < 0.25 ? half + 0.5 : half; }
+  b.speed = near(b.speed, speed, speed > b.speed ? 18 : 10);
+  // Nor is a walk a run from one picture to the next.
+  const r = b.quick ??= { x: runs, v: 0 }; if (b.stride < 0.05) { r.x = runs; r.v = 0; } b.run = Math.min(1, Math.max(0, spring(r, runs, 14, 1, dt)));
+  let on = gone / strideOf(b.speed, b.tall, b.run); let to = go;
+  // Turning takes steps as well, for all that it gets nobody anywhere: three of them right about.
+  if (go > 0.15) on = Math.max(on, Math.min(turned * 0.26, dt * 1.6));
+  // Slowing down is done with steps that get shorter, and not with slower and slower ones.
+  if (goal < speed - 0.2 && b.stride > 0.3) on = Math.max(on, dt * (1.05 + 0.3 * b.run));
+  /* Come to a stand: the step they are in is finished, and if that one ends with a foot
+     out in front there is one more, a short one, that brings the other up beside it.
+     Only then is it no walk any more. */
+  b.last ??= null;
+  if (go > 0.4 || still) b.last = null;
+  else if (b.last === null && b.stride > 0.2) { const left = 1 - ((b.phase * 2) % 1); b.last = left < 0.4 ? left + 1 : left; } // how many steps that is
+  if (b.last > 0) { on = Math.min(b.last / 2 + 1e-4, Math.max(on, dt * 1.3)); b.last -= on * 2; to = Math.min(1, Math.max(go, 0.1 + 0.8 * Math.max(0, b.last))); }
+  const s = b.eased ??= { x: b.stride, v: 0 }; s.x = b.stride; b.stride = Math.min(1, Math.max(0, spring(s, to, to > b.stride ? 17 : 14, 1, dt)));
+  b.phase = (b.phase + on) % 1;
+  /* And they stand with that foot ahead that has come to be there. With the same one
+     always ahead, every third time it had to take a step back. */
+  b.first ??= b.leads ??= leadsBy(b.beat); if (b.stride > 0.22 && b.feet) b.first = b.feet.apart() > 0 ? 1 : -1;
+  b.leads += (b.first - b.leads) * (1 - Math.exp(-9 * dt));
 }
 
 /* A walk that is drawn from how fast somebody is going has its feet on the
@@ -151,60 +210,99 @@ export function stepOut(b, dt, speed, gone, still = false) {
    somebody who has stopped, or turns where they stand, brings their feet under
    them one at a time, as people do. */
 const STRETCH = 0.24; // further from where the walk wants it than this, it gives
+const BEHIND = 0.45; // and further from under them than this: they would have to go down on a knee for it
+const MORE = 0.10; // or by so much further than the walk has it
 const APART = 0.055; // and stood still, this much is not worth a step
-const STEP = 0.24; // which takes this long
+const JUST = 0.11; // nor is this much, as they have just come to a stand
+const OVER = 0.12; // for they stand where their feet have stopped, up to so far from where they are
+const STEP = 0.26; // which takes this long
+const TWIST = 0.6; // as far as a leg goes round over its foot
 const ease = (t) => t * t * (3 - 2 * t);
 
 export function buildFeet() {
-  const feet = [0, 1].map(() => ({ is: 'none', x: 0, z: 0, ox: 0, oz: 0, t: 0, from: 0 }));
-  let [bx, bz, sin, cos, dt] = [0, 0, 0, 1, 0];
-  const out = { x: 0, y: 0, z: 0 };
+  // Where each is; where it was picked up (or how far from where the walk has it); how far from where it ought to be; and
+  // how far it is turned from the way they face: it does not go round with them while they stand on it.
+  const feet = [0, 1].map(() => ({ is: 'none', x: 0, z: 0, fx: 0, fz: 0, ox: 0, oz: 0, t: 0, from: 0, high: 0, up: 0, slack: APART, off: 0, turn: 0, left: 0, had: 1, drags: false, u: -1, anew: false }));
+  let [bx, bz, sin, cos, dt, stops, was, round] = [0, 0, 0, 1, 0, false, 0, 0];
+  const to = { x: 0, z: 0 }; const [ox, oz] = [{ x: 0, v: 0 }, { x: 0, v: 0 }]; // where they stand, from where they are
+  const low = { x: 0, v: 0 };
+  const out = { x: 0, y: 0, z: 0, on: 1, turn: 0 }; const over = { x: 0, z: 0 };
   return {
     /** Somebody at (x, z) facing `yaw`, `seconds` after the last time. Not to be
-        held on to at all: sat down, or carried off. */
-    at(x, z, yaw, seconds, free = false) {
-      if (free || Math.hypot(x - bx, z - bz) > 0.9) for (const f of feet) f.is = 'none';
-      [bx, bz, sin, cos, dt] = [x, z, Math.sin(yaw), Math.cos(yaw), seconds];
+        held on to at all: sat down, or carried off. `last`: they are coming to a
+        stand, or have. */
+    at(x, z, yaw, seconds, free = false, last = false) {
+      if (free || Math.hypot(x - bx, z - bz) > 0.9) { for (const f of feet) f.is = 'none'; to.x = to.z = ox.x = oz.x = ox.v = oz.v = low.x = low.v = 0; }
+      [bx, bz, sin, cos, dt, stops, round, was] = [x, z, Math.sin(yaw), Math.cos(yaw), seconds, last, wrapped(yaw - was), yaw];
+      if (!stops) to.x = to.z = 0;
+      spring(ox, to.x, 11, 1, dt); spring(oz, to.z, 11, 1, dt);
+      over.x = cos * ox.x - sin * oz.x; over.z = sin * ox.x + cos * oz.x;
     },
+    /** To their side and ahead, how far they are over from there to have their feet under them. */
+    over: () => over,
+    /** The hips have to come down by `need` for what they stand on to be reached: that
+        is there and then, and up again as a knee does it. */
+    sink(need) { if (need >= low.x) { low.x = need; low.v = 0; } else spring(low, need, 12, 1, dt); return low.x; },
+    /** Foot `s` is `u` of the way round, and a walk like this one has it on the ground for
+        `duty` of that: how much of it this time. One that would have to be dragged along is
+        picked up there and then, if they have another to stand on or are at a run. */
+    leaves(s, u, duty, run) {
+      const f = feet[s]; f.anew = u < f.u; f.u = u; if (f.is === 'up' && u >= f.left && !f.anew) return f.left;
+      f.left = f.is === 'down' && f.drags && u > duty * 0.3 && (run > 0 || feet[1 - s].is === 'down') ? Math.min(u, duty) : duty; f.had = f.left / duty; f.drags = false; return f.left;
+    },
+    had: (s) => feet[s].had,
     /** Foot `s`, that the walk would put at (x, z) from the middle of them, ahead
-        being z: how far from there it is to be, and how much higher. `down`: it is
-        on the ground; `w` how far through the air it is if not; `go` how much of
-        a walk it is. */
-    hold(s, x, z, down, w, go) {
+        being z: how far from there it is to be, and how much higher, how far round
+        (`turn`), and whether it is `on` the ground. `down`: the walk has it on the ground; `w` how far through
+        the air it is if not; `go` how much of a walk it is; (x0, z0) where it is when
+        they stand. */
+    hold(s, x, z, down, w, go, x0 = x, z0 = z) {
       const f = feet[s]; const other = feet[1 - s];
       const [px, pz] = [bx + cos * x + sin * z, bz - sin * x + cos * z]; // on the ground
+      const [qx, qz] = [bx + cos * x0 + sin * z0, bz - sin * x0 + cos * z0];
       const walks = go > 0.22;
-      if (f.is === 'none') { f.is = 'down'; f.x = px; f.z = pz; f.ox = f.oz = 0; }
-      let up = 0;
+      if (f.is === 'none') { f.is = 'down'; f.x = px; f.z = pz; f.slack = APART; f.turn = f.ox = f.oz = 0; f.u = -1; f.anew = false; }
+      let up = 0; let gives = 0;
       if (walks) {
+        /* Where few pictures are drawn a foot has come down, or been up and down again, since the last
+           of them. It is not still where it was then: it is where the walk has put it since. */
+        const late = f.is === 'up' ? 1 - ease(Math.min(1, (1 - f.from) / Math.max(0.15, 0.92 - f.from))) : 0;
+        if (f.anew || (down && f.is === 'up')) { f.x = px + ox.x * (1 - late) + f.fx * late; f.z = pz + oz.x * (1 - late) + f.fz * late; f.ox = f.x - px; f.oz = f.z - pz; if (f.anew && f.is === 'down') f.turn = round; if (!down) f.is = 'down'; }
         if (down) {
-          if (f.is !== 'down') { f.is = 'down'; f.x = px + f.ox; f.z = pz + f.oz; }
-          f.ox = f.x - px; f.oz = f.z - pz;
-          const d = Math.hypot(f.ox, f.oz);
-          if (d > STRETCH) { const k = STRETCH / d; f.ox *= k; f.oz *= k; f.x = px + f.ox; f.z = pz + f.oz; }
+          f.is = 'down'; f.slack = JUST; let [dx, dz] = [f.x - px, f.z - pz];
+          const d = Math.hypot(dx, dz); const most = stops ? 0.45 : STRETCH;
+          let k = d > most ? most / d : 1; const far = Math.hypot(f.x - bx, f.z - bz) - Math.max(BEHIND, Math.hypot(x, z) + MORE); if (far > 0) k = Math.min(k, Math.max(0, 1 - far / d));
+          if (k < 1) { dx *= k; dz *= k; f.x = px + dx; f.z = pz + dz; gives = Math.min(0.03, d * (1 - k)); f.drags = true; }
+          // That one stays, and they come to stand over it.
+          if (stops && other.is === 'up') { [dx, dz] = [f.x - qx, f.z - qz]; const m = Math.min(1, OVER / Math.max(1e-6, Math.hypot(dx, dz))); to.x = dx * m; to.z = dz * m; }
         } else {
-          if (f.is === 'down') { f.is = 'up'; f.from = w; f.x = f.x - px; f.z = f.z - pz; } // from here on, how far off it was
-          else if (f.is === 'step') { f.is = 'up'; f.from = w; f.x = f.ox; f.z = f.oz; }
+          if (f.is !== 'up') { f.is = 'up'; f.from = w; f.fx = f.ox; f.fz = f.oz; } // from here on, how far off it was
           const k = 1 - ease(Math.min(1, Math.max(0, (w - f.from) / Math.max(0.15, 0.92 - f.from))));
-          f.ox = f.x * k; f.oz = f.z * k;
+          f.x = px + ox.x * (1 - k) + f.fx * k; f.z = pz + oz.x * (1 - k) + f.fz * k;
         }
       } else {
-        if (f.is === 'up') { f.is = 'step'; f.t = 0.5; f.x = f.ox * 2; f.z = f.oz * 2; } // it was on its way
-        if (f.is === 'down') {
-          f.ox = f.x - px; f.oz = f.z - pz;
-          const d = Math.hypot(f.ox, f.oz);
-          if (d > APART && other.is !== 'step') { f.is = 'step'; f.t = 0; f.x = f.ox; f.z = f.oz; f.high = Math.min(0.06, 0.02 + d * 0.16); }
-        }
+        const [gx, gz] = [qx + ox.x, qz + oz.x]; f.u = -1; f.anew = false;
+        if (f.is === 'up') { f.is = 'step'; f.t = f.from = 0.5; f.fx = 2 * f.x - gx; f.fz = 2 * f.z - gz; f.high = 0.015; } // it was on its way
+        f.off = Math.hypot(f.x - gx, f.z - gz);
+        const most = Math.max(0.2, 0.5 - dt); if (f.off > most && f.is === 'down') { const m = most / f.off; f.x = gx + (f.x - gx) * m; f.z = gz + (f.z - gz) * m; f.off = most; } // nobody does the splits
+        // The one that is further off first.
+        if (f.is === 'down' && (f.off > f.slack || Math.abs(f.turn) > TWIST * 0.8) && other.is !== 'step' && (f.off >= other.off - 0.005 || other.off <= other.slack)) { f.is = 'step'; f.t = f.from = 0; f.fx = f.x; f.fz = f.z; f.high = Math.min(0.06, 0.02 + f.off * 0.16); f.slack = APART; }
         if (f.is === 'step') {
           f.t = Math.min(1, f.t + dt / STEP);
-          const k = 1 - ease(f.t); f.ox = f.x * k; f.oz = f.z * k; up = (f.high ?? 0.04) * Math.sin(Math.PI * f.t);
-          if (f.t >= 1) { f.is = 'down'; f.x = px; f.z = pz; f.ox = f.oz = 0; f.high = 0.04; }
+          const k = 1 - ease(f.t); f.x = gx + (f.fx - gx) * k; f.z = gz + (f.fz - gz) * k; up = f.high * Math.sin((Math.PI * (f.t - f.from)) / (1 - f.from));
+          if (f.t >= 1) f.is = 'down';
         }
       }
+      f.turn = f.is === 'down' ? clamp(f.turn - round, -TWIST, TWIST) : f.turn * Math.exp(-14 * dt);
+      // One that has to give is lifted a little for it, and not from one picture to the next.
+      f.up += (gives - f.up) * (1 - Math.exp(-16 * dt)); up += f.up;
       // As the figure has it: to its side, and ahead.
-      out.x = cos * f.ox - sin * f.oz; out.z = sin * f.ox + cos * f.oz; out.y = up;
+      f.ox = f.x - px; f.oz = f.z - pz; if (walks) f.off = Math.hypot(f.ox, f.oz);
+      out.x = cos * f.ox - sin * f.oz; out.z = sin * f.ox + cos * f.oz; out.y = up; out.turn = f.turn; out.on = f.is === 'step' ? ease(Math.max(0, (f.t - 0.7) / 0.3)) : 1;
       return out;
     },
-    state: () => feet.map((f) => ({ is: f.is, off: Math.hypot(f.ox, f.oz) })),
+    /** How far the left one is ahead of the right. */
+    apart: () => (feet[0].x - feet[1].x) * sin + (feet[0].z - feet[1].z) * cos,
+    state: () => feet.map((f) => ({ is: f.is, off: f.off, x: f.x, z: f.z, turn: f.turn })),
   };
 }

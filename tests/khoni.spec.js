@@ -1508,7 +1508,7 @@ test.describe('Khoni: the traffic', () => {
         if (!s.putCarAt(p.x - Math.sin(yaw) * 6.5, p.z - Math.cos(yaw) * 6.5, yaw)) continue;
         const t0 = performance.now();
         let near = 99;
-        while (performance.now() - t0 < 2500) {
+        while (performance.now() - t0 < 2500 || (near > 4.4 && performance.now() - t0 < 12000 && bus()?.stopped > 0)) { // as long as it takes, where few pictures are drawn
           s.drive(0, -1);
           await frame();
           const [c, b] = [s.car(), bus()];

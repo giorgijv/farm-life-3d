@@ -42,9 +42,7 @@ import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { asTheyAre, atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
 import { AT_HOME, SHOULDER, focused, held as handsOf, lookAt as aimFor, lowest, nearness, settle, wide as takenIn } from './shoulder.js';
 import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
-import { buildGale } from './gale.js';
 import { strideOf } from './gait.js';
-import { buildCrows, buildRaiders } from './raiders.js';
 import { CAR_STOPS, buildGarage } from './garage.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
 import { buildSprigs } from './sprigs.js';
@@ -66,7 +64,7 @@ import { SITES } from './khonisites.js';
 import { BAYS, HOUSE as NO7, LONG, LOT, PLAN, WAYS_IN, houseToTown, inYard, lotToTown, townToHouse, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
 import { across, buildGoing, wayTo } from './going.js';
-import { TURN_RATE, buildLegs, forTheWay, gear } from './legs.js';
+import { TURN_RATE, buildLegs, forTheWay, gear, indoors, stoops } from './legs.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildWheel } from './wheel.js';
 import { buildTownMap } from './townmap.js';
@@ -326,10 +324,11 @@ function startScene(bridge) {
     'woodBark', 'woodBarkDark', // trunks, so a tree bends instead of shearing
     'crops',           // what is in the beds
   ]);
-  const gale = buildGale({ soft: !rich });
+  let gale = null; // it comes with what is out there: see the crows
+  const galeBlows = () => gale?.strength() ?? 0;
   /* How near a hurricane is. The forecast is of the next one the moment this one
      lands, and what is in the air has the last word until it has gone over. */
-  const stormNear = () => Math.max(bridge.stormProximity(), gale.over());
+  const stormNear = () => Math.max(bridge.stormProximity(), gale?.over() ?? 0);
   const windUniforms = {
     farmWindTime: { value: 0 },
     farmWindStrength: { value: 1 },
@@ -380,7 +379,7 @@ function startScene(bridge) {
   function syncWind(now) {
     const gust = 0.85 + 0.35 * Math.sin(now / 5200);
     windUniforms.farmWindTime.value = (now / 1000) * 1.1;
-    windUniforms.farmWindStrength.value = gust * (1 + stormNear() * 2.2 + gale.strength() * 3);
+    windUniforms.farmWindStrength.value = gust * (1 + stormNear() * 2.2 + galeBlows() * 3);
   }
 
   const casts = (object) => {
@@ -902,7 +901,7 @@ function startScene(bridge) {
       if (locked) turfMesh.setColorAt(i - unlocked, tmpColor); else soilMesh.setColorAt(i, tmpColor);
 
       // What the crows are at is there until they have had it.
-      const plot = plots[i].crop ? plots[i] : raiders.standing(i) ?? plots[i];
+      const plot = plots[i].crop ? plots[i] : raiders?.standing(i) ?? plots[i];
       if (locked || !plot.crop) continue;
       if (plot.rotten) { showCrop('rotten', i, x, z, 1, 0xffffff); continue; }
 
@@ -3366,7 +3365,7 @@ ${shader.fragmentShader.replace(
      the picture. */
   const COUNTRY_SIGHT = (rich?.sight ?? 64) + 2; // past the fog there is nothing to see
   function syncWild(cam) {
-    paints.update({ hour: bridge.daySkyState().hour, night: skyNight, season: bridge.currentSeason(), now: performance.now(), wind: reducedMotion() ? 0 : 1 + stormNear() * 2 + gale.strength() * 3 });
+    paints.update({ hour: bridge.daySkyState().hour, night: skyNight, season: bridge.currentSeason(), now: performance.now(), wind: reducedMotion() ? 0 : 1 + stormNear() * 2 + galeBlows() * 3 });
     if (khoni && !town) {
       khoni.beyond.at(cam.position);
       khoni.beyond.haze(bridge.daySkyState().heaven.sun.alt, moonlight, scene.fog.color);
@@ -3659,7 +3658,7 @@ ${shader.fragmentShader.replace(
   function syncGates(now) {
     const dt = gatesAt ? Math.min((now - gatesAt) / 1000, 0.2) : 0; gatesAt = now;
     if (!town) return;
-    gates.update(dt, [inCar || inside ? null : me(), ...(pens ? [...pens.pens.dog, ...pens.pens.cat].filter((o) => o.out).map((o) => o.b) : []), ...raiders.guests,
+    gates.update(dt, [inCar || inside ? null : me(), ...(pens ? [...pens.pens.dog, ...pens.pens.cat].filter((o) => o.out).map((o) => o.b) : []), ...(raiders?.guests ?? []),
       ...town.people.visitors().map((p) => townToYard(p.x, p.z))]);
   }
 
@@ -4923,10 +4922,16 @@ ${lit}`;
   let lastAnimalStepAt = 0;
 
   /* Crows and a wolf (raiders.js). By the time it is asked for here it has been
-     settled; and where there is nobody to see it there is nothing to be seen. */
+     settled; and where there is nobody to see it there is nothing to be seen. They
+     come after the first picture, and a hurricane with them: none of the three is
+     ever in it. */
   const yardRise = (x, z) => (onBed(x, z) ? BED_HIGH + 0.03 : insideLong(x, z) ? 0.13 : 0.05);
-  const raiders = buildRaiders({ crows: buildCrows({ soft: !rich }), rise: yardRise, lamp: (x, z) => (town ? town.people.lampAt(...yardToTown(x, z)) : 0), say: (what, p) => cry(what, ...yardToTown(p.x, p.z)) });
-  yard.add(raiders.crows.mesh);
+  let raiders = null;
+  mapOpened.then(() => {
+    gale = outThere.buildGale({ soft: !rich });
+    raiders = outThere.buildRaiders({ crows: outThere.buildCrows({ soft: !rich }), rise: yardRise, lamp: (x, z) => (town ? town.people.lampAt(...yardToTown(x, z)) : 0), say: (what, p) => cry(what, ...yardToTown(p.x, p.z)) });
+    yard.add(raiders.crows.mesh);
+  }, () => {}); // and if it never comes they are cut out of paper, as before: see showRaid's false
   const penned = (kind, id) => { const one = pens?.pens[kind]?.find((o) => o.id === id); return one ? { x: one.b.x, z: one.b.z, yaw: one.b.yaw, as: one.as } : null; };
   /** Where that one is: in its pen, among the old ones, or where its kind is kept. */
   function whereabout(kind, id, index) {
@@ -4935,7 +4940,7 @@ ${lit}`;
     return penned(kind, id) ?? midBay(kind);
   }
   function showRaid({ attacker, defender = null, target = {} }) {
-    if (!town || inside || reducedMotion() || raiders.on) return false;
+    if (!town || !raiders || inside || reducedMotion() || raiders.on) return false;
     const [who, state] = [me(), bridge.getState()];
     if (Math.hypot(who.x, who.z) > 40) return false;
     const onDuty = (key) => (id) => state[key].some((a) => a.id === id && a.state === 'producing');
@@ -4958,17 +4963,17 @@ ${lit}`;
      of doors, and the trees and the rain with it for as long as it lasts. */
   let galeAt = 0;
   function showStorm(seconds = 9) {
-    if (inside || reducedMotion()) return false;
+    if (!gale || inside || reducedMotion()) return false;
     activeScene.add(gale.mesh); galeAt = 0;
     gale.blow(seconds, 2.2, inCar ? carAt : at); return true;
   }
   function syncGale(now) {
     const dt = galeAt ? Math.min((now - galeAt) / 1000, 0.2) : 0; galeAt = now;
-    if (gale.strength() > 0 || gale.mesh.visible || gale.state().blowing) gale.step(inside ? 99 : dt, inCar ? carAt : at);
+    if (gale && (gale.strength() > 0 || gale.mesh.visible || gale.state().blowing)) gale.step(inside ? 99 : dt, inCar ? carAt : at);
   }
   const FENCE_IN = -LOT.d / 2 - PLAN.yard.z + 0.6; // and no further: it is her yard the dog minds, not the field
   function syncRaid(dt) {
-    if (!raiders.on) return;
+    if (!raiders?.on) return;
     raiders.step(dt, { her: me(), cat: pens?.pens.cat.find((o) => o.out)?.b ?? null, dog: pens?.pens.dog.find((o) => o.out)?.b ?? null, find: penned });
     town?.strays.visit(raiders.guests, dt, (g) => [...yardToTown(g.x, g.z), g.yaw + LOT.yaw]);
   }
@@ -6142,7 +6147,7 @@ ${lit}`;
     stickWant.x = wantX / mag;
     stickWant.z = wantZ / mag;
 
-    const on = onFoot.steer(facing, Math.atan2(wantX, wantZ), drive.run ? legs(true) * mag : gear(mag, walkSpeed()), dt);
+    const on = onFoot.steer(facing, Math.atan2(wantX, wantZ), inside ? indoors(mag, drive.run, walkSpeed()) : drive.run ? legs(true) * mag : gear(mag, walkSpeed()), dt);
     facing = on.facing;
     tread(on.x, on.z);
   }
@@ -7817,7 +7822,7 @@ ${lit}`;
     hands.fov = inside || !hands.fov ? fov : hands.fov + (fov - hands.fov) * (1 - Math.exp(-3 * dt));
     if (Math.abs(camera.fov - hands.fov) > 0.01) { camera.fov = hands.fov; camera.updateProjectionMatrix(); }
     if (hands.near > 0 && !reducedMotion()) {
-      const h = handsOf(now / 1000, hands.walked, hands.pace, hands.near);
+      const h = handsOf(now / 1000, figure ? figure.b.phase : hands.walked / 1.44, hands.pace, hands.near);
       camera.rotateX(h.pitch); camera.rotateY(h.yaw); camera.rotateZ(h.roll);
     }
     camera.updateMatrixWorld();
@@ -9059,13 +9064,14 @@ ${lit}`;
      garage; `stand` is where to go for it, if that is not where it is. */
   const laden = () => armsFull() || bridge.load.car().length > 0;
   /** Where to with that: on foot the nearest stall that has somebody at it, and
-      nobody before it, if there is one of those not much further. */
+      nobody before it, if there is one of those not much further. Once she is
+      there herself it is that one, whoever else would like to be. */
   function toSell() {
     const { stop, stalls } = town.centre;
     if (inCar || !stalls.length) return { x: stop.x, z: stop.z };
     // From further off nobody is there yet to be seen: then it is any of them, until she is near.
     const kept = stalls.filter((s) => town.people.spots.some((k) => k.stall === s && k.by));
-    const off = (s) => Math.hypot(s.buyer.x - at.x, s.buyer.z - at.z) + (town.people.spots.some((k) => k.before === s && (k.by || k.coming)) ? 8 : 0);
+    const off = (s) => { const d = Math.hypot(s.buyer.x - at.x, s.buyer.z - at.z); return d + (d > 1.2 && town.people.spots.some((k) => k.before === s && (k.by || k.coming)) ? 8 : 0); };
     const s = (kept.length ? kept : stalls).reduce((a, b) => (off(b) < off(a) ? b : a));
     return { x: s.seller.x, z: s.seller.z, stand: { x: s.buyer.x, z: s.buyer.z } };
   }
@@ -9834,7 +9840,7 @@ ${lit}`;
     const { house } = town.homes.find((h) => h.who === 'gela'); cry('hammer', p?.x ?? house.x, p?.z ?? house.z, inside ? 0.35 : 1);
   }
   function dogSays(now) {
-    if (!raiders.on?.wolf || !raiders.on.defended || now < (hearing.next.dog ?? 0)) return;
+    if (!raiders?.on?.wolf || !raiders.on.defended || now < (hearing.next.dog ?? 0)) return;
     hearing.next.dog = now + randomBetween(900, 1700);
     const dogs = bridge.getState()[bridge.ANIMALS.dog.stateKey]; const i = dogs.findIndex((d) => d.state === 'producing');
     if (i >= 0) { const p = whereabout('dog', dogs[i].id, i); cry('bark', ...yardToTown(p.x, p.z)); }
@@ -9867,7 +9873,7 @@ ${lit}`;
     }
     hearing.sounds.frame(dt, hearing.is = {
       volume, under, rain, ears: { x: who.x, z: who.z, yaw: Math.atan2(looksTo.x, looksTo.z) },
-      wind: 1 + Math.min(1, stormNear()) * 1.6 + gale.strength() * 2.4, leaves: hearing.leaves, among: hearing.built, behind: town && atHome(who) ? 1 : 0,
+      wind: 1 + Math.min(1, stormNear()) * 1.6 + galeBlows() * 2.4, leaves: hearing.leaves, among: hearing.built, behind: town && atHome(who) ? 1 : 0,
       cars: town && !inside ? town.traffic.list().map((c) => ({ key: c.solid, x: c.x, z: c.z, v: Math.abs(c.speed), kind: c.kind })) : [],
       own: inCar ? { v: Math.abs(carSpeed), push: Math.abs(drive.z), kind: 'jeep', loose: carOnRoad() && !(town && town.underfoot(carAt.x, carAt.z) === 'gravel') ? 0 : 1 } : null,
       crowd: around() ? hearing.crowd : null,
@@ -9877,7 +9883,7 @@ ${lit}`;
     /* Her feet: as each comes down in the picture, where it is her figure that is
        walking, and as often as it would, where it is not. */
     const went = Math.hypot(at.x - hearing.x, at.z - hearing.z); hearing.x = at.x; hearing.z = at.z;
-    if (inCar || seat || went > 3 || went < 0.002 || dt <= 0) return;
+    if (inCar || seat || went > 3 || (went < 0.002 && !(figure?.b.stride > 0.3)) || dt <= 0) return; // the last step is heard too
     const speed = Math.min(7, went / dt); const was = hearing.phase;
     hearing.phase = figure ? figure.b.phase : (was + went / strideOf(speed, 1.7)) % 1;
     const crossed = (at) => (was <= hearing.phase ? was < at && hearing.phase >= at : was < at || hearing.phase >= at);
@@ -9995,7 +10001,7 @@ ${lit}`;
       moonlight,
       camera,
       now,
-      wind: reducedMotion() ? 0 : 1 + stormNear() * 2 + gale.strength() * 3,
+      wind: reducedMotion() ? 0 : 1 + stormNear() * 2 + galeBlows() * 3,
       rain: sky2.rain,
     });
     syncLamps(camera);
@@ -10024,14 +10030,27 @@ ${lit}`;
      fast she is going is asked of the ground, so that her feet stay on it
      whatever is making her go: her own legs, a kerb, or a wall in the way. */
   let figure = null;
+  /* Nobody goes about looking straight ahead of them. Whoever is near is looked at,
+     as far as a head turns; and stood still with nobody there, this and that is. */
+  const eyes = { t: 0, still: 0, on: null, till: 0 };
+  function glance(dt) {
+    eyes.t += dt; eyes.still = onFoot.speed() > 0.1 ? 0 : eyes.still + dt;
+    // In a crowd it is one after another, and not whoever is nearest at each step.
+    if (eyes.t > eyes.till) { eyes.on = seat || inside?.house ? null : inside ? inside.keeper : (town ?? citizens)?.people.closest(at.x, at.z); eyes.till = eyes.t + 1.6; }
+    const who = eyes.on; const off = who ? wrapped(Math.atan2(who.x - at.x, who.z - at.z) - facing) : 9;
+    if (Math.abs(off) < 1.7 && Math.hypot(who.x - at.x, who.z - at.z) < 5) return Math.max(-1, Math.min(1, off)) * (eyes.still ? 0.9 : 0.5);
+    return Math.min(1, eyes.still / 2) * 0.55 * Math.sin(eyes.t * 0.41) * Math.sin(eyes.t * 0.77 + 1);
+  }
+  const stoop = { x: 0, v: 0 }; let doing = 'idle';
   const wasAt = { x: 0, z: 0 };
   let stepping = 0; // how fast her legs are going, where it is a clip that moves them
   function poseFigure(dt, moving, gone, speed) {
     const full = armsFull(); const parcel = !!town && parcelShown();
-    const got = stance === 'crouching' ? Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - crouchLeft / CROUCH_MS))) ** 0.6 : 0;
+    const got = stoops(stoop, stance === 'crouching', dt);
+    doing = got > 0.25 ? 'pick-up' : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle';
     figure.play(dt, {
-      does: got > 0 ? 'pick-up' : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle',
-      speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing }, turn: onFoot.ahead(),
+      does: doing,
+      speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing }, turn: glance(dt), ahead: onFoot.ahead(), goal: moving ? onFoot.goal() : 0, bank: onFoot.lean(), push: onFoot.push(), arms: onFoot.arms(),
       sat: seat?.share ?? 0, seat: seat ? seat.spot.high - farmer.position.y : 0.45, crouch: got, full: full || parcel,
       far: Math.hypot(camera.position.x - at.x, camera.position.y - farmer.position.y - 1, camera.position.z - at.z),
     });
@@ -10147,8 +10166,8 @@ ${lit}`;
     if (seat) armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
     else if (figure && armsFull()) { const [x, y, z] = figure.hands(); armful.position.set(x, y - CRATE_LOW - 0.02, z - 0.28); }
     else armful.position.set(0, 0, 0);
-    // Into the bend, and forwards as she gets going.
-    farmer.rotation.set(onFoot.push(), facing + MODEL_FACING_OFFSET, onFoot.lean(), 'YXZ');
+    // Into the bend, and forwards as she gets going: a doll all in one piece, and a body from its feet up (gait.js).
+    if (figure) farmer.rotation.set(0, facing + MODEL_FACING_OFFSET, 0, 'YXZ'); else farmer.rotation.set(onFoot.push(), facing + MODEL_FACING_OFFSET, onFoot.lean(), 'YXZ');
     if (!lying.on) return;
     // On her back, with her head on the pillow.
     farmer.position.set(lying.in.feet.x, 0.68, lying.in.feet.z);
@@ -10595,8 +10614,9 @@ ${lit}`;
     /** What a raid looks like, if there is anybody there to see it; and how it is going. */
     raid: showRaid,
     storm: showStorm,
-    stormState: () => gale.state(),
-    raidState: () => raiders.state(),
+    stormState: () => gale?.state() ?? null,
+    raidState: () => raiders?.state() ?? null,
+    mayBeRaided: () => !!raiders,
     /** What is being heard, and what is under a place. */
     heard: () => (hearing.sounds ? { ...hearing.sounds.state(), on: hearing.sounds.on() } : null),
     ears: () => hearing.is,
@@ -10909,7 +10929,7 @@ ${lit}`;
        speed is the failure this catches. */
     walkSpeed: () => walkSpeed(),
     /** How fast she is going just now, and what her feet are doing. */
-    onFoot: () => ({ speed: onFoot.speed(), lean: onFoot.lean(), push: onFoot.push(), feet: figure?.b.feet?.state() ?? null }),
+    onFoot: () => ({ speed: onFoot.speed(), lean: onFoot.lean(), push: onFoot.push(), arms: onFoot.arms(), looks: figure?.b.p[9] ?? 0, down: stoop.x, does: doing, upright: farmer.rotation.x === 0 && farmer.rotation.z === 0, feet: figure?.b.feet?.state() ?? null }),
     /* How fast the walk cycle is being played. Paired with walkSpeed so a
        test can hold the two against each other: the tractor makes her
        quicker, and the question that matters is whether her legs keep up

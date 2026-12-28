@@ -27,8 +27,8 @@ import { buildFolk, STYLE } from './folk.js';
 import { BUILD } from './farmer.js';
 import { pushOut } from './khoni.js';
 import { dress, swingArms } from './bodies.js';
-import { aheadOf, dutyOf, MORE, POSE, runOf, strideOf } from './gait.js';
-import { buildFeet } from './legs.js';
+import { MORE, POSE } from './gait.js';
+import { buildFeet, stepOut } from './legs.js';
 
 const { THIGH, SHIN, HIP_Y } = BUILD;
 const TAU = Math.PI * 2;
@@ -923,6 +923,13 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     return best;
   }
 
+  /** Whoever is nearest to there, of those who can be seen. */
+  function closest(x, z, within = 4.5) {
+    let [best, far] = [null, within];
+    for (const p of people) { const d = p.gone || p.here === 0 ? Infinity : Math.hypot(p.x - x, p.z - z); if (d < far) { far = d; best = p; } }
+    return best;
+  }
+
   /** Whether that is somewhere she could sit down. Not on what is somebody's own, unless it
       is kept for her; and not where there is a chair one evening in the year, on the others. */
   const free = (s) => !!s.high && s.kind !== 'game' && !(s.kind === 'own' && !s.guest) && !s.shut && !s.by && !s.coming;
@@ -988,6 +995,10 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     w[P.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(t * 17 + p.who.beat) + 0.35 * Math.sin(t * 11.3));
   }
 
+  /* Arms folded: a doll's before its chest, and a body's one on top of the other. */
+  const FOLDED = [[-0.5, -0.5, -1.75, -1.75, -0.18, -0.18, 0.95, 0.8], [-0.36, -0.30, -1.30, -1.47, -0.03, -0.01, 1.42, 1.38]];
+  const folded = (w) => { [w[P.armL], w[P.armR], w[P.elbowL], w[P.elbowR], w[P.outL], w[P.outR], w[P.rollL], w[P.rollR]] = FOLDED[crowd ? 1 : 0]; };
+
   function poseFor(p, t) {
     const w = p.want;
     w.fill(0);
@@ -995,7 +1006,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     w[P.lean] = who.stoop ?? 0.02;
     w[P.nod] = -(who.stoop ?? 0) * 0.7;
     w[P.outL] = 0.09 * who.girth; w[P.outR] = 0.09 * who.girth;
-    w[P.elbowL] = -0.18; w[P.elbowR] = -0.18;
+    w[P.elbowL] = -0.18; w[P.elbowR] = -0.18 - 0.05 * (1 + Math.sin(who.beat * 9)); // and not the same on both sides
     const sway = Math.sin(t * 0.9 + who.beat);
     const spotted = p.spot?.by === p ? p.spot : null;
     let sat = 0;
@@ -1036,9 +1047,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       case 'talk':
         if (company(p) && talking(p, t)) gesture(p, w, t);
         else if (who.behind) { w[P.armL] = 0.42; w[P.armR] = 0.42; w[P.elbowL] = -0.55; w[P.elbowR] = -0.55; w[P.rollL] = 1.25; w[P.rollR] = 1.25; }
-        else if (Math.sin(who.beat * 5) > 0) { // arms folded
-          w[P.armL] = -0.5; w[P.armR] = -0.5; w[P.elbowL] = -1.75; w[P.elbowR] = -1.75; w[P.outL] = -0.18; w[P.outR] = -0.18; w[P.rollL] = 0.95; w[P.rollR] = 0.8;
-        }
+        else if (Math.sin(who.beat * 5) > 0) folded(w);
         w[P.nod] += 0.05 * Math.max(0, Math.sin(t * 3.1 + who.beat)); // yes, yes
         w[P.roll] = sway * 0.015;
         break;
@@ -1057,7 +1066,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
         w[P.armR] = -0.95 + Math.sin(t * 2.3) * 0.2; w[P.elbowR] = -0.5;
         break;
       case 'keep': case 'cross':
-        w[P.armL] = -0.5; w[P.armR] = -0.5; w[P.elbowL] = -1.75; w[P.elbowR] = -1.75; w[P.outL] = -0.18; w[P.outR] = -0.18; w[P.rollL] = 0.95; w[P.rollR] = 0.8;
+        folded(w);
         w[P.roll] = sway * 0.02;
         break;
       default:
@@ -1124,24 +1133,24 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     const h = p.who.height;
     const speed = p.speed;
     const go = clamp(speed / 1.1, 0, 1);
-    // The first step is taken from where they stand: that foot under them, and the other on its way past it (legs.js).
-    if (crowd && p.stride < 0.05 && speed > 0.05) { const under = TAU * (dutyOf(0) * aheadOf(0) + 0.25); p.phase = Math.abs(p.phase - under - Math.PI) < Math.PI / 2 ? under + Math.PI : under; }
-    p.stride += (go - p.stride) * (1 - Math.exp(-10 * dt));
-    const long = crowd ? strideOf(speed, p.as?.tall ?? 1.7 * h) : (0.95 + 0.42 * speed) * h; // two steps
-    p.phase = (p.phase + (speed / long) * TAU * dt) % TAU;
-    const run = crowd ? runOf(speed) : clamp((speed - 1.9) / 1.6, 0, 1);
-    const A = (0.42 + 0.3 * run) * p.stride * (p.who.style & STYLE.skirt ? 0.75 : 1);
-    const s = Math.sin(p.phase);
-    const c1 = Math.cos(p.phase);
-    const legs = [-A * s, A * s, (0.1 + (0.72 + 0.5 * run) * Math.max(0, c1)) * p.stride, (0.1 + (0.72 + 0.5 * run) * Math.max(0, -c1)) * p.stride];
     const out = p.out ?? (p.out = new Float32Array(POSE));
     out.set(q);
-    if (p.sat < 0.5) for (let i = 0; i < 4; i += 1) out[i] = q[i] + legs[i];
     const bag = (p.who.style & STYLE.bag) !== 0; const loose = p.who.behind ? 0.05 : p.hello > 0 ? 0.3 : 1;
     if (crowd) {
-      swingArms(out, s, run, p.stride, loose * (bag ? 0.8 : 1), loose * (p.phone ? 0.05 : bag ? 0.3 : 1));
-      out[P.lean] += (0.02 + 0.10 * run) * p.stride;
+      /* As she goes about, and by the same sums: they set off from the foot they stand
+         on, finish the step they are in, and nothing of them turns all at once. */
+      const b = p.b ??= { p: null, phase: 0.23, stride: 0, speed: 0, tall: 1.7 * h, free: [0, 0], wx: p.x, wz: p.z };
+      let gone1 = Math.hypot(p.x - b.wx, p.z - b.wz); if (gone1 > 9 * dt + 0.05) gone1 = speed * dt; // put there
+      b.wx = p.x; b.wz = p.z; stepOut(b, dt, speed, gone1, p.sat > 0);
+      p.stride = b.stride; b.free[0] = loose * (bag ? 0.8 : 1); b.free[1] = loose * (p.phone ? 0.05 : bag ? 0.3 : 1);
+      swingArms(out, b.phase, b.speed, b.stride, b.free[0], b.free[1], b.run);
     } else {
+      p.stride += (go - p.stride) * (1 - Math.exp(-10 * dt));
+      p.phase = (p.phase + (speed / ((0.95 + 0.42 * speed) * h)) * TAU * dt) % TAU; // two steps
+      const run = clamp((speed - 1.9) / 1.6, 0, 1); const A = (0.42 + 0.3 * run) * p.stride * (p.who.style & STYLE.skirt ? 0.75 : 1);
+      const s = Math.sin(p.phase); const c1 = Math.cos(p.phase);
+      const legs = [-A * s, A * s, (0.1 + (0.72 + 0.5 * run) * Math.max(0, c1)) * p.stride, (0.1 + (0.72 + 0.5 * run) * Math.max(0, -c1)) * p.stride];
+      if (p.sat < 0.5) for (let i = 0; i < 4; i += 1) out[i] = q[i] + legs[i];
       const swing = loose * (p.phone ? 0.05 : bag ? 0.6 : 1) * p.stride * (0.42 + 0.35 * run);
       out[P.armL] += swing * s; out[P.armR] -= (bag ? 0.35 : 1) * swing * s;
       if (run) { out[P.elbowL] -= run * 1.0; out[P.elbowR] -= run * 1.0; }
@@ -1287,13 +1296,13 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
      have on may: an apron at a stall. */
   function bodied(p, dt) {
     if (p.asOf !== p.who || p.asIn !== p.who.style) { p.as = dress(p.who, STYLE, cold); p.asOf = p.who; p.asIn = p.who.style; }
-    const b = p.b ?? (p.b = { p: null });
+    const { b } = p;
     Object.assign(b, {
-      x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.as.tall, girth: p.as.girth, p: p.out, phase: p.phase / TAU - 0.25, stride: p.sat ? 0 : p.stride, speed: p.speed,
+      x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.as.tall, girth: p.as.girth, hip: p.as.hip, p: p.out,
       sat: p.sat ?? 0, seat: (p.high ?? 0.45) - (p.y - (p.floor ?? 0) - GROUND), beat: p.who.beat, t: clock, apart: p.as.apart,
     });
     // And their feet stay where they were put, as hers do.
-    b.feet ??= buildFeet(); b.feet.at(p.x, p.z, p.yaw, dt, (p.sat ?? 0) > 0.05);
+    b.feet ??= buildFeet(); b.feet.at(p.x, p.z, p.yaw, dt, (p.sat ?? 0) > 0.05, (b.last ?? null) !== null);
   }
 
   let filled = false;
@@ -1405,7 +1414,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     close: (x, z, r) => people.some((p) => Math.abs(p.x - x) < r && Math.abs(p.z - z) < r),
     /** How much lamplight there is on somebody standing at a point. */
     lampAt,
-    nearby, seatNear, free,
+    nearby, closest, seatNear, free,
     /** Spoken to: they stop for her, and talk for a while. */
     hold(p, seconds) { p.held = clock + seconds + 1.5; p.saying = clock + seconds; },
     /** Where the head of somebody is, and going on being. */

@@ -40,7 +40,7 @@ test('the camera settles behind her, stays out of the ground, and is held by som
     // From where a visit begins, thirty pictures a second and five.
     const come = (fps, secs) => { let at = { up: 0.36, away: 11.2 }; for (let i = 0; i < fps * secs; i += 1) at = H.settle(at, H.SHOULDER, 1 / fps); return at; };
     const low = [2.2, 4.2, 9, 26].map((away) => { const y = 1.1; const polar = H.lowest(y, away); return y + Math.cos(polar) * away; });
-    const hands = (pace) => { let most = 0; let jump = 0; let was = null; for (let t = 0; t < 30; t += 1 / 30) { const h = H.held(t, pace * t, pace, 1); most = Math.max(most, ...Object.values(h).map(Math.abs)); if (was) jump = Math.max(jump, ...Object.keys(h).map((k) => Math.abs(h[k] - was[k]))); was = h; } return { most, jump }; };
+    const hands = (pace) => { let most = 0; let jump = 0; let was = null; for (let t = 0; t < 30; t += 1 / 30) { const h = H.held(t, (pace * t) / 1.44, pace, 1); most = Math.max(most, ...Object.values(h).map(Math.abs)); if (was) jump = Math.max(jump, ...Object.keys(h).map((k) => Math.abs(h[k] - was[k]))); was = h; } return { most, jump }; };
     const across = (aspect, near = 1) => 2 * Math.atan(Math.tan((H.wide(aspect, near) * Math.PI) / 360) * aspect) * (180 / Math.PI);
     return {
       smooth: come(30, 4), slow: come(5, 4), half: [come(30, 0.6), come(5, 0.6)], low, still: hands(0), strolling: hands(0.5), walking: hands(1.4), running: hands(4), far: H.held(3.3, 5, 2, 0),

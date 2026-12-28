@@ -418,12 +418,23 @@ test('with something to sell she is sent to a stall with somebody at it, and not
       s.khoniPeopleRun(3, 0.25); const { mark } = s.arrival(); const her = s.farmerAt(); const spots = s.khoniSpots(); if (!mark?.stand) continue;
       const by = (kind, p) => spots.find((q) => q.kind === kind && Math.hypot(q.x - p.x, q.z - p.z) < 0.05);
       const stalls = spots.filter((q) => q.kind === 'sell' && q.by).map((q) => { const [front] = spots.filter((f) => f.kind === 'buy').sort((m, n) => Math.hypot(m.x - q.x, m.z - q.z) - Math.hypot(n.x - q.x, n.z - q.z)); return { front, free: !front.by && !front.coming, far: Math.hypot(front.x - her.x, front.z - her.z) }; }).sort((m, n) => m.far - n.far);
-      const to = by('buy', mark.stand); out.seen += 1;
+      const to = by('buy', mark.stand); const far = Math.hypot(to.x - her.x, to.z - her.z); out.seen += 1;
       if (!by('sell', mark)?.by) out.wrong.push('nobody sells there');
-      else if ((to.by || to.coming) && stalls.some((t) => t.free && t.far < Math.hypot(to.x - her.x, to.z - her.z) + 7.9)) out.wrong.push('there was a free one');
+      else if (far > 1.2 && (to.by || to.coming) && stalls.some((t) => t.free && t.far < far + 7.9)) out.wrong.push('there was a free one'); // where she is at one already, it stays that one: see below
       if (!stalls[0].free && to.id !== stalls[0].front.id) out.round += 1; // the nearest had somebody at it
+    }
+    /* And there herself, it is that one she is at, whoever else is on their way to it. */
+    out.stays = { asked: 0, others: 0, moved: 0 };
+    for (let k = 0; k < 60 && !(out.stays.others > 2 && k > 8); k += 1) {
+      const spots = s.khoniSpots(); const her = s.farmerAt(); const fronts = spots.filter((q) => q.kind === 'buy'); const near = (q) => fronts.reduce((m, n) => (Math.hypot(n.x - q.x, n.z - q.z) < Math.hypot(m.x - q.x, m.z - q.z) ? n : m));
+      const sold = spots.filter((q) => q.kind === 'sell' && q.by).map(near); if (!sold.length) { s.khoniPeopleRun(3, 0.25); continue; }
+      const mine = near(her); if (Math.hypot(mine.x - her.x, mine.z - her.z) > 0.6 || !sold.includes(mine)) { const to = sold.find((q) => q.coming) ?? sold[k % sold.length]; if (!to.by) s.putHerAt(to.x, to.z, to.yaw); s.khoniPeopleRun(0.5, 0.25); continue; }
+      const { mark } = s.arrival(); out.stays.asked += 1; if (mine.coming || mine.by) out.stays.others += 1;
+      if (!mark?.stand || Math.hypot(mark.stand.x - mine.x, mark.stand.z - mine.z) > 0.05 || !mark.near) out.stays.moved += 1;
+      s.khoniPeopleRun(1.5, 0.25); if (!sold.some((q) => q.coming) && k % 6 === 5) s.putHerAt(her.x + 4, her.z + 4, 0);
     }
     return out;
   });
   expect(got.seen).toBeGreaterThan(30); expect(got.wrong).toEqual([]); expect(got.round).toBeGreaterThan(0);
+  expect(got.stays.asked).toBeGreaterThan(4); expect(got.stays.others, 'somebody else on their way to hers').toBeGreaterThan(0); expect(got.stays.moved).toBe(0);
 });

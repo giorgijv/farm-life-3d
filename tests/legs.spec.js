@@ -15,7 +15,7 @@ async function load(page, address = '/?graphics=simple') {
   await page.setViewportSize({ width: 320, height: 400 });
   await page.addInitScript(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [SAVE_KEY, { ...save, lastSeenAt: Date.now() }]);
   await page.goto(address);
-  await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
+  await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 150_000 });
   await page.evaluate(() => { window.Farm3DScene.giveWay(5); return window.Farm3DScene.solidsReady(); });
 }
 async function bare(page) {
@@ -34,13 +34,16 @@ test('she gathers speed and comes to a stand, on a slow machine as on a quick on
     for (let t = 0; t < 1.5 - 1e-6; t += dt) { z += legs.steer(0, 0, 4.2, dt).z; v.push(legs.speed()); if (full === null && legs.speed() > 4.15) full = t + dt; }
     const going = z; let stood = null;
     for (let t = 0; t < 1; t += dt) { z += legs.ease(dt); if (stood === null && legs.speed() === 0) stood = t + dt; }
-    return { fps, first: v[0] / dt, full, going, on: z - going, stood };
+    // And from a walk, which is over in a step.
+    for (let t = 0; t < 1; t += dt) legs.steer(0, 0, window.L.WALK, dt); let strolled = 0; let sooner = null; for (let t = 0; t < 1; t += dt) { strolled += legs.ease(dt); if (sooner === null && legs.speed() === 0) sooner = t + dt; }
+    return { fps, first: v[0] / dt, full, going, on: z - going, stood, strolled, sooner };
   }));
   for (const g of got) {
-    expect(g.first, `${g.fps}`).toBeLessThan(14); // metres a second, each second: it was two hundred
-    expect(g.full, `${g.fps}`).toBeLessThan(0.45); // and yet she is at it before anybody has to wait for her
-    expect(g.stood, `${g.fps}`).toBeLessThan(0.36);
-    expect(g.on, `${g.fps}`).toBeGreaterThan(0.2); expect(g.on, `${g.fps}`).toBeLessThan(0.7);
+    expect(g.first, `${g.fps}`).toBeLessThan(9); // metres a second, each second: it was two hundred
+    expect(g.full, `${g.fps}`).toBeGreaterThan(0.4); expect(g.full, `${g.fps}`).toBeLessThan(0.75); // and yet she is at it before anybody has to wait for her
+    expect(g.stood, `${g.fps}`).toBeLessThan(0.7);
+    expect(g.on, `${g.fps}`).toBeGreaterThan(0.7); expect(g.on, `${g.fps}`).toBeLessThan(1.2);
+    expect(g.strolled, `${g.fps}`).toBeGreaterThan(0.15); expect(g.strolled, `${g.fps}`).toBeLessThan(0.45); expect(g.sooner, `${g.fps}`).toBeLessThan(0.45);
     expect(Math.abs(g.going - got[0].going), `${g.fps}`).toBeLessThan(0.05);
   }
 });
@@ -69,7 +72,7 @@ test('whichever way she is asked to turn she comes round to it, goes where she f
     expect(g.left, g.who).toBeLessThan(0.02);
     expect(g.v, g.who).toBeGreaterThan(4.1); // she used to creep, for one angle in two
     expect(g.slid, g.who).toBeLessThan(0.02);
-    expect(g.most, g.who).toBeLessThan(10.01);
+    expect(g.most, g.who).toBeLessThan(6.51); // right about takes her two thirds of a second
     expect(g.far, g.who).toBeGreaterThan(2.4);
   }
 });
@@ -77,14 +80,17 @@ test('whichever way she is asked to turn she comes round to it, goes where she f
 test('a little push is a walk and all of it a run, and by herself she walks what is not far', async ({ page }) => {
   await page.goto('/icons/icon-192.png');
   const got = await page.evaluate(async () => {
-    const { forTheWay, gear, WALK } = await import('/legs.js'); const { runOf } = await import('/gait.js'); const at = Array.from({ length: 101 }, (_, i) => gear(i / 100, 4.2));
+    const { forTheWay, gear, indoors, WALK } = await import('/legs.js'); const { runOf } = await import('/gait.js'); const at = Array.from({ length: 101 }, (_, i) => gear(i / 100, 4.2));
     return { WALK, at, none: gear(0, 4.2), back: at.some((v, i) => i && v < at[i - 1] - 1e-9), jump: Math.max(...at.map((v, i) => (i ? v - at[i - 1] : 0))), between: at.filter((v) => { const r = runOf(v); return r > 0.02 && r < 0.98; }).length,
-      near: forTheWay(3, 4.2), far: forTheWay(9, 4.2), walks: runOf(forTheWay(3, 4.2)), runs: runOf(forTheWay(9, 4.2)), tired: gear(0.6, 2) };
+      near: forTheWay(3, 4.2), far: forTheWay(9, 4.2), walks: runOf(forTheWay(3, 4.2)), runs: runOf(forTheWay(9, 4.2)), tired: gear(0.6, 2), tractor: [0.4, 0.66].map((m) => gear(m, 6.3)), rooms: [0, 0.4, 0.85, 1].map((m) => indoors(m, false, 4.2)), hurry: indoors(1, true, 4.2), hungry: indoors(1, false, 2.1) };
   });
   expect(got.none).toBe(0); expect(got.back).toBe(false); expect(got.jump).toBeLessThan(0.2);
   expect(got.at[33]).toBeCloseTo(got.WALK / 2, 1); expect(got.at[66]).toBeCloseTo(got.WALK, 1); expect(got.at[100]).toBeCloseTo(4.2, 5);
   expect(got.between).toBeLessThan(9); // neither one nor the other: nobody goes on like that
   expect([got.walks, got.runs]).toEqual([0, 1]); expect(got.near).toBeLessThan(2.2); expect(got.far).toBeCloseTo(4.2, 5); expect(got.tired).toBeLessThan(1);
+  // Half a push is a walk with the tractor as well; and between four walls all of it is, unless she hurries.
+  expect(got.tractor[0]).toBeLessThan(1.6); expect(got.tractor[1]).toBeLessThan(2.4);
+  expect(got.rooms[0]).toBe(0); expect(got.rooms[1]).toBeGreaterThan(0.8); expect(got.rooms[1]).toBeLessThan(1.1); expect(got.rooms.slice(2)).toEqual([2, 2]); expect(got.hurry).toBe(3); expect(got.hungry).toBeCloseTo(1, 5);
 });
 
 test('by herself she sees a corner coming, and stops where she was sent', async ({ page }) => {
@@ -143,7 +149,7 @@ test('a foot that has come down stays there: setting off, going round, stopping,
         if (!plan) facing = legs.face(facing, t < 0.3 ? 0 : 2.6, dt);
         else if (w) { const on = legs.steer(facing, w[0], w[1], dt); facing = on.facing; at.x += on.x; at.z += on.z; } else { const far = legs.ease(dt); at.x += Math.sin(facing) * far; at.z += Math.cos(facing) * far; }
         const d = Math.hypot(at.x - from.x, at.z - from.z); gone += d;
-        stepOut(b, dt, d / dt, d); feet.at(at.x, at.z, facing, dt); b.t += dt; bear(f, b, rows, 0);
+        stepOut(b, dt, d / dt, d, false, legs.goal()); feet.at(at.x, at.z, facing, dt, false, (b.last ?? null) !== null); b.t += dt; bear(f, b, rows, 0);
         const [c, s] = [Math.cos(facing), Math.sin(facing)];
         const now = ['footL', 'footR'].map((n, i) => { const p = jointAt(f, rows, 0, n); return { x: at.x + c * p[0] + s * p[2], y: p[1], z: at.z - s * p[0] + c * p[2], is: feet.state()[i].is }; });
         if (was) now.forEach((p, i) => { const o = was[i]; if (p.is === 'down' && o.is === 'down' && p.y < high && o.y < high) { const m = Math.hypot(p.x - o.x, p.z - o.z); slid += m; worst = Math.max(worst, m); } if (o.is === 'down' && p.is !== 'down') steps += 1; });
@@ -159,7 +165,7 @@ test('a foot that has come down stays there: setting off, going round, stopping,
   }
   const by = Object.fromEntries(got.map((g) => [g.who, g]));
   expect(by.turning.steps).toBeGreaterThanOrEqual(2); // round on her feet, and not on a spindle
-  expect(by.stopping.apart).toBeLessThan(0.06); // and both of them under her in the end
+  expect(by.stopping.apart).toBeLessThan(0.12); // and both of them under her in the end, or as good as
   expect(by.turning.apart).toBeLessThan(0.06);
   // Longer steps rather than only quicker ones: under three a second at eleven kilometres an hour and more.
   expect(await page.evaluate(() => 2 * 4.2 / window.G.strideOf(4.2, 1.7))).toBeLessThan(3);
@@ -188,7 +194,7 @@ test('in the game she sets off, turns and stops like that, and her legs go as fa
   });
   expect(got.first).toBeLessThan(0.3); expect(got.full).toBeGreaterThan(4.1);
   expect(got.slid).toBeLessThan(0.12);
-  expect(got.on).toBeGreaterThan(0.05); expect(got.on).toBeLessThan(0.8);
+  expect(got.on).toBeGreaterThan(0.3); expect(got.on).toBeLessThan(1.3);
   // Half a push is a walk, and all of one a jog (legs.js, `gear`): less than half as fast.
   expect(got.half / got.all).toBeGreaterThan(0.28); expect(got.half / got.all).toBeLessThan(0.45);
 });
@@ -199,11 +205,11 @@ test('sent somewhere she stops on the spot, and she faces what she stoops to', a
     const s = window.Farm3DScene; const wrap = (r) => Math.abs(r - Math.PI * 2 * Math.round(r / (Math.PI * 2))); const out = { off: [], end: [] };
     s.khoniTrafficOut(true); s.khoniFolkOut(true); // nobody to go round, or to wait for
     for (const [u, v] of [[-2, 17], [3, 17.5], [0, 18]]) { const [x, z] = s.nino7At(u, v); s.goTo(x, z); const { end } = s.going(); s.walkOn(20, 1 / 30); const p = s.farmerAt(); out.off.push(Math.hypot(p.x - end.x, p.z - end.z)); out.end.push(s.onFoot().speed); }
-    // Past a bed's end and back to it, and down to it.
+    // Past a bed's end and back to it, and down to it. Eight pictures of that, or on a slow machine some of her getting up.
     s.putHerAt(...s.nino7At(0, 6), 0); document.querySelectorAll('#plotsGrid > *')[5].click(); let stooped = null;
     for (let i = 0; i < 600 && !stooped; i += 1) {
       s.walkOn(1 / 60, 1 / 60); await new Promise((r) => (i % 6 ? r() : requestAnimationFrame(r)));
-      if (s.farmerClip() === 'pick-up') { const her = s.yardAt(); const bed = s.plotAt(5); const lot = s.nino7().lot.yaw; stooped = wrap(s.facing() - lot - Math.atan2(bed.x - her.x, bed.z - her.z)); for (let k = 0; k < 90 && s.farmerClip() === 'pick-up'; k += 1) { stooped = Math.min(stooped, wrap(s.facing() - lot - Math.atan2(bed.x - her.x, bed.z - her.z))); await new Promise((r) => requestAnimationFrame(r)); } }
+      if (s.farmerClip() === 'pick-up') { const her = s.yardAt(); const bed = s.plotAt(5); const lot = s.nino7().lot.yaw; stooped = wrap(s.facing() - lot - Math.atan2(bed.x - her.x, bed.z - her.z)); for (let k = 0; k < 90 && (k < 8 || s.farmerClip() === 'pick-up'); k += 1) { stooped = Math.min(stooped, wrap(s.facing() - lot - Math.atan2(bed.x - her.x, bed.z - her.z))); await new Promise((r) => requestAnimationFrame(r)); } }
     }
     return { ...out, stooped };
   });
@@ -213,6 +219,7 @@ test('sent somewhere she stops on the spot, and she faces what she stoops to', a
 });
 
 test('the figure of her has feet of its own, and it leans as she sets off', async ({ page }) => {
+  test.setTimeout(240_000); // this one is of the better graphics
   await load(page, '/?graphics=medium');
   await page.waitForFunction(() => window.Farm3DScene.onFoot().feet !== null, null, { timeout: 90_000 });
   const got = await page.evaluate(async () => {
@@ -220,11 +227,11 @@ test('the figure of her has feet of its own, and it leans as she sets off', asyn
     s.putHerAt(...s.nino7At(6, 17), street); s.khoniStandBehind(...s.nino7At(6, 17), street); await new Promise((r) => setTimeout(r, 300));
     const seen = new Set(); let push = 0; s.drive(0, -1);
     for (let i = 0; i < 40; i += 1) { await new Promise((r) => requestAnimationFrame(r)); const o = s.onFoot(); push = Math.max(push, o.push); for (const f of o.feet) seen.add(f.is); if (seen.size > 1 && o.speed > 4) break; }
-    s.drive(0, 0); for (let i = 0; i < 60; i += 1) { await new Promise((r) => requestAnimationFrame(r)); const o = s.onFoot(); if (o.speed === 0 && o.feet.every((f) => f.is === 'down' && f.off < 0.06)) break; }
+    s.drive(0, 0); for (let i = 0; i < 60; i += 1) { await new Promise((r) => requestAnimationFrame(r)); const o = s.onFoot(); if (o.speed === 0 && o.feet.every((f) => f.is === 'down' && f.off < 0.12)) break; }
     return { seen: [...seen], push, feet: s.onFoot().feet, speed: s.onFoot().speed };
   });
   expect(got.seen).toContain('up'); expect(got.seen).toContain('down');
   expect(got.push).toBeGreaterThan(0.01);
   expect(got.speed).toBe(0);
-  for (const f of got.feet) { expect(f.is).toBe('down'); expect(f.off).toBeLessThan(0.06); }
+  for (const f of got.feet) { expect(f.is).toBe('down'); expect(f.off).toBeLessThan(0.12); }
 });

@@ -9417,6 +9417,75 @@ So the two floors are not one plan any more. `plot.js` has the walls and the roo
 
 And something about a test. One of them counts pale dots along the top of a dark wall (§116), and it failed when the stove was gone. The wall was as clean as before. Along its edge there are always some dots that are half wall and half floor, and while a black stove stood on that floor they had been dark. It leaves the outermost dots out now, finds none where there were none, and nine with the old fault put back.
 
+## 119. Not like a robot
+
+*What was said:* she walks like a robot. Make it human and smooth. That was after §113, where every joint had been held against people who had been measured, and none was off by much.
+
+**So it was not where the joints are. It is when.** Everything in her moved at the same instant: hips, shoulders, arms and hands all turned round together, twice in two steps, like something on one axle. And whatever she changed, she changed at once. That can be measured: how much the pace of a joint is another one from one sixtieth of a second to the next. Going along evenly it is 0.2 metres a second for her hips.
+
+| the most, setting off, stopping, turning, at a walk and at a run | before | now |
+|---|---|---|
+| hips and chest | 2.7 m/s | 0.8 |
+| head | 4.6 | 0.9 |
+| hands | 6.4 | 1.3 |
+| knees | 14.5 | 4.9 |
+| feet | 11.0 | 4.5 |
+| a foot that is down slides, in one picture | 11 cm | 1.2 cm |
+
+*One after the other.* The hip comes forward with its leg; the shoulders go against it, but a little late; the elbow comes after the shoulder and the hand after the elbow. The hip over the leg in the air drops, since there is nothing under it. It used to go up, and that alone does it: that is how a doll walks that is held by its waist. The shoulder over the leg that is stood on comes down, the weight goes over that foot, and the head has none of it.
+
+*A knee gives.* A heel came down on a leg like a stick, and the body rode over it. It is all but straight as it gets there, and takes the weight a moment after.
+
+*Under way* (`legs.js`). She gathers pace over the first step and a half, leans into it, and her arms are left behind and catch up. She loses it the same way: over a third of a second and thirty centimetres from a walk, and three quarters of one and two metres from as fast as she can run, however many pictures there are. She looks round a corner before she is in it, and turns with steps. Slowing down is done with steps that get shorter; hers got slower and slower, and for a quarter of a second she hung in the air between two of them.
+
+**Coming to a stand.** She used to stop like a shop window: the pace was nothing, and so was the walk. The step she is in is finished now, and if it ends with a foot out in front the other is brought up beside it. For that she was let go of at twenty-four moments of a step, him as well, at three paces, and her feet were followed:
+
+| | before that was looked at | now |
+|---|---|---|
+| a foot takes a step back by more than 10 cm | 46 of 144 | none |
+| stopping from a run, the foot behind is dragged on its toes by more than 10 cm | 24 of 48, up to 59 cm | none, 2 cm at most |
+
+The first was because they always stood with the same foot ahead, whichever had come to be there. The second is a thing that only happens in between: a walk has a foot on the ground for longer than a run, so one that had just left it was on it again. One in the air stays there now until it lands, and one that a leg cannot reach any more is picked up.
+
+**Turning.** A foot that is down does not go round with her: the leg turns over it, as far as one does, and then it is picked up and put down the new way.
+
+**Standing.** From one leg to the other every few seconds. After eleven seconds she puts her hands on her hips, and later folds her arms. If somebody is near she looks at them, and stood by herself at this and that.
+
+**Down to a bed and up again.** That was a toy with a spring: down, and up, in the same time. She goes down on her knees with her hands in front of her, and is on her way to the next one before she is quite up.
+
+**In a room** she walks, and past the edge of the ring she hurries. At the pace she has in the street she was across a shop in a second.
+
+**Where few pictures are drawn.** All of the above was measured at sixty pictures a second, and a telephone with a town to draw may do ten. A picture of the bazaar with one a second in it had a man at its edge with a leg stretched out flat behind him. A foot that is down stays where it is; but it can have been up and down again since the last picture, and then it is another place that it stays in. Taken for the one from before, it was left behind by most of a stride:
+
+| pictures a second | 1.5 | 2.5 | 4 | 6 | 10 | 15 | 60 |
+|---|---|---|---|---|---|---|---|
+| a foot from under him, at a walk, at the most, before | 71 cm | 69 | 68 | 67 | 59 | 53 | 52 |
+| now | 37 | 50 | 40 | 41 | 45 | 40 | 41 |
+
+It had been so for as long as feet have stayed where they are put. Now each of them knows how far round it was in the last picture, and one that has come down since is where the walk has put it.
+
+*Everybody else in town* goes by the same sums. *The camera* goes along with her step and not with what is left of it.
+
+**What it does not do.** Hair is still one piece. A stair is still walked as on the flat. If she turns right about at a walk she goes round on one foot, and that one gives by up to 14 cm. On simple graphics she is moved by a clip, as before.
+
+`tests/stride.spec.js` holds all of this to its measures, with her on an empty page, where it takes seconds.
+
+*Found on the way:* on the first day, stood at a stall with her tomatoes, she could be sent on to the next one, because somebody else had set out for hers. Once she is there it is that one, whoever else would like to be (`tests/story.spec.js`).
+
+## 120. The newest one, the first time
+
+The picture that came with a question showed a version three behind. That was not the telephone's fault. Whatever one had was shown first, the new one was fetched behind it, and it took two more visits to see it; and a browser may keep a file for ten minutes without asking, so that a new page could be given last week's walk.
+
+**Now the page comes from the net, and everything in it is of the same version.** The page says which one it is (`data-version`). If that is newer than what is kept, all it asks for is fetched anew, whatever the browser thinks it still has. With no net, or with one that says nothing for six seconds, it is what was kept, and that is whole as well.
+
+**Nobody is pushed off a farm.** Whoever is playing when a new one comes out goes on with theirs, all of it. There is a small note at the top, *A newer version is here. Take it*, and it goes away by itself. At the front door, or after ten minutes away, it is taken without asking, and the farm is saved first. Under *Settings*, *This Version* has the number.
+
+*The first try took over at once,* as such things usually do. In the middle of a game the next room she went into was then from the new version and the street from the old one. A second one lost the hours she had been away. Both are in `tests/newer.spec.js` now, which serves one version and then the next from a place of its own, with a browser that keeps its files for ten minutes, and tears out the cable half way.
+
+**The number goes up in two places,** in `sw.js` and in `index.html`, and a test holds them to being the same.
+
+*What comes before the first picture* had got to 1,033,789 bytes with all this, and 1,030,000 is what there is. The crows, the wolf and the storm are not in the first picture. They come after it now.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

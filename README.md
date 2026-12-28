@@ -660,9 +660,10 @@ dream home — because there is no undo.
 The game is built to be played on a phone. In the menu, under **Settings**, it says how
 to put it on your home screen: on Android that is one button there, on an iPhone **Share**
 and then **Add to Home Screen**. From there it opens held either way, with nothing of the
-browser round it, and runs with no network connection. (As usual for service workers,
-the first visit loads from the network and the offline cache takes effect from the next
-load onwards.) An iPhone keeps a farm of its own on the home screen: to take yours along,
+browser round it, and runs with no network connection once it has been there. When there
+is a newer version you have it the next time you open the game; if one comes out while you
+are playing a small note says so, and nothing changes until you take it. *This Version*, under
+**Settings**, has its number. An iPhone keeps a farm of its own on the home screen: to take yours along,
 **Download Save** in the browser and **Load Save** where you have opened it from there.
 
 The farm has the whole screen there, held either way. What there is to do is one large
@@ -837,7 +838,7 @@ offline once loaded.
 - `assets/` — the models themselves (CC0, from Kenney), and a manifest the
   service worker precaches from
 - `outthere.js` — what is not in the first picture, sent for in one go when that is up:
-  Farm City, the road there, the cars and the pens
+  Farm City, the road there, the cars and the pens, the crows, the wolf and the storm
 - `pace.js` — how fast it is going, for *How is it running?* on the Market tab
 - `people/` — the figures and what is painted on them, made by `tools/people/` from
   MakeHuman's bodies and clothes (CC0): the two farmers in one file, which comes first,
@@ -847,7 +848,9 @@ offline once loaded.
   dependency-free
 - `tools/vendor.mjs` — fetches everything in `vendor/` and `assets/`; run it
   rather than editing those by hand
-- `sw.js` / `manifest.webmanifest` — offline caching and installability
+- `sw.js` / `manifest.webmanifest` — offline caching and installability, and how a newer
+  version comes to be played. For each new one the number goes up twice: `CACHE_VERSION`
+  in `sw.js`, and `data-version` in `index.html`
 - `tests/` — Playwright end-to-end suite
 
 ### Tests
@@ -1073,6 +1076,16 @@ for ever, and that everything else can be got at over the picture.
 `tests/pace.spec.js` covers how fast it is: what is sent for before there is a picture and how
 much that comes to, that the door waits for the farmer and for nobody else, that a line
 which drops is tried again, and that what the player reads about it is so.
+`tests/newer.spec.js` puts out one version and then the next, for a browser that keeps its
+files for ten minutes: that a newer one is there on the first visit and all of it, that
+whoever is playing goes on with theirs until they take it, and that with no net there is a
+whole one too.
+
+`tests/stride.spec.js` covers how the farmer moves: that nothing in them jerks as they set
+off, turn and stop, that hips, shoulders, elbows and hands come one after the other, that
+they come to a stand over both feet whenever they are let go of, with none dragged and none
+going back, and that whoever stands is not a statue. `tests/legs.spec.js` covers the ground
+they cover: how soon they are at their pace, and that it is the same on a slow machine.
 
 `tests/counter.spec.js` covers what the shops sell: that there is somebody behind every
 counter, that whatever is on a list does something and is not sold to those it would do nothing

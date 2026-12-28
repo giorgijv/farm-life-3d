@@ -46,12 +46,13 @@ export function settle({ up, away }, want, dt) {
   return { up: mix(up, want.up, k), away: away * (want.away / away) ** k };
 }
 
-/** Somebody's hands. `walked` is how far she has gone, in metres; `pace` how
-    fast, in metres a second. Radians, up and down, side to side, and over. */
-export function held(t, walked, pace, near) {
+/** Somebody's hands. `round` is how far through two steps she is, 0 to 1 (gait.js),
+    so that it goes with her own feet and not with some other's; `pace` how fast,
+    in metres a second. Radians, up and down, side to side, and over. */
+export function held(t, round, pace, near) {
   const drift = 0.0022 * near * Math.min(1, pace / 1.4);
-  const p = walked * (Math.PI / 0.72); // half a turn to each step
-  const jog = near * Math.min(1, pace / 1.4) * (pace > 2.2 ? 0.0034 : 0.0017);
+  const p = round * Math.PI * 2;
+  const jog = near * Math.min(1, pace / 1.4) * mix(0.0015, 0.0026, step(1.8, 3.2, pace));
   return {
     pitch: drift * (Math.sin(t * 0.61) * 0.6 + Math.sin(t * 1.43 + 1.3) * 0.4) + jog * Math.cos(p * 2),
     yaw: drift * (Math.sin(t * 0.43 + 0.7) * 0.7 + Math.sin(t * 1.17 + 2.1) * 0.3) + jog * 0.6 * Math.sin(p),

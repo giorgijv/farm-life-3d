@@ -138,7 +138,7 @@ test('the ring comes to the thumb, and what it does depends on how far that goes
   // And she stands: with the step she was in the middle of put down, and not another.
   const letGo = await her(page); let at = null;
   await expect.poll(async () => { const was = at; at = await her(page); return !!was && was.x === at.x && was.z === at.z; }, { timeout: 5000, intervals: [150] }).toBe(true);
-  expect(Math.hypot(at.x - letGo.x, at.z - letGo.z)).toBeLessThan(1.25); // out of a run that is a metre, and a slow machine sees less of it
+  expect(Math.hypot(at.x - letGo.x, at.z - letGo.z)).toBeLessThan(2.2); // out of six metres a second it is two, however many pictures there are; and the later one asks, the less of it is left
   await page.waitForTimeout(400); expect(await her(page)).toEqual(at);
 });
 

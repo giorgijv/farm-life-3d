@@ -6925,6 +6925,7 @@ function adoptNewerSave() {
 // commit it rather than waiting for the next tick.
 function handleVisibilityChange() {
   if (document.hidden) {
+    NEWER.gone = Date.now();
     state.lastSeenAt = Date.now();
     saveState();
     stopMusic();
@@ -6945,6 +6946,8 @@ function handleVisibilityChange() {
     syncMusic();
     updateDay();
     render();
+    // And only when they have been given back what was theirs: see `NEWER`.
+    if (NEWER.name && NEWER.gone && Date.now() - NEWER.gone > ASK_EVERY) takeNewer(); else askForNewer();
   }
 }
 
@@ -6994,6 +6997,8 @@ function init() {
     saveState();
   });
 
+  for (const id of ['newerNote', 'newerBtn']) document.getElementById(id).addEventListener('click', takeNewer);
+  renderVersion();
   document.getElementById('downloadSaveBtn').addEventListener('click', downloadSave);
   document.getElementById('homeScreenBtn').addEventListener('click', toHomeScreen);
   renderHomeScreen();
@@ -7022,6 +7027,67 @@ function init() {
   readyHowFast();
 }
 
+/* A newer version of the game than this. It is asked for when somebody comes back to
+   it, and every ten minutes while they play, and is put by behind them. Until it is
+   taken they go on with this one, all of it (see sw.js). It is taken by itself where
+   that is in nobody's way: with the door still shut, or when they have been gone for a
+   while. Otherwise it is said, and it is for them to say when. */
+const VERSION = document.documentElement.dataset.version;
+const ASK_EVERY = 10 * 60_000;
+const NEWER = { at: null, asked: 0, name: null, gone: 0, going: false };
+const numberOfVersion = (name) => Number(/v(\d+)$/.exec(name ?? '')?.[1] ?? 0);
+function askForNewer() {
+  if (!NEWER.at || document.hidden || Date.now() - NEWER.asked < ASK_EVERY) return;
+  NEWER.asked = Date.now();
+  NEWER.at.update().catch(() => {});
+}
+/** Whether it was taken by itself already, on this tab: once is enough. */
+const tookNewer = (name) => {
+  try {
+    if (!name) return window.sessionStorage.getItem('farm-took');
+    window.sessionStorage.setItem('farm-took', name);
+  } catch { /* then it cannot be told, and it is only offered */ }
+  return name ?? NEWER.name;
+};
+function takeNewer() {
+  if (NEWER.going) return;
+  NEWER.going = true;
+  tookNewer(NEWER.name);
+  state.lastSeenAt = Date.now();
+  saveState();
+  // Its worker first, if that is there and waiting; and if it does not answer, without it.
+  const go = () => window.location.reload();
+  navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
+  NEWER.at?.waiting?.postMessage('take over');
+  setTimeout(go, NEWER.at?.waiting ? 2000 : 0);
+}
+async function newerCame() {
+  const names = (await window.caches.keys()).filter((name) => name.startsWith('farm-life-3d-')).sort((a, b) => numberOfVersion(b) - numberOfVersion(a));
+  // It may be this one that has come: a page straight from the net is here before its worker is.
+  if (numberOfVersion(names[0]) <= numberOfVersion(VERSION)) { NEWER.at?.waiting?.postMessage('take over'); return; }
+  if (NEWER.name === names[0]) return;
+  [NEWER.name] = names;
+  if (atDoor() && tookNewer() !== NEWER.name) { takeNewer(); return; }
+  const note = document.getElementById('newerNote');
+  note.classList.remove('hidden');
+  setTimeout(() => note.classList.add('hidden'), 30_000);
+  renderVersion();
+}
+function renderVersion() {
+  document.getElementById('versionSays').textContent = `Number ${numberOfVersion(VERSION)}. ${NEWER.name ? `There is a newer one, number ${numberOfVersion(NEWER.name)}. Your farm stays as it is.` : 'When there is a newer one, it comes by itself.'}`;
+  document.getElementById('newerBtn').hidden = !NEWER.name;
+}
+/** Look out for one, from now on. */
+function watchForNewer(at) {
+  NEWER.at = at; NEWER.asked = Date.now();
+  const come = () => { newerCame().catch(() => {}); };
+  const look = (worker) => worker?.addEventListener('statechange', () => { if (worker.state === 'installed') come(); });
+  look(at.installing);
+  at.addEventListener('updatefound', () => look(at.installing));
+  if (at.waiting) come();
+  setInterval(askForNewer, 60_000);
+}
+
 // Caches the app shell so the game keeps working offline and can be installed
 // to a home screen. Registration failing is never fatal — the game runs fine
 // without it (and service workers are unavailable on file:// URLs).
@@ -7034,9 +7100,11 @@ function registerServiceWorker() {
   putBy = () => {
     if (done) return;
     done = true;
-    navigator.serviceWorker.register('sw.js').catch(() => {});
     // And what is only for a machine like this one, if it is one: see DRAWN there.
-    if ((drawnAt() ?? 'simple') !== 'simple') navigator.serviceWorker.ready.then((at) => at.active?.postMessage('drawn')).catch(() => {});
+    const drawn = () => { if ((drawnAt() ?? 'simple') !== 'simple') navigator.serviceWorker.ready.then((at) => at.active?.postMessage('drawn')).catch(() => {}); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { drawn(); newerCame().catch(() => {}); });
+    navigator.serviceWorker.register('sw.js').then(watchForNewer).catch(() => {});
+    drawn();
   };
   if (DOOR.ready) putBy();
   else window.addEventListener('load', () => window.setTimeout(putBy, 30_000), { once: true });
