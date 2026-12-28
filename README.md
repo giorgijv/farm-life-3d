@@ -28,10 +28,10 @@ below): the game opens in the yard, and the gate is open.
 
 **The house can be gone into.** Up the stair and in at the front door, or by the one behind: a
 long room with a table for guests, her bedroom, another for whoever stays, and a hall at each end. Under it is
-a half basement, 50 cm in the ground, with the same rooms and a door of its own at the front and one at the back:
-the kitchen, which is the only one, a room to sit in with a hearth and the wine in its floor, a third bedroom,
-and in the halls the firewood and what is put by for the winter. There is no stair inside; the way from one to
-the other is outside. When it is late, *Home to bed* takes her to her own bed, and any other is slept in by going
+a half basement, 50 cm in the ground, with a door of its own at the front and one at the back: the kitchen,
+which is the only one and has the only fire in the house; a room to sit in with a television, straight in from the
+garden; what is put by for the winter, and the wine in the floor before it; and the firewood in the hall. There is
+no stair inside; the way from one to the other is outside. When it is late, *Home to bed* takes her to her own bed, and any other is slept in by going
 up to it. `docs/HOUSE_PLAN.md` has the plan.
 
 **What's 3D:** the yard is, and you walk the farmer around it —

@@ -7578,7 +7578,7 @@ ${lit}`;
         yardTarget(world, consider);
         for (const d of mayGoIn() ? town.nino7.doors : []) {
           const far = Math.hypot(d.x - at.x, d.z - at.z);
-          if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.4 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : '🚪 Down to the kitchen', distance: far };
+          if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.4 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : d.side > 0 ? '🚪 Down to the kitchen' : '🚪 Down to the living room', distance: far };
         }
       }
       return best ?? townTarget();
@@ -8671,7 +8671,7 @@ ${lit}`;
     frameHouse(1);
     leftAt = performance.now();
     fadeThrough();
-    if (!floor.told) bridge.announce(d.floor === 'up' ? '🏠 A table for guests, your bed, and a room for whoever stays' : '🍳 The kitchen, a table by the hearth, and a bed where it’s cool');
+    if (!floor.told) bridge.announce(d.floor === 'up' ? '🏠 A table for guests, your bed, and a room for whoever stays' : '🍳 The kitchen with its fire, a room to sit in, and what’s put by for the winter');
     floor.told = true;
     return true;
   }

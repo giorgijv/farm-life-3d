@@ -9398,6 +9398,25 @@ And one for whoever tests this next: the browser that GitHub has is not the one 
 - Her legs were looked at before there was a picture with her legs in it. That one was half right, though. Tried here with four games on one processor, two seconds to a picture, *her legs stood still while she ran*: more than three metres between two pictures was taken for having been put somewhere else, and at a run with the tractor that is less than half a second. It is now more than anybody could have run in the time there was. The test makes its own pictures, from sixty in a second to less than two, and the old rule does not pass it.
 - Steered at the cow once in each picture, she went past it, and past it again coming back. She is steered twenty times to a second of her own.
 
+## 118. The half basement, drawn again
+
+*What was asked for,* with a drawing of the kitchen: a cupboard with dishes and cups at the left, the gas at the bottom left, the fire in the bottom right corner, a small window at the top. The preserves to go where the wood was, no wall at the way in from the back, and in the middle a living room: the television on the right with a small window right of it, a round table, and a couch along the wall over against it. And: *there is no fireplace on the second floor.*
+
+So the two floors are not one plan any more. `plot.js` has the walls and the rooms of each, and everything else asks for those of the floor it is on: what is built, what stands in the way, what the floor is made of, how it sounds to walk on, and in which room she is. **The windows are in one list as well,** and it is used twice, by the wall outside and by the wall inside. They were in two, and agreed by luck.
+
+**It was drawn from above, and it is looked at from the front and above.** That is not the same thing. Whatever stands against the wall to the front hides what is behind it, whatever is flat against the wall at the side is seen edgeways, and the first try got both wrong: the shelf with the jam stood before the fire, and the cupboard had eighteen plates in it of which there was not one to be seen.
+
+- The shelves with the preserves are a board lower than they were, and stop short of the fire.
+- The rack over the cupboard goes back as it goes up, as they do, and the plates lean in it. Each is seen as a plate.
+- The fire is a hand higher than one would build it. Otherwise it is behind the wall.
+- Of the four lamps down there, two hung where she stands. On a telephone held upright that was a lamp with legs.
+
+**There is room to walk, and that was measured.** The floor is looked at every ten centimetres for whether she could stand there. The table went ten centimetres to the right and is four narrower than it was, the couch has lost four, and the door to the kitchen is fifteen further to the front; for each of those there was a place where she could be sent and would not arrive. One was found by the test that sends her from every room to every other.
+
+**Upstairs the stove is out**, with its pipe. What is over the roof is still there: it goes down to the kitchen.
+
+And something about a test. One of them counts pale dots along the top of a dark wall (§116), and it failed when the stove was gone. The wall was as clean as before. Along its edge there are always some dots that are half wall and half floor, and while a black stove stood on that floor they had been dark. It leaves the outermost dots out now, finds none where there were none, and nine with the old fault put back.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

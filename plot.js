@@ -147,9 +147,9 @@ export const WAYS_IN = Object.fromEntries(LEAVES.filter((l) => l.id !== 'farm').
 WAYS_IN.cow = { x: front, z: (L.ends.pig + L.ends.cow) / 2 };
 WAYS_IN.farm = { x: (PLAN.farm.in.x0 + PLAN.farm.in.x1) / 2, z: PLAN.farm.z };
 
-/* The house, as it was drawn by hand: the same plan for both its floors. Three
-   rooms and two halls; a door in front and a door behind, both to the right.
-   Seen from above, the street at the bottom:
+/* The house, as it was drawn by hand. Three rooms and two halls on the upper
+   floor; a door in front and a door behind, both to the right. Seen from above,
+   the street at the bottom:
 
         +--------------------------== door ==+
         |      :        hall behind          |
@@ -162,35 +162,64 @@ WAYS_IN.farm = { x: (PLAN.farm.in.x0 + PLAN.farm.in.x1) / 2, z: PLAN.farm.z };
         |      :        hall in front        |
         +-----------------------== door =====+
 
-   (The dotted ends of the halls have a door in them each.) In the house's own
-   frame: `u` along the front of it, to the right as it is looked at, `v` towards
-   the street, nought in the middle. */
+   (The dotted ends of the halls have a door in them each.) The half cellar under
+   it was the same to begin with, and was then drawn again, with nothing between
+   the door behind and the room it opens into:
+
+        +---- ( window ) ----+------== door ==+
+        | cupboard    sink   :                |
+        |                    :                |
+        |      kitchen       |            tv  |
+        | gas          fire )|   living       |
+        |--------------------|   room    window
+        |   the winter's     |                |
+        |      store   :-------- door --------|
+        |              :     hall in front    |
+        +--------------------== door ==-------+
+
+   In the house's own frame: `u` along the front of it, to the right as it is
+   looked at, `v` towards the street, nought in the middle. */
 const { w: HOUSE_W, d: HOUSE_D, low: LOW, down: DOWN } = PLAN.house;
 const [HU, HV] = [HOUSE_W / 2, HOUSE_D / 2];
 const DECK = 0.05; // what lies on the top of a stair
+/* What is alike on both floors, which is all of it towards the street: the walls,
+   and the parts between them. */
+const IN_FRONT = [
+  { id: 'between', a: [-HU, 0.2], b: [0.6, 0.2] },
+  { id: 'before', a: [-1.76, 1.85], b: [HU, 1.85], door: [3, 0.94] },
+  { id: 'front hall', a: [-1.76, 1.85], b: [-1.76, HV], door: [0.62, 0.86] },
+];
+const TOWARDS = {
+  'front hall': [[-1.76, HU, 1.85, HV]],
+  front: [[-HU, -1.76, 0.2, HV], [-1.76, 0.6, 0.2, 1.85]],
+};
 export const HOUSE = {
   half: { u: HU, v: HV },
   thick: 0.24, // the walls outside, and those inside
   inner: 0.12,
   up: LOW + DECK, // how high above the ground the upper floor is, and the lower
   down: -DOWN,
-  /* The walls inside, by their middles: from, to, and the doorway in it, by how
-     far along it its middle is from the first end and how wide it is. */
-  walls: [
-    { id: 'back hall', a: [-1.76, -HV], b: [-1.76, -1.85], door: [0.78, 0.86] },
-    { id: 'behind', a: [-1.76, -1.85], b: [HU, -1.85] },
-    { id: 'middle', a: [0.6, -1.85], b: [0.6, 1.85], door: [0.95, 0.94] },
-    { id: 'between', a: [-HU, 0.2], b: [0.6, 0.2] },
-    { id: 'before', a: [-1.76, 1.85], b: [HU, 1.85], door: [3, 0.94] },
-    { id: 'front hall', a: [-1.76, 1.85], b: [-1.76, HV], door: [0.62, 0.86] },
-  ],
-  /* What each part of it is, by a piece or two of the plan: [u0, u1, v0, v1]. */
+  /* The walls inside, floor by floor, by their middles: from, to, and the doorway
+     in it, by how far along it its middle is from the first end and how wide. */
+  walls: {
+    up: [
+      { id: 'back hall', a: [-1.76, -HV], b: [-1.76, -1.85], door: [0.78, 0.86] },
+      { id: 'behind', a: [-1.76, -1.85], b: [HU, -1.85] },
+      { id: 'middle', a: [0.6, -1.85], b: [0.6, 1.85], door: [0.95, 0.94] },
+      ...IN_FRONT,
+    ],
+    low: [{ id: 'middle', a: [0.6, -HV], b: [0.6, 1.85], door: [1.32, 0.94] }, ...IN_FRONT],
+  },
+  /* What each part of it is, by a piece or two of the plan: [u0, u1, v0, v1].
+     Below, `long` is the living room, `back` the kitchen, `front` the store. */
   parts: {
-    'back hall': [[-1.76, HU, -HV, -1.85]],
-    'front hall': [[-1.76, HU, 1.85, HV]],
-    long: [[0.6, HU, -1.85, 1.85]],
-    back: [[-HU, -1.76, -HV, 0.2], [-1.76, 0.6, -1.85, 0.2]],
-    front: [[-HU, -1.76, 0.2, HV], [-1.76, 0.6, 0.2, 1.85]],
+    up: {
+      'back hall': [[-1.76, HU, -HV, -1.85]],
+      long: [[0.6, HU, -1.85, 1.85]],
+      back: [[-HU, -1.76, -HV, 0.2], [-1.76, 0.6, -1.85, 0.2]],
+      ...TOWARDS,
+    },
+    low: { long: [[0.6, HU, -HV, 1.85]], back: [[-HU, 0.6, -HV, 0.2]], ...TOWARDS },
   },
   /* The doors outside: which floor, where along that side of the house, which
      side (1 is the street's), how wide; and how far out one stands before it. */
@@ -207,8 +236,11 @@ export const HOUSE = {
     { id: 'hers', floor: 'up', by: [-2.4, 1.4], head: [-3.52, 0.52], turn: 0 },
     { id: 'window', floor: 'up', by: [-2.8, -1.7], head: [-3.7, -2.88], turn: 0 },
     { id: 'wall', floor: 'up', by: [-2.7, -1.12], head: [-3.98, -0.28], turn: Math.PI / 2 },
-    { id: 'below', floor: 'low', by: [-2.4, 1.4], head: [-3.52, 0.46], turn: 0 },
   ],
+  /* The windows of the half cellar, seen from outside and from in it: which side
+     (`f` in front, `k` behind, `l` and `r` as one looks at the front), and where
+     along it. The one in front is in the wall that is cut away. */
+  slits: [['k', -2.19], ['l', 1.6], ['r', 1.1], ['f', -2.95]],
   /* The stairs outside. Each has a landing before its door, `deck` along the way
      down from it, and `n` rises of `run`. The one in front comes straight down
      towards the street; the one behind goes along the wall, to the left. */

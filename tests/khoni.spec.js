@@ -1180,7 +1180,8 @@ test.describe('Khoni: the people', () => {
           s.putCarAt(from.x, from.z, from.heading);
           const t0 = performance.now();
           const run = { kind, least: 9, fright: 0, top: 0, went: 0 };
-          while (performance.now() - t0 < 4000) {
+          // Four seconds, and on a machine that hardly draws in them so many pictures.
+          for (let n = 0; performance.now() - t0 < (n < 40 ? 12000 : 4000); n += 1) {
             s.drive(0, -1);
             await next();
             const c = s.car();

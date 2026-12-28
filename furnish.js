@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { paint, placed } from './signs.js';
 import { noise, topLabelled } from './interiors.js';
+import { HOUSE } from './plot.js';
 
 const { PI } = Math;
 /* What books are bound in. */
@@ -104,11 +105,6 @@ export function furnish(h, floor) {
     block('oak', [2.06, 2.42], [0.84, 1.04], [-1.72, -1.55]); block('cream', [2.09, 2.26], [0.87, 1.01], [-1.55, -1.545]); for (const x of [2.31, 2.38]) cylinder('brass', 0.016, 0.016, 0.02, x, 0.92, -1.54, 6);
     pot(2.87, 0.84, -1.58);
     solid('sideboard', [1.96, 3.14], [-1.79, -1.35], 0.84);
-    // A stove of sheet iron with its pipe, and what goes into it.
-    block('stoveIron', [0.7, 1.08], [0.14, 0.62], [0.25, 0.72]); legs('stoveIron', [0.7, 1.08], 0.14, [0.25, 0.72], 0.02); block('iron', [0.68, 1.1], [0.62, 0.65], [0.23, 0.74]);
-    embers([0.8, 0.98], [0.24, 0.4], [0.72, 0.726]); block('iron', [0.78, 1], [0.4, 0.42], [0.72, 0.74]);
-    cylinder('stoveIron', 0.05, 0.05, 1.95, 0.8, 0.65, 0.42, 8); cylinder('enamelBlue', 0.09, 0.1, 0.13, 0.96, 0.65, 0.55, 10); cylinder('enamelBlue', 0.02, 0.09, 0.03, 0.96, 0.78, 0.55, 8);
-    solid('stove', [0.66, 1.1], [0.22, 0.75], 0.7);
     // The cupboard for the good china, between the two windows.
     block('walnut', [3.78, 4.16], [0, 0.85], [-0.6, 0.6]); block('walnut', [3.86, 4.16], [0.85, 1.9], [-0.6, 0.6]); block('walnutDark', [3.74, 4.16], [1.9, 1.96], [-0.64, 0.64]);
     for (const z of [-0.29, 0.29]) { block('screen', [3.85, 3.86], [0.95, 1.82], [z - 0.24, z + 0.24]); for (const y of [1.02, 1.32, 1.6]) for (const k of [-0.13, 0, 0.13]) { const g = new THREE.CylinderGeometry(0.055, 0.055, 0.012, 10); g.rotateZ(PI / 2 - 0.25); add(g.translate(3.842, y, z + k), k ? 'china' : 'chinaBlue'); } block('oak', [3.77, 3.78], [0.1, 0.78], [z - 0.24, z + 0.24]); }
@@ -174,104 +170,178 @@ export function furnish(h, floor) {
     return { lamps, power: 0.8 };
   }
 
-  /* ---- Below: the room one sits in of an evening, with the wine in its floor ---- */
-  /* Three jars as big as a child, sunk in the floor to the neck in sand: one
-     that is open, and two shut with a slab of slate and clay round it. */
-  block('sand', [1.6, 3.68], [0, 0.04], [-1.72, -0.62]);
-  [1.97, 2.64, 3.31].forEach((x, i) => {
-    ring('clay', 0.27, 0.055, x, 0.06, -1.17, true, 0, 18);
-    cylinder(i ? 'slate' : 'wineRed', i ? 0.29 : 0.23, i ? 0.29 : 0.23, i ? 0.05 : 0.02, x, i ? 0.08 : 0.03, -1.17, 16);
-    if (i) { ring('clayDark', 0.29, 0.03, x, 0.08, -1.17, true, 0, 18); ball('stone', 0.09, x + 0.03, 0.17, -1.15, 0.7); }
+  /** Half a drum up against the wall to the right, its round side to the room. */
+  const bow = (colour, r, tall, x, y, z, seg = 12) => add(new THREE.CylinderGeometry(r, r, tall, seg, 1, false, PI, PI).translate(x, y + tall / 2, z), colour);
+  /** Three litres of something, with the fruit that is in it showing, and a tin lid. */
+  const compote = (x, y, z, colour) => { cylinder(colour, 0.078, 0.074, 0.19, x, y, z, 9); cylinder('glass', 0.046, 0.076, 0.04, x, y + 0.19, z, 9, true); cylinder('tin', 0.052, 0.052, 0.02, x, y + 0.222, z, 9); };
+  const stool = (x, z) => { cylinder('walnut', 0.17, 0.17, 0.04, x, 0.42, z, 10); for (const a of [0.4, 2.5, 4.6]) { const [c, n] = [Math.cos(a) * 0.11, Math.sin(a) * 0.11]; block('walnut', [x + c - 0.018, x + c + 0.018], [0, 0.42], [z + n - 0.018, z + n + 0.018]); } solid('stool', [x - 0.18, x + 0.18], [z - 0.18, z + 0.18], 0.46); };
+
+  /* ---- Below: the kitchen, as it was drawn, and it is the only one ------------ */
+  /* Down the left wall, first, what is eaten off: a cupboard with doors to the
+     height of a table, and over it a rack that goes back as it goes up, with plates
+     leaning in it and cups on hooks under its edges. */
+  {
+    const [mid, half] = [-2.2, 0.79]; const put = turned(-4.16, mid, PI / 2);
+    put('oak', [-half, half], [0.06, 0.84], [0, 0.44]); put('walnut', [-half - 0.02, half + 0.02], [0.84, 0.88], [0, 0.48]);
+    for (let k = 0; k < 4; k += 1) { const x = -half + 0.03 + k * 0.385; put('enamelBlue', [x, x + 0.365], [0.12, 0.78], [0.44, 0.452]); put('brass', [x + (k % 2 ? 0.03 : 0.31), x + (k % 2 ? 0.055 : 0.335)], [0.46, 0.54], [0.452, 0.475]); }
+    put('walnutDark', [-half, half], [0.88, 1.9], [0, 0.015]); put('oak', [-half - 0.02, half + 0.02], [1.9, 1.93], [0, 0.06]);
+    for (const x of [-half, half]) for (const [y0, y1, deep] of [[0.88, 1.22, 0.25], [1.22, 1.58, 0.19], [1.58, 1.9, 0.05]]) put('oak', [x - 0.018, x + 0.018], [y0, y1], [0, deep]);
+    const plate = (x, y, z, r, c) => { const g = new THREE.CylinderGeometry(r, r * 0.66, 0.018, 16).rotateZ(-PI / 2 + 0.62); add(g.translate(-4.16 + z, y + r * 0.84, mid - x), c); };
+    for (const [y, deep, r, first] of [[1.2, 0.25, 0.125, 0], [1.56, 0.19, 0.105, 1]]) {
+      put('oak', [-half, half], [y, y + 0.022], [0, deep]); put('walnut', [-half, half], [y + 0.022, y + 0.05], [deep - 0.014, deep]);
+      const n = first ? 7 : 6; for (let k = 0; k < n; k += 1) plate(-0.63 + (k * 1.26) / (n - 1), y + 0.022, 0.115, r, (k + first) % 2 ? 'china' : 'chinaBlue');
+      for (let k = 0; k < 8; k += 1) { const x = -0.68 + k * 0.195; cylinder(['china', 'enamelBlue', 'china', 'redCloth'][(k + first) % 4], 0.036, 0.03, 0.065, -4.16 + deep + 0.02, y - 0.075, mid - x, 8); }
+    }
+    // On the top of it a pile of plates, bowls one in another, the jug, and at the near end of it cups.
+    for (let k = 0; k < 6; k += 1) cylinder(k % 2 ? 'chinaBlue' : 'china', 0.115, 0.09, 0.013, -3.83, 0.88 + k * 0.014, -2.74, 14);
+    for (let k = 0; k < 3; k += 1) cylinder(k % 2 ? 'mint' : 'cream', 0.1, 0.06, 0.06, -3.82, 0.88 + k * 0.022, -2.42, 12); cylinder('clay', 0.05, 0.08, 0.2, -3.83, 0.88, -2.12, 9); cylinder('clayDark', 0.035, 0.045, 0.05, -3.83, 1.08, -2.12, 8);
+    for (const [x, z] of [[-3.8, -1.86], [-3.9, -1.78], [-3.79, -1.68], [-3.9, -1.58], [-3.79, -1.5]]) cylinder(x < -3.85 ? 'chinaBlue' : 'china', 0.04, 0.03, 0.07, x, 0.88, z, 9);
+    solid('dish cupboard', [-4.16, -3.67], [mid - half - 0.03, mid + half + 0.03], 1.94);
+  }
+  // In front of it on the same wall the gas: four rings and an oven, and the kettle on.
+  {
+    const put = turned(-4.16, -0.4, PI / 2); const at = (x, z) => [-4.16 + z, -0.4 - x];
+    put('iron', [-0.29, 0.29], [0, 0.06], [0.03, 0.58]); put('enamel', [-0.31, 0.31], [0.06, 0.87], [0.02, 0.62]); put('iron', [-0.31, 0.31], [0.87, 0.89], [0.02, 0.62]); put('enamel', [-0.31, 0.31], [0.89, 1.1], [0.02, 0.05]);
+    put('white', [-0.28, 0.28], [0.14, 0.62], [0.62, 0.636]); put('screen', [-0.19, 0.19], [0.24, 0.5], [0.636, 0.642]); put('chrome', [-0.22, 0.22], [0.65, 0.675], [0.655, 0.68]); for (const x of [-0.2, 0.2]) put('chrome', [x - 0.012, x + 0.012], [0.65, 0.675], [0.62, 0.66]);
+    for (let k = 0; k < 5; k += 1) put(k === 2 ? 'sprayYellow' : 'iron', [-0.235 + k * 0.105, -0.185 + k * 0.105], [0.75, 0.8], [0.62, 0.65]);
+    for (const x of [-0.145, 0.145]) for (const z of [0.18, 0.46]) { const [a, b] = at(x, z); ring('soot', 0.075, 0.012, a, 0.905, b); put('soot', [x - 0.105, x + 0.105], [0.905, 0.918], [z - 0.007, z + 0.007]); put('soot', [x - 0.007, x + 0.007], [0.905, 0.918], [z - 0.105, z + 0.105]); }
+    { const [a, b] = at(-0.145, 0.46); ring('carboyBlue', 0.05, 0.011, a, 0.9, b, true, 0, 12); cylinder('enamelBlue', 0.07, 0.105, 0.14, a, 0.92, b, 12); cylinder('enamelBlue', 0.02, 0.066, 0.035, a, 1.06, b, 12); ball('iron', 0.016, a, 1.1, b); ring('iron', 0.075, 0.008, a, 1.07, b, false, 0, 12); }
+    { const [a, b] = at(0.145, 0.18); cylinder('silver', 0.125, 0.125, 0.17, a, 0.92, b, 14); cylinder('steel', 0.13, 0.13, 0.015, a, 1.09, b, 14); ball('iron', 0.018, a, 1.12, b); for (const k of [-1, 1]) block('iron', [a - 0.02, a + 0.02], [1.02, 1.04], [b + k * 0.14 - 0.015, b + k * 0.14 + 0.015]); }
+    solid('gas oven', [-4.16, -3.52], [-0.72, -0.08], 0.9);
+    // It comes out of the wall in a yellow pipe, by way of a tap and what counts it.
+    block('sprayYellow', [-4.155, -4.13], [0.5, 1.5], [-0.955, -0.93]); block('sprayYellow', [-4.155, -4.13], [0.5, 0.525], [-0.94, -0.7]); block('redCloth', [-4.14, -4.06], [0.86, 0.885], [-0.955, -0.93]);
+    block('galv', [-4.155, -4.0], [1.32, 1.6], [-1.09, -0.8]); block('white', [-4, -3.995], [1.44, 1.53], [-1.03, -0.86]); block('sprayYellow', [-4.155, -4.13], [1.6, 2.2], [-0.955, -0.93]);
+    // And two pans on their nails over it.
+    for (const [z, r] of [[-0.56, 0.1], [-0.28, 0.125]]) { const g = new THREE.CylinderGeometry(r, r * 0.86, 0.035, 14).rotateZ(-PI / 2); add(g.translate(-4.13, 1.42, z), 'soot'); block('soot', [-4.145, -4.125], [1.42 + r, 1.42 + r + 0.18], [z - 0.014, z + 0.014]); }
+  }
+  /* Under the window, and on from it to the corner, one long top: what is kept cold
+     and what is kept dry under the one end, and the sink in the other. */
+  block('white', [-3.0, 0.06], [0.06, 0.86], [-3.06, -2.52]); block('iron', [-3.0, 0.06], [0, 0.06], [-3.06, -2.58]); block('marble', [-3.02, 0.08], [0.86, 0.9], [-3.06, -2.47]); block('marble', [-3.02, 0.08], [0.9, 0.98], [-3.06, -3.045]);
+  block('enamel', [-2.98, -2.42], [0.08, 0.84], [-2.52, -2.485]); block('chrome', [-2.5, -2.47], [0.5, 0.76], [-2.485, -2.455]); block('steel', [-2.98, -2.42], [0.62, 0.63], [-2.485, -2.482]); block('chromeDark', [-2.93, -2.8], [0.74, 0.77], [-2.485, -2.48]);
+  for (let k = 0; k < 5; k += 1) { const x = -2.4 + k * 0.49; block('enamelBlue', [x, x + 0.47], [0.1, 0.82], [-2.52, -2.505]); block('chrome', [x + (k % 2 ? 0.05 : 0.38), x + (k % 2 ? 0.09 : 0.42)], [0.6, 0.72], [-2.505, -2.48]); }
+  block('steel', [-1.3, -0.08], [0.9, 0.907], [-2.98, -2.55]); block('chromeDark', [-1.24, -0.72], [0.907, 0.911], [-2.93, -2.6]); block('soot', [-1.0, -0.96], [0.911, 0.913], [-2.78, -2.74]); for (let k = 0; k < 7; k += 1) block('chromeDark', [-0.62 + k * 0.075, -0.606 + k * 0.075], [0.907, 0.912], [-2.92, -2.6]);
+  block('chrome', [-0.99, -0.965], [0.9, 1.18], [-3.02, -2.995]); block('chrome', [-0.99, -0.965], [1.155, 1.18], [-3.02, -2.8]); for (const [x, c] of [[-1.06, 'carboyBlue'], [-0.895, 'redCloth']]) ball(c, 0.022, x, 0.94, -3.0);
+  // What has been washed up, stood to dry; and the brush.
+  for (let k = 0; k < 5; k += 1) { const g = new THREE.CylinderGeometry(0.105, 0.08, 0.012, 14).rotateZ(PI / 2 - 0.12); add(g.translate(-0.5 + k * 0.06, 1.01, -2.77), k % 2 ? 'chinaBlue' : 'china'); } cylinder('pinkIcing', 0.034, 0.03, 0.08, -0.16, 0.907, -2.68, 8); cylinder('medGreen', 0.026, 0.03, 0.13, -0.68, 0.907, -2.99, 8);
+  // And on the dry end bread, what goes with it, and something green in the window.
+  block('oak', [-2.92, -2.52], [0.9, 0.92], [-2.9, -2.6]); lying('crust', 0.062, 0.26, -2.74, 0.975, -2.76, 'x', 9, 0.12); block('silver', [-2.62, -2.46], [0.92, 0.924], [-2.665, -2.64]); kit.basket(-2.2, 0.9, -2.72, 0.13, 'tomato'); pot(-1.98, 0.9, -2.94); pot(-2.42, 0.9, -2.95);
+  cylinder('clay', 0.055, 0.045, 0.13, -1.66, 0.9, -2.9, 9); for (const [x, z, t] of [[-1.68, -2.9, 0.27], [-1.64, -2.92, 0.3], [-1.66, -2.87, 0.25]]) block('rakeWood', [x - 0.008, x + 0.008], [0.95, 0.9 + t], [z - 0.008, z + 0.008]); kit.jar(-1.5, 0.9, -2.93, 'honeyJar', 'cream');
+  solid('sink', [-3.02, 0.08], [-3.06, -2.46], 0.9);
+  // What was threaded and dipped in the autumn, and what was plaited, hung over it to dry.
+  block('oak', [-1.36, -0.12], [1.86, 1.89], [-3.06, -3.01]);
+  for (let k = 0; k < 5; k += 1) { cylinder(k % 2 ? 'churchkhela' : 'churchkhela2', 0.02, 0.026, 0.36, -1.3 + k * 0.075, 1.46, -3.02, 6); block('cord', [-1.304 + k * 0.075, -1.296 + k * 0.075], [1.8, 1.87], [-3.024, -3.016]); }
+  for (let k = 0; k < 9; k += 1) ball('garlic', 0.036, -0.72 + (k % 2) * 0.05, 1.8 - k * 0.045, -3.01); for (let k = 0; k < 11; k += 1) { const g = new THREE.ConeGeometry(0.016, 0.085, 5).rotateX(PI).rotateZ((k % 2 ? 1 : -1) * 0.7); add(g.translate(-0.32 + (k % 2) * 0.04, 1.8 - k * 0.036, -3.01), 'berry'); }
+  h.hang('l', -1.2, 1.62, 0.2, 0.27, kit.A.uv.calendar, 'white');
+  /* The fire, in the corner to the living room: a round hearth of brick, knee high
+     and open on every side but that of the wall. What there was of a hood over it has been
+     cut away where the walls are, or there would be nothing to see of it. */
+  {
+    const [x, y, z] = [0.54, 0.4, -0.42]; // `y` is what the fire lies on
+    bow('stone', 0.54, 0.35, x, 0, z, 14); bow('limeDark', 0.58, 0.05, x, 0.35, z, 14); bow('soot', 0.43, 0.012, x, y, z, 14);
+    for (let k = 0; k < 11; k += 1) { const a = PI * (1 + (k + 0.5) / 11); const g = new THREE.BoxGeometry(0.135, 0.075, 0.09).rotateY(a); add(g.translate(x + Math.sin(a) * 0.49, y + 0.037, z + Math.cos(a) * 0.49), k % 3 === 1 ? 'terracotta' : 'brick'); }
+    block('soot', [0.46, 0.54], [y, 0.62], [z - 0.44, z + 0.44]); for (const s of [-1, 1]) { block('brick', [0.32, 0.54], [y, 0.62], [z + s * 0.5 - 0.06, z + s * 0.5 + 0.06]); block('cut', [0.31, 0.54], [0.62, 0.65], [z + s * 0.5 - 0.07, z + s * 0.5 + 0.07]); } block('cut', [0.45, 0.54], [0.62, 0.65], [z - 0.44, z + 0.44]);
+    // Two dogs of iron, three logs across them, and what comes of it.
+    for (const s of [-1, 1]) { block('iron', [0.16, 0.4], [y + 0.04, y + 0.06], [z + s * 0.15 - 0.012, z + s * 0.15 + 0.012]); block('iron', [0.15, 0.175], [y + 0.01, y + 0.17], [z + s * 0.15 - 0.012, z + s * 0.15 + 0.012]); }
+    for (const [a, up] of [[0.34, 0.11], [0.23, 0.11], [0.285, 0.2]]) { lying('firewood', 0.052, 0.5, a, y + up, z, 'z', 7); for (const s of [-1, 1]) lying('firewoodEnd', 0.044, 0.01, a, y + up, z + s * 0.252, 'z', 7); }
+    embers([0.17, 0.42], [y + 0.012, y + 0.045], [z - 0.2, z + 0.2]); [[-0.19, 0.055, 0.26], [-0.1, 0.075, 0.42], [0, 0.085, 0.52], [0.1, 0.07, 0.38], [0.19, 0.05, 0.24]].forEach(([d, r, tall], k) => { tongue(0.3 - (k % 2) * 0.07, y + 0.11, z + d, r, tall); if (k % 2) tongue(0.37, y + 0.11, z + d * 0.6, r * 0.8, tall * 0.8); });
+    // Beans, which have been on since the morning.
+    cylinder('clayDark', 0.085, 0.07, 0.13, 0.12, y + 0.012, z - 0.31, 10); cylinder('clay', 0.05, 0.09, 0.03, 0.12, y + 0.142, z - 0.31, 10);
+    solid('fireplace', [-0.04, 0.54], [z - 0.58, 0.14], 0.65);
+    cylinder('wicker', 0.18, 0.15, 0.26, 0.32, 0, -1.19, 12, true); cylinder('wickerDark', 0.15, 0.15, 0.02, 0.32, 0.01, -1.19, 12); ring('wickerDark', 0.18, 0.016, 0.32, 0.26, -1.19); for (const [a, b, r, tall] of [[0.24, -1.27, 0.048, 0.4], [0.34, -1.29, 0.05, 0.44], [0.42, -1.2, 0.048, 0.38], [0.25, -1.16, 0.052, 0.42], [0.36, -1.1, 0.048, 0.4], [0.32, -1.2, 0.044, 0.46]]) { cylinder('firewood', r, r, tall, a, 0.03, b, 7); cylinder('firewoodEnd', r * 0.86, r * 0.86, 0.006, a, 0.03 + tall, b, 7); }
+    solid('log basket', [0.13, 0.54], [-1.38, -1.0], 0.48);
+  }
+  // Along the wall to the front where dough is rolled out, and two things to sit on by it.
+  block('oak', [-2.72, -1.32], [0.72, 0.76], [-0.44, 0.12]); legs('oak', [-2.72, -1.32], 0.72, [-0.44, 0.12], 0.03); block('flour', [-2.36, -1.86], [0.76, 0.762], [-0.36, 0.04]); cylinder('flour', 0.16, 0.17, 0.03, -2.12, 0.762, -0.16, 14); lying('rakeWood', 0.024, 0.3, -2.12, 0.81, -0.14, 'x', 8);
+  cylinder('cream', 0.13, 0.08, 0.09, -1.62, 0.76, -0.16, 12); cylinder('flour', 0.11, 0.11, 0.01, -1.62, 0.84, -0.16, 12); cylinder('crust', 0.15, 0.15, 0.025, -2.55, 0.76, -0.12, 14); cylinder('honey', 0.115, 0.115, 0.01, -2.55, 0.785, -0.12, 14); for (const [x, z] of [[-1.42, -0.3], [-1.4, -0.2]]) ball('cream', 0.034, x, 0.79, z, 1.25);
+  solid('kitchen table', [-2.74, -1.3], [-0.46, 0.14], 0.76); stool(-2.42, -0.72); stool(-1.62, -0.7);
+
+  /* ---- The living room: from the door behind to the hall, and nothing between --- */
+  mat('carpet2', 2.62, -0.4, 2.1, 1.7);
+  // A round table in the middle of it, and two chairs that were never a pair.
+  {
+    const [x, z] = [2.62, -0.4];
+    cylinder('oak', 0.46, 0.46, 0.035, x, 0.705, z, 24); cylinder('cloth', 0.47, 0.47, 0.012, x, 0.74, z, 24); cylinder('cloth', 0.47, 0.49, 0.17, x, 0.575, z, 24, true); ring('redCloth', 0.484, 0.008, x, 0.6, z, true, 0, 24); ring('redCloth', 0.39, 0.006, x, 0.752, z, true, 0, 24);
+    cylinder('walnut', 0.05, 0.075, 0.6, x, 0.1, z, 10); for (const a of [0.78, 2.35, 3.92, 5.49]) { const put = turned(x, z, a); put('walnut', [-0.035, 0.035], [0.02, 0.1], [0, 0.34]); }
+    kit.basket(x, 0.752, z, 0.15, 'apple'); cylinder('clay', 0.05, 0.075, 0.2, x - 0.26, 0.752, z - 0.12, 9); cylinder('clayDark', 0.035, 0.045, 0.06, x - 0.26, 0.952, z - 0.12, 8);
+    for (const a of [0.2, 1.75, 3.3]) { const [c, n] = [Math.sin(a) * 0.32, Math.cos(a) * 0.32]; cylinder('china', 0.07, 0.055, 0.01, x + c, 0.752, z + n, 12); cylinder('honeyJar', 0.03, 0.022, 0.06, x + c, 0.762, z + n, 8); }
+    for (const [a, b] of [[0.18, 0.46], [0.34, 0.34], [0.46, 0.18]]) solid('round table', [x - a, x + a], [z - b, z + b], 0.75);
+    for (const [a, b, yaw, c] of [[x + 0.05, z - 0.8, 0.06, 'walnut'], [x + 0.03, z + 0.78, PI + 0.05, 'oak']]) { chair(a, b, yaw, c); solid('table chair', [a - 0.23, a + 0.23], [b - 0.23, b + 0.23], 0.9); }
+  }
+  // The couch, the whole of its back to the kitchen's wall.
+  {
+    const [mid, half] = [-0.36, 1.06]; const put = turned(0.66, mid, PI / 2);
+    put('setteeDark', [-half, half], [0.08, 0.36], [0, 0.74]); put('setteeDark', [-half, half], [0.36, 0.84], [0, 0.19]); for (const s of [-1, 1]) { put('settee', [s * (half - 0.08) - 0.09, s * (half - 0.08) + 0.09], [0.08, 0.6], [0, 0.76]); }
+    for (let k = 0; k < 3; k += 1) { const x = -0.87 + k * 0.585; put('settee', [x, x + 0.57], [0.36, 0.47], [0.17, 0.76]); put('settee', [x + 0.01, x + 0.56], [0.47, 0.82], [0.16, 0.27]); }
+    for (const [x, c, t] of [[-0.66, 'cushion', 0.25], [0.6, 'redCloth', -0.2], [0.34, 'cream', 0.15]]) { const g = new THREE.BoxGeometry(0.36, 0.34, 0.1).rotateX(-0.28).rotateY(PI / 2 + t); add(g.translate(0.66 + 0.36, 0.63, mid - x), c); }
+    // A rug over the near arm of it, for one's knees.
+    put('quilt', [-half - 0.005, -half + 0.185], [0.6, 0.612], [0.16, 0.6]); put('quilt', [-half - 0.012, -half], [0.28, 0.612], [0.16, 0.6]); for (const z of [0.24, 0.38, 0.52]) put('cushion', [-half - 0.016, -half], [0.28, 0.614], [z - 0.02, z + 0.02]);
+    for (const x of [-half + 0.08, half - 0.08]) for (const z of [0.06, 0.68]) put('walnutDark', [x - 0.025, x + 0.025], [0, 0.08], [z - 0.025, z + 0.025]);
+    solid('couch', [0.66, 1.43], [mid - half - 0.02, mid + half + 0.02], 0.84);
+  }
+  /* Opposite, on the wall to the right, what is watched from it, turned a little to
+     the table; and to the right of that the one window there is on this side. */
+  {
+    const mid = -0.5; const put = turned(4.16, mid, -PI / 2);
+    put('walnut', [-0.68, 0.68], [0.08, 0.46], [0.02, 0.38]); put('walnutDark', [-0.7, 0.7], [0.46, 0.5], [0.01, 0.41]); for (const x of [-0.6, 0.6]) put('walnutDark', [x - 0.03, x + 0.03], [0, 0.08], [0.08, 0.32]);
+    for (let k = 0; k < 3; k += 1) { const x = -0.65 + k * 0.435; put('oak', [x, x + 0.42], [0.13, 0.42], [0.38, 0.392]); put('brass', [x + 0.19, x + 0.24], [0.26, 0.29], [0.392, 0.41]); }
+    const yaw = -PI / 2 + 0.3; const [x, z] = [3.95, mid]; const on = turned(x, z, yaw);
+    on('iron', [-0.2, 0.2], [0.5, 0.52], [-0.11, 0.11]); on('iron', [-0.04, 0.04], [0.52, 0.6], [-0.03, 0.02]); on('iron', [-0.5, 0.5], [0.57, 1.17], [-0.05, 0.05]); on('screen', [-0.475, 0.475], [0.6, 1.145], [0.05, 0.055]); h.telly(x, 0.872, z, yaw, 0.95, 0.545);
+    solid('television', [3.75, 4.16], [mid - 0.71, mid + 0.71], 1.17);
+    pot(4.0, 0.5, mid - 0.6); h.hang('r', mid, 1.68, 0.46, 0.34, kit.A.uv['photo:hills']);
+  }
+  // By the window something that likes the light; and at the end of the couch what is being knitted.
+  cylinder('terracotta', 0.16, 0.12, 0.26, 3.9, 0, 1.52, 12); cylinder('soot', 0.145, 0.145, 0.01, 3.9, 0.25, 1.52, 12); block('barrelDark', [3.885, 3.915], [0.25, 0.75], [1.505, 1.535]); for (let k = 0; k < 13; k += 1) { const a = k * 2.4; const [r, y] = [0.07 + (k % 4) * 0.045, 0.5 + k * 0.045]; const g = new THREE.IcosahedronGeometry(0.1, 0).scale(1.25, 0.4, 0.7).rotateZ(0.5).rotateY(a); add(g.translate(3.9 + Math.cos(a) * r, y, 1.52 - Math.sin(a) * r), k % 3 ? 'leaf' : 'herb'); }
+  solid('plant', [3.72, 4.16], [1.34, 1.79], 0.9);
+  cylinder('wicker', 0.17, 0.13, 0.2, 0.88, 0, 0.98, 12, true); cylinder('wickerDark', 0.13, 0.13, 0.02, 0.88, 0.01, 0.98, 12); ring('wickerDark', 0.17, 0.014, 0.88, 0.2, 0.98); for (const [a, b, c] of [[0.82, 0.95, 'redCloth'], [0.95, 0.94, 'cream'], [0.88, 1.05, 'quiltBlue']]) ball(c, 0.075, a, 0.2, b); for (const t of [0.5, -0.4]) { const g = new THREE.CylinderGeometry(0.006, 0.006, 0.34, 5).rotateZ(t); add(g.translate(0.88, 0.3, 0.98), 'silver'); }
+  solid('knitting', [0.68, 1.07], [0.79, 1.17], 0.3);
+  // Along the wall behind what is laid on the table on a Sunday, and who sat at it once; and over it a carpet, which is where a good one goes.
+  block('walnut', [0.98, 2.42], [0.06, 0.76], [-3.06, -2.68]); block('walnutDark', [0.96, 2.44], [0.76, 0.8], [-3.06, -2.65]); for (let k = 0; k < 3; k += 1) { block('oak', [1.01 + k * 0.465, 1.46 + k * 0.465], [0.12, 0.7], [-2.68, -2.668]); block('brass', [1.21 + k * 0.465, 1.26 + k * 0.465], [0.42, 0.46], [-2.668, -2.65]); }
+  block('oak', [1.06, 1.46], [0.8, 1.02], [-2.98, -2.8]); block('cream', [1.09, 1.27], [0.83, 0.99], [-2.8, -2.795]); for (const x of [1.33, 1.4]) cylinder('brass', 0.016, 0.016, 0.02, x, 0.88, -2.79, 6);
+  for (const [x, yaw] of [[1.72, 0.12], [1.94, -0.1]]) { const put = turned(x, -2.86, yaw); put('brass', [-0.08, 0.08], [0.8, 1.01], [-0.012, 0]); put('cream', [-0.062, 0.062], [0.82, 0.99], [0, 0.004]); put('sofaDark', [-0.035, 0.035], [0.84, 0.94], [0.004, 0.007]); }
+  cylinder('glass', 0.05, 0.035, 0.17, 2.24, 0.8, -2.86, 9); for (let k = 0; k < 7; k += 1) { const a = k * 0.9; block('leaf', [2.238 + Math.cos(a) * 0.03, 2.246 + Math.cos(a) * 0.03], [0.86, 1.04 + (k % 3) * 0.04], [-2.864 + Math.sin(a) * 0.03, -2.856 + Math.sin(a) * 0.03]); ball(k % 2 ? 'cushion' : 'berry', 0.038, 2.24 + Math.cos(a) * 0.06, 1.05 + (k % 3) * 0.04, -2.86 + Math.sin(a) * 0.05, 0.8); }
+  solid('sideboard', [0.94, 2.46], [-3.06, -2.64], 0.8);
+  h.hang('k', 1.7, 1.52, 1.56, 0.78, kit.A.uv.carpet, 'redCloth');
+  // By the door one comes in at from the grapes: where one's feet are wiped, and one's coat hung.
+  mat('mat', 3.5, -2.2, 0.84, 0.5);
+  block('walnut', [4.1, 4.16], [1.62, 1.72], [-2.36, -1.56]); for (const [z, c, long] of [[-2.2, 'coat2', 0.6], [-1.95, 'jeans', 0.78], [-1.7, 'coat', 0.52]]) { block('brass', [4.06, 4.12], [1.66, 1.69], [z - 0.015, z + 0.015]); block(c, [3.98, 4.1], [1.66 - long, 1.62], [z - 0.11, z + 0.11]); }
+  for (const z of [-2.12, -2]) { block('hose', [3.98, 4.12], [0, 0.07], [z - 0.04, z + 0.04]); block('hose', [4.05, 4.12], [0.07, 0.3], [z - 0.04, z + 0.04]); }
+
+  /* ---- The store: what is put by for the winter -------------------------------- */
+  /* Along the wall to the kitchen: compotes in three-litre jars, and nearer to the
+     door jam, and what was pickled. */
+  for (const [x0, x1, id] of [[-4.12, -1.98, 'compotes'], [-1.9, -0.26, 'jams']]) {
+    for (const y of [0.05, 0.35, 0.65]) block('oak', [x0, x1], [y, y + 0.03], [0.27, 0.6]);
+    for (const x of [x0 + 0.03, (x0 + x1) / 2, x1 - 0.03]) for (const z of [0.29, 0.58]) block('barrelDark', [x - 0.025, x + 0.025], [0, 0.68], [z - 0.02, z + 0.02]);
+    solid(id, [x0 - 0.02, x1 + 0.02], [0.26, 0.61], 0.9);
+  }
+  const fruit = ['jamRed', 'marmalade', 'wineRed', 'honey', 'berry', 'grape', 'lemon', 'fig'];
+  [0.08, 0.38, 0.68].forEach((y, i) => { for (let k = 0; k < 11; k += 1) { if (noise(k * 5 + i * 31) < 0.08) continue; compote(-4.02 + k * 0.192, y, 0.49, fruit[(Math.floor(k / 2) + i * 3) % 8]); if (i === 2 && k % 4 !== 3) compote(-3.93 + k * 0.192, y, 0.345, fruit[(k + 5) % 8]); } });
+  const put = ['pickle', 'jamRed', 'tomato', 'honeyJar', 'marmalade', 'wineRed', 'cabbage'];
+  [0.08, 0.38, 0.68].forEach((y, i) => { for (let k = 0; k < 12; k += 1) { if (noise(k * 3 + i * 41) < 0.07) continue; const c = put[(Math.floor(k / 3) + i * 2) % 7]; for (const z of i === 2 ? [0.34, 0.45, 0.55] : [0.44, 0.54]) kit.jar(-1.8 + k * 0.133, y, z, c, ['tin', 'gingham', 'cream'][(i + Math.floor(k / 3)) % 3]); } });
+  // The wine: three jars as big as a child, sunk to the neck in sand. One is open, and two are shut with a slab of slate and clay round it.
+  block('sand', [-4.12, -2.5], [0, 0.04], [1.62, 2.98]);
+  [[-3.68, 2.02], [-2.94, 2.02], [-3.32, 2.62]].forEach(([x, z], i) => {
+    ring('clay', 0.27, 0.055, x, 0.06, z, true, 0, 18); cylinder(i ? 'slate' : 'wineRed', i ? 0.29 : 0.23, i ? 0.29 : 0.23, i ? 0.05 : 0.02, x, i ? 0.08 : 0.03, z, 16);
+    if (i) { ring('clayDark', 0.29, 0.03, x, 0.08, z, true, 0, 18); ball('stone', 0.09, x + 0.03, 0.17, z + 0.02, 0.7); }
   });
-  solid('wine jars', [1.63, 3.65], [-1.5, -0.84], 0.2);
-  // In the corner by the door, what is watched of an evening: turned to whoever is on the bench.
-  block('walnut', [0.7, 1.5], [0.06, 0.5], [-1.79, -1.44]); block('walnutDark', [0.68, 1.52], [0.5, 0.54], [-1.79, -1.41]); for (const x of [0.73, 1.11]) { block('oak', [x, x + 0.36], [0.11, 0.45], [-1.44, -1.43]); block('brass', [x + 0.15, x + 0.21], [0.27, 0.3], [-1.43, -1.41]); }
-  { const put = turned(1.1, -1.6, 0.3); put('iron', [-0.17, 0.17], [0.54, 0.58], [-0.1, 0.1]); put('iron', [-0.37, 0.37], [0.58, 1.05], [-0.06, 0.05]); put('screen', [-0.34, 0.34], [0.61, 1.02], [0.05, 0.055]); h.telly(1.1, 0.815, -1.6, 0.3, 0.68, 0.41); }
-  solid('television', [0.66, 1.52], [-1.79, -1.41], 1.05);
-  block('rakeWood', [3.72, 3.75], [0.02, 1.5], [-1.76, -1.73]); cylinder('clayDark', 0.09, 0.05, 0.12, 3.74, 0, -1.7, 8);
-  // A hearth of the same stone as the house, between the two windows.
-  block('stone', [3.7, 4.16], [0, 1.02], [-0.56, 0.56]); block('soot', [3.69, 3.71], [0.1, 0.68], [-0.34, 0.34]); block('limeDark', [3.66, 4.16], [1.02, 1.1], [-0.62, 0.62]); block('limeDark', [3.8, 4.16], [1.1, 2.2], [-0.42, 0.42]);
-  block('stone', [3.36, 3.7], [0, 0.05], [-0.5, 0.5]); for (const z of [-0.34, 0.34]) block('limeDark', [3.665, 3.7], [0.05, 0.72], [z - 0.05, z + 0.05]); block('limeDark', [3.665, 3.7], [0.68, 0.8], [-0.39, 0.39]);
-  for (const [z, y] of [[-0.11, 0.13], [0.1, 0.13], [0, 0.23]]) lying('firewood', 0.05, 0.42, 3.62 - Math.abs(z) * 0.1, y, z, 'z', 7);
-  embers([3.54, 3.68], [0.05, 0.085], [-0.24, 0.24]); [[-0.17, 0.05, 0.2], [-0.08, 0.06, 0.32], [0.02, 0.065, 0.38], [0.11, 0.055, 0.27], [0.19, 0.04, 0.17]].forEach(([z, r, tall], k) => tongue(3.63 - (k % 2) * 0.04, 0.14, z, r, tall));
-  cylinder('clay', 0.05, 0.08, 0.2, 3.88, 1.1, -0.42, 8); cylinder('brass', 0.03, 0.06, 0.15, 3.86, 1.1, 0.4, 8); h.hang('r', 0, 1.68, 0.46, 0.34, kit.A.uv['photo:hills']);
-  solid('hearth', [3.6, 4.16], [-0.62, 0.62], 1.1);
-  // A barrel lying on its beam, and not the last one there has been in that corner.
-  for (const x of [3.46, 4]) block('barrelDark', [x - 0.05, x + 0.05], [0, 0.14], [0.94, 1.62]);
-  lying('barrel', 0.29, 0.8, 3.73, 0.46, 1.28, 'x', 14, 0.13); for (const x of [3.44, 3.6, 3.86, 4.02]) { const g = new THREE.TorusGeometry(x === 3.44 || x === 4.02 ? 0.305 : 0.328, 0.013, 4, 16).rotateY(PI / 2); add(g.translate(x, 0.46, 1.28), 'hoop'); }
-  lying('oak', 0.27, 0.01, 3.325, 0.46, 1.28, 'x', 14); block('brass', [3.26, 3.33], [0.27, 0.31], [1.26, 1.3]); cylinder('clayDark', 0.07, 0.05, 0.1, 3.28, 0, 1.28, 8);
-  solid('barrel', [3.2, 4.16], [0.92, 1.64], 0.8);
-  // The table of every day, with four chairs that were never one lot.
-  mat('carpet2', 2.56, 0.24, 1.9, 1.5);
-  block('oak', [1.98, 3.14], [0.7, 0.75], [-0.12, 0.6]); legs('oak', [1.98, 3.14], 0.7, [-0.12, 0.6], 0.035); block('gingham', [2.38, 2.74], [0.75, 0.756], [-0.14, 0.62]);
-  chair(2.26, -0.3, 0); chair(2.86, -0.3, 0, 'oak'); chair(2.26, 0.8, PI, 'oak'); chair(2.86, 0.8, PI);
-  for (const x of [2.22, 2.9]) for (const z of [0.05, 0.43]) cylinder('china', 0.1, 0.08, 0.012, x, 0.752, z, 12);
-  cylinder('clay', 0.05, 0.075, 0.2, 2.56, 0.757, 0.1, 8); cylinder('clayDark', 0.035, 0.045, 0.06, 2.56, 0.957, 0.1, 8); cylinder('crust', 0.13, 0.13, 0.035, 2.56, 0.757, 0.4, 12);
-  solid('everyday table', [1.96, 3.16], [-0.5, 1.0], 0.75);
-  // And a wide low bench along the front with a rug thrown over it, and a bolster at each end.
-  block('oak', [2.0, 3.08], [0.08, 0.36], [1.24, 1.79]); block('quilt', [1.98, 3.1], [0.36, 0.43], [1.22, 1.79]); block('quilt', [1.98, 3.1], [0.16, 0.36], [1.21, 1.225]); for (const k of [0, 1, 2]) block('cushion', [2.14 + k * 0.32, 2.3 + k * 0.32], [0.43, 0.434], [1.24, 1.77]);
-  for (const x of [2.1, 2.98]) lying(x < 2.5 ? 'quiltDark' : 'redCloth', 0.09, 0.5, x, 0.52, 1.5, 'z', 10);
-  solid('bench', [1.96, 3.12], [1.2, 1.79], 0.55);
-  // Along the wall to the kitchen, what is laid on the table and what is poured on it.
-  block('walnut', [0.67, 1.04], [0.06, 0.76], [0.08, 1.12]); block('walnutDark', [0.66, 1.07], [0.76, 0.8], [0.05, 1.15]); for (const z of [0.12, 0.62]) { block('oak', [1.04, 1.05], [0.12, 0.7], [z, z + 0.46]); block('brass', [1.05, 1.07], [0.4, 0.46], [z + 0.2, z + 0.24]); }
-  for (let k = 0; k < 4; k += 1) cylinder(k % 2 ? 'chinaBlue' : 'china', 0.1 - k * 0.004, 0.08, 0.014, 0.86, 0.8 + k * 0.016, 0.26, 12); cylinder('wicker', 0.11, 0.1, 0.16, 0.87, 0.8, 0.58, 10); ball('carboyGreen', 0.105, 0.87, 0.99, 0.58, 0.9); cylinder('carboyGreen', 0.025, 0.03, 0.1, 0.87, 1.06, 0.58, 8);
-  for (const [x, z] of [[0.94, 0.8], [0.82, 0.86], [0.95, 0.96]]) cylinder('clay', 0.045, 0.025, 0.05, x, 0.8, z, 8);
-  solid('sideboard', [0.66, 1.08], [0.04, 1.16], 0.85);
-  for (const v of [-1.1, 1.1]) h.window('r', v);
+  solid('wine jars', [-4.02, -2.6], [1.68, 2.94], 0.2); block('rakeWood', [-4.12, -4.09], [0.02, 1.5], [2.88, 2.91]); cylinder('clayDark', 0.09, 0.05, 0.12, -4.08, 0, 2.86, 8);
+  // Up the wall beside them corn, garlic and peppers; and in front of the shelves what is in crates.
+  for (const [z, kind] of [[2.18, 'corn'], [2.4, 'garlic'], [2.62, 'berry'], [2.84, 'corn']]) { block('cord', [-4.12, -4.112], [1.0, 1.8], [z - 0.004, z + 0.004]); for (let k = 0; k < 7; k += 1) ball(kind, kind === 'corn' ? 0.045 : 0.038, -4.1, 1.72 - k * 0.1, z + (k % 2 ? 0.035 : -0.035), kind === 'garlic' ? 0.9 : 1.6); }
+  kit.crate([-4.12, -3.62], 0, [0.72, 1.06], 'potato', 0.26); kit.crate([-4.12, -3.62], 0, [1.1, 1.44], 'onion', 0.26); solid('crates', [-4.16, -3.6], [0.7, 1.46], 0.35);
+  // A barrel lying on its beam against the wall to the living room, as there has always been; and sacks.
+  for (const x of [-0.12, 0.38]) block('barrelDark', [x - 0.05, x + 0.05], [0, 0.14], [1.06, 1.72]);
+  lying('barrel', 0.29, 0.8, 0.13, 0.46, 1.39, 'x', 14, 0.13); for (const x of [-0.16, 0, 0.26, 0.42]) { const g = new THREE.TorusGeometry(x === -0.16 || x === 0.42 ? 0.305 : 0.328, 0.013, 4, 16).rotateY(PI / 2); add(g.translate(x, 0.46, 1.39), 'hoop'); }
+  lying('oak', 0.27, 0.01, -0.275, 0.46, 1.39, 'x', 14); block('brass', [-0.34, -0.27], [0.27, 0.31], [1.37, 1.41]); cylinder('clayDark', 0.07, 0.05, 0.1, -0.33, 0, 1.39, 8); solid('barrel', [-0.4, 0.54], [1.04, 1.74], 0.8);
+  for (const [x, z] of [[-1.48, 1.58], [-1.08, 1.56]]) { add(new THREE.CylinderGeometry(0.14, 0.19, 0.5, 9).translate(x, 0.25, z), 'sack'); add(new THREE.CylinderGeometry(0.06, 0.14, 0.1, 9).translate(x, 0.54, z), 'sack'); } ball('carboyGreen', 0.16, -0.68, 0.16, 1.6, 0.95); cylinder('carboyGreen', 0.035, 0.05, 0.14, -0.68, 0.29, 1.6, 8);
+  solid('meal', [-1.7, -0.5], [1.36, 1.79], 0.6);
 
-  /* ---- The kitchen, and it is the only one ----------------------------------- */
-  block('enamel', [-4.16, -3.6], [0, 0.88], [-3.06, -2.5]); block('iron', [-4.12, -3.64], [0.88, 0.9], [-3.0, -2.56]); block('screen', [-4.06, -3.7], [0.2, 0.62], [-2.5, -2.495]); block('chrome', [-4.06, -3.7], [0.68, 0.7], [-2.5, -2.47]);
-  for (const [x, z] of [[-4, -2.88], [-3.76, -2.88], [-4, -2.68], [-3.76, -2.68]]) ring('soot', 0.07, 0.012, x, 0.915, z);
-  for (let k = 0; k < 4; k += 1) block('iron', [-4.05 + k * 0.1, -4.01 + k * 0.1], [0.76, 0.8], [-2.5, -2.47]);
-  cylinder('silver', 0.12, 0.12, 0.15, -4, 0.92, -2.86, 12); cylinder('steel', 0.125, 0.125, 0.015, -4, 1.07, -2.86, 12);
-  cylinder('redCloth', 0.06, 0.1, 0.13, -3.75, 0.92, -2.68, 10); block('iron', [-3.79, -3.71], [1.09, 1.11], [-2.69, -2.67]);
-  block('white', [-3.6, -2.64], [0, 0.85], [-3.06, -2.52]); block('marble', [-3.6, -2.62], [0.85, 0.9], [-3.06, -2.48]);
-  for (let k = 0; k < 2; k += 1) { block('enamelBlue', [-3.56 + k * 0.46, -3.15 + k * 0.46], [0.1, 0.8], [-2.52, -2.505]); block('chrome', [-3.24 + k * 0.46, -3.2 + k * 0.46], [0.6, 0.72], [-2.505, -2.48]); }
-  block('steel', [-3.18, -2.68], [0.9, 0.906], [-2.95, -2.6]); block('chromeDark', [-3.13, -2.73], [0.906, 0.91], [-2.91, -2.64]); block('chrome', [-2.94, -2.92], [0.9, 1.14], [-2.99, -2.97]); block('chrome', [-2.94, -2.92], [1.12, 1.14], [-2.99, -2.82]);
-  block('oak', [-3.56, -3.24], [0.9, 0.93], [-2.92, -2.64]); lying('crust', 0.06, 0.22, -3.4, 0.98, -2.78, 'x', 8, 0.1);
-  solid('kitchen', [-4.16, -2.62], [-3.06, -2.48], 0.9);
-  // A shelf over the stove; and what was threaded and dipped in the autumn, hung to dry.
-  block('oak', [-4.12, -3.62], [1.52, 1.55], [-3.06, -2.86]); for (let k = 0; k < 4; k += 1) kit.jar(-4.04 + k * 0.12, 1.55, -2.96, ['pickle', 'honey', 'jamRed', 'walnuts'][k]);
-  block('oak', [-2.22, -1.84], [1.82, 1.85], [-3.06, -3.0]); for (let k = 0; k < 5; k += 1) { cylinder(k % 2 ? 'churchkhela' : 'churchkhela2', 0.02, 0.026, 0.36, -2.18 + k * 0.075, 1.42, -3.01, 6); block('cord', [-2.184 + k * 0.075, -2.176 + k * 0.075], [1.78, 1.83], [-3.014, -3.006]); }
-  block('enamel', [-4.16, -3.58], [0.03, 1.52], [-0.46, 0.13]); block('chrome', [-3.58, -3.55], [0.8, 1.2], [-0.42, -0.39]); block('steel', [-3.585, -3.575], [1.08, 1.09], [-0.46, 0.13]); kit.basket(-3.86, 1.52, -0.16, 0.14, 'onion');
-  solid('fridge', [-4.16, -3.55], [-0.48, 0.14], 1.52);
-  h.hang('l', -0.78, 1.55, 0.26, 0.36, kit.A.uv.calendar, 'white');
-  // Where two people have breakfast.
-  block('oak', [-4.12, -3.4], [0.72, 0.76], [-1.92, -1.02]); legs('oak', [-4.12, -3.4], 0.72, [-1.92, -1.02]);
-  for (const z of [-1.7, -1.22]) { cylinder('china', 0.1, 0.08, 0.012, -3.58, 0.762, z, 12); cylinder('chinaBlue', 0.035, 0.028, 0.08, -3.75, 0.762, z + 0.13, 8); cylinder('walnut', 0.17, 0.17, 0.04, -3.1, 0.42, z, 10); for (const a of [0, 2.1, 4.2]) block('walnut', [-3.1 + Math.cos(a) * 0.11 - 0.018, -3.1 + Math.cos(a) * 0.11 + 0.018], [0, 0.42], [z + Math.sin(a) * 0.11 - 0.018, z + Math.sin(a) * 0.11 + 0.018]); solid('stool', [-3.26, -2.94], [z - 0.16, z + 0.16], 0.46); }
-  cylinder('crust', 0.13, 0.13, 0.03, -3.9, 0.762, -1.46, 12); kit.jar(-3.95, 0.76, -1.15, 'honeyJar', 'cream');
-  solid('breakfast', [-4.16, -3.38], [-1.94, -1], 0.76);
-  block('oak', [-1.5, 0.1], [0.05, 0.78], [-0.3, 0.13]); block('walnut', [-1.52, 0.12], [0.78, 0.82], [-0.32, 0.13]);
-  for (let k = 0; k < 9; k += 1) kit.jar(-1.42 + k * 0.1, 0.82, 0.03, ['jamRed', 'pickle', 'honeyJar', 'marmalade'][k % 4]);
-  cylinder('flour', 0.14, 0.09, 0.1, -0.25, 0.82, -0.05, 12); cylinder('clay', 0.05, 0.08, 0.22, 0, 0.82, -0.08, 8);
-  solid('dresser', [-1.54, 0.14], [-0.34, 0.14], 0.82);
-  kit.crate([-0.95, -0.4], 0, [-1.78, -1.42], 'potato', 0.26); kit.crate([-0.36, 0.2], 0, [-1.78, -1.42], 'onion', 0.26); solid('crates', [-0.97, 0.22], [-1.79, -1.4], 0.35);
-  h.window('k', -2.9, 'gingham'); h.window('l', -1.6, 'gingham');
-
-  /* ---- A bedroom as there is one over it, and cooler in August ---------------- */
-  mat('carpet', -1.35, 1.2, 1.7, 0.85);
-  bedstead(-3.52, 0.28, 0, 1.2, 2.0, 'quiltGreen', 'cream'); solid('bed', [-4.16, -2.88], [0.26, 2.31], 0.6);
-  nightTable(-2.65, 0.28); drawers();
-  block('barrelDark', [0, 0.53], [0, 0.42], [0.92, 1.72]); block('barrel', [-0.02, 0.54], [0.42, 0.5], [0.9, 1.74]); for (const [y, c] of [[0.5, 'quiltBlue'], [0.58, 'cream'], [0.66, 'quilt']]) block(c, [0.04, 0.48], [y, y + 0.075], [1.04, 1.6]);
-  solid('chest', [-0.04, 0.54], [0.88, 1.76], 0.75);
-  chair(-3.78, 2.74, PI, 'oak'); solid('chair', [-4, -3.56], [2.52, 2.96], 0.5);
-  h.hang('l', 2.62, 1.55, 0.3, 0.38, kit.A.uv['photo:two']);
-  h.window('l', 1.6, 'cream');
-
-  /* ---- Its halls: what is put by for the winter behind, and wood in front ----- */
-  for (const y of [0.36, 0.8, 1.24]) block('oak', [-0.26, 1.36], [y - 0.03, y], [-3.06, -2.76]);
-  for (const x of [-0.27, 0.55, 1.37]) block('barrelDark', [x - 0.03, x + 0.03], [0, 1.3], [-3.06, -2.76]);
-  const store = ['pickle', 'jamRed', 'marmalade', 'honeyJar', 'tomato', 'wineRed', 'cabbage'];
-  [0.36, 0.8, 1.24].forEach((y, i) => { for (let k = 0; k < 12; k += 1) { if (noise(k * 3 + i * 41) < 0.12) continue; const c = store[(Math.floor(k / 3) + i * 2) % 7]; for (const z of [-2.84, -2.97]) kit.jar(-0.17 + k * 0.13, y, z, c, ['gingham', 'cream', 'tin'][i]); } });
-  solid('shelves', [-0.32, 1.42], [-3.06, -2.72], 1.3);
-  for (const [x, z] of [[1.68, -2.88], [2.08, -2.87]]) { add(new THREE.CylinderGeometry(0.14, 0.19, 0.5, 9).translate(x, 0.25, z), 'sack'); add(new THREE.CylinderGeometry(0.06, 0.14, 0.1, 9).translate(x, 0.54, z), 'sack'); }
-  solid('meal', [1.46, 2.3], [-3.06, -2.68], 0.6);
-  kit.crate([-1.1, -0.42], 0, [-3.04, -2.74], 'pumpkin', 0.24); solid('pumpkins', [-1.12, -0.4], [-3.06, -2.72], 0.35);
+  /* ---- And the hall in front, with the wood in it ------------------------------ */
   for (let r = 0; r < 4; r += 1) for (let k = 0; k < 9 - (r % 2); k += 1) { const n = noise(r * 17 + k * 5); const [x, y] = [2.78 + k * 0.145 + (r % 2) * 0.072, 0.07 + r * 0.122]; lying(n > 0.5 ? 'firewood' : 'barrelDark', 0.062 + n * 0.012, 0.32, x, y, 2.09, 'z', 7); lying('firewoodEnd', 0.05 + n * 0.012, 0.01, x, y, 2.255, 'z', 7); }
   solid('firewood', [2.68, 4.04], [1.91, 2.28], 0.55);
   block('rakeWood', [4.1, 4.125], [0.05, 1.6], [2.68, 2.705]); block('steel', [4.07, 4.14], [0, 0.24], [2.6, 2.78]); block('rakeWood', [4.1, 4.125], [0.05, 1.55], [2.9, 2.925]); block('iron', [4.06, 4.14], [0.02, 0.06], [2.78, 3.04]);
   cylinder('galv', 0.14, 0.1, 0.24, 2.2, 0, 2.1, 12, true); cylinder('galvDark', 0.1, 0.1, 0.01, 2.2, 0.01, 2.1, 12); solid('pail', [2.04, 2.36], [1.92, 2.26], 0.25);
-  h.window('k', -0.7);
-  lamp(2.56, 1.72, 0.24, 'redCloth', 0.8); lamp(-2.7, 1.74, -1.3); lamp(-2.3, 1.74, 1.5); lamp(-0.6, 1.76, 2.5, 'galv');
-  return { lamps, power: 0.8, candles: [[3.45, 0.3, 0]], shelves: { x: 0.55, z: -2.4 } };
+  for (const [side, along] of HOUSE.slits) if (side !== 'f') h.window(side, along);
+  // It is low down here: each of them hangs over something that is not walked under.
+  lamp(2.62, 1.72, -0.4, 'redCloth', 0.9); lamp(-1.7, 1.9, -2.2, 'cream', 1.05); lamp(-3.3, 1.76, 2.2, 'galv', 1.05); lamp(-0.6, 1.76, 1.97, 'galv', 0.8);
+  return { lamps, power: 0.8, candles: [[0.12, 0.75, -0.42]], shelves: { by: [-1.5, 1.0], at: [-1.5, 0.44] } };
 }

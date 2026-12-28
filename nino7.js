@@ -315,7 +315,8 @@ function house(pen, near, solids, views) {
   };
   planks('f', HOUSE.doors.cellar.u, 1.66);
   planks('k', -HOUSE.doors.under.u, 1.62);
-  for (const [s, u] of [['r', -1.1], ['r', 1.1], ['l', -1.6], ['l', 1.6], ['k', 2.9], ['k', 0.7], ['f', -2.95]]) {
+  for (const [s, along] of HOUSE.slits) {
+    const u = 'kr'.includes(s) ? -along : along; // as each is counted by whoever looks at it
     pen.panel(s, w, d, u, 0.86, 0.86, 0.6, 0.02, '#d9d1c1');
     pen.of(KIND.glass(0.2)).panel(s, w, d, u, 0.93, 0.72, 0.46, 0.035, '#46545c').of(1);
     for (const i of [-1, 0, 1]) near.panel(s, w, d, u + i * 0.2, 0.93, 0.025, 0.46, 0.06, '#4b4a48');

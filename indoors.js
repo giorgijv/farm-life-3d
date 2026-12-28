@@ -1,10 +1,10 @@
 /* indoors.js — the inside of the farm house: its two floors.
  *
- * Both have the plan that was drawn for them by hand (HOUSE in plot.js): three
- * rooms and two halls, a door in front and a door behind. Above are the long
- * room and two bedrooms. Below, its floor half a metre under the ground and three
- * steps down from either door, is the same again with stone in the walls: a room
- * to sit in with the wine in its floor, a bedroom, and the kitchen of the house.
+ * Each has the plan that was drawn for it by hand (HOUSE in plot.js), with a door
+ * in front and a door behind. Above are the long room, two bedrooms and two halls.
+ * Below, its floor half a metre under the ground and three steps down from either
+ * door, are the kitchen of the house, a living room that the door behind opens
+ * straight into, and a store for the winter with the wine in its floor.
  *
  * Each floor is a room as a shop's is (interiors.js): a scene of its own, drawn
  * instead of the town while she is in it, and standing where the house stands.
@@ -36,7 +36,7 @@ const BENEATH = HOUSE.up; // from the upper floor down to the ground
 const PAINT = {
   lime: '#d8d2c4', limeDark: '#b9b1a0', cream2: '#eadcb8', plaster2: '#cfc8b9', plasterLow: '#a49d8e', pink2: '#c98f93', plank: '#7d6650', plankDark: '#5a4636',
   walnut: '#6a4429', walnutDark: '#4a2e1b', oak: '#a87b4a', enamel: '#eef0ec', enamelBlue: '#9fc3cf', quilt: '#a8433f', quiltDark: '#7e2f31', quiltBlue: '#5f7f9e', quiltGreen: '#6f8a5c', gingham: '#c2655a', pillow: '#f6f2e8', sheet: '#e9e4d8', stoveIron: '#3a3a3c', ember: '#ff8a3a',
-  clay: '#b4623f', clayDark: '#8d4a30', sand: '#c4ad84', barrel: '#8d5c33', barrelDark: '#6f4526', hoop: '#4b4c50', wineRed: '#5a1526', firewood: '#8b6844', firewoodEnd: '#cfa873', sofa: '#7a5240', sofaDark: '#5e3d30', cushion: '#c8973f', screen: '#22282b', tin: '#9fa6a8', walnuts: '#6b4a35', grape: '#46284e', bootBlack: '#23262a', coat: '#4a5a6a', coat2: '#7a4a3a', broom: '#c8a85a', jeans: '#4d5f7d', honeyJar: '#c98a1c', cloth: '#f4efe2', redCloth: '#a63c34', slate: '#5a5f63', rakeWood: '#b08a5a', churchkhela: '#6d2b2b', churchkhela2: '#8f5a2a',
+  clay: '#b4623f', clayDark: '#8d4a30', sand: '#c4ad84', barrel: '#8d5c33', barrelDark: '#6f4526', hoop: '#4b4c50', wineRed: '#5a1526', firewood: '#8b6844', firewoodEnd: '#cfa873', sofa: '#7a5240', sofaDark: '#5e3d30', settee: '#64808f', setteeDark: '#4c6471', cushion: '#c8973f', screen: '#22282b', tin: '#9fa6a8', walnuts: '#6b4a35', grape: '#46284e', bootBlack: '#23262a', coat: '#4a5a6a', coat2: '#7a4a3a', broom: '#c8a85a', jeans: '#4d5f7d', honeyJar: '#c98a1c', cloth: '#f4efe2', redCloth: '#a63c34', slate: '#5a5f63', rakeWood: '#b08a5a', churchkhela: '#6d2b2b', churchkhela2: '#8f5a2a',
 };
 
 /* What is drawn and not built: pictures, a clock, the carpets. */
@@ -167,7 +167,7 @@ const WALLS = {
   front: { wall: '#dbe0e8', dado: '#efe9dc', rail: '#d7cdb8', pattern: 'floral', bloom: '#c97a92', bloom2: '#7f97c4', leaf: '#8aa07a' },
   hall: { wall: '#e0c995', dado: '#87967a', rail: '#66745a' },
   kitchen: { wall: '#e4e7d8', dado: '#8fb3aa', rail: '#f4f1e6', clean: true },
-  below: { wall: '#e9dfc9', dado: '#b98f76', rail: '#8d6650' },
+  living: { wall: '#eadfc6', dado: '#8d6440', rail: '#6d4a2d' },
 };
 
 /* -------------------------------------------------------------------- */
@@ -203,15 +203,17 @@ function shell(kit, floor) {
   const up = floor === 'up';
   const { parts, block } = kit;
   const into = (room) => (parts[`wall-${room}`] ??= []);
-  const [bv, fv, hu, nv] = [-1.85, 1.85, -1.76, 0.2];
-  const face = up ? ['back', 'hall', 'long', 'front'] : ['kitchen', 'lime', 'lime', 'below'];
+  // `hu` is where the room at the back ends, and `bv` where the long one begins.
+  const [bv, fv, hu, nv] = up ? [-1.85, 1.85, -1.76, 0.2] : [-V, 1.85, 0.6, 0.2];
+  const face = up ? ['back', 'hall', 'long', 'front', 'hall'] : ['kitchen', 'living', 'living', 'lime', 'lime'];
   // Behind, from left to right; down the left; and down the right.
   into(face[0]).push(wallQuad(-U, -V, hu, -V, 0, high));
   into(face[1]).push(wallQuad(hu, -V, U, -V, 0, high));
   into(face[3]).push(wallQuad(-U, V, -U, nv, 0, high));
   into(face[0]).push(wallQuad(-U, nv, -U, -V, 0, high));
-  into(face[1]).push(wallQuad(U, -V, U, bv, 0, high), wallQuad(U, fv, U, V, 0, high));
+  if (bv > -V) into(face[1]).push(wallQuad(U, -V, U, bv, 0, high));
   into(face[2]).push(wallQuad(U, bv, U, fv, 0, high));
+  into(face[4]).push(wallQuad(U, fv, U, V, 0, high));
   block('cut', [-HU, HU], [high, high + 0.03], [-HV, -V]);
   block('cut', [-HU, -U], [high, high + 0.03], [-V, HV]);
   block('cut', [U, HU], [high, high + 0.03], [-V, HV]);
@@ -225,7 +227,7 @@ function shell(kit, floor) {
     block('cut', [a, b], [CUT.front, CUT.front + 0.03], [V, HV]);
   }
   // Between the rooms.
-  for (const { a, b, door: gap } of HOUSE.walls) {
+  for (const { a, b, door: gap } of HOUSE.walls[floor]) {
     const along = a[1] === b[1];
     const [from, to] = along ? [a[0], b[0]] : [a[1], b[1]];
     const at = along ? a[1] : a[0];
@@ -396,17 +398,18 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   shell(kit, floor);
   doorsOut(kit, floor);
   around(kit, floor);
-  const h = { kit, turned: (x, z, yaw) => turnedKit(kit, x, z, yaw), hang: (...a) => hang(kit, ...a), window: (side, u, cloth) => windowIn(kit, side, u, floor, cloth), telly: (...a) => telly(kit, ...a) };
+  const windows = [];
+  const h = { kit, turned: (x, z, yaw) => turnedKit(kit, x, z, yaw), hang: (...a) => hang(kit, ...a), window: (side, u, cloth) => { windows.push([side, u]); windowIn(kit, side, u, floor, cloth); }, telly: (...a) => telly(kit, ...a) };
   const made = furnish(h, floor);
   // The floors of the rooms: boards above, and tiles by the back door; below old
-  // brick, and tiles where there is cooking, and boards where there is sleeping.
+  // brick, and tiles where there is cooking, and boards where there is sitting.
   const lay = (key, [x0, x1, z0, z1]) => (kit.parts[key] ??= []).push(floorQuad(x0, x1, z0, z1, 0, 1.6));
   if (up) {
     lay('boards', [-1.76, HU, 1.85, V]); lay('boards', [0.6, U, -1.85, 1.85]); lay('boards', [-U, -1.76, 0.2, V]); lay('boards', [-1.76, 0.6, 0.2, 1.85]);
     lay('boards', [-U, -1.76, -V, 0.2]); lay('boards', [-1.76, 0.6, -1.85, 0.2]); lay('tiles', [-1.76, U, -V, -1.85]);
   } else {
-    lay('brick', [-1.76, HU, 1.85, V]); lay('brick', [0.6, U, -1.85, 1.85]); lay('brick', [-1.76, U, -V, -1.85]);
-    lay('tiles', [-U, -1.76, -V, 0.2]); lay('tiles', [-1.76, 0.6, -1.85, 0.2]); lay('boards', [-U, -1.76, 0.2, V]); lay('boards', [-1.76, 0.6, 0.2, 1.85]);
+    lay('brick', [-1.76, HU, 1.85, V]); lay('brick', [-U, -1.76, 0.2, V]); lay('brick', [-1.76, 0.6, 0.2, 1.85]);
+    lay('tiles', [-U, 0.6, -V, 0.2]); lay('boards', [0.6, U, -V, 1.85]);
   }
 
   const material = (name, opts, feel = null) => {
@@ -521,7 +524,8 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   /** Which room somebody is in who stands there. */
   function roomAt(x, z) {
     const [u, v] = townToHouse(x, z);
-    return Object.keys(HOUSE.parts).find((id) => HOUSE.parts[id].some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d)) ?? null;
+    const parts = HOUSE.parts[floor];
+    return Object.keys(parts).find((id) => parts[id].some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d)) ?? null;
   }
 
   let lit = 0; let clock = 0;
@@ -551,15 +555,17 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   return {
     house: true, floor, scene, filed, middle: spot(0, 0), doors, move, under, holds, roomAt, toLocal: local, update,
     height: (x, z) => (up ? 0 : stepsUp(...townToHouse(x, z))),
-    underfoot: (x, z) => { const room = roomAt(x, z); return (up ? room === 'back hall' : room !== 'front') ? 'tile' : 'wood'; },
+    underfoot: (x, z) => { const room = roomAt(x, z); return (up ? room === 'back hall' : room !== 'long') ? 'tile' : 'wood'; },
     beds,
-    shelves: made.shelves ? { ...spot(made.shelves.x, made.shelves.z), at: spot(made.shelves.x, -V + 0.2) } : null,
+    // Where one stands before what is put by, and where that is.
+    shelves: made.shelves ? { ...spot(...made.shelves.by), at: spot(...made.shelves.at) } : null,
     stock() {}, atCounter: () => false,
     state: () => ({ lit, telly: meshes.telly?.visible ?? null, sun: sun.intensity, lamps: lamps.map((l) => l.intensity), sky: mats.sky.color.getHexString() }),
     report: {
       id: spec.id, name: up ? 'the house' : 'downstairs', floor, underfoot: up ? 'wood' : 'tile', triangles, draws: Object.keys(meshes).length,
       doors, furniture: [...new Set(kit.furniture)].filter((id) => !['wall', 'outside'].includes(id)), beds,
       stands: Object.fromEntries(kit.solids.map((s) => [s.id, [s.x0, s.x1, s.z0, s.z1, s.h]])), // what stands where, in the house's own frame
+      windows,
       atlas: { width: kit.A.width, height: kit.A.height },
     },
   };
