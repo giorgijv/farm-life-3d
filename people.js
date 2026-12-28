@@ -1139,7 +1139,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     if (crowd) {
       /* As she goes about, and by the same sums: they set off from the foot they stand
          on, finish the step they are in, and nothing of them turns all at once. */
-      const b = p.b ??= { p: null, phase: 0.23, stride: 0, speed: 0, tall: 1.7 * h, free: [0, 0], wx: p.x, wz: p.z };
+      const b = bodyOf(p);
       let gone1 = Math.hypot(p.x - b.wx, p.z - b.wz); if (gone1 > 9 * dt + 0.05) gone1 = speed * dt; // put there
       b.wx = p.x; b.wz = p.z; stepOut(b, dt, speed, gone1, p.sat > 0);
       p.stride = b.stride; b.free[0] = loose * (bag ? 0.8 : 1); b.free[1] = loose * (p.phone ? 0.05 : bag ? 0.3 : 1);
@@ -1294,9 +1294,10 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
 
   /* As bodies.js wants them. Who somebody is does not change, but what they
      have on may: an apron at a stall. */
+  const bodyOf = (p) => (p.b ??= { p: null, phase: 0.23, stride: 0, speed: 0, tall: 1.7 * p.who.height, free: [0, 0], wx: p.x, wz: p.z });
   function bodied(p, dt) {
     if (p.asOf !== p.who || p.asIn !== p.who.style) { p.as = dress(p.who, STYLE, cold); p.asOf = p.who; p.asIn = p.who.style; }
-    const { b } = p;
+    const b = bodyOf(p); // bodies.js may have come since they were last seen to
     Object.assign(b, {
       x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.as.tall, girth: p.as.girth, hip: p.as.hip, p: p.out,
       sat: p.sat ?? 0, seat: (p.high ?? 0.45) - (p.y - (p.floor ?? 0) - GROUND), beat: p.who.beat, t: clock, apart: p.as.apart,
@@ -1440,6 +1441,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       Object.assign(meeting, at, { yaw: place.yaw, stand: at, look, next: 0, by: null, coming: null, node: walks.start(at.x, at.z) });
       if (!meeting.node) meeting.off = true;
     },
+    /** Whoever is walking nearest by, sent to one of the places by its number. */
+    sendTo(id) { const s = spots[id]; const p = people.filter((q) => q.do === 'walk' && !q.spot && !q.gone && !q.enter && !q.exit).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]; return !!p && !s.by && !s.coming && sendToSpot(p, s); },
     /** And the one who asked walks there from here, when they have said
         thank you. */
     goAndWait(p) { if (!meeting.off && !meeting.by && !p.gone) sendToSpot(p, meeting); },

@@ -8,7 +8,7 @@
  * with it; the activate step clears every older cache.
  */
 
-const CACHE_VERSION = 'farm-life-3d-v113'; // and in index.html, which says it as well
+const CACHE_VERSION = 'farm-life-3d-v114'; // and in index.html, which says it as well
 
 // Relative so the worker works both at a domain root and under a project
 // path such as /farm-game/ on GitHub Pages.
@@ -155,6 +155,18 @@ async function assetUrls() {
 
 /* As it is on the server now, and not as the browser has it from ten minutes ago. */
 const asItIs = (what) => new Request(what, { cache: 'no-cache' });
+/* And with a word on it that it is to be asked for each time. A browser has a memory of its
+   own besides, and for those ten minutes gives a page what it gave the one before it, and
+   nobody here is asked: a script of the last version, among those of this one. */
+function toAsk(response) {
+  const headers = new Headers(response.headers); headers.set('Cache-Control', 'no-cache');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+async function putBy(cache, url) {
+  const response = await fetch(asItIs(url));
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  await cache.put(url, toAsk(response));
+}
 const numberOf = (name) => Number(/-v(\d+)$/.exec(name ?? '')?.[1] ?? 0);
 
 /* The page that is open may be of a newer version than this worker: it came from the net,
@@ -221,9 +233,10 @@ async function thingFor(request) {
   const cache = await caches.open(name ?? CACHE_VERSION);
   const hit = await cache.match(request);
   if (hit && (name || Date.now() - same > A_MINUTE)) return hit;
-  const network = fetch(name ? asItIs(request) : request).then((response) => {
-    if (response.ok) cache.put(request, response.clone()).catch(() => {});
-    return response;
+  const network = fetch(asItIs(request)).then((response) => {
+    const out = toAsk(response);
+    if (response.ok) cache.put(request, out.clone()).catch(() => {});
+    return out;
   });
   if (hit) { network.catch(() => {}); return hit; }
   // Most things are the same in two versions: better the last one's than none.
@@ -238,7 +251,7 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE_VERSION);
       const urls = [...SHELL, ...(await assetUrls())];
       // Individually, so one failed entry cannot abort the whole install.
-      await Promise.allSettled(urls.map((url) => cache.add(asItIs(url))));
+      await Promise.allSettled(urls.map((url) => putBy(cache, url)));
     })(),
   );
 });
@@ -247,7 +260,7 @@ self.addEventListener('message', (event) => {
   if (event.data === 'take over') { event.waitUntil(self.skipWaiting()); return; }
   if (event.data !== 'drawn') return;
   event.waitUntil(caches.open(CACHE_VERSION).then((cache) => Promise.allSettled(
-    DRAWN.map(async (url) => (await cache.match(url)) || cache.add(asItIs(url))),
+    DRAWN.map(async (url) => (await cache.match(url)) || putBy(cache, url)),
   )));
 });
 

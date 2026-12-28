@@ -63,7 +63,7 @@ import { mapLabels, MAP } from './khonimap.js';
 import { SITES } from './khonisites.js';
 import { BAYS, HOUSE as NO7, LONG, LOT, PLAN, WAYS_IN, houseToTown, inYard, lotToTown, townToHouse, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
-import { across, buildGoing, wayTo } from './going.js';
+import { across, buildGoing, lengthOf, wayTo } from './going.js';
 import { TURN_RATE, buildLegs, forTheWay, gear, indoors, stoops } from './legs.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildWheel } from './wheel.js';
@@ -5435,8 +5435,7 @@ ${lit}`;
     const same = route?.job === job;
     if (!same || Math.hypot(route.to.x - to.x, route.to.z - to.z) > 0.3 || route.stuck > 0.5) {
       const way = waysAbout().find(me(), to, standsAbout()) ?? [to];
-      let long = 0; way.reduce((a, b) => { long += Math.hypot(b.x - a.x, b.z - a.z); return b; }, me());
-      route = { job, to, way, long, stuck: 0, tries: same && route.stuck > 0.5 ? route.tries + 1 : 0 };
+      route = { job, to, way, long: lengthOf([me(), ...way]), stuck: 0, tries: same && route.stuck > 0.5 ? route.tries + 1 : 0 };
     }
     return { ...route.way[0], via: route.way.length > 1 };
   }
@@ -5450,7 +5449,7 @@ ${lit}`;
       if (d >= 0.02) {
         const to = Math.atan2(tx - at.x, tz - at.z);
         const then = next.via ? yardToTown(route.way[1].x, route.way[1].z) : null;
-        const on = onFoot.along(facing, to, forTheWay(route.long, walkSpeed()), left, { left: d, next: then && Math.atan2(then[0] - tx, then[1] - tz), stops: !then });
+        const on = onFoot.along(facing, to, forTheWay(route.long, walkSpeed()), left, { left: d, next: then && Math.atan2(then[0] - tx, then[1] - tz), after: lengthOf(route.way), stops: !then });
         const from = { ...at };
         /* What is solid is taken out of it; not the pond, deliberately, for the
            reason recorded there. Whether she is there goes by the step she asked
@@ -10401,7 +10400,7 @@ ${lit}`;
     /** Whether nobody gives way to the lens; and everybody in the street out of sight, or back. */
     inTheirWay: (on) => khoniBuilt().people.stubborn(on),
     onlyThem: (id) => khoniBuilt().people.alone(id),
-    khoniPeopleOut: (out) => { for (const m of khoniBuilt().people.meshes) m.traverse((o) => o.layers.set(out ? 31 : 0)); },
+    khoniPeopleOut: (out) => khoniBuilt().people.alone(out ? -1 : null), // whenever their bodies come
     /** How long it was between the last few pictures. */
     lastGaps: (n) => pace.last(n),
     /** How many pictures there have been. */
@@ -10556,6 +10555,7 @@ ${lit}`;
     },
     khoniPlaces: () => { khoniBuilt(); return talk.places.map((p) => ({ ...p })); },
     khoniDeaf: (so) => { khoniBuilt().people.ignoreCars(so); citizens?.people.ignoreCars(so); },
+    khoniSendTo: (id) => khoniBuilt().people.sendTo(id),
     khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by, coming }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null, coming: !!coming })),
     /* The web of ways to walk: its points, and which of them join. */
     khoniWalks: () => {

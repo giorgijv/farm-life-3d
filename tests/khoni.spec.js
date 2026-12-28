@@ -1156,6 +1156,7 @@ test.describe('Khoni: the people', () => {
       const s = window.Farm3DScene;
       const next = () => new Promise((r) => { requestAnimationFrame(r); });
       const out = [];
+      s.khoniTrafficOut(true); // a car that has stopped before hers is in the way as well, and there is a test of its own for that
       /* And once more at people who take no notice, when it is all up to
          the car. */
       for (const kind of ['talk', 'sit', 'deaf']) {

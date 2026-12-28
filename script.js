@@ -7103,7 +7103,9 @@ function registerServiceWorker() {
     // And what is only for a machine like this one, if it is one: see DRAWN there.
     const drawn = () => { if ((drawnAt() ?? 'simple') !== 'simple') navigator.serviceWorker.ready.then((at) => at.active?.postMessage('drawn')).catch(() => {}); };
     navigator.serviceWorker.addEventListener('controllerchange', () => { drawn(); newerCame().catch(() => {}); });
-    navigator.serviceWorker.register('sw.js').then(watchForNewer).catch(() => {});
+    /* A browser looks by itself whether there is another worker, but not before the page has
+       been quiet for a second, and on a slow machine that is a minute or two. */
+    navigator.serviceWorker.register('sw.js').then((at) => { watchForNewer(at); if (navigator.serviceWorker.controller) return at.update(); return null; }).catch(() => {});
     drawn();
   };
   if (DOOR.ready) putBy();

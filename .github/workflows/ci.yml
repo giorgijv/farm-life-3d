@@ -78,7 +78,12 @@ jobs:
     # part and the fifteenth took sixteen minutes each, where the sixth took
     # four. In twentieths the longest is twelve. Twenty are run at one time and
     # not more, so after this it is the tests that have to become cheaper.
-    timeout-minutes: 20
+    #
+    # The twenty minutes are the tests' own, further down. One part was stopped
+    # in its fourth minute of testing, with nothing failed: the sixteen before
+    # that had gone on twenty megabytes of fonts, from a server that sent them
+    # at twenty kilobytes a second. That may take as long as it takes.
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
@@ -94,6 +99,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run tests
+        timeout-minutes: 20
         run: npm test -- --shard=${{ matrix.shard }}/20
 
       - name: Upload report on failure

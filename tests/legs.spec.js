@@ -95,13 +95,13 @@ test('a little push is a walk and all of it a run, and by herself she walks what
 
 test('by herself she sees a corner coming, and stops where she was sent', async ({ page }) => {
   await bare(page);
-  const got = await page.evaluate(() => [60, 12, 4].map((fps) => {
-    // Four metres, a corner, and three more.
-    const legs = window.L.buildLegs(); const way = [{ to: 0, far: 4 }, { to: Math.PI / 2, far: 3 }]; let facing = 0; let i = 0; let done = 0; let t = 0; let bend = null; let looked = null; let over = 0; let top = 0;
+  // Four metres, a corner, and three more; and then one with hardly a corner in it, and that so near to the end that she has to be slow before she is at it.
+  const got = await page.evaluate(() => [[60, 1], [12, 1], [4, 1], [60, 0], [12, 0], [4, 0]].map(([fps, sharp]) => {
+    const legs = window.L.buildLegs(); const way = sharp ? [{ to: 0, far: 4 }, { to: Math.PI / 2, far: 3 }] : [{ to: 0, far: 6.8 }, { to: 0.2, far: 0.2 }]; let facing = 0; let i = 0; let done = 0; let t = 0; let bend = null; let looked = null; let over = 0; let top = 0;
     while (i < way.length && t < 20) {
       let left = 1 / fps; t += left;
       while (left > 1e-6 && i < way.length) {
-        const on = legs.along(facing, way[i].to, 4.2, left, { left: way[i].far - done, next: way[i + 1]?.to ?? null, stops: !way[i + 1] });
+        const on = legs.along(facing, way[i].to, 4.2, left, { left: way[i].far - done, next: way[i + 1]?.to ?? null, after: way[i + 1]?.far, stops: !way[i + 1] });
         facing = on.facing; done += on.far; left -= on.took; over = Math.max(over, done - way[i].far); top = Math.max(top, legs.speed());
         if (done >= way[i].far - 1e-6) { if (!i) { bend = legs.speed(); looked = facing; } done = 0; i += 1; }
       }
@@ -115,6 +115,7 @@ test('by herself she sees a corner coming, and stops where she was sent', async 
     expect(g.bend, `${g.fps}`).toBeLessThan(2.4); // round it at a walk
     expect(g.end, `${g.fps}`).toBeLessThan(1.2);
   }
+  for (const g of got.slice(3)) expect(g.bend, `${g.fps}`).toBeLessThan(1.8); // and it is no more than a step from there
   expect(got[0].looked).toBeGreaterThan(0.2); // she had turned to it before she was there
 });
 
@@ -216,6 +217,21 @@ test('sent somewhere she stops on the spot, and she faces what she stoops to', a
   for (const off of got.off) expect(off).toBeLessThan(0.03);
   for (const end of got.end) expect(end).toBeLessThan(1.2);
   expect(got.stooped).not.toBe(null); expect(got.stooped).toBeLessThan(0.3);
+});
+
+test('however near to a bed the last corner is, she comes to it slowly', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate(async () => {
+    const s = window.Farm3DScene; s.khoniTrafficOut(true); s.khoniFolkOut(true); await s.solidsReady(); const pause = (ms) => new Promise((r) => { setTimeout(r, ms); }); const out = [];
+    window.requestAnimationFrame = () => 0; await pause(300); // she is walked by hand, and nothing is drawn: there is as much of it on any machine
+    for (const [u, v, bed] of [[0, 6, 5], [-3, -9, 9], [2, -6, 14], [0, 6, 2], [1, -8, 0]]) {
+      s.putHerAt(...s.nino7At(u, v), 0); document.querySelectorAll('#plotsGrid > *')[bed].click(); let last = 0; let top = 0;
+      for (let i = 0; i < 600; i += 1) { s.walkOn(1 / 30 - 1e-6, 1 / 30); const { speed } = s.onFoot(); if (top > 1 && speed < 0.02) break; last = speed; top = Math.max(top, speed); }
+      out.push({ bed, top, last }); await pause(1200); s.walkOn(2, 0.05); // and what there is to do there
+    }
+    return out;
+  });
+  for (const { bed, top, last } of got) { expect(top, `${bed}`).toBeGreaterThan(3); expect(last, `${bed}`).toBeLessThan(1); } // to one of them it was two metres a second, and then none
 });
 
 test('the figure of her has feet of its own, and it leans as she sets off', async ({ page }) => {

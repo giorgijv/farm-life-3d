@@ -15,6 +15,8 @@ const NEAR = 26; // as far as a way is looked for on the ground itself, in metre
 const ROUND = 14; // and round something in the way: past that, only a few steps on
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** How long a way is, from its first corner to its last. */
+export const lengthOf = (way) => way.reduce((all, p, i) => all + (i ? apart(way[i - 1], p) : 0), 0);
 
 /** The way across the ground from `a` to `b`, or as near as it goes. `blocked(x,
     z, room)` as in ways.js; `also(x, z)` for what may not be there tomorrow. It
@@ -131,7 +133,7 @@ export function buildGoing() {
         if (by.length) {
           const p = by[0]; const d = apart(me, p);
           const next = by[1] ? Math.atan2(by[1].x - p.x, by[1].z - p.z) : null;
-          return { x: (p.x - me.x) / d, z: (p.z - me.z) / d, left: d, next, stops: next === null && by === to.way };
+          return { x: (p.x - me.x) / d, z: (p.z - me.z) / d, left: d, next, after: next !== null && by === to.way ? lengthOf(by) : Infinity, stops: next === null && by === to.way };
         }
         to.by = null;
       }

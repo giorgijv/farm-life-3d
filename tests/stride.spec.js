@@ -208,12 +208,19 @@ test('in the game: she is up from a bed as she goes, never tilted like a post, l
   await page.addInitScript(([k, v]) => { localStorage.setItem(k, JSON.stringify(v)); Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.5 }); Element.prototype.requestFullscreen = () => Promise.resolve(); }, [SAVE_KEY, { ...save, lastSeenAt: Date.now() }]);
   await page.goto('/?graphics=medium');
   await page.waitForFunction(() => !!window.Farm3DScene && window.Farm3DScene.onFoot().feet !== null, null, { timeout: 120_000 });
+  /* From here on a picture is a twentieth of a second, whatever the machine makes of it: there
+     are some at GitHub that take a third of one, and what is looked at here is over in that. */
+  await page.evaluate(() => {
+    let waiting = []; let at = performance.now(); window.requestAnimationFrame = (f) => waiting.push(f);
+    window.picture = async () => { await new Promise((r) => { setTimeout(r); }); const all = waiting; waiting = []; at += 50; all.forEach((f) => f(at)); };
+  });
+  await page.waitForFunction(async () => { await window.picture(); return true; });
   const got = await page.evaluate(async () => {
-    const s = window.Farm3DScene; const picture = () => new Promise((r) => requestAnimationFrame(r)); s.giveWay(5); s.khoniTrafficOut(true); s.khoniFolkOut(true); await s.solidsReady();
+    const s = window.Farm3DScene; const { picture } = window; s.giveWay(5); s.khoniTrafficOut(true); s.khoniFolkOut(true); await s.solidsReady();
     const out = { down: 0, going: 0, upright: true, clips: new Set(), does: new Set() };
-    // Two beds, one after the other: she is moved a twentieth of a second at a time, and drawn after each.
+    // Two beds, one after the other.
     s.putHerAt(...s.nino7At(0, 6), 0); await picture(); for (const i of [5, 6]) document.querySelectorAll('#plotsGrid > *')[i].click();
-    for (let i = 0; i < 120; i += 1) { s.walkOn(1 / 20, 1 / 20); await picture(); const o = s.onFoot(); out.down = Math.max(out.down, o.down); if (o.speed > 0.5) out.going = Math.max(out.going, o.down); out.upright &&= o.upright; out.does.add(o.does); out.clips.add(s.farmerClip()); if (i > 12 && o.down < 0.01 && o.speed === 0) break; }
+    for (let i = 0; i < 400; i += 1) { await picture(); const o = s.onFoot(); out.down = Math.max(out.down, o.down); if (o.speed > 0.5) out.going = Math.max(out.going, o.down); out.upright &&= o.upright; out.does.add(o.does); out.clips.add(s.farmerClip()); if (i > 12 && o.down < 0.01 && o.speed === 0) break; }
     // Into a shop, and up and down in it.
     if (!document.body.classList.contains('whole')) document.getElementById('wholeBtn').click();
     s.board(); s.travel('khoni'); s.alight(); await s.roomsReady(); out.in = s.enter('k-bread'); await picture(); await picture();

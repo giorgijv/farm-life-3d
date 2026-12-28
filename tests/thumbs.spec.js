@@ -124,14 +124,15 @@ test('the ring comes to the thumb, and what it does depends on how far that goes
     const tick = (now) => { const p = s.farmerAt(); if (!from || p.x !== from.x || p.z !== from.z) { seen.push([now, p]); from = p; } if (seen.length > 38) { const [a, b] = [seen[2], seen[38]]; done(Math.hypot(b[1].x - a[1].x, b[1].z - a[1].z) / ((b[0] - a[0]) / 1000)); } else requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }));
-  await page.waitForTimeout(700); // she sets off from standing, and that is no pace yet
-  const stroll = await pace();
-  await h.move([150, 556]); const walk = await pace();
+  // She sets off from standing, and from there to a pace is none yet: how many pictures that is depends on the machine.
+  const settled = (over) => page.waitForFunction((least) => { const { speed } = window.Farm3DScene.onFoot(); const same = speed > least && Math.abs(speed - window.wasAt) < 1e-6; window.wasAt = speed; return same; }, over);
+  await settled(0.5); const stroll = await pace();
+  await h.move([150, 556]); await settled(2); const walk = await pace();
   await expect(ring).not.toHaveClass(/running/);
-  await h.move([150, 530]); await expect(ring).toHaveClass(/running/); const run = await pace();
-  // A gentle push is a walk, 1.6 metres a second, and a full one is a jog, at 4.
-  expect(stroll / walk).toBeGreaterThan(0.34); expect(stroll / walk).toBeLessThan(0.47);
-  expect(run / walk).toBeGreaterThan(1.3); expect(run / walk).toBeLessThan(1.75);
+  await h.move([150, 530]); await expect(ring).toHaveClass(/running/); await settled(5); const run = await pace();
+  // Half way out is a walk, at 1.4 metres a second; to the edge it is 4.2, and past it 6.3.
+  expect(stroll / walk).toBeGreaterThan(0.29); expect(stroll / walk).toBeLessThan(0.36);
+  expect(run / walk).toBeGreaterThan(1.4); expect(run / walk).toBeLessThan(1.6);
   await h.up();
   await expect(ring).not.toHaveClass(/held/);
   const back = await ring.boundingBox(); expect(back.x).toBeCloseTo(home.x, 0); expect(back.y).toBeCloseTo(home.y, 0);
@@ -340,7 +341,8 @@ test('a cow in the way is gone round, and where there is no going round it she g
       const h = s.farmerAt(); s.halt(); out.push({ off: Math.hypot(h.x - to[0], h.z - to[1]) < 1, met: least < 2.5, long: k * 0.25 < 35 });
     }
     // One she is only walking beside is as wide as ever. (Away from any she has just been leaning on, which is narrow until she has left it.)
-    s.stepOnFoot(...s.nino7At(0, 6), ...s.nino7At(0.1, 6)); const [x, z] = s.nino7At(0, 18); s.khoniCow(x, z, 900); s.khoniPeopleRun(0.1, 0.1); const by = s.stepOnFoot(x + 1, z, x + 0.5, z); out.push(Math.hypot(by.x - x, by.z - z) > 0.7);
+    // And she is there herself: whatever strays about far from her is taken away every few seconds, the one that is asked about as well.
+    s.stepOnFoot(...s.nino7At(0, 6), ...s.nino7At(0.1, 6)); const [x, z] = s.nino7At(0, 18); s.putHerAt(...s.nino7At(4, 18), 0); s.khoniCow(x, z, 900); s.khoniPeopleRun(0.1, 0.1); const by = s.stepOnFoot(x + 1, z, x + 0.5, z); out.push(Math.hypot(by.x - x, by.z - z) > 0.7);
     return out;
   });
   expect(got).toEqual([...Array(4).fill({ off: true, met: true, long: true }), true]);

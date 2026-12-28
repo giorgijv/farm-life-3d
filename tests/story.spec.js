@@ -429,7 +429,8 @@ test('with something to sell she is sent to a stall with somebody at it, and not
       const spots = s.khoniSpots(); const her = s.farmerAt(); const fronts = spots.filter((q) => q.kind === 'buy'); const near = (q) => fronts.reduce((m, n) => (Math.hypot(n.x - q.x, n.z - q.z) < Math.hypot(m.x - q.x, m.z - q.z) ? n : m));
       const sold = spots.filter((q) => q.kind === 'sell' && q.by).map(near); if (!sold.length) { s.khoniPeopleRun(3, 0.25); continue; }
       const mine = near(her); if (Math.hypot(mine.x - her.x, mine.z - her.z) > 0.6 || !sold.includes(mine)) { const to = sold.find((q) => q.coming) ?? sold[k % sold.length]; if (!to.by) s.putHerAt(to.x, to.z, to.yaw); s.khoniPeopleRun(0.5, 0.25); continue; }
-      const { mark } = s.arrival(); out.stays.asked += 1; if (mine.coming || mine.by) out.stays.others += 1;
+      if (!mine.coming && k % 2) { s.khoniSendTo(mine.id); s.khoniPeopleRun(0.5, 0.25); } // and somebody else sets off for hers
+      const { mark } = s.arrival(); out.stays.asked += 1; const [now] = s.khoniSpots().filter((q) => q.id === mine.id); if (now.coming || now.by) out.stays.others += 1;
       if (!mark?.stand || Math.hypot(mark.stand.x - mine.x, mark.stand.z - mine.z) > 0.05 || !mark.near) out.stays.moved += 1;
       s.khoniPeopleRun(1.5, 0.25); if (!sold.some((q) => q.coming) && k % 6 === 5) s.putHerAt(her.x + 4, her.z + 4, 0);
     }

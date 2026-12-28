@@ -9436,7 +9436,7 @@ And something about a test. One of them counts pale dots along the top of a dark
 
 *A knee gives.* A heel came down on a leg like a stick, and the body rode over it. It is all but straight as it gets there, and takes the weight a moment after.
 
-*Under way* (`legs.js`). She gathers pace over the first step and a half, leans into it, and her arms are left behind and catch up. She loses it the same way: over a third of a second and thirty centimetres from a walk, and three quarters of one and two metres from as fast as she can run, however many pictures there are. She looks round a corner before she is in it, and turns with steps. Slowing down is done with steps that get shorter; hers got slower and slower, and for a quarter of a second she hung in the air between two of them.
+*Under way* (`legs.js`). She gathers pace over the first step and a half, leans into it, and her arms are left behind and catch up. She loses it the same way: over a third of a second and thirty centimetres from a walk, and three quarters of one and two metres from as fast as she can run, however many pictures there are. She looks round a corner before she is in it, and turns with steps. Slowing down is done with steps that get shorter; hers got slower and slower, and for a quarter of a second she hung in the air between two of them. And she knows how far it is from the last corner to where she is going. She used to know the corner and nothing more: to one bed out of ten, where it is twenty centimetres before the end, she came at two metres a second, and stood.
 
 **Coming to a stand.** She used to stop like a shop window: the pace was nothing, and so was the walk. The step she is in is finished now, and if it ends with a foot out in front the other is brought up beside it. For that she was let go of at twenty-four moments of a step, him as well, at three paces, and her feet were followed:
 
@@ -9483,6 +9483,14 @@ The picture that came with a question showed a version three behind. That was no
 *The first try took over at once,* as such things usually do. In the middle of a game the next room she went into was then from the new version and the street from the old one. A second one lost the hours she had been away. Both are in `tests/newer.spec.js` now, which serves one version and then the next from a place of its own, with a browser that keeps its files for ten minutes, and tears out the cable half way.
 
 **The number goes up in two places,** in `sw.js` and in `index.html`, and a test holds them to being the same.
+
+**What GitHub's machines made of it.** They are slower than the one this was written on, and two things came to light there that are nobody's slowness.
+
+*A browser has a memory of its own,* besides the files it keeps. For ten minutes it gives a page what it gave the one before, in the same tab, and does not ask the worker. Somebody who had looked in at a counter with one version, and came back to the next one five minutes later, had the old counter in the new game. Now everything goes out with a word on it that it is to be asked for each time.
+
+*It looks for a newer worker only when the page has been quiet for a second.* That is four seconds here, thirty on one core, and more than ninety there. Until then the new page does without its own worker, and with no net it would not be there again. The page asks for it itself now, as soon as the door is open: three seconds, on one core.
+
+And one that is only the tests': a worker takes over when the one before it has nothing to do, and one with a debugger on it is never found to have nothing to do. In a browser with none it was in charge in one second 28 times out of 31, and in thirty-two the other three.
 
 *What comes before the first picture* had got to 1,033,789 bytes with all this, and 1,030,000 is what there is. The crows, the wolf and the storm are not in the first picture. They come after it now.
 

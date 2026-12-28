@@ -134,11 +134,11 @@ export function buildLegs() {
       return { x, z, facing };
     },
     /** By herself, along a way that is known: `to` is which way it goes here, and
-        for how many metres (`left`); `next` which way after that, or null; `stops`
-        if that is the end of it. How far she gets in `dt`, and how much of it that
+        for how many metres (`left`); `next` which way after that, or null, and how far it is
+        from there to where she stands still (`after`); `stops` if that is the end of it. How far she gets in `dt`, and how much of it that
         took: no further than `left`. */
-    along(facing, to, want, dt, { left = Infinity, next = null, stops = false } = {}) {
-      me.goal = stops ? Math.min(want, inTimeFor(left)) : want; let [far, took] = [0, 0]; const most = next !== null ? want * corner(next - to) : stops ? 0 : null;
+    along(facing, to, want, dt, { left = Infinity, next = null, after = Infinity, stops = false } = {}) {
+      me.goal = Math.min(want, inTimeFor(stops ? left : left + after)); let [far, took] = [0, 0]; const most = next !== null ? Math.min(want * corner(next - to), inTimeFor(after)) : stops ? 0 : null;
       const n = Math.max(1, Math.ceil(dt / PIECE - 1e-6)); const d = dt / n;
       for (let i = 0; i < n && far < left; i += 1) {
         // She looks into a corner before she is at it.

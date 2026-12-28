@@ -53,7 +53,7 @@ const test1 = test.extend({
     });
     await new Promise((ok) => { server.listen(0, '127.0.0.1', ok); });
     const shut = () => new Promise((ok) => { server.close(ok); server.closeAllConnections(); });
-    await use({ url: `http://127.0.0.1:${server.address().port}/?graphics=simple`, release: (v) => { now = v; }, silence: (is) => { silent = is; if (is) server.closeAllConnections(); }, shut });
+    await use({ url: `http://127.0.0.1:${server.address().port}/?graphics=simple`, release: (v) => { now = v; }, silence: (is) => { silent = is; server.closeAllConnections(); /* those that were never answered as well: a browser has six, and no more */ }, shut });
     await shut();
   },
 });
@@ -80,8 +80,22 @@ const madeIn = async (page) => {
   const all = Object.values(await page.evaluate(() => self.madeIn)); return { of: [...new Set(all)], many: all.length > 40 };
 };
 const kept = (page) => page.evaluate(async () => (await caches.keys()).filter((n) => n.startsWith('farm-life-3d-')).map((n) => Number(n.split('-v')[1])).sort());
-/** Its worker is there, has put by what there is, and is in charge. */
-const settled = (page, v) => expect.poll(() => page.evaluate(async () => (navigator.serviceWorker.controller?.state === 'activated' ? (await caches.keys()).map((n) => Number(n.split('-v')[1])).join() : '')).catch(() => ''), { timeout: 90_000 }).toBe(String(v));
+/** Its worker is there, has put by what there is, and is in charge. For that the one before
+    it has to have nothing to do. A browser stops it then; but not while somebody has a
+    debugger on it, which is how a test is run: every fifth time it was never done. (With
+    none, thirty times out of thirty: at once, or after half a minute.) So it is stopped here. */
+async function settled(page, v) {
+  const browser = await page.context().newCDPSession(page); await browser.send('ServiceWorker.enable'); let told = 0;
+  await expect.poll(async () => {
+    const [is, waits] = await page.evaluate(async () => { const at = await navigator.serviceWorker.getRegistration(); return [navigator.serviceWorker.controller?.state === 'activated' ? (await caches.keys()).map((n) => Number(n.split('-v')[1])).join() : '', !!at?.waiting && !at.installing]; }).catch(() => ['', false]);
+    told = waits ? told + 1 : 0; if (told > 3) { told = 0; await browser.send('ServiceWorker.stopAllWorkers'); }
+    return is;
+  }, { timeout: 90_000 }).toBe(String(v));
+  await browser.detach();
+}
+/** What is only sent for when it is wanted, and by then through the worker. */
+const LATE = ['counter.js', 'counters.js', 'feast.js', 'deeds.js', 'raiders.js', 'gale.js', 'roomkit.js'];
+const late = (page) => page.evaluate((all) => Promise.all(all.map((f) => import(`./${f}`))).then(() => {}), LATE);
 const whole = (v) => ({ of: [v], many: true });
 
 test1('the page and its worker say the same version', async ({ request }) => {
@@ -100,9 +114,10 @@ test1('whoever last came before there was any of this has all of it on the first
 });
 
 test1('a newer one is there on the first visit after it, all of it; and with no net it is there again', async ({ page, site }) => {
-  await somebody(page); await page.goto(site.url); expect(await madeIn(page)).toEqual(whole(NOW)); await settled(page, NOW);
+  await somebody(page); await page.goto(site.url); expect(await madeIn(page)).toEqual(whole(NOW)); await settled(page, NOW); await late(page);
   site.release(NEXT); page.visits = 0; await page.goto(site.url);
-  expect(await madeIn(page)).toEqual(whole(NEXT));
+  // Nor is it given anything that the browser itself remembers from a minute ago, with nobody asked.
+  await madeIn(page); await late(page); expect(await madeIn(page)).toEqual(whole(NEXT));
   // Its worker takes over behind it, and nothing need be said of that, nor begun again.
   await settled(page, NEXT); expect(page.visits).toBe(1); await expect(page.locator('#newerNote')).toBeHidden();
   await site.shut(); await page.reload(); expect(await madeIn(page)).toEqual(whole(NEXT));
