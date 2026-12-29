@@ -6469,7 +6469,7 @@ ${lit}`;
     const people = (town ?? citizens)?.people;
     if (!people) return out;
     for (const p of people.people) {
-      if (p.gone || Math.hypot(p.x - at.x, p.z - at.z) > 40) continue;
+      if (p.gone || p.spot?.theirs || Math.hypot(p.x - at.x, p.z - at.z) > 40) continue;
       out.push({ is: 'person', id: p.id ?? null, p, x: p.x, z: p.z, low: 0.1, high: 1.75, wide: 0.25, stand: beside(p), gone: () => p.gone, fits: (t) => t.p === p || (people.waiting?.() === p && ['key', 'short'].includes(t.what)) });
     }
     if (town) {
@@ -6477,7 +6477,8 @@ ${lit}`;
         if (!people.free(s) || Math.hypot(s.x - at.x, s.z - at.z) > 30) continue;
         out.push({ is: 'seat', id: s.id, x: s.x, z: s.z, low: 0.1, high: s.high + 0.3, wide: 0.35, stand: s.stand, fits: (t) => t.what === 'sit' && (t.spot === s || (s.bench && t.spot.bench === s.bench)) });
       }
-      for (const s of town.centre.stalls) out.push({ is: 'stall', x: s.seller.x, z: s.seller.z, low: 0.3, high: 1.6, wide: 0.9, stand: s.buyer });
+      // One that has a list is gone to for that, unless there is something to be sold there first.
+      for (const s of new Set([...town.centre.stalls, ...town.centre.counters])) out.push({ is: s.id ? 'counter' : 'stall', id: s.id, x: s.seller.x, z: s.seller.z, low: 0.3, high: 1.7, wide: 0.9, stand: s.buyer, ...(s.id && { fits: (t) => t.counter === s.id }) });
     }
     return out;
   }
@@ -7548,7 +7549,8 @@ ${lit}`;
       if (d <= DOOR_REACH) return { type: 'leave', id: inside.report.id, name: inside.report.name, distance: d };
       /* And at a counter that sells something, to be served. */
       if (inside.sells && inside.atCounter(at.x, at.z)) {
-        return { type: 'counter', id: inside.report.id, name: inside.report.name, sells: inside.sells, distance: 0 };
+        const door = town && doorOf(inside.report.id)?.outside; // and what is in the car goes along with her, where that is at the door
+        return { type: 'counter', id: inside.report.id, name: inside.report.name, sells: inside.sells, by: !!door && carIsBy(door.x, door.z), distance: 0 };
       }
       // Or before something that there is more to be said about than one sees.
       let best = null;
@@ -7695,7 +7697,7 @@ ${lit}`;
     let [x, y] = [right / 2, bottom / 2];
     /* A room is looked at as it is, and she may be at the far end of it: then as far over
        as it takes for her to be in what is left, from head to foot. */
-    if (inside && (right || bottom)) {
+    if ((inside || bridge.counter.open()) && (right || bottom)) {
       const [head, foot] = [1.8, 0].map((h) => onScreen(at.x, h + raised(), at.z));
       const [u, v0, v1] = [head.x / width + over.x, head.y / height + over.y, foot.y / height + over.y];
       if (head.ahead) { x = Math.min(u - 0.09, Math.max(u + 0.09 - (1 - right), x)); y = Math.min(v0 - 0.09, Math.max(v1 + 0.03 - (1 - bottom), y)); }
@@ -7972,6 +7974,15 @@ ${lit}`;
     camera.position.copy(controls.target).add(chaseTmp);
   }
 
+  /* Under the bazaar's roof it is a good deal darker than in the street, and that
+     strikes nobody for longer than a moment: eyes open wider, and so does this. */
+  const pupils = { wide: 1 };
+  function eyesOpen(dt) {
+    const goal = 1 + (town?.roofed(camera.position.x, camera.position.z) ?? 0) * (0.85 - 0.6 * skyNight);
+    pupils.wide += (goal - pupils.wide) * (1 - Math.exp(-dt / 0.4));
+    return pupils.wide;
+  }
+
   /* A bench has its back to something as a rule, a wall or a fence, which is
      just where a camera following her would be. So as she sits down it comes
      round to where there is room to see her from: in front for choice, and no
@@ -7997,8 +8008,28 @@ ${lit}`;
     }
     return best.turn;
   }
+  /* With a list up out in the open she has her back to it, and whoever she is buying from
+     is right behind her. So it comes round to one side of them, whichever there is more
+     room on, and there are two people in it who have something to do with each other. */
+  const stallView = { spot: null, turn: 0, since: 0 };
+  function besideThem({ x, z, yaw }) {
+    const from = camera.position.clone().sub(controls.target); const flat = Math.hypot(from.x, from.z) || 1; const is = Math.atan2(from.x, from.z);
+    const mid = new THREE.Vector3(x, 1.1, z); let best = { score: -Infinity, turn: 0 };
+    for (const off of [-0.8, -0.65, -0.5, 0.5, 0.65, 0.8]) {
+      const a = yaw + Math.PI + off; const turn = wrapped(a - is); const end = new THREE.Vector3(x + Math.sin(a) * flat, 1.1 + from.y, z + Math.cos(a) * flat);
+      const score = town.view(mid, end) - 0.1 * Math.abs(turn) - (town.post(mid, end, 0.16) ? 0.4 : 0);
+      if (score > best.score) best = { score, turn };
+    }
+    return best.turn;
+  }
+  function askingAt() {
+    const spot = town && !inside && bridge.counter.open() ? bridge.counter.spot() : null;
+    if (spot === stallView.spot) return;
+    stallView.spot = spot ?? null; stallView.turn = spot ? besideThem(spot) : 0; stallView.since = performance.now();
+  }
   function swingToSeat(dt) {
-    const view = seat ?? (privy.on ? privyView : null);
+    askingAt();
+    const view = seat ?? (privy.on ? privyView : stallView.spot && stallView);
     if (!view?.turn) return;
     if (draggingCamera || lastDragAt > view.since) { view.turn = 0; return; }
     const by = reducedMotion() || Math.abs(view.turn) < 0.01 ? view.turn : view.turn * (1 - Math.exp(-3.2 * Math.min(dt, 0.1)));
@@ -8011,7 +8042,7 @@ ${lit}`;
   const roomy = { turn: 0, asked: 0 };
   function swingToRoom(dt) {
     const now = performance.now();
-    if (!(hands.near > 0.5) || seat || privy.on || driving() || draggingCamera || now - lastDragAt < LOOK_ASIDE_MS || hands.pace > 0.2) { roomy.turn = 0; roomy.asked = now; return; }
+    if (!(hands.near > 0.5) || seat || privy.on || stallView.spot || driving() || draggingCamera || now - lastDragAt < LOOK_ASIDE_MS || hands.pace > 0.2) { roomy.turn = 0; roomy.asked = now; return; }
     chaseTmp.copy(camera.position).sub(controls.target);
     if (!roomy.turn && now - roomy.asked > 350) {
       roomy.asked = now;
@@ -8141,6 +8172,7 @@ ${lit}`;
     'k-books': 'Bookshop', 'k-post': 'Post Office', 'k-bank': 'Bank',
     // And the town's own.
     'k-church': 'Church of St. George', 'k-museum': 'Museum', 'k-theatre': 'Theatre', 'k-townhall': 'Town Hall',
+    'k-station': 'Ticket Office', 'k-guesthouse': 'Guest House',
   };
   /* As khonicentre.js says it. The front of a shop is the front of its plot; of the
      others it is known how far out from the middle it is (`face`). */
@@ -9391,9 +9423,19 @@ ${lit}`;
       if (!worth && !boot && !bridge.load.home().length) continue;
       if (!bridge.isOpen('bazaar')) { add(d * 0.4 + 0.6, inTown('shut', `🔒 The bazaar opens at ${bridge.opensAt('bazaar')}`)); continue; }
       if (!people.spots.some((k) => k.stall === s && k.by)) { add(d * 0.4 + 0.7, inTown('away', '🧺 Nobody at this stall')); continue; }
-      if (worth) add(d * 0.4, inTown('sell', `🧺 Sell it all for ${worth}💰`, { by }));
+      if (worth) add(d * 0.4, inTown('sell', `🧺 Sell it all for ${worth}💰`, { by, counter: s.id }));
       else if (boot) add(d * 0.4 + 0.3, inTown('far', '🚗 Your load is in the car'));
       else add(d * 0.4 + 0.6, inTown('bare', '🧺 Sell something here'));
+    }
+    /* And before one that has something of its own to sell (OUTDOORS in khonisites.js). */
+    for (const c of centre.counters) {
+      const d = awayFrom(c.buyer);
+      if (d < 12) bridge.counter.ready();
+      if (d > 1.3) continue;
+      const what = { counter: c.id, spot: c.buyer, by: carIsBy(c.buyer.x, c.buyer.z) };
+      if (!bridge.isOpen(c.open)) add(d * 0.4 + 0.55, inTown('shut', `🔒 ${c.inside ? c.name : 'The bazaar'} opens at ${bridge.opensAt(c.open)}`, { ...what, says: c.inside ? `🔒 The shutter is down. The kiosks open at ${bridge.opensAt(c.open)}.` : null }));
+      else if (!people.spots.some((k) => k.stall === c && k.by)) add(d * 0.4 + 0.55, inTown('away', `🧺 ${c.who[0]} will be back in a moment`, { ...what, says: `🧺 ${c.who[0]} has only gone for change.` }));
+      else found.push([d * 0.4 + 0.2, { type: 'counter', sells: 'list', id: c.id, name: c.name, label: `🛒 See what ${c.who[0]} has`, distance: d, ...what }]);
     }
     const bench = people.seatNear(at.x, at.z, facing);
     if (bench) add(bench.score, inTown('sit', '🪑 Sit down', { spot: bench.spot }));
@@ -9493,10 +9535,10 @@ ${lit}`;
     }
     if (target.what === 'sell') return bridge.khoni.sell(target.by) > 0;
     if (target.what === 'far') { bridge.announce('🚗 It is too far to carry from there. Bring the car nearer.'); return true; }
-    if (target.what === 'away') { bridge.announce('🧺 Nobody is behind this one just now. Try the next stall.'); return true; }
+    if (target.what === 'away') { bridge.announce(target.says ?? '🧺 Nobody is behind this one just now. Try the next stall.'); return true; }
     if (target.what === 'bare') { bridge.announce('🧺 They would buy what you have, but it is at home. Load up at the storehouse, or drive it here.'); return true; }
     if (target.what === 'fetch') { bridge.announce(`🧺 ${brief(bridge.khoni.errand())}: it is at home. What somebody is waiting for goes in first when you load up.`); return true; }
-    if (target.what === 'shut') { bridge.announce(`🔒 Nobody is selling now. The bazaar opens at ${bridge.opensAt('bazaar')}.`); return true; }
+    if (target.what === 'shut') { bridge.announce(target.says ?? `🔒 Nobody is selling now. The bazaar opens at ${bridge.opensAt('bazaar')}.`); return true; }
     if (target.what === 'sit') {
       if (target.spot.by || target.spot.coming) return false;
       people.sit(target.spot);
@@ -9574,6 +9616,21 @@ ${lit}`;
     if (!on) stance = 'idle';
   }
   const sitsIn = () => !!(seat && !seat.leaving && inside?.show?.on);
+  /** Put down on the platform, by whatever has brought them back, with their back to it. */
+  function backByBus() {
+    if (!town) return false;
+    outOfTheShop(); leaveCar();
+    const { x, z, yaw } = khoniBuilt().centre.station; outOfDoor({ x, z }, { x: Math.sin(yaw), z: Math.cos(yaw) });
+    return true;
+  }
+  /** Up, in the room where they have slept: and if they had gone out for a moment, then they had come back. */
+  function wakeThere() {
+    if (!town) return false;
+    if (!inside?.rest) { outOfTheShop(); enterShop('k-guesthouse'); }
+    if (!inside?.rest) return false;
+    const { x, z, yaw } = inside.rest; Object.assign(at, { x, z }); facing = yaw; stance = 'idle'; seat = null; inside.framedAt = null;
+    return true;
+  }
   let further = null; // for whoever has read it already
   function onStage(who, name, en, seconds) {
     if (!sitsIn()) return;
@@ -9802,7 +9859,7 @@ ${lit}`;
      is, and to whichever side of the picture they are on. */
   const hearing = { sounds: null, ctx: null, is: null, phase: 0, x: 0, z: 0, crowd: null, crowdAt: 0, roundAt: 0, built: 0, leaves: 0, next: {}, on: '' };
   const looksTo = new THREE.Vector3();
-  const underRoof = () => { const who = me(); return !!town && atHome(at) && (insideGarage(who.x, who.z) || insideLong(who.x, who.z)); };
+  const underRoof = () => { const who = me(); return !!town && (town.roofed(who.x, who.z) > 0.1 || (atHome(at) && (insideGarage(who.x, who.z) || insideLong(who.x, who.z)))); };
   /** What her foot is on, as a foot knows it. */
   function underfoot(x = at.x, z = at.z) {
     if (inside?.house) return inside.underfoot(x, z);
@@ -9949,7 +10006,7 @@ ${lit}`;
   let ownStall = null;
   function theirStall() {
     if (ownStall) return ownStall;
-    const { stalls, stop } = town.centre; const off = (s) => Math.hypot(s.x - stop.x, s.z - stop.z);
+    const { stop } = town.centre; const stalls = town.centre.stalls.filter((s) => !s.id); const off = (s) => Math.hypot(s.x - stop.x, s.z - stop.z);
     const first = stalls.filter((s) => !town.solids.hit(s.x + Math.sin(s.yaw) * 2.6, s.z + Math.cos(s.yaw) * 2.6, BODY_RADIUS));
     ownStall = (first.length ? first : stalls).reduce((a, b) => (off(b) < off(a) ? b : a));
     return ownStall;
@@ -9968,8 +10025,8 @@ ${lit}`;
     town.people.update(dt, now);
     town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());
     const table = bridge.neighbours.table(); town.nino7.lay(table); town.people.offer('nino7.front0', !!table);
-    const { roses, name, stall } = bridge.kept();
-    town.nino7.plant(roses, now.day); town.nino7.call(name, stall ? theirStall() : null);
+    const { roses, name, stall, hive } = bridge.kept();
+    town.nino7.plant(roses, now.day); town.nino7.keep(!!hive, now, dt); town.nino7.call(name, stall ? theirStall() : null);
     lendAHand(dt);
     town.traffic.update(dt, now);
     now.cars = townCars();
@@ -10358,6 +10415,8 @@ ${lit}`;
     giveWay: (to) => picture?.giveWay(to),
     grove: () => khoniBuilt().grove?.planted.map((t) => ({ name: t.form.name, x: t.x, z: t.z, tall: t.tall, much: t.much })) ?? [],
     groveState: () => khoniBuilt().grove?.state() ?? null,
+    khoniKiosks: () => khoniBuilt().kiosks()?.state() ?? null,
+    khoniRoofed: (x, z) => khoniBuilt().roofed(x, z),
     khoniSolids: () => khoniBuilt().solids.all.map(({ id, x, z }) => ({ id, x, z })),
     turfState: () => khoniBuilt().turf?.state() ?? null,
     turfAt: (x, z) => khoniBuilt().turf?.at(x, z) ?? null,
@@ -10392,7 +10451,7 @@ ${lit}`;
     touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
     goTo: (x, z) => goTo(x, z),
     isSat: () => !!seat && !seat.leaving,
-    sitIn, sitsIn, onStage, further: (f) => { further = f; }, cry: (what) => cry(what, at.x, at.z),
+    backByBus, wakeThere, sitIn, sitsIn, onStage, further: (f) => { further = f; }, cry: (what) => cry(what, at.x, at.z),
     herOnScreen: (high = 0.9) => onScreen(at.x, high, at.z),
     /** What the marks are on (marks.js), and what she is about to do. */
     marksNow: () => marks?.state() ?? null,
@@ -10556,7 +10615,7 @@ ${lit}`;
     khoniPlaces: () => { khoniBuilt(); return talk.places.map((p) => ({ ...p })); },
     khoniDeaf: (so) => { khoniBuilt().people.ignoreCars(so); citizens?.people.ignoreCars(so); },
     khoniSendTo: (id) => khoniBuilt().people.sendTo(id),
-    khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by, coming }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null, coming: !!coming })),
+    khoniSpots: () => khoniBuilt().people.spots.map(({ id, kind, x, z, yaw, stand, high, by, coming, node }) => ({ id, kind, x, z, yaw, stand, high: high ?? null, by: by?.id ?? null, coming: !!coming, from: node && { x: node.x, z: node.z } })),
     /* The web of ways to walk: its points, and which of them join. */
     khoniWalks: () => {
       const { nodes, gates, doors, lost, report } = khoniBuilt().walks;
@@ -10582,11 +10641,12 @@ ${lit}`;
     nino7: () => { const n = khoniBuilt().nino7; return JSON.parse(JSON.stringify({ lot: n.lot, house: n.house, gate: n.gate, wicket: n.wicket, door: n.door, doorsteps: n.doorsteps, gates: n.gates(), bought: n.bought(), called: n.called() })); },
     /** How whoever plays is done up: the real figure, and the wooden one that does for it. */
     herLooks: () => ({ figure: figure && { cut: figure.as.wear, hair: figure.as.inks[1], beard: figure.as.beard ?? 0, boots: figure.as.boots }, doll: (() => { const out = {}; body?.object.traverse(({ material: m }) => { if (m?.name?.startsWith('farmer-')) out[m.name] = m.color.getHexString(); }); return out; })() }),
+    nino7Hive: () => town?.nino7.hive() ?? null,
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
     inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
     khoniCentre: () => {
-      const { places, shops, seats, lamps, stalls, park, stop, station: { board, ...station } } = khoniBuilt().centre;
-      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, park, stop, station: { ...station, board: board.shows() } }));
+      const { places, shops, seats, lamps, stalls, counters, park, stop, station: { board, ...station } } = khoniBuilt().centre;
+      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, counters, park, stop, station: { ...station, board: board.shows() } }));
     },
     /* What stands at a point, if anything does, for something `r` across. */
     khoniHit: (x, z, r = BODY_RADIUS) => khoniBuilt().solids.hit(x, z, r) || null,
@@ -11738,7 +11798,7 @@ ${lit}`;
     if (picture) {
       const putBack = aimDaylight();
       // A room by lamplight is let in for longer than a street.
-      picture.render(activeScene, camera, inside ? { squeeze: false, exposure: 1.7 } : { focus: inFocus() });
+      picture.render(activeScene, camera, inside ? { squeeze: false, exposure: 1.7 } : { focus: inFocus(), exposure: eyesOpen(armDt) });
       putBack();
     } else renderer.render(activeScene, camera);
     if (blackFor > 0) {

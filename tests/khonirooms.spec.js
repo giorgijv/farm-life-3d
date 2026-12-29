@@ -9,9 +9,10 @@ test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTo
 const SAVE_KEY = 'farmLife3dSave_v1';
 const EATS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
 const DONE = { 'k-pharmacy': 'Ketevan', 'k-salon': 'Makvala', 'k-shoes': 'Vakhtang', 'k-flowers': 'Darejan', 'k-books': 'Omar', 'k-post': 'Lamzira', 'k-bank': 'Jemal' };
-const TOWN = { 'k-church': 'Elene', 'k-museum': 'Eteri', 'k-theatre': 'Irma', 'k-townhall': 'Guranda' };
-/* The two halves of the main road by themselves, and what belongs to the town (khonitown.js;
-   more of that is in townrooms.spec.js): each goes through every one of its rooms. */
+const TOWN = { 'k-church': 'Elene', 'k-museum': 'Eteri', 'k-theatre': 'Irma', 'k-townhall': 'Guranda', 'k-station': 'Nodar', 'k-guesthouse': 'Tamriko' };
+/* The two halves of the main road by themselves, and what belongs to the town or is for
+   whoever comes to it (khonitown.js and khoniway.js; more of that is in townrooms.spec.js
+   and passing.spec.js): each goes through every one of its rooms. */
 const HALVES = [['where one eats', EATS], ['where one has something done', DONE], ['what is the town’s own', TOWN]];
 const makeSave = (more = {}) => ({
   coins: 900, day: 10, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
@@ -99,8 +100,8 @@ for (const [half, SHOPS] of HALVES) test(`${half}: there is somebody behind ever
     }, id);
     expect(r, id).toEqual({ near: true, in: true });
     const list = page.locator('#counter'); await expect(list).toBeVisible(); await expect(list.locator('.counter-says')).toContainText(`${who}: “`);
-    // A line of it bought, there and then. (After a seat at the theatre there is a play.)
-    if (id !== 'k-theatre') { const before = await page.evaluate(() => window.Farm3DBridge.getState().coins); const line = list.locator('.counter-line:not(.no)').first(); const price = parseInt(await line.locator('.counter-price').textContent(), 10); await line.tap();
+    // A line of it bought, there and then. (After a seat at the theatre there is a play, and after a ticket to Kutaisi one is not here.)
+    if (id !== 'k-theatre') { const before = await page.evaluate(() => window.Farm3DBridge.getState().coins); const line = list.locator(`.counter-line:not(.no)${id === 'k-station' ? ':not([data-id=kutaisi])' : ''}`).first(); const price = parseInt(await line.locator('.counter-price').textContent(), 10); await line.tap();
     await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().coins)).toBe(before - price); }
     await list.getByRole('button', { name: 'Leave the counter' }).tap(); await expect(list).toBeHidden(); await page.evaluate(() => window.Farm3DScene.leave());
   }
@@ -140,8 +141,8 @@ test('they keep hours, and say when; and who sits there is there when they would
   for (const [id, opens] of [['k-bread', '06:00'], ['k-khachapuri', '09:00'], ['k-cafe', '08:00'], ['k-sweets', '09:00'], ['k-meat', '07:00'], ['k-wine', '10:00'], ['k-shop', '07:00'], ['k-pharmacy', '08:00'], ['k-salon', '09:00'], ['k-shoes', '09:00'], ['k-flowers', '08:00'], ['k-books', '10:00'], ['k-post', '09:00'], ['k-bank', '09:00']]) { const said = await at(id, 2); if (id === 'k-bread') expect(said).toBe('🔒 Shut. The Bread Oven opens at 06:00.'); else expect(typeof said, id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); } // it is not said again at every door for some seconds
   expect(await at('k-bread', 6.5)).toBe(0);
   // In the church in the morning, and with three singing at five, with a class in the museum, and at a rehearsal; at the play itself; and at the town hall there is always somebody waiting.
-  for (const [id, hour, n] of [['k-church', 8.5, 1], ['k-church', 13, 1], ['k-church', 17, 4], ['k-church', 18.5, 1], ['k-museum', 12, 3], ['k-museum', 15, 1], ['k-theatre', 13, 0], ['k-theatre', 16, 4], ['k-theatre', 20, 9], ['k-townhall', 12, 3]]) expect(await at(id, hour), `${id} at ${hour}`).toBe(n);
-  for (const [id, opens] of [['k-church', '08:00'], ['k-museum', '10:00'], ['k-theatre', '12:00'], ['k-townhall', '09:00']]) { expect(typeof await at(id, 3), id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); }
+  for (const [id, hour, n] of [['k-church', 8.5, 1], ['k-church', 13, 1], ['k-church', 17, 4], ['k-church', 18.5, 1], ['k-museum', 12, 3], ['k-museum', 15, 1], ['k-theatre', 13, 0], ['k-theatre', 16, 4], ['k-theatre', 20, 9], ['k-townhall', 12, 3], ['k-station', 9, 2], ['k-station', 13, 0], ['k-station', 15, 1], ['k-guesthouse', 3, 0], ['k-guesthouse', 8, 3], ['k-guesthouse', 12, 0], ['k-guesthouse', 15, 1], ['k-guesthouse', 19, 3]]) expect(await at(id, hour), `${id} at ${hour}`).toBe(n);
+  for (const [id, opens] of [['k-church', '08:00'], ['k-museum', '10:00'], ['k-theatre', '12:00'], ['k-townhall', '09:00'], ['k-station', '06:30']]) { expect(typeof await at(id, 3), id).toBe('string'); expect(await page.evaluate((k) => window.Farm3DBridge.opensAt(k), id)).toBe(opens); }
 });
 
 test('what is in them is not fetched before somebody is near a door, and then she is let in as soon as it is there', async ({ page }) => {

@@ -104,7 +104,12 @@ Each is finished, tested and put up before the next is begun.
      and what is told in the museum was looked up. Three plays, one every evening, seen from the second row, and a
      touch on the picture is the next line. A stall of one's own that pays a tenth more for good, and a name for
      the farm, on a board over the gate and over the stall.*
-   - *The covered bazaar, the ticket office and the kiosks, the guest house.*
+   - ✓ *The covered bazaar, the ticket office and the kiosks, the guest house.*
+     *Done: four tables in the hall and four kiosks, with somebody at each who comes and goes, and their lists in the
+     open. Cheese for one's own milk; a spice that makes a week of dinners last longer; a hive under the plum tree,
+     and a jar from it every four days. A day in Kutaisi with whatever there is to sell, and a postcard of it; or a
+     crate that goes there without one. Something else every day out of the lost property. A night in the guest house,
+     where nobody hammers.*
 5. **The neighbours at home.** Merab's, Zhuzhuna's, Gela's and Shalva's: four rooms that could only be theirs.
 6. **Everybody else's.** The houses and the flats: laid out by what each house measures, furnished by who
    lives there, and each with the one thing that it makes.

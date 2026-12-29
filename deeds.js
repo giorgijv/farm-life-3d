@@ -24,13 +24,19 @@
  *   plays    which of the three they have seen: a bit for each (PLAYS)
  *   stall    the day that there was one of their own at the bazaar
  *   name     what the farm is called
+ *   spice    the last day that there is any of it to cook with
+ *   hive     the day that the bees came
+ *   trip     the day that they were last in Kutaisi
+ *   trips    and how many times that makes
+ *   crate    { day, pays }: one that has gone there without them, and what comes back for it
+ *   lost     the day that they last had something out of the lost property
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
  * save, and it is not in the first picture either way.
  */
 import { TINS } from './bodies.js';
-import { CASES, PLAYS, playOf } from './counters.js';
+import { BUS, CASES, PLAYS, playOf } from './counters.js';
 import { showers } from './weather.js';
 import { PLAN } from './plot.js';
 
@@ -40,12 +46,16 @@ export const ROSES = PLAN.bought.beds.length; // there is no more room for them 
 export const IN_FLOWER = PLAN.bought.out; // days, and from then on a bunch a week
 const LICK = 0.25;
 const ANSWER = 3; // days there and back
+const SENDS = { card: 1, small: 3, big: 5 }; // how many tangerines there are in the answer
+export const JAR = 4; // days that the bees take over one
 const NIGHTLY = 0.01; // of what is put by
 const MOST_A_NIGHT = 20;
 const HOLDS = 5000;
 export const LOAN = { sum: 300, back: 340, days: 7 };
 const LEAVES = 20; // the bank does not take the last of anybody's money
 const CANDLES = 3; // of each sort, that are burning for one person
+const AWAY = 5 / 3; // what Kutaisi pays, of what one gets at the gate; and out of a crate the driver takes his tenth
+const BY_CRATE = 1.5;
 const LONGEST = 22; // letters: there is no more room for them on the board
 
 const LETTERS = [
@@ -65,13 +75,14 @@ export function clean(kept) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const out = {};
   const put = (name, v) => { if (v) out[name] = v; };
-  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall']) put(name, whole(k[name]));
+  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost']) put(name, whole(k[name]));
   put('cases', whole(k.cases, 2 ** CASES.length - 1)); put('plays', whole(k.plays, 2 ** PLAYS.length - 1)); put('name', nameOf(k.name));
   if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
   if (whole(k.boots?.until)) out.boots = { until: whole(k.boots.until) };
+  if (whole(k.crate?.day)) out.crate = { day: whole(k.crate.day), pays: whole(k.crate.pays, 1e5) };
   if (Array.isArray(k.roses)) { const r = k.roses.map((d) => whole(d)).filter(Boolean).slice(0, ROSES); if (r.length) out.roses = r; }
-  if (['small', 'big'].includes(k.post?.what) && whole(k.post.back)) out.post = { what: k.post.what, back: whole(k.post.back) };
+  if (['card', 'small', 'big'].includes(k.post?.what) && whole(k.post.back)) out.post = { what: k.post.what, back: whole(k.post.back) };
   const [sum, owes] = [whole(k.bank?.in, HOLDS), whole(k.bank?.owes, LOAN.back)];
   if (sum || owes) out.bank = { in: sum, ...(owes && { owes, by: whole(k.bank.by) }) };
   return out;
@@ -91,6 +102,7 @@ export function buildDeeds(farm) {
   /* As long as it is the same one it is kept as it is; and whatever has been loaded in
      its place is looked through first. */
   let known = null;
+  let toBed = false; // at the guest house, and on the way up to it
   const kept = () => { const s = farm.state(); if (s.kept !== known) { known = clean(s.kept); s.kept = known; } return known; };
   const day = () => farm.state().day;
   const theBank = () => (kept().bank ??= { in: 0 });
@@ -105,6 +117,13 @@ export function buildDeeds(farm) {
     const storm = farm.nextStorm();
     return `${skyOf(d, farm.seasonOf(d))}. ${storm - day() <= 0 ? 'And today is the storm' : `The next storm is on day ${storm}, ${storm - day() === 1 ? 'which is tomorrow' : `in ${storm - day()} days`}`}.`;
   };
+
+  /** What there is to be sold in another town: how many, what they would get for it there, and what it would be here. */
+  function elsewhere(goods, pays) {
+    const sum = (of) => goods.reduce((all, { key, qty }) => all + qty * of(key), 0);
+    return { n: goods.reduce((n, g) => n + g.qty, 0), there: sum((key) => Math.round(farm.gate(key) * pays)), here: sum(farm.bazaar) };
+  }
+  const earned = (coins) => { const s = farm.state(); s.coins += coins; s.stats.totalCoinsEarned += coins; };
 
   const lit = () => { const c = kept().candles; return c?.day === day() ? c : { day: day(), up: 0, down: 0 }; };
   const DOES = {
@@ -134,6 +153,70 @@ export function buildDeeds(farm) {
     name: {
       idle: (what) => (!nameOf(what) ? 'She looks at you over her glasses. Something has to be written there.' : kept().name === nameOf(what) ? 'That is what it is called.' : ''),
       now: (what) => { kept().name = nameOf(what); return `“${kept().name}”. She blots it, and reads it out to the whole room.`; },
+    },
+    /** So much milk for cheese, if they have it with them. */
+    swap: {
+      idle: (milk) => {
+        const { inventory, bag } = farm.state(); const n = farm.along('milk');
+        if (n < milk) return inventory.milk >= milk ? 'You have as much as that, but it is not here.' : `That takes four of milk, and you have ${n || 'none'} with you.`;
+        return (bag.sulguni ?? 0) + 2 > farm.bagHolds ? 'There is no more room for those in your bag.' : '';
+      },
+      now: (milk) => { const { bag } = farm.state(); farm.partWith('milk', milk); bag.sulguni = (bag.sulguni ?? 0) + 2; },
+    },
+    /** Something out of the bag again: `{ honey: 1 }`. */
+    unbag: {
+      idle: (all) => (Object.entries(all).every(([key, n]) => farm.state().bag[key] >= n) ? '' : 'There is none of that in your bag.'),
+      now: (all) => { const { bag } = farm.state(); for (const [key, n] of Object.entries(all)) { bag[key] -= n; if (!bag[key]) delete bag[key]; } farm.state().coins += 24; return 'Twenty-four, and he counts it into your hand.'; },
+    },
+    spice: {
+      idle: (days) => ((kept().spice ?? 0) >= day() + days / 2 ? 'There is still more than half of the last lot.' : ''),
+      now: (days) => { kept().spice = day() + days - 1; },
+    },
+    hive: {
+      idle: () => (kept().hive ? 'They are under your plum tree already, and they are well.' : ''),
+      now: () => { kept().hive = day(); return 'He brings them himself, and after dark, so that everybody is at home. Leave the gate on the latch.'; },
+    },
+    /** To Kutaisi on the bus, with whatever there is along, and back before it is dark (journey.js). */
+    journey: {
+      idle: () => (kept().trip === day() ? 'You have been there today. It will still be there tomorrow.' : !farm.real() && farm.state().hour > BUS.last ? 'There is one more, but none that brings you back today.' : ''),
+      now: () => {
+        const k = kept(); k.trip = day(); k.trips = (k.trips ?? 0) + 1;
+        const sell = () => {
+          const goods = farm.brought(); if (!goods.length) return '';
+          const { there } = elsewhere(goods, AWAY); for (const { key, qty } of goods) farm.partWith(key, qty);
+          earned(there); return `Sold ${farm.listOf(goods)} for ${there}💰.`;
+        };
+        import('./journey.js').then((m) => m.journey(k.trips - 1, { dark: farm.dark, sell, pass: () => (farm.real() ? null : farm.pass(BUS.takes)), home: () => { farm.backByBus(); farm.save(); }, say: farm.say, clock: farm.clock })).catch((err) => console.warn('farm: the bus has not come', err));
+        return 'Stand one, the one with the curtains. He waits for nobody, but he does drive past slowly.';
+      },
+    },
+    /** What is in their arms, with somebody else: and the money for it in the morning. */
+    send: {
+      idle: () => (kept().crate ? 'There is one of yours on its way already. Tomorrow there is another.' : farm.inArms().length ? '' : 'You have nothing in your arms that could be put in it.'),
+      now: () => {
+        const goods = farm.inArms(); kept().crate = { day: day(), pays: elsewhere(goods, BY_CRATE).there };
+        for (const { key, qty } of goods) farm.partWith(key, qty);
+        return `${farm.listOf(goods)}, and your name on the lid. He has never yet lost one.`;
+      },
+    },
+    /** What nobody has come back for, one of them a day; and what it does then is what it does. */
+    lost: {
+      idle: (does) => (kept().lost === day() ? 'That was all there is for today. Something else always turns up.' : farm.whyNot(does)),
+      now: (does) => { kept().lost = day(); return farm.doIt(does); },
+    },
+    /** In a bed that somebody else has made, where nobody hammers, and with breakfast. */
+    night: {
+      idle: () => (toBed || (farm.real() && kept().book >= farm.night() && farm.state().quiet >= farm.night()) ? 'It is all made up for you already.' : farm.real() || farm.bedtime() ? '' : 'The bed is made up, but the night begins at eight.'),
+      now: () => {
+        const s = farm.state(); kept().book = farm.night(); s.quiet = Math.max(s.quiet, farm.night());
+        if (farm.real()) { farm.eat(1); return 'Breakfast first, then. Who says that it has to be morning?'; }
+        toBed = true; // and nobody pays for it twice who presses twice
+        setTimeout(() => farm.dark(() => { const done = farm.sleep(); farm.eat(1); farm.wakeThere(); farm.save(); return done; }).then((done) => {
+          if (done === false) return;
+          farm.say(`🌅 Good morning! It is ${farm.clock()}, day ${day()}, and you have had breakfast already${typeof done === 'string' ? ` — ${done}` : ''}.`);
+        }).finally(() => { toBed = false; }), 2400);
+        return 'The room on the right. There is a second blanket in the wardrobe. There is always a second blanket.';
+      },
     },
     /** Another way of having it: `cut` is which. */
     cut: {
@@ -219,6 +302,7 @@ export function buildDeeds(farm) {
     return {
       farmer: farm.state().farmer === 'male' ? 'male' : 'female', hair: { cut: 0, colour: 0, beard: 0, ...k.hair }, lick: atIt().worth,
       bank: { in: b.in ?? 0, owes: b.owes ?? 0, days: b.owes ? Math.max(0, b.by - day()) : 0 }, wrote: k.wrote ?? 0, called: k.name ?? '',
+      hive: k.hive ?? 0, honey: farm.state().bag.honey ?? 0, along: elsewhere(farm.brought(), AWAY), arms: elsewhere(farm.inArms(), BY_CRATE),
     };
   }
   /** One of the things in the museum has been read about: how many of them that makes. */
@@ -258,16 +342,21 @@ export function buildDeeds(farm) {
       }
       tidy();
     }
+    if (k.crate && k.crate.day < today) { const { pays } = k.crate; delete k.crate; earned(pays); queue.push(`📦 The driver has been: ${pays}💰 for your crate, and they ask whether there is any more of it.`); }
     if (k.post && today >= k.post.back) {
       const what = k.post.what; const n = k.wrote ?? 0;
       delete k.post; k.wrote = n + 1;
-      give('tangerine', what === 'big' ? 5 : 3);
+      give('tangerine', SENDS[what]);
       if (what === 'big') farm.seeds('greens', 4);
-      queue.push(`✉️ From the sea: “${LETTERS[n % LETTERS.length]}” There ${what === 'big' ? 'are five tangerines in with it, and 🥬 seed for four beds' : 'are three tangerines in with it'}.`);
+      queue.push(`✉️ From the sea: “${LETTERS[n % LETTERS.length]}” There ${what === 'big' ? 'are five tangerines in with it, and 🥬 seed for four beds' : what === 'card' ? 'is a tangerine in with it' : 'are three tangerines in with it'}.`);
     }
     if (k.boots && nights && k.boots.until < today && k.boots.until >= today - nights) queue.push('🥾 Your boots have let the water in. Vakhtang, on the main road, can do something about that.');
     const out = (k.roses ?? []).filter((d) => { for (let n = 0; n < Math.min(nights, IN_FLOWER); n += 1) { const age = today - n - d; if (age >= IN_FLOWER && age % IN_FLOWER === 0) return true; } return false; }).length;
     if (out) { give('flowers', out); queue.push(`🌹 ${out > 1 ? `${out} of your roses are` : 'The rose by your path is'} out. You have cut ${out > 1 ? 'a bunch of each' : 'a bunch of it'}, and it is in the bag.`); }
+    /* A jar every so many days since they came, and none while they sleep. */
+    let jars = 0;
+    if (k.hive) for (let n = 0; n < Math.min(nights, 28); n += 1) { const age = today - n - k.hive; if (age > 0 && age % JAR === 0 && farm.seasonOf(today - n) !== 'winter') jars += 1; }
+    if (jars) { give('honey', jars); queue.push(`🍯 The bees have been busy, and so has Bondo: ${jars > 1 ? `there are ${jars} jars` : 'there is a jar'} of your own honey in the bag.`); }
     if (k.almanac >= today && nights) queue.push(`📖 The almanac, for today: ${almanacSays(today)}`);
     if (first) sayNext();
   }

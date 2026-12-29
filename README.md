@@ -374,6 +374,9 @@ So can the four that belong to the town. In St. George's one lights a candle; in
 six things and what there is to be said about them; the theatre has a play every evening at
 seven, and a seat in the second row; and at the town hall there is a stall of one's own to be had,
 and somebody who writes down what the farm is called: it is on a board over the gate from then on.
+**And there is something for whoever is only passing through.** Under the roof of the bazaar are cheese, honey, spices
+and walnuts, and a hive to take home; at the bus station four kiosks, and a ticket office with a day in Kutaisi, where the
+harvest fetches a third more and one comes back with a postcard; and there is a guest house for a night that nobody hammers in.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
@@ -804,6 +807,9 @@ offline once loaded.
   near one: what is in each of them, and what is painted on its walls
 - `khonishops.js` — seven of those rooms: pharmacy, hairdresser, shoemaker, flowers, books,
   post office and bank; `roomkit.js` is what all of them are put together out of
+- `khoniway.js` — the ticket office and the guest house; `journey.js` the postcards of the day in Kutaisi,
+  `kiosks.js` the four at the bus station, `hive.js` the bees at number 7, and `presents.js` what the neighbours
+  say to whatever one brings them
 - `khonitown.js` — the four that belong to the town: church, museum, theatre and town hall;
   `evening.js` is an evening at the play
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,

@@ -16,7 +16,7 @@ import { labelledBox } from './signs.js';
 const PER = 256 / 1.2; // dots to a metre of wall (WALL_TILE in interiors.js)
 /** A wall that is painted from one end to the other, and not over and over: so many metres
     of it before it comes again. It is drawn in metres, and up from the floor. */
-function mural(wide, high, draw) {
+export function mural(wide, high, draw) {
   const [c, g] = canvasOf(Math.round(wide * PER), Math.round(high * PER));
   g.translate(0, c.height); g.scale(c.width / wide, -c.height / high);
   draw(g, wide, high);
@@ -431,7 +431,7 @@ const MUSEUM_DRAWS = {
 };
 /* Oak, laid like the bones of a herring: every board ends against the side of the next,
    and eight pairs of them go once round, across as well as down. */
-const parquet = (oak, gap) => {
+export const parquet = (oak, gap) => {
   const [c, g] = canvasOf(256, 256); const [w, l] = [32, 128]; const ink = [1, 3, 5].map((q) => parseInt(oak.slice(q, q + 2), 16));
   g.lineWidth = 1.2; g.strokeStyle = gap;
   for (let i = 0; i < 8; i += 1) for (const down of [0, 1]) {

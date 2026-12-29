@@ -78,6 +78,7 @@ const TABLE_TO = 23;
 const OPENING = {
   market: { from: 7, to: 20 },
   bazaar: { from: 7, to: 18 },
+  kiosks: { from: 7, to: 20 }, // the four at the bus station
   grocer: { from: 7, to: 21 },
   hardware: { from: 8, to: 20 },
   bakery: { from: 7, to: 20 },
@@ -104,6 +105,8 @@ const OPENING = {
   'k-museum': { from: 10, to: 18 },
   'k-theatre': { from: 12, to: 22 },
   'k-townhall': { from: 9, to: 18 },
+  // Somebody has to be there for the first bus. The guest house has no hours: it has a bell.
+  'k-station': { from: 6.5, to: 20.5 },
 };
 function isOpen(place, hour = state.hour) {
   const h = OPENING[place];
@@ -430,6 +433,10 @@ const BAG = {
   sausage: { emoji: '🌭', name: 'sausage', a: 'a sausage', feeds: 0.8 },
   churchkhela: { emoji: '🍡', name: 'churchkhela', a: 'a churchkhela', feeds: 0.5 },
   tangerine: { emoji: '🍊', name: 'tangerine', a: 'a tangerine', feeds: 0.4 },
+  sulguni: { emoji: '🧀', name: 'sulguni', a: 'a sulguni', feeds: 0.9 },
+  walnuts: { emoji: '🌰', name: 'bag of walnuts', a: 'a bag of walnuts', feeds: 0.6 },
+  pasty: { emoji: '🥟', name: 'bean pasty', a: 'a bean pasty', feeds: 0.7 },
+  honey: { emoji: '🍯', name: 'jar of honey' },
   cakes: { emoji: '🎁', name: 'box of cakes' },
   wine: { emoji: '🏺', name: 'jug of wine' },
   oldwine: { emoji: '🍾', name: 'bottle from before' },
@@ -2269,7 +2276,7 @@ function feedFarmer() {
     return;
   }
   state.inventory[FARMER_MEAL.good] -= FARMER_MEAL.amount;
-  state.farmerFedUntil = Date.now() + farmerMealMs();
+  state.farmerFedUntil = Date.now() + farmerMealMs() * (state.kept.spice >= state.day ? 1.25 : 1); // with Nargiza's mixture in it
   state.farmerWarned = false;
   state.farmerCritical = false;
   SFX.feed();
@@ -3923,7 +3930,7 @@ window.Farm3DBridge = {
      be for nothing, buying it, and the list itself. */
   counter: {
     now: () => atCounterNow(), whyNot, buy: buyOver, ready: counterReady, open: () => counterOpen(),
-    show: (at) => counterReady().then((c) => { c.show(at); armBack(); }),
+    show: (at) => counterReady().then((c) => { atList = at; c.show(at); armBack(); }),
     shut: () => counter?.shut(),
     spot: () => counter?.spot(), // where one stands for it, if that is not the counter
     saw: (place, look) => { if (look === 'chonguri') window.Farm3DScene?.cry(look); const n = deeds.saw(place, look); if (n) { saveState(); checkAchievements(); } return n; },
@@ -5136,6 +5143,11 @@ function broughtTo(carIsBy) {
     .map((key) => { const { arms, car } = whereIs(key); return { key, emoji: GOODS[key].emoji, qty: arms + (carIsBy ? car : 0) }; })
     .filter((g) => g.qty > 0);
 }
+/** So much of a good handed over for something that is not money: out of the arms first, and then out of the car. */
+function partWith(key, n) {
+  const { arms, car } = whereIs(key); const a = Math.min(arms, n);
+  load.arms[key] = arms - a; load.car[key] = car - (n - a); state.inventory[key] -= n;
+}
 function bazaarWorth(carIsBy) {
   return broughtTo(carIsBy).reduce((sum, g) => sum + g.qty * bazaarPrice(g.key), 0);
 }
@@ -5490,13 +5502,17 @@ function sitAWhile(hours, { until = 0, says = null }) {
   }, reducedMotion() ? 0 : 2600); // when they have said what there is to say to it
 }
 
-/** The picture goes dark, `work` is done, and the light comes back: or none of it, if it is dark already. */
+/** The picture goes dark, `work` is done, for as long as that takes, and the light comes
+    back: or none of it, if it is dark already. What comes of it is what `work` says, or true. */
 const inTheDark = (work) => new Promise((done) => {
   if (asleep) { done(false); return; }
   asleep = true;
   const veil = document.getElementById('sleepVeil');
   veil.classList.add('down');
-  setTimeout(() => { work(); asleep = false; tick(); veil.classList.remove('down'); done(true); }, reducedMotion() ? 0 : NIGHT_FADE_MS);
+  setTimeout(async () => {
+    let what;
+    try { what = await work(); } finally { asleep = false; tick(); veil.classList.remove('down'); done(what ?? true); }
+  }, reducedMotion() ? 0 : NIGHT_FADE_MS);
 });
 /** At the theatre (evening.js), and `play` is what is on. */
 function eveningOut(play) {
@@ -5619,20 +5635,21 @@ function whyNot(does) {
   const why = Object.entries(does).filter(([key]) => key !== 'sit').map(([key, much]) => DOES[key].idle?.(much) ?? '');
   return why.every(Boolean) ? why[0] : '';
 }
+const doIt = (does) => Object.entries(does).map(([key, much]) => DOES[key].now(much)).filter(Boolean).join(' ');
 /** One line of the list, paid for and done: whether it was, and what there is to say to it. */
 function buyOver(price, does) {
   const why = whyNot(does) || (state.coins < price ? `That is ${price - state.coins}💰 more than you have.` : '');
   if (why) { SFX.error(); return { done: false, says: why }; }
   state.coins -= price;
   SFX.buy();
-  const says = Object.entries(does).map(([key, much]) => DOES[key].now(much)).filter(Boolean).join(' ');
+  const says = doIt(does);
   saveState();
   render();
   return { done: true, says };
 }
 /** What a counter has to know to say what it has: see counters.js. */
 const atCounterNow = () => ({
-  day: state.day, hour: state.hour, coins: state.coins, real: state.clock === 'khoni',
+  day: state.day, hour: state.hour, season: currentSeason(), coins: state.coins, real: state.clock === 'khoni',
   mealDays: farmerMealMs() / dayMs(),
   hungry: waitingToEat().length,
   dogs: state.dogs.length, sixth: Boolean(state.bag.oldwine || state.tales.shalva?.praise),
@@ -5644,6 +5661,7 @@ const atCounterNow = () => ({
 /* The list itself comes with the first shop that is gone into, and is not there before. */
 let counter = null;
 let counterComing = null;
+let atList = {}; // what it was opened for: `by` is that the car is
 function counterReady() {
   counterComing ??= Promise.all([import('./counter.js').then((m) => m.buildCounter(window.Farm3DBridge)), deedsReady()]).then(([c]) => { counter = c; return c; });
   return counterComing;
@@ -5657,6 +5675,10 @@ function deedsReady() {
     deeds = m.buildDeeds({
       state: () => state, goods: GOODS, bagHolds: BAG_HOLDS, night, seasonOf: seasonOn, nextStorm: nextHurricaneDay, say: (text) => showToast(text),
       livestock: () => LIVESTOCK_ORDER.flatMap((kind) => state[ANIMALS[kind].stateKey].map((animal) => ({ animal, def: ANIMALS[kind] }))),
+      along: (key) => broughtTo(atList.by).find((g) => g.key === key)?.qty ?? 0, partWith,
+      brought: () => broughtTo(atList.by), inArms: () => goodsAt('arms'), gate: goodPrice, bazaar: bazaarPrice, listOf, eat, whyNot, doIt,
+      dark: inTheDark, save: saveState, pass: passTheTime, sleep: passTheNight, bedtime: canSleep, clock: clockText,
+      backByBus: () => window.Farm3DScene?.backByBus(), wakeThere: () => window.Farm3DScene?.wakeThere(),
       real: () => state.clock === 'khoni', evening: eveningOut, takes: animalProduceTime, seeds: (key, n) => { state.seedBag[key] = Math.min(SEED_BAG_HOLDS, seedBought(key) + n); },
     });
     Object.assign(DOES, deeds.DOES);
@@ -6320,7 +6342,8 @@ function updateDay() {
     state.khoniDate = there.date;
     state.hour = there.hour;
   } else {
-    const step = Math.min(Math.max(now - lastDayTickAt, 0), MAX_DAY_STEP_MS);
+    // With the picture dark it stands still: whatever is to go by then is put on all at once.
+    const step = asleep ? 0 : Math.min(Math.max(now - lastDayTickAt, 0), MAX_DAY_STEP_MS);
     state.hour += step / hourMs();
     if (state.hour >= DAY_HOURS) {
       state.day += Math.floor(state.hour / DAY_HOURS);

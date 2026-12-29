@@ -259,6 +259,9 @@ export function layWalks({ streets, solids, homes, centre, visits = {} }) {
   /* A yard that is somebody's in particular is no place for anybody else to
      have come from. */
   for (const h of homes) if (h.who) for (const n of nodes) if (n.gate === undefined && inside(h.yard, n.x, n.z)) n.theirs = h.who;
+  /* In under the roof of the bazaar, and round behind the tables there; and nobody comes from there. */
+  (centre.hall ?? []).map(([x, z], i) => (i === 2 ? reach : add)(x, z, i === 2 ? { place: 'hall' } : { theirs: 'hall' }))
+    .forEach((n, i, all) => { if (i && !tie(all[i - 1], n)) lost.push({ door: `hall:${i}` }); });
   const doors = [...centre.shops.map((s) => ({ ...s, shop: true })), ...centre.places.filter((p) => p.id !== 'market')]
     .map((p) => ({ id: p.id, shop: !!p.shop, yaw: p.door.yaw, node: reach(p.door.x, p.door.z, { place: p.id }) }));
 

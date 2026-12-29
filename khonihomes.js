@@ -368,9 +368,8 @@ export function twoStorey(pen, near, solids, roll, o) {
   pen.box(0, 0, body.z, w, h0, bodyD, lower, 't');
   pen.box(0, h0, body.z, w, h1, bodyD, wall, 'tB');
   const posts = Math.max(4, Math.round(w / 2));
-  for (let i = 0; i < posts; i += 1) {
-    pen.box(-w / 2 + 0.16 + (i * (w - 0.32)) / (posts - 1), 0, d / 2 - 0.16, 0.26, h0 - 0.14, 0.26, lower, 't');
-  }
+  const under = Array.from({ length: posts }, (_, i) => -w / 2 + 0.16 + (i * (w - 0.32)) / (posts - 1));
+  for (const u of under) pen.box(u, 0, d / 2 - 0.16, 0.26, h0 - 0.14, 0.26, lower, 't');
   const side = o.side ?? roll.pick([-1, 1]);
   // The stair stands in front of the balcony's end and arrives at it.
   const sx = side * (w / 2 - 0.65);
@@ -408,7 +407,7 @@ export function twoStorey(pen, near, solids, roll, o) {
   if (pen.blocks.grained) ridged(near, 0, eaves, 0, w + 0.9, d + 0.8, rise, Math.max(0.6, w - d + 0.9), roof);
   const built = { eaves, w, d, body, half: w / 2 + 0.45, front: d / 2 + 0.4, back: -d / 2 - 0.4, wallFront: d / 2 - 0.02, wallBack: -d / 2, meter: door + (door > 0 ? -0.85 : 0.85) };
   if (roll.chance(0.7)) chimney(pen, w * roll.pick([-0.22, 0.24]), -d * 0.12, eaves + rise * 0.45, rise * 0.85, roll.pick(BRICK));
-  return { out, sx, top: eaves + rise, built };
+  return { out, sx, door, posts: under, top: eaves + rise, built };
 }
 
 /* A small brick or plastered cottage, flat on the ground, with a gable and a

@@ -244,3 +244,28 @@ test('nothing is put by until she can be let in; and then all that this machine 
     return had.filter(Boolean).length;
   }, wanted), { timeout: 60_000 }).toBe(wanted.length);
 });
+
+/* The plain scripts share one room: of two functions in it with the same name the later
+   one is called, and nobody says so. That is how a farmer could sell the same milk for ever. */
+test('no two functions in the plain scripts have the same name', () => {
+  const scripts = [...fs.readFileSync('index.html', 'utf8').matchAll(/<script src="([^"]+)"/g)].map(([, f]) => f); expect(scripts).toContain('script.js');
+  const names = scripts.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/^(?:async )?function\*? ([\w$]+)|^(?:const|let|var|class) ([\w$]+)/gm)].map((m) => m[1] ?? m[2]));
+  expect(names.length).toBeGreaterThan(300); expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+});
+
+/* And nor does anybody say so inside a function, a module's as well: that is how whoever was
+   new here got off the minibus at a house that they had not yet been told of. */
+test('nowhere have two functions side by side the same name', () => {
+  const twice = []; let seen = 0;
+  for (const f of fs.readdirSync('.').filter((k) => k.endsWith('.js'))) {
+    const rooms = []; // the names there are at each depth, as far as the lines have not come back out of it
+    for (const [i, line] of fs.readFileSync(f, 'utf8').split('\n').entries()) {
+      if (!line.trim()) continue;
+      const deep = line.match(/^ */)[0].length; while (rooms.length && rooms.at(-1).deep > deep) rooms.pop();
+      const name = line.match(/^ *(?:export )?(?:async )?function\*? ([\w$]+)/)?.[1]; if (!name) continue;
+      if (rooms.at(-1)?.deep !== deep) rooms.push({ deep, names: new Set() });
+      const { names } = rooms.at(-1); if (names.has(name)) twice.push(`${f}:${i + 1} ${name}`); names.add(name); seen += 1;
+    }
+  }
+  expect(seen).toBeGreaterThan(1000); expect(twice).toEqual([]);
+});

@@ -24,6 +24,21 @@ export const SITES = {
   guesthouse: { x: 79.5, z: 140, w: 12, d: 9, yaw: 2.225 },
 };
 
+/* What is sold in the open: at the four tables in the covered hall, and out of the four
+   kiosks at the station, from the left. What each is called, the sign over it
+   (khonicentre.js), whose it is, and what sort of somebody: they are the same every day
+   (people.js). */
+export const OUTDOORS = {
+  'm-cheese': { name: 'Neli’s Cheese', sign: 'cheese', wares: 'dairy', who: ['Neli', 'ნელი'], sort: 'bebia', seed: 5 },
+  'm-honey': { name: 'Bondo’s Honey', sign: 'honey', wares: 'honey', who: ['Bondo', 'ბონდო'], sort: 'papa', seed: 8 },
+  'm-spice': { name: 'Nargiza’s Spices', sign: 'spice', wares: 'spice', who: ['Nargiza', 'ნარგიზა'], sort: 'woman', seed: 3 },
+  'm-nuts': { name: 'Eldar’s Walnuts', sign: 'nuts', wares: 'sweet', who: ['Eldar', 'ელდარი'], sort: 'man', seed: 4 },
+  's-drinks': { name: 'Rezo’s Drinks', sign: 'drinks', who: ['Rezo', 'რეზო'], sort: 'man', seed: 11 },
+  's-khachapuri': { name: 'Shorena’s Pasties', sign: 'khachapuri', who: ['Shorena', 'შორენა'], sort: 'woman', seed: 6 },
+  's-papers': { name: 'Zaur’s Papers', sign: 'papers', who: ['Zaur', 'ზაური'], sort: 'papa', seed: 2 },
+  's-flowers': { name: 'Mzia’s Flowers', sign: 'flowers', who: ['Mzia', 'მზია'], sort: 'bebia', seed: 9 },
+};
+
 /* The stretch of the main road that is shops on both sides, from the park to
    the bend past the turning, by the names of its pieces. No house has its
    gate on it. */

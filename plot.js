@@ -100,6 +100,7 @@ export const PLAN = {
      What is bought in the flower shop goes there, and it is out after a week: a
      sort that has never heard of winter. */
   bought: { beds: [['red', -8.2, 11.2, 1.15], ['pink', -8.35, 10.1, 1.1], ['gold', -8.5, 9, 1.15], ['white', -8.65, 7.9, 1.1]], out: 7 },
+  hive: { x: 9.7, z: 10.7, yaw: -Math.PI / 2 - 0.5 }, // for the bees, once there are any (hive.js): its door to the drive
   climbers: [['pink', -3.12, 2.25, Math.PI / 2, 2.5], ['red', -11.9, 6.18, 0, 2.6], ['white', 8.2, 4.93, 0, 2.2]],
   // Where she stands of a morning: at the near end of the beds.
   morning: { x: -8.3, z: -7.95 },

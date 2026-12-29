@@ -102,9 +102,9 @@ export async function buildCounter(bridge) {
       text.children[0].textContent = line.name;
       text.children[1].textContent = line.why || line.tells;
       const back = line.gives !== undefined;
-      price.textContent = `${back ? `+${line.gives}` : line.price}💰`;
+      price.textContent = line.costs ?? `${back ? `+${line.gives}` : line.price}💰`; // something else than money, where it is
       price.classList.toggle('short', line.short > 0);
-      b.setAttribute('aria-label', `${line.name}, ${back ? `${line.gives} coins for you` : `${line.price} coins`}. ${line.why || (line.short ? `${line.short} coins more than you have. ` : '') + line.tells}`);
+      b.setAttribute('aria-label', `${line.name}, ${line.costs ?? (back ? `${line.gives} coins for you` : `${line.price} coins`)}. ${line.why || (line.short ? `${line.short} coins more than you have. ` : '') + line.tells}`);
     });
     if (!at.card) purse.replaceChildren(make('b', '', `${now.coins}💰`), ` in your purse${now.bag.length ? `, and ${now.bag.map((g) => `${g.n} ${g.emoji}`).join(' ')} in the bag` : ''}`);
   }
@@ -142,7 +142,7 @@ export async function buildCounter(bridge) {
     if (done && line.write !== undefined) { written = linesNow(bridge.counter.now()).find((l) => l.id === id)?.write ?? ''; const field = list.querySelector('input'); if (field) field.value = written; } // as it is in her book now
     /* What is sat over takes its time, and that is not spent in front of a list. But
        there is time to read what they said first (sitAWhile in script.js). */
-    if (done && (line.does.sit || line.does.seat)) setTimeout(shut, 2200);
+    if (done && ['sit', 'seat', 'journey', 'night'].some((k) => line.does[k])) setTimeout(shut, 2200);
     // What it was wanted for is there to be read.
     if (done && at?.card) { show(where); return; }
     if (at) draw();

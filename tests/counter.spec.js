@@ -56,26 +56,31 @@ test('there is somebody behind every counter, and none of it is fetched before t
 test('whatever is on a list does something, for those who need it; and is not sold to those who do not', async ({ page }) => {
   await load(page);
   const r = await page.evaluate(async () => {
-    const { COUNTERS } = await import('./counters.js'); const { counter } = window.Farm3DBridge; const st = window.Farm3DBridge.getState(); const out = []; let owing = false; await counter.ready();
+    const { COUNTERS } = await import('./counters.js'); const { counter } = window.Farm3DBridge; const st = window.Farm3DBridge.getState(); const out = []; let so = null; await counter.ready(); const { load } = window.Farm3DBridge;
+    let hour = 11; Object.defineProperty(st, 'hour', { get: () => hour, set() {}, enumerable: true, configurable: true });
     const need = () => {
       const now = Date.now();
       Object.assign(st, { coins: 5000, bag: {}, seedBag: {}, quick: null, quiet: 0, read: 0, torch: false, farmerFedUntil: now - 1000, dogs: [{ id: 2, state: 'hungry', feedAt: null, starvesAt: now + 5000, starvingWarned: false, shiftHours: null }],
         chickens: [{ id: 1, name: 'A', state: 'hungry', feedAt: null, starvesAt: now + 5000, starvingWarned: false, legacy: false }] });
-      Object.assign(st, { compost: 0, cows: [{ id: 3, name: 'B', state: 'producing', feedAt: now - 1000, starvesAt: null, starvingWarned: false, legacy: false }], kept: { boots: { until: st.day + 2 }, bank: { in: 1000 }, ...(owing && { bank: { in: 1000, owes: 340, by: st.day + 3 } }), seen: st.day } });
+      Object.assign(st, { compost: 0, cows: [{ id: 3, name: 'B', state: 'producing', feedAt: now - 1000, starvesAt: null, starvingWarned: false, legacy: false }], kept: { boots: { until: st.day + 2 }, bank: { in: 1000 }, ...(so === 'owes' && { bank: { in: 1000, owes: 340, by: st.day + 3 } }), ...(so === 'bees' && { hive: 5 }), seen: st.day } });
+      // Something in her arms that somebody could want of her: more milk than she can carry. And the hour that a bed is made up for.
+      if (so === 'bees') st.bag.honey = 1; load.unloadCar(); Object.assign(st.inventory, { milk: 30 }); load.take(); hour = so === 'night' ? 21 : 11;
       Object.assign(st.plots[0], { crop: 'carrot', plantedAt: now / 1000 - 1e6, spoilsAt: now + 5000, rotten: false }); counter.now(); // which looks through what is kept, before it is compared
     };
-    const seen = () => { const { coins, ...rest } = structuredClone({ coins: st.coins, bag: st.bag, seedBag: st.seedBag, quick: st.quick, quiet: st.quiet, read: st.read, torch: st.torch, dog: [st.dogs[0].state, st.dogs[0].shiftHours], fed: st.farmerFedUntil > Date.now(), hen: [st.chickens[0].state, st.chickens[0].starvesAt], cow: st.cows[0].feedAt, compost: st.compost, kept: st.kept, bed: st.plots[0].spoilsAt }); return { coins, rest: JSON.stringify(rest) }; };
-    for (const [id, c, owes] of [...Object.entries(COUNTERS), ['k-bank', COUNTERS['k-bank'], true]]) for (const line of (owing = !!owes, need(), c.has(counter.now())).map((l) => l.id).filter((l) => !owes || l === 'loan')) {
-      need(); const it = c.has(counter.now()).find((l) => l.id === line); if (it.write !== undefined) it.does = { name: 'Three Roses' }; const before = seen(); const said = counter.buy(it.price, it.does); const after = seen();
-      const o = { of: `${id} ${line}`, done: said.done, paid: before.coins - after.coins === it.price - (it.gives ?? 0), does: before.rest !== after.rest || said.says.length > 10, tells: it.tells.length > 20 };
+    const seen = () => { const { coins, ...rest } = structuredClone({ coins: st.coins, bag: st.bag, seedBag: st.seedBag, quick: st.quick, quiet: st.quiet, read: st.read, torch: st.torch, dog: [st.dogs[0].state, st.dogs[0].shiftHours], fed: st.farmerFedUntil > Date.now(), hen: [st.chickens[0].state, st.chickens[0].starvesAt], cow: st.cows[0].feedAt, compost: st.compost, kept: st.kept, bed: st.plots[0].spoilsAt, store: st.inventory }); return { coins, rest: JSON.stringify(rest) }; };
+    const once = { owes: 'loan', bees: 'yours', night: 'night' }; // what is only there if one owes something, keeps bees, or is there late
+    for (const [id, c, how] of [...Object.entries(COUNTERS), ['k-bank', COUNTERS['k-bank'], 'owes'], ['m-honey', COUNTERS['m-honey'], 'bees'], ['k-guesthouse', COUNTERS['k-guesthouse'], 'night']]) for (const line of (so = how ?? null, need(), c.has(counter.now())).map((l) => l.id).filter((l) => (how ? l === once[how] : l !== 'night'))) {
+      need(); const it = c.has(counter.now()).find((l) => l.id === line); if (it.write !== undefined) it.does = { name: 'Three Roses' };
+      st.coins = it.price - 1; const { rest } = seen(); const short = counter.buy(it.price, it.does); const poor = !it.price || (!short.done && short.says.includes('1💰') && st.coins === it.price - 1 && seen().rest === rest);
+      need(); const before = seen(); const said = counter.buy(it.price, it.does); const after = seen();
+      const o = { of: `${id} ${line}`, done: said.done, paid: before.coins - after.coins === it.price - (it.gives ?? 0), does: before.rest !== after.rest || said.says.length > 10, tells: it.tells.length > 20, poor };
       // Over and over, until there is no use for any more of it: and then no coin is taken.
       let n = 0; while (n < 60 && counter.buy(0, it.does).done) n += 1; st.coins = 5000; const { coins } = st; const no = counter.buy(it.price, it.does); o.enough = n < 60 && !no.done && no.says.length > 10 && st.coins === coins;
-      need(); st.coins = it.price - 1; const { rest } = seen(); const poor = counter.buy(it.price, it.does); o.poor = !it.price || (!poor.done && poor.says.includes('1💰') && st.coins === it.price - 1 && seen().rest === rest);
       out.push(o);
     }
     return out;
   });
-  expect(r.length).toBeGreaterThanOrEqual(67); // five shops in Farm City, and in Khoni fourteen and four that are nobody's shop
+  expect(r.length).toBeGreaterThanOrEqual(98); // five shops in Farm City, and in Khoni fourteen, eight in the open, and six that are nobody's shop
   for (const o of r) expect(o).toEqual({ of: o.of, done: true, paid: true, does: true, tells: true, enough: true, poor: true });
 });
 

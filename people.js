@@ -241,10 +241,21 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   for (const b of centre.seats) bench(b, b.game ? 'game' : b.stop ? 'wait' : b.table !== undefined ? 'cafe' : 'sit');
   for (const h of homes) if (h.bench) bench(h.bench, 'gate');
   const fronts = [];
-  for (const s of centre.stalls) {
+  /* And those that are somebody's own (OUTDOORS) have the same one behind them every day,
+     from when it opens until it shuts, in the apron that is theirs; and one that stands
+     inside (`inside`) is only to be reached from in front, and is there or is not. */
+  for (const s of new Set([...centre.stalls, ...(centre.counters ?? [])])) {
+    let theirs = null;
+    if (s.who) {
+      const who = somebody(rolling(s.seed), s.sort, false);
+      who.style = (who.style & ~(STYLE.bag + STYLE.coat + STYLE.apron)) + STYLE.apron; who.extra = ['#e8e4d8', '#3f6f9a', '#7a9a5a', '#c9574b'][s.seed % 4];
+      theirs = { theirs: true, look: { sort: s.sort, name: s.who, who } };
+    }
     fronts.push(spot('buy', s.buyer.x, s.buyer.z, s.buyer.yaw, { before: s }));
-    spot('sell', s.seller.x, s.seller.z, s.seller.yaw, { stall: s });
+    spot('sell', s.seller.x, s.seller.z, s.seller.yaw, { stall: s, ...(s.inside && { stand: s.buyer }), ...theirs });
   }
+  /* When a place is one to be at: a kiosk a little before its shutter goes up, and until it is down. */
+  const times = (s) => (s?.stall?.inside && hours.kiosks ? { from: hours.kiosks.from - 0.15, to: hours.kiosks.to + 0.1 } : null);
   for (const d of walks.doors.filter((k) => k.shop)) {
     const side = d.yaw + Math.PI / 2;
     const [x, z] = [d.node.x + Math.sin(side) * 0.95, d.node.z + Math.cos(side) * 0.95];
@@ -481,7 +492,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     p.vx = p.vz = p.speed = 0;
     p.way = null;
     const [a, b] = SPOTS[s.kind]?.stay ?? [4, 10];
-    p.until = clock + roll.range(a, b);
+    p.until = s.theirs ? Infinity : clock + roll.range(a, b);
     if (s.kind === 'priest') vest(p);
     if (s.kind === 'sell' && !(p.who.style & STYLE.apron) && roll.chance(0.6)) {
       p.who.style = (p.who.style & ~(STYLE.bag + STYLE.coat)) + STYLE.apron;
@@ -534,12 +545,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       p.name = s.look.name;
       p.asked = true;
     };
-    if (filling || !seen(s.x, s.z)) {
+    if (filling || s.stall?.inside || !seen(s.x, s.z)) {
       const p = person(s.x, s.z, sort);
       if (!p) return false;
       dress(p);
       settle(p, s);
-      p.until = clock + roll.range(0.2, 1) * rule.stay[1];
+      if (!s.theirs) p.until = clock + roll.range(0.2, 1) * rule.stay[1];
       snap(p);
       return true;
     }
@@ -613,13 +624,15 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
   let tidyAt = 0;
   function tend(filling = false) {
     atHome(filling);
-    const open = (kind) => hour >= POSTS[kind].from && hour < POSTS[kind].to;
+    const open = (s) => { const { from, to } = times(s) ?? POSTS[s.kind]; return hour >= from && hour < to; };
+    // Whoever was still on the way to a stall when it shut has something else to do.
+    for (const p of people) if (!p.gone && p.spot?.coming === p && p.spot.kind === 'sell' && !open(p.spot) && onward(p)) p.last = false;
     const wet = 1 - 0.75 * rain;
     const near = [];
     for (const s of spots) {
       if (s.kind === 'buy' || s.off) continue;
       const d = Math.hypot(s.x - her.x, s.z - her.z);
-      if (d > NEAR || s.by || s.coming || s.next > clock || !open(s.kind)) continue;
+      if (d > NEAR || s.by || s.coming || s.next > clock || !open(s)) continue;
       near.push([d, s]);
     }
     near.sort((a, b) => a[0] - b[0]);
@@ -630,7 +643,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
        their places to somebody nearer, if that is out of her sight. */
     const makeRoom = (s) => {
       const d = Math.hypot(s.x - her.x, s.z - her.z) + 18;
-      const p = people.find((q) => !q.gone && q.spot && q.spot !== meeting && Math.hypot(q.x - her.x, q.z - her.z) > d && !seen(q.x, q.z));
+      const p = people.find((q) => !q.gone && q.spot && q.spot !== meeting && !q.spot.theirs && Math.hypot(q.x - her.x, q.z - her.z) > d && !seen(q.x, q.z));
       if (!p) return false;
       gone(p);
       posted -= 1;
@@ -642,7 +655,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       party.forEach((k) => done.add(k));
       const rule = POSTS[s.kind];
       const joined = (s.group ?? []).some((k) => k.by);
-      if (!roll.chance(joined ? 0.95 : rule.full * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
+      if (!s.theirs && !roll.chance(joined ? 0.95 : rule.full * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
       if (posted + party.length > room.posted && !makeRoom(s)) break;
       for (const k of party) if (fill(k, filling)) { sent += 1; posted += 1; } else k.next = clock + 3;
     }
@@ -1242,12 +1255,13 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
         if (p.home && !seen(p.x, p.z)) { gone(p); return; }
         if (clock > p.until && !(p.home && clock < p.until + 30 && hour > 20) && !onward(p)) p.until = clock + 5;
       } else {
-        const rule = POSTS[p.do];
+        const rule = times(s) ?? POSTS[p.do];
         const shut = rule && (hour >= rule.to || hour < rule.from);
         if (p.held > clock) p.until = Math.max(p.until, p.held + 1);
         if (shut && !p.packing) { p.packing = true; p.until = Math.min(p.until, clock + roll.range(0.5, 7)); }
         if (clock > p.until && !p.back) {
           p.packing = false;
+          if (s?.stall?.inside) { gone(p); return; }
           if (!onward(p)) p.until = clock + 6;
         }
       }

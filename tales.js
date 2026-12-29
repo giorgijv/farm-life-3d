@@ -267,22 +267,10 @@ export function faultWith({ farm }) {
 export const LEAVES_IT = 3;
 export const THEN_TELLS = 2;
 
-/* Something in the farmer's bag that was not bought to be eaten. Each of them asks
-   about what there could be in it for them, and about nothing else; it is given,
-   or it is for somebody else, and tomorrow they may ask again. */
-const gift = (what, en, give, not, deed, only = () => true, name = `gift${what}`) => ({
-  ask: name, when: (n, t) => n.bag?.[what] > 0 && t.at[name] !== n.day && only(t), en,
-  answers: () => ({ give: [...give, { gift: what, ...deed }], keep: [...not, {}] }),
-});
-const CAKES = '🎁 They’re for you'; const NO = '🙂 It’s for somebody else'; const FOR = '💐 They’re for you'; const BOOK = '📕 It’s for the children';
-
+/* And what comes up again and again. Before these come the presents, if there is one to be
+   asked about (presents.js, which puts them there). */
 export const TURNS = {
-  merab: [gift('cakes', 'You’re carrying that as if it could go off. … Is it cake? The last cake in our house lived for a minute and a half.',
-    [CAKES, 'For us? Vato! VATO! … Right. I’m off round your fence, before they ask me to divide it. It’ll hold till the end of the week.'], [NO, 'Then hide it before you go past our gate. They can hear string.'], { guard: 6 }),
-  gift('book', 'Is that a goat on the front? … There’s one who’s been a goat since Tuesday. He’d want to know how it ends.',
-    [BOOK, 'Vato! There’s a book in which you win! … He’s gone. That’s an hour. I could do your whole fence in an hour.'], [NO, 'Then it’s about some other goat.'], { guard: 5 }),
-  gift('flowers', 'Flowers. … Have I forgotten something? What’s today?',
-    [FOR, 'For us! … Then I haven’t forgotten anything. I’ll say they’re from me, and look at your fence, and we’re quits.'], [NO, 'Good. I mean, good for them. I’ll go and look at the calendar all the same.'], { guard: 4 }), {
+  merab: [{
     ask: 'belt', when: (n) => wantsPiece(n, 'belt'),
     en: 'A belt? On my shelf, since spring? … Oh. THAT’s what that is. I’ve been holding the beans up with it.',
     answers: () => ({
@@ -302,12 +290,7 @@ export const TURNS = {
     }),
   }],
   // When he is up in the hills there is still somebody who knows where the shelf is.
-  nestan: [gift('cakes', 'Is that from the cake shop? … I’m not asking. I only saw the string.',
-    [CAKES, 'You shouldn’t have! Now sit down. No, you sit down. And here, take these with you, my mother-in-law’s made forty, and there are only seven of us.'], [NO, 'Of course it is. Go on, before the children see it.'], { give: { bag: { churchkhela: 2 } } }),
-  gift('book', 'A goat, with a hat. … Tako reads to him, and he bleats where it says so. Is it a long one?',
-    [BOOK, 'Tako! Vato! Wash your hands! … Listen to that. That’s what it sounds like when they’re reading. Here, take this, before it’s over.'], [NO, 'Is it. Then don’t let it be seen.'], { give: { bag: { churchkhela: 1 } } }),
-  gift('flowers', 'Oh, who’s ill? … Nobody? You’re just carrying them?',
-    [FOR, 'For me! On a weekday! … I’ll put them where he sees them when he comes in, and I won’t say a word. Take one of these.'], [NO, 'Then hold them the right way up. There.'], { give: { bag: { churchkhela: 1 } } }), {
+  nestan: [{
     ask: 'belt', when: (n) => wantsPiece(n, 'belt') && isAway(n.tales?.merab, n.day),
     en: 'His shelf? I dust round it. Is it this one? It’s been holding my beans up.',
     answers: () => ({
@@ -315,10 +298,7 @@ export const TURNS = {
       beans: ['🫘 And your beans?', 'They’ve got each other. Go on, take it.', { found: 'belt' }],
     }),
   }],
-  gela: [gift('cakes', 'What’s in the box? It’s not a carburettor, it’s too light for one.',
-    [CAKES, 'Cake! With both hands? Then I’d have to put the hammer down. … I’ve put it down. I’ll leave it there a few days, and see how it likes that.'], [NO, 'Pity. It’s a good box. If it’s ever empty, I’ve got bolts.'], { hush: 4 }),
-  gift('flowers', 'Those won’t hold. The stems are too thin. What are they for?',
-    [FOR, 'For to look at? … Tsiala! What do we do with these? … She says I’m to stop, and come in, and look at them. For two evenings, she says.'], [NO, 'Ah. Keep them out of the oil, then.'], { hush: 2 }), {
+  gela: [{
     // On a Sunday, because he does not know it is one, and two nights in seven besides (gelaIsAtIt in script.js).
     ask: 'noise', when: (n, t) => n.loud && t.at.noise !== n.day,
     en: 'You’ve come about the noise. … No? … You have. I can stop! I only have to know that it’s heard, I can’t hear it myself with the noise.',
@@ -327,14 +307,7 @@ export const TURNS = {
       go: ['👍 I don’t mind it', 'You’re the first! You and the sheet. Then I’ll do the other side as well.', {}],
     }),
   }],
-  shalva: [gift('oldwine', 'What’s that you’ve got there, with the wax on it? … No. … It can’t be. There were six of those, and I was at the christening where they drank five.',
-    ['🍾 It’s the sixth', 'The sixth! And you carried it here on foot, past the whole of Khoni! I won’t open it. I’ll tell them about it. For three days I’ll tell them, from one end of the bazaar to the other, and who it was that brought it!'], [NO, 'Somebody else! Then they’ll need help with it. Say that I said so.'], { praise: 3 }, (t) => !t.praise),
-  gift('oldwine', 'Don’t say it. I counted six. I’ve said six at four weddings. … What’s that one, then?',
-    ['🍾 There was a seventh', 'A seventh! Then I was right to be sad about it all those years! This they have to hear, and from the beginning. Give me three days.'], [NO, 'Then I never saw it, and there were six.'], { praise: 3 }, (t) => !!t.praise, 'giftseventh'),
-  gift('wine', 'I know that jug! That’s Badri’s, from the corner of the cellar where it’s cool. Now where would you be taking that, on such a day?',
-    ['🏺 To you', 'To me! Then it’s come home! … Wait. Nobody goes away from my gate with empty hands. There’s walnuts in these, and the sun of a whole October.'], [NO, 'Then to somebody else’s health! I can do that from here.'], { give: { bag: { churchkhela: 3 } } }),
-  gift('flowers', 'Flowers! Who’s getting married? And why was I not asked to speak?',
-    [FOR, 'To me! Nobody has given me a flower since the army! That one goes in my buttonhole, and the rest go in the jug, and this goes to you!'], [NO, 'Then tell them that Shalva wishes them eleven children! One of them will be good at something!'], { give: { bag: { churchkhela: 2 } } }), {
+  shalva: [{
     ask: 'hinge', when: (n) => wantsPiece(n, 'hinge'),
     en: 'The hinge? But if I give it to you, the gate shuts! … And then somebody has to open it. And then they’re half way in. … Take it! Take it, why didn’t he say?',
     answers: () => ({
@@ -350,10 +323,7 @@ export const TURNS = {
     ][n.day % 3],
     answers: () => SITS_DOWN(),
   }],
-  zhuzhuna: [gift('cakes', 'What’s in there? … I can see that it’s a box. I’m asking what’s in it.',
-    [CAKES, 'What have I done? … They’ll be stale. … They’re not stale. Well. I’ve seen nothing this week. My eyes aren’t what they were.'], [NO, 'It would be. … It’s none of my business. Who?'], { quiet: 8, unsaid: true }),
-  gift('flowers', 'Out of whose garden? … I count mine, you know.',
-    [FOR, 'Bought. With money. … Well, they’ll be dead by Thursday. … I’ll put them in the window. So that people see what it looks like, a decent thing.'], [NO, 'I didn’t ask. I counted.'], { quiet: 6, unsaid: true }), {
+  zhuzhuna: [{
     ask: 'fault', when: (n, t) => n.day - (t.at.fault ?? t.on) >= LEAVES_IT,
     en: (n) => FAULTS[faultWith(n)],
     answers: (n) => ({

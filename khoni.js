@@ -847,6 +847,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: nextDoor.flatMap((h) => h.cars) });
   // Laid last, since what is in the way is everything above.
   const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD }, visits: { nino7: VISITS } });
+  const inThem = { coming: null, now: null, at: 0 }; // the kiosks
   const stands = blocks.build(townLook.materials, (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
@@ -982,6 +983,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     past: (a, b) => clearOfCars(town.traffic?.near(a.x, a.z, 8) ?? [], a, b),
     post: (a, b, wide) => postBefore(solids, a, b, wide) || postBefore(views, a, b, wide),
     over: (a) => overhead(views, a),
+    /** How far in under the bazaar's roof: 0 is out of doors, 1 is where the day does not reach. */
+    roofed(x, z) {
+      const { x: mx, z: mz, w, d, yaw } = SITES.market; const [dx, dz, c, s] = [x - mx, z - mz, Math.cos(yaw), Math.sin(yaw)];
+      const f = Math.min(1, Math.max(0, Math.min(w / 2 - Math.abs(dx * c - dz * s), d / 2 - Math.abs(dx * s + dz * c)) / 2.2)); return f * f * (3 - 2 * f);
+    },
     lampsOut(out) { scene.getObjectByName('lamplight').visible = !out && !lights; },
     /** What there is to see by after dark, where that can be worked out (lamps.js). */
     lights,
@@ -998,6 +1004,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     }),
     /** Everything that stands still, for whoever wants to look at it from above (rain.js). */
     stands,
+    kiosks: () => inThem.now,
     /* The numbers the hour and the season come down to. */
     lookState: () => Object.fromEntries(Object.entries(townLook.uniforms).map(([k, v]) => [k, v.value])),
     update({ season: now, hour, night, sunAlt, moonlight, camera, now: ms, wind, rain }) {
@@ -1008,6 +1015,10 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       // the card has it ready by the evening.
       scene.getObjectByName('lamplight').geometry.setDrawRange(0, townLook.uniforms.uLamp.value > 0 ? Infinity : 0);
       centre.station.board.update(hour, townLook.uniforms.uLamp.value, Math.hypot(camera.position.x - centre.station.x, camera.position.z - centre.station.z) < 45);
+      // What is in the kiosks comes when somebody is near enough to see that there is any (kiosks.js).
+      const { kiosks } = centre.station; const off = Math.hypot(camera.position.x - kiosks[1].x, camera.position.z - kiosks[1].z);
+      if (off < 75 && !inThem.coming) inThem.coming = import('./kiosks.js').then((m) => { inThem.now = m.buildKiosks({ materials: townLook.materials, kiosks, hours: hours.kiosks, hour }); scene.add(inThem.now.group); });
+      inThem.now?.update(hour, Math.min(0.25, (ms - inThem.at) / 1000), off); inThem.at = ms;
       beyond.haze(sunAlt, moonlight, scene.fog.color);
       beyond.update({ season: now, night, rain, fog: scene.fog.color });
       look(camera.position, undefined, camera);

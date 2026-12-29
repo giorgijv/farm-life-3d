@@ -591,7 +591,7 @@ test.describe('What somebody is waiting for', () => {
       ];
       // What there has to be for each of them to come up at all.
       const pieces = { tales: { gela: { part: 1, on: 10, at: {}, seek: { belt: 0, hinge: 0, plug: 0 } } } };
-      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
+      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, gifthoney: { bag: { honey: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
       const say = (id, now, ask) => {
         const w = speak(id, now, { met: 1, last: now.day, told: {} });
         const at = `${id} ${ask}`;

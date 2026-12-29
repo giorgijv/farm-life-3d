@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { STAND, stand } from './khonimap.js';
-import { STATION, YARD } from './khonisites.js';
+import { OUTDOORS, STATION, YARD } from './khonisites.js';
 import { dice, doorway, glazing, standing, tree } from './khonihomes.js';
 
 const TAR = '#8b8982';
@@ -27,8 +27,11 @@ const STEEL = '#5b666b';
 const TIN = '#4f8f97';
 const WALL = '#e7dcc3';
 const YELLOW = '#e2b93f';
-/* The kiosks, from the ticket office on, which is the left of them: what each is painted and what it sells. */
-const KIOSKS = [['#3f6fa8', 'drinks'], ['#3fa79c', 'khachapuri'], ['#d9843a', 'papers'], ['#9aa0a3', 'flowers']];
+const CREAM = '#efe6cf';
+/* The kiosks, from the ticket office on, which is the left of them: what each is painted, and whose it is. */
+const KIOSKS = [['#3f6fa8', 's-drinks'], ['#3fa79c', 's-khachapuri'], ['#d9843a', 's-papers'], ['#9aa0a3', 's-flowers']];
+/** The hatch of one, as stands.js has to know it: how wide, from where up to where, and how far in it stands. */
+export const HATCH = { wide: 1.52, low: 0.98, high: 1.98 };
 madeOf('asphalt', TAR, NEWER, OLDER);
 madeOf('concrete', KERB, '#a7a294');
 madeOf('paving', SLAB);
@@ -214,6 +217,7 @@ export function buildStation({ blocks, solids, views, seats, lamps, signs, aniso
     const id = `stand${i + 1}`;
     signs.put(at(u, back - deep / 2 + 0.12), id, 0, 2.16, 0.02, 1.9);
     signs.put(at(u, back - deep / 2 + 0.12, Math.PI), id, 0, 2.16, 0.06, 1.9);
+    views.box(...stand(u, back - deep / 2 + 0.12), 2, 0.16, STAND.yaw, 2.58, 'stand sign').y0 = 2.1;
   }
   // A bin at each end.
   for (const u of [c0 - 0.1, c1 + 0.1]) {
@@ -241,7 +245,7 @@ export function buildStation({ blocks, solids, views, seats, lamps, signs, aniso
   views.box(o.x, o.z, o.w + 0.4, o.d + 0.6, o.yaw, h + 1.1, 'station');
   pen.box(1.65, 0.98, o.d / 2 + 0.03, 2.02, 1.42, 0.06, '#3d4347');
   const board = buildBoard(pen, { board: [1.65, 1.04, o.d / 2 + 0.08, 1.9, 1.27], clock: [1.72, h + 0.23, o.d / 2 + 0.17, 0.82, 0.82] }, anisotropy);
-  say('station', pen, o, { door: [-o.w / 2 + 0.95, o.d / 2 + 0.6] }, 'BUS STATION', 'ავტოსადგური');
+  say('station', pen, o, { door: [-o.w / 2 + 0.95, o.d / 2 + 0.6], leaf: o.d / 2 }, 'BUS STATION', 'ავტოსადგური');
 
   /* ---- The kiosks ---- */
   const k = STATION.kiosks;
@@ -249,29 +253,42 @@ export function buildStation({ blocks, solids, views, seats, lamps, signs, aniso
   const each = k.w / KIOSKS.length;
   blocks.snow = 0.9;
   row.box(0, 2.62, 0.15, k.w + 0.3, 0.14, k.d + 0.9, '#8f9598', 'B');
-  KIOSKS.forEach(([hex, sells], i) => {
+  /* Four walls of tin with a hatch in the front one, and whoever has it stands inside.
+     What is on the shelves, and the shutter, are stands.js's. */
+  const [wide, front] = [each - 0.08, k.d / 2]; const beside = (wide - HATCH.wide) / 2;
+  const kiosks = KIOSKS.map(([hex, id], i) => {
     const one = row.from((i + 0.5) * each - k.w / 2, 0);
-    const wall = { w: each - 0.08, d: k.d, x: 0, z: 0 };
-    one.box(0, 0, 0, wall.w, 2.62, wall.d, hex, 'tB');
-    one.box(0, 0, wall.d / 2 + 0.015, wall.w - 0.1, 0.92, 0.05, '#e8e0cc'); // tin, below the hatch
-    glazing(one, wall, 'f', 0, 0.98, wall.w - 0.45, 1.0, '#e8e0cc', roll, 2);
-    one.box(0, 0.94, wall.d / 2 + 0.14, wall.w - 0.35, 0.05, 0.28, '#8a5f3b');
-    signs.put(one, sells, 0, 2.12, wall.d / 2 + 0.1, wall.w - 0.35);
-    const out = (x, z) => blocks.at(...one.world(x, wall.d / 2 + z), k.yaw).on('near');
-    if (sells === 'papers') { // pegged up by the hatch
-      const rack = out(wall.w / 2 - 0.3, 0.2);
-      for (let n = 0; n < 6; n += 1) rack.box(-0.14 + (n % 2) * 0.28, 0.12 + Math.floor(n / 2) * 0.27, 0, 0.23, 0.24, 0.03, roll.pick(['#f1eee2', '#c9473c', '#3f7fb0', '#e0a63a']));
+    one.box(0, 0, -front + 0.03, wide, 2.62, 0.06, hex, 'tf').box(0, 0, -front + 0.07, wide - 0.12, 2.62, 0.02, CREAM, 'tklr');
+    for (const e of [-1, 1]) {
+      const [within, wall] = e < 0 ? ['tr', 'tfkl'] : ['tl', 'tfkr'];
+      one.box(e * (wide / 2 - 0.03), 0, 0, 0.06, 2.62, k.d, hex, within).box(e * (wide / 2 - 0.07), 0, 0, 0.02, 2.62, k.d - 0.12, CREAM, wall);
+      one.box(e * (HATCH.wide + beside) / 2, HATCH.low, front - 0.03, beside, HATCH.high - HATCH.low, 0.06, hex, 't');
     }
-    if (sells === 'flowers') { // stood out in pails
-      for (let n = 0; n < 5; n += 1) {
-        const pail = out(-wall.w / 2 + 0.3 + n * 0.32, 0.34);
-        pail.drum(0, 0, 0, 0.11, 0.13, 0.3, '#6f8fa0', 7, false);
-        for (let f = 0; f < 5; f += 1) pail.drum(Math.cos(f * 2.5) * 0.08, 0.3, Math.sin(f * 2.5) * 0.08, 0.02, 0.08, 0.16 + (f % 3) * 0.05, roll.pick(['#d94f8a', '#f2c641', '#f6efe0', '#c9473c']), 5);
+    one.box(0, 0, front - 0.03, wide, HATCH.low, 0.06, hex).box(0, HATCH.high, front - 0.03, wide, 2.62 - HATCH.high, 0.06, hex, 'tB');
+    one.box(0, 0, 0, wide - 0.14, 0.03, k.d - 0.14, '#8a6a48', 'lrfk');
+    one.box(0, 0, front + 0.015, wide - 0.1, 0.92, 0.05, '#e8e0cc'); // tin, below the hatch
+    one.box(0, 0.94, front + 0.02, HATCH.wide + 0.1, 0.05, 0.62, '#8a5f3b', 'B'); // and what is put down on, half of it inside
+    signs.put(one, OUTDOORS[id].sign, 0, 2.12, front + 0.1, wide - 0.35);
+    if (id === 's-flowers') { // and by the pail outside, to either side of whoever is buying
+      blocks.wares?.at(one, 'flowers', { at: [-0.64, 0.64], z: front + 0.34 });
+      for (const e of [-0.64, 0.64]) {
+        solids.post(...one.world(e, front + 0.34), 0.24, 0.6, 'pail');
+        if (blocks.wares) continue;
+        // Where nothing is drawn close to there is a pail all the same, and something red in it.
+        one.drum(e, 0, front + 0.34, 0.11, 0.15, 0.28, '#8f9ba0', 8).box(e, 0.28, front + 0.34, 0.2, 0.16, 0.2, '#4f7d3a', 'B');
+        for (const [u, v, hex] of [[-0.08, 0.06, '#c9283c'], [0.07, 0.08, '#f2e6c8'], [0.02, -0.07, '#e8b23a']]) one.box(e + u, 0.42, front + 0.34 + v, 0.11, 0.1, 0.11, hex, 'B');
       }
     }
+    const by = (z, turn = 0) => { const [x, y] = one.world(0, z); return { x, z: y, yaw: k.yaw + turn }; };
+    return { id, ...by(0), inside: true, seller: by(0.42), buyer: by(front + 0.62, Math.PI) };
   });
   solids.box(k.x, k.z, k.w, k.d + 0.3, k.yaw, 2.7, 'kiosk');
   views.box(k.x, k.z, k.w + 0.3, k.d + 0.9, k.yaw, 2.8, 'kiosk');
+  // Two lamps under the edge of the roof, for whoever is buying and what they buy.
+  for (const u of [-each, each]) {
+    row.of(KIND.lamp()).box(u, 2.55, front + 0.38, 0.9, 0.06, 0.12, '#f4ecd2', 'B').of(1);
+    const [lx, lz] = row.world(u, front + 0.38); lamps.push({ x: lx, z: lz, y: 2.45, r: 3, globe: true });
+  }
 
   /* ---- Light, and what grows ---- */
   for (const [u, v] of STATION.lights) {
@@ -311,5 +328,5 @@ export function buildStation({ blocks, solids, views, seats, lamps, signs, aniso
   const parked = STATION.parked.map(({ u, v, kind, paint, turn = 0 }) => ({ kind, x: stand(u, v)[0], z: stand(u, v)[1], yaw: west + turn, paint }));
 
   const [sx, sz] = stand(...STATION.waits);
-  return { x: sx, z: sz, yaw: STAND.yaw, yard: YARD, parked, board, platform: STATION.platform, posts };
+  return { x: sx, z: sz, yaw: STAND.yaw, yard: YARD, parked, board, platform: STATION.platform, posts, kiosks };
 }

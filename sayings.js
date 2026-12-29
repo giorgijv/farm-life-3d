@@ -10,6 +10,7 @@
  */
 import { NEIGHBOURS, atWork, hasAll, inTheHills } from './neighbours.js';
 import { atTable, partOf, question, toAsk } from './tales.js';
+import './presents.js'; // which are asked about before anything else
 
 /* The first time. Each is a question in its way, and what is answered is
    remembered. The first answer is always one that costs nobody anything. */

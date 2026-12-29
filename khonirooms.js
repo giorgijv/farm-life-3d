@@ -16,6 +16,7 @@ import { hello, noise } from './interiors.js';
 import { PI, FRONT, COLOURS, limewash, tiledWall, brickWall, clayFloor, flags, DRAWN, board, photo, label, pieces } from './roomkit.js';
 import { SHOPS } from './khonishops.js';
 import { TOWNS } from './khonitown.js';
+import { WAYS } from './khoniway.js';
 
 /** A loaf of the bread that is baked here: long, and drawn out to a point at both ends. */
 const shoti = (p, x, y, z, yaw = 0, dark = false, s = 1) => { p.ball(dark ? 'goldDark' : 'gold', 0.07 * s, x, y + 0.035 * s, z, [2.9, 0.5, 0.95], yaw); p.ball(dark ? 'gold' : 'dough', 0.045 * s, x, y + 0.055 * s, z, [2.2, 0.35, 0.6], yaw, 0); };
@@ -469,7 +470,7 @@ const ROOMS = {
     design: shop, deep: 5.75, colours: { wall: '#f1e7c9', dado: '#8fb0c4', rail: '#3f6fa8', paint: '#b23a32', trim: '#7a241e' },
     cells: [board('მაღაზია', 'and what else?', [['თესლი', 'seed'], ['საკვები', 'feed'], ['ფარანი', 'a torch']], '#f7f1df', '#b23a32', '#3f6fa8'), label('seeds', 'თესლი', '#efe0b4', '#2f6b35'), label('feed', 'საკვები', '#e6d3a4', '#7a3b1c')],
   },
-  ...SHOPS, ...TOWNS,
+  ...SHOPS, ...TOWNS, ...WAYS,
 };
 export const HAS_ROOM = Object.keys(ROOMS);
 

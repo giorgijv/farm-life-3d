@@ -5083,10 +5083,11 @@ test.describe('driving her yourself', () => {
     await page.keyboard.up('ArrowUp');
 
     // A key left stuck down would walk her into the fence and hold her there.
+    // She takes a step or two to stop, as anybody does: and then she stands.
     const released = await at(page);
-    await page.waitForTimeout(600);
+    await expect.poll(async () => { const a = await at(page); await page.waitForTimeout(200); const b = await at(page); return Math.hypot(b.x - a.x, b.z - a.z); }, { timeout: 10_000 }).toBeLessThan(0.005);
     const later = await at(page);
-    expect(Math.hypot(later.x - released.x, later.z - released.z)).toBeLessThan(0.05);
+    expect(Math.hypot(later.x - released.x, later.z - released.z)).toBeLessThan(1.4);
   });
 });
 

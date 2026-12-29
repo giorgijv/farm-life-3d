@@ -9494,6 +9494,42 @@ And one that is only the tests': a worker takes over when the one before it has 
 
 *What comes before the first picture* had got to 1,033,789 bytes with all this, and 1,030,000 is what there is. The crows, the wolf and the storm are not in the first picture. They come after it now.
 
+## 121. For whoever is only passing through
+
+*What was still to do of the town's own (§117):* the covered bazaar, the ticket office, the kiosks at the bus station and the guest house. Two of those are rooms. The other two never were: a kiosk is something one stands before, and in the hall one walks about among tables. So there had to be a list that can be had in the open.
+
+**A list in the open.** She stands before a table or a hatch, the button says whose it is, and the camera comes round beside the two of them, so that on the one half of the picture is whoever is speaking and on the other what there is. It goes round the side on which nothing is in the way, and back when she walks on.
+
+**The hall** (`khonisites.js` says who, `khonicentre.js` where) has four tables: Neli's cheese, Bondo's honey, Nargiza's spices, Eldar's walnuts. They come on foot in the morning, each to the one that is theirs and round behind it, and go when the bazaar shuts. It is a shade darker under the roof than out in the sun, and it does not rain in. Three of the things that they have are more than something to eat:
+
+- *Cheese for one's own milk*, four for two. Nothing is paid, and the milk is gone.
+- *Nargiza's mixture*, for a week. What is cooked at home is good for a quarter longer.
+- *A hive*, for 140. Bondo brings it after dark, and from then on it stands under the plum tree at number 7 (`hive.js`): they are out by day, and there is a jar every four days, but for the winter. A jar can be eaten, given to any of the eight neighbours, or taken back to Bondo, who puts it at the front.
+
+**The kiosks** (`kiosks.js`) are Rezo's drinks, Shorena's oven, Zaur's papers and Mzia's flowers. They are hollow now, with somebody in each, open from seven until eight in the evening, and after that the shutters are down. Zaur's paper says what everybody will be after tomorrow.
+
+**The ticket office** (`khoniway.js`) sells a day out. The bus to Kutaisi takes what she has with her, in her arms and in the car if that stands by, and there it fetches a third more than at the bazaar: that is what the plan had said and what it does. She is back in the afternoon, with a picture of where she has been.
+
+- **It is a postcard and not a town** (`journey.js`). There are four, one after another: the Green Bazaar, the Colchis Fountain, the White Bridge, Bagrati. They are painted when they are looked at, in 15 to 28 milliseconds, and nothing is fetched for them but the code. What is said on them was looked up: twenty-seven kilometres by road ([1](https://georgia.travel/en/cities-towns/khoni)); the fountain, its thirty golden beasts, and that they are after small finds out of the ground ([2](https://madloba.info/en/blog/sights-of-georgia/colchis-fountain-kutaisi/), [3](https://www.worldhistory.org/image/18234/colchis-fountain-in-kutaisi/)); the relief on the bazaar's wall ([4](https://madloba.info/en/blog/sights-of-georgia/colchis-relief-kutaisi/), [5](https://publicdelivery.org/kutaisi-market-relief/)); the bridge, and the boy with two hats on its rail ([6](https://georgia.travel/the-white-bridge)); the year 1003 in the floor of the cathedral, and 1692 ([7](https://en.wikipedia.org/wiki/Bagrati_Cathedral)). That Kutaisi was the capital until some year or other is said in many places and not in the same way, and so it is not said here.
+- **All of it is settled before the card is there to be read.** Whoever puts the game away over it has had their day, and has been paid for it.
+- *A crate, with the driver*, is for whoever has no day to spare: what is in her arms goes without her, a tenth goes to him, and the money is there in the morning.
+- *The lost property* is something else every day, for eight days, and it is all good for something.
+
+**The guest house** is Tamriko's: a long table with whoever is staying, a room, a bath behind a door. A night there is one that nobody hammers in, with breakfast, and one gets up beside that bed and not at home. What is on the table goes by the hour. Outside the windows is a garden, and when it is dark, it is dark.
+
+**What was wrong with it, and who found it.**
+
+- *Goods that had been handed over were still there.* `script.js` is one long file, and there were two functions in it called `handOver`. Of two that are called the same the later one counts, and nothing says so. Hers was the one for what one finds on the neighbours' ground, and so there were two cheeses for the milk, and the milk as well. The one for goods is called something else now, and there is a test that no two in there are called the same.
+- *There was no way behind the tables.* Somebody with their arms by their sides is 68 centimetres wide to whatever works out the ways, and between two tables there were 65. Neli could not get to her own cheese. It is 110 now.
+- *The trip was not written down* until something else was: whoever shut the game over the postcard had their coins of the morning, and their tomatoes. The test had said that it is all settled by then, and had looked at what the game knew and not at what was kept.
+- *A night could be paid for twice,* by whoever pressed twice, in the two seconds before it got dark.
+- *It was noon outside the bedroom at nine in the evening.* No test had asked. Somebody looked at a picture.
+- *Whoever was new got off the minibus at the wrong place.* The same thing again, in the scene this time: the function that sets somebody down after the trip was called what the one is called that sets a newcomer down on the first morning, and so they stood in front of a house that they had not yet been told of. The test for that looked only at the plain scripts. It looks at every file now, and at every depth of it; and it was the whole of the tests that found this one, and none of those that had been written for the step.
+- *One evening in ten somebody set up a table after six.* Whoever has a table of their own is sent to it whenever it is empty, and they came to it and unpacked, although it had shut while they were on the way. They turn round now.
+- *With plain pictures there was no pail outside the flower kiosk, and with fine ones one walked into it.* It is the same town in both, and there is a test that says so.
+
+**What it costs to draw:** the ticket office some 4,800 triangles, the guest house 11,400; all four kiosks with what is in them 12,400, which are only there for whoever is near. The rooms, the postcards, the hive and what a neighbour says to a jar of honey are fetched when they are wanted, and a game in which nobody goes there fetches none of them.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

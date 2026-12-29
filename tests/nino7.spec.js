@@ -894,9 +894,10 @@ test.describe('Number 7: the kitchen garden', () => {
 });
 
 /** At a stall that somebody is behind, with or without something to sell. */
+/* Out on the square. Those under the roof have something of their own to sell, and say that first (stalls.spec.js). */
 const atStall = (page, near = null) => page.evaluate((to) => {
   const s = window.Farm3DScene;
-  const { stalls } = s.khoniCentre();
+  const stalls = s.khoniCentre().stalls.filter((q) => !q.id);
   if (s.place() !== 'khoni') s.travel('khoni');
   s.putHerAt(stalls[0].buyer.x, stalls[0].buyer.z);
   s.khoniPeopleRun(20);
@@ -1008,7 +1009,7 @@ test.describe('Number 7: to market', () => {
     await page.evaluate(() => window.Farm3DBridge.load.take());
     const empty = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      for (const q of s.khoniCentre().stalls) {
+      for (const q of s.khoniCentre().stalls.filter((k) => !k.id)) {
         if (s.khoniSpots().some((k) => k.kind === 'sell' && k.by !== null && Math.hypot(k.x - q.seller.x, k.z - q.seller.z) < 0.1)) continue;
         if (s.putHerAt(q.buyer.x, q.buyer.z, q.buyer.yaw) && s.khoniLife().target?.what !== 'talk') return s.khoniLife().target;
       }

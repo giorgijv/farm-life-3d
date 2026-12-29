@@ -30,13 +30,29 @@ const FEW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight
 /* Seed by the bag: another sort every day, and all of them in their turn. Six beds'
    worth for the price of five. */
 const BEDS = 6;
-function seedOfTheDay({ day, seeds, seed }) {
+function seedOfTheDay({ day, seeds, seed }, beds = BEDS, tells = 'Six for the price of five, and sown before anything is taken out of your purse.') {
   const { key, name, emoji, seedCost } = seed(seeds[(day * 5 + 2) % seeds.length]);
-  return {
-    id: 'seed', emoji, name: `${name} seed, for ${FEW[BEDS].toLowerCase()} beds`, price: seedCost * (BEDS - 1),
-    does: { seeds: { [key]: BEDS } }, tells: 'Six for the price of five, and sown before anything is taken out of your purse.',
-  };
+  return { id: 'seed', emoji, name: `${name} seed, for ${FEW[beds].toLowerCase()} beds`, price: Math.round(seedCost * beds * 5 / 6), does: { seeds: { [key]: beds } }, tells };
 }
+
+/* The bus to Kutaisi, as it is on the board at the station (station.js): the first of the
+   day, and the last that one is back from before it is night; and how long all of it takes. */
+export const BUS = { from: 7, every: 40, last: 14 + 1 / 3, takes: 6 };
+const nextBus = (hour) => BUS.from + Math.max(0, Math.ceil(((hour - BUS.from) * 60) / BUS.every - 1e-6)) * (BUS.every / 60);
+const at = (hour) => { const m = Math.round(hour * 60); return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`; };
+const things = (n) => (n === 1 ? 'The one thing' : `The ${n} things`);
+
+/* What has been left on the buses and nobody has come back for: another of them every day. */
+const LOST = [
+  { emoji: '👒', name: 'A straw hat, with cherries on it', price: 16, does: { looks: 2 }, tells: 'Whoever has left it has a small head and good taste. A twentieth more at the bazaar, today and tomorrow.' },
+  { emoji: '🫖', name: 'A flask, full to the top', price: 12, does: { quick: { by: 0.15, hours: 8 } }, tells: 'He fills it again every morning, so that it does not feel left behind. You are quicker for eight hours.' },
+  (now) => { const { price, ...bag } = seedOfTheDay({ ...now, day: now.day + 3 }, 5, 'Out of the pocket of a coat. The coat has been fetched.'); return { ...bag, price: Math.round(price * 0.7) }; },
+  { emoji: '📕', name: 'A novel, without its last page', price: 12, does: { book: 1 }, tells: 'You think of an end yourself, and it is the better one. Read in bed tonight, and you are up as if you had slept for two.' },
+  { emoji: '🧶', name: 'Ear warmers, and somebody’s initials', price: 12, does: { quiet: 3 }, tells: 'Three nights without anybody’s hammer. They are not your initials, but it is dark.' },
+  { emoji: '🍯', name: 'A jar of honey, with a ribbon round it', price: 24, does: { bag: { honey: 1 } }, tells: 'It was going to be a present, and it can still be one.' },
+  { emoji: '🧀', name: 'Two sulguni, in a hat box', price: 34, does: { bag: { sulguni: 2 } }, tells: 'From this morning’s bus. He would like it to be today that they go.' },
+  { emoji: '🥾', name: 'A pair of boots, hardly worn', price: 60, does: { boots: 1 }, tells: 'And both of them, which is rare here. For three weeks you are a little quicker, wherever it is.' },
+];
 
 /* What the theatre has: three plays, and another of them every evening. They were written
    for this town, and nobody has put them on anywhere else. */
@@ -280,6 +296,84 @@ export const COUNTERS = {
     ],
   },
 
+  /* ---- Out in the open: the four tables in the covered hall, and the kiosks at the bus station ---- */
+
+  'm-cheese': {
+    who: 'Neli', says: 'Try a piece. If it squeaks, it is from this morning. If it doesn’t, it isn’t mine.',
+    paint: '#8f6414', stripe: '#b98a34',
+    has: (now) => [
+      { id: 'sulguni', emoji: '🧀', name: 'A sulguni, in a cloth', price: 25, does: { bag: { sulguni: 1 } }, tells: `Into the bag. It is good for ${lasts(0.9, now)}, and can be heard.` },
+      { id: 'smoked', emoji: '🧀', name: 'Two, out of the smoke', price: 46, does: { bag: { sulguni: 2 } }, tells: 'They have hung over her stove for a week. Nothing will ever happen to them again.' },
+      { id: 'swap', emoji: '🥛', name: 'Cheese, for your own milk', price: 0, costs: '4🥛', does: { swap: 4 }, tells: 'Four of milk, and you get two sulguni for it. The whey she keeps, and she will not say what for.' },
+    ],
+  },
+  'm-honey': {
+    who: 'Bondo', says: 'This one is acacia. That one is chestnut, and is for people who have finished with sweet things.',
+    paint: '#94500f', stripe: '#bd7527',
+    has: (now) => [
+      { id: 'jar', emoji: '🍯', name: 'A jar of honey', price: 34, does: { bag: { honey: 1 } }, tells: 'A present. Nobody in your street says no to honey, and one of them will say that she would have.' },
+      { id: 'spoon', emoji: '🍞', name: 'Honey, on a piece of bread', price: 15, does: { feed: 0.6 }, tells: `Until it runs off at the edges. Good for ${lasts(0.6, now)}.` },
+      ...(now.hive && now.honey ? [{ id: 'yours', emoji: '🍯', name: 'One of your own jars, for his table', price: 0, gives: 24, does: { unbag: { honey: 1 } }, tells: 'He puts it at the front, and tells everybody whose bees they were to begin with.' }] : []),
+      { id: 'hive', emoji: '🐝', name: 'A hive, and who lives in it', price: 140, does: { hive: 1 }, tells: 'For the bottom of your yard, under the plum tree. There is a jar in it every four days, but for the winter: then they sleep.' },
+    ],
+  },
+  'm-spice': {
+    who: 'Nargiza', says: 'Smell. No, closer. And now tell me that you were going to cook without it.',
+    paint: '#7d2f16', stripe: '#a64c2a',
+    has: () => [
+      { id: 'mix', emoji: '🌶️', name: 'Her own mixture, for a week', price: 28, does: { spice: 7 }, tells: 'What you cook at home is good for a quarter longer. There are nine things in it, and she will tell you eight.' },
+      { id: 'adjika', emoji: '🫙', name: 'Adjika, on a piece of bread', price: 13, does: { quick: { by: 0.12, hours: 8 } }, tells: 'You are quicker for eight hours, and know why for all of them.' },
+      { id: 'herbs', emoji: '🌿', name: 'Herb seed, for six beds', price: 45, does: { seeds: { greens: 6 } }, tells: 'Dill, coriander, and the purple basil. They are sown as greens, and it is the cheapest way there is to sow them.' },
+    ],
+  },
+  'm-nuts': {
+    who: 'Eldar', says: 'From our own trees. My grandfather planted them for me, and never watered them once without saying so.',
+    paint: '#543a21', stripe: '#77563a',
+    has: (now) => [
+      { id: 'three', emoji: '🍡', name: 'Three churchkhela', price: 42, does: { bag: { churchkhela: 3 } }, tells: `Off the string over his head, and into the bag. Each of them is good for ${lasts(0.5, now)}.` },
+      { id: 'nuts', emoji: '🌰', name: 'Walnuts, a bag of them, cracked', price: 15, does: { bag: { walnuts: 1 } }, tells: `He has done it with his hand, and wants you to have seen it. Good for ${lasts(0.6, now)}.` },
+      { id: 'tklapi', emoji: '🍂', name: 'A sheet of tklapi', price: 8, does: { feed: 0.3 }, tells: `Sour plums, boiled, and spread on a board until the sun has done with them. Good for ${lasts(0.3, now)}.` },
+    ],
+  },
+  's-drinks': {
+    who: 'Rezo', says: 'The green one is tarragon. It is supposed to be that green.',
+    paint: '#27507f', stripe: '#3f6fa8',
+    has: (now) => [
+      { id: 'green', emoji: '🥤', name: 'Tarragon lemonade, ice cold', price: 7, does: { quick: { by: 0.1, hours: 4 } }, tells: 'It goes to the head from behind. You are quicker for four hours.' },
+      ['autumn', 'winter'].includes(now.season)
+        ? { id: 'warm', emoji: '🫖', name: 'Pear compote, out of the urn', price: 8, does: { feed: 0.3 }, tells: `Hot, with a whole pear in it, and what one does with that is one’s own affair. Good for ${lasts(0.3, now)}.` }
+        : { id: 'ice', emoji: '🍦', name: 'An ice cream', price: 8, does: { feed: 0.3 }, tells: `There is vanilla, and there is the other vanilla. Good for ${lasts(0.3, now)}.` },
+      { id: 'seeds', emoji: '🌻', name: 'A cone of sunflower seeds', price: 5, does: { feed: 0.2 }, tells: `Something to do while one waits. Good for ${lasts(0.2, now)}, and for as long as the bus takes.` },
+    ],
+  },
+  's-khachapuri': {
+    who: 'Shorena', says: 'Careful, it is hot. No, really. Everybody thinks that I only say it.',
+    paint: '#1f6e68', stripe: '#3a938b',
+    has: (now) => [
+      { id: 'pasty', emoji: '🥟', name: 'One with beans, out of the oven', price: 18, does: { feed: 0.7 }, tells: `Lobiani, held in paper, and blown on. You are not hungry for ${lasts(0.7, now)}.` },
+      { id: 'two', emoji: '🥡', name: 'Two of them, for the road', price: 34, does: { bag: { pasty: 2 } }, tells: 'Into the bag. It gets warm in there, and everybody on the bus knows.' },
+      { id: 'tea', emoji: '☕', name: 'Tea, in a paper cup', price: 5, does: { quick: { by: 0.08, hours: 3 } }, tells: 'With more sugar than you had said. You are a little quicker for three hours.' },
+    ],
+  },
+  's-papers': {
+    who: 'Zaur', says: 'Nothing has happened again. It is on four pages.',
+    paint: '#8f4d1c', stripe: '#b56c33',
+    has: (now) => [
+      { id: 'paper', emoji: '📰', name: 'The paper', price: 8, does: { tells: 'wish' }, tells: 'What everybody at the bazaar will be after tomorrow is at the back, under the stars.' },
+      { id: 'card', emoji: '💌', name: 'A card, for your grandmother', price: 5, does: { parcel: 'card' }, tells: 'With the fountain on it, and a stamp. She writes back in three days, and has something put in with it.' },
+      seedOfTheDay({ ...now, day: now.day + 6 }, 2, 'In a paper bag, with a picture on it of how it is meant to come out.'),
+    ],
+  },
+  's-flowers': {
+    who: 'Mzia', says: 'Cut at five this morning. They look the better for it, of the two of us.',
+    paint: '#8a2f52', stripe: '#b0567a',
+    has: () => [
+      { id: 'bunch', emoji: '💐', name: 'A bunch, as it comes', price: 14, does: { bag: { flowers: 1 } }, tells: 'A present. It costs less than on the main road, because nobody here ties a bow round it.' },
+      { id: 'one', emoji: '🌼', name: 'One, for your buttonhole', price: 8, does: { looks: 1 }, tells: 'A twentieth more at the bazaar, for the rest of today. Everybody likes to see that there is an occasion.' },
+      { id: 'old', emoji: '🥀', name: 'Yesterday’s, for the compost', price: 5, does: { compost: 1 }, tells: 'They go in under the next bed that you sow, and it is ready a quarter sooner.' },
+    ],
+  },
+
   /* ---- The town's own: khonitown.js ---- */
 
   // Nothing in here is for sale but these, and what they cost is whatever one puts in the box.
@@ -320,6 +414,35 @@ export const COUNTERS = {
       { id: 'stall', emoji: '🏪', name: 'A stall of your own', price: 650, does: { stall: 1 }, tells: 'At the bazaar, with a board over it that says whose it is. From then on you are paid a tenth more there. For good.' },
       { id: 'name', emoji: '🪧', name: 'What the farm is called', price: 40, does: { name: '' }, write: called, suggest: CALLED, tells: 'She writes it in the large book, and you get a board over your gate.' },
     ],
+  },
+
+  /* ---- For whoever is only passing through: khoniway.js ---- */
+
+  'k-station': {
+    who: 'Nodar', says: ({ hour }) => (hour < 12 ? 'Every forty minutes to Kutaisi. If you run, you will catch the one before.' : 'It is not late. The timetable is early.'),
+    paint: '#3f5f73', stripe: '#5d8096', thanks: 'Keep that. Somebody did ask for it once.',
+    has: (now) => {
+      const { along, arms, real, hour, day } = now; const bus = nextBus(hour); const found = LOST[day % LOST.length]; const lost = typeof found === 'function' ? found(now) : found;
+      return [
+        { id: 'kutaisi', emoji: '🚌', name: 'To Kutaisi, and back', price: 14, does: { journey: 1 }, tells: `${real ? 'There, and back again.' : `The one at ${at(bus)}, and you are back at about ${at(Math.round(bus + BUS.takes))}.`} ${along.n ? `${things(along.n)} that you have with you fetch${along.n === 1 ? 'es' : ''} ${along.there}💰 there. At the bazaar it would be ${along.here}.` : 'You have nothing with you to sell there. It would be for the look of it.'}` },
+        { id: 'crate', emoji: '📦', name: 'A crate, with the driver', price: 5, does: { send: 1 }, tells: arms.n ? `What you have in your arms goes there without you, and tomorrow morning there are ${arms.there}💰 for it. At the bazaar it would be ${arms.here}.` : 'What you have in your arms goes there without you, and the money comes back in the morning.' },
+        { ...lost, id: 'lost', does: { lost: lost.does } },
+      ];
+    },
+  },
+  'k-guesthouse': {
+    who: 'Tamriko', says: ({ hour }) => (hour >= 20 || hour < 5 ? 'Shoes there, please. And now do not tell me that you are not tired.' : 'There is always a bed. And when there is none, there is mine.'),
+    paint: '#7a3a35', stripe: '#a05c50', thanks: 'Sit down, sit down. It is all as good as done.',
+    has: (now) => {
+      const { hour, real } = now;
+      return [
+        { id: 'night', emoji: '🛏️', name: 'A night, with breakfast', price: 40, does: { night: 1 }, tells: `${real ? 'By this clock nobody is sent to bed. But nobody hammers here, either, and breakfast is on the table.' : 'In the room on the right. Nobody hammers here, and there is breakfast.'} Tomorrow you are up as if you had slept for two.` },
+        hour >= 5 && hour < 11 ? { id: 'table', emoji: '🍳', name: 'Breakfast, at the long table', price: 24, does: { feed: 1 }, tells: `Eggs, cheese, bread, and three sorts of jam. Good for ${lasts(1, now)}, and somebody passes you everything twice.` }
+          : hour >= 17 && hour < 22 ? { id: 'table', emoji: '🍲', name: 'Supper, with everybody', price: 34, does: { feed: 1.4 }, tells: `What there is, there is a lot of. Good for ${lasts(1.4, now)}, and for as long as somebody has something to tell.` }
+            : { id: 'table', emoji: '🫖', name: 'Tea out of the samovar', price: 9, does: { feed: 0.35 }, tells: `With a spoon of jam, not in it but after it. Good for ${lasts(0.35, now)}.` },
+        { id: 'bath', emoji: '🛁', name: 'A hot bath', price: 15, does: { looks: 1, quick: { by: 0.1, hours: 4 } }, tells: 'Her own soap, and as many towels as you like. Quicker for four hours, and a twentieth more at the bazaar for the rest of today.' },
+      ];
+    },
   },
 };
 /** What a farm could be called, for whoever cannot think of anything. */
@@ -394,6 +517,26 @@ export const LOOKS = {
     notices: {
       name: 'The notices',
       says: ['“Water. On Thursday there is none between ten and twelve. Fill a bucket.”', '“Vines, two years old, from somebody who has too many. Ask for Tamaz.”', '“Lost: a dog. Brown. He does not answer to anything, but he does to cheese.”', '“The bazaar is open from seven to six. This has not changed. Please do not ask at window one.”', '“A wedding! On Saturday. Everybody.”', '“The last bus. It is late. This is known.”'],
+    },
+  },
+  'k-station': {
+    lines: {
+      name: 'Where they go',
+      says: ['Everything begins in Khoni. That is how it looked to the man who drew it, and he had driven the Martvili line for thirty years. On his way home it all ended in Khoni as well.', 'To Kutaisi it is some twenty-seven kilometres, and that takes three quarters of an hour, or as long as it takes the person beside you to tell you about their knee.'],
+    },
+    lost: {
+      name: 'The lost property',
+      says: ['An accordion, a cage with nobody in it, a pair of skis for two left feet, and one boot and a half. Nodar has written down for each of them which bus it came on, and in what weather.', 'Somebody has rung about the accordion. Very quietly, he says, and not from home.', 'The bear stays where he is. She will come back for him. They always do.'],
+    },
+  },
+  'k-guesthouse': {
+    book: {
+      name: 'The guest book',
+      says: ['“We came for one night, and that was eleven nights ago. It was the jam.”', '“The bath is hot. I would like this to be known.”', '“There is a cockerel. It is not mentioned anywhere. It ought to be.”', '“Dear Tamriko, the picture is for the third week. One day it will be worth something. Until then, your house.”', '“I do not snore. That was the wall.”'],
+    },
+    world: {
+      name: 'The map with the pins',
+      says: ['The red one is Khoni, and a blue one is for wherever somebody has come from who has slept here. Tamriko gives them the pin, and they have to find it for themselves.', 'That is why there is one in the middle of the Atlantic. He was very tired, she says, and she did not like to say anything.'],
     },
   },
 };

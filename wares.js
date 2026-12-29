@@ -179,6 +179,7 @@ function crate(h, r, kind, x, y, z, w = 0.62, d = 0.64) {
   if (kind === 'sacks') return sacks(h, r, x, y, z);
   if (kind === 'cheeses') return cheeses(h, r, x, y, z);
   if (kind === 'bottled') return jars(h, r, x, y, z);
+  if (kind === 'honey') return jars(h, r, x, y, z, HONEY);
   const one = ONE[kind]; const [a, b] = Array.isArray(one.size) ? one.size : [one.size, one.size]; const rim = y + 0.13; const floor = y + 0.03;
   const tints = one.tint.map(hue); const sort = r.pick(tints); const mixed = kind === 'pepper' || kind === 'apple' || kind === 'grapes' ? 0.12 : 0.75;
   const colour = () => (r.chance(mixed) ? r.pick(tints) : sort).map((v) => v * r.range(0.84, 1.14));
@@ -218,9 +219,10 @@ function cheeses(h, r, x, y, z) {
   }
 }
 const BOTTLED = ['#b8740e', '#8a0f0a', '#5a7a1c', '#a86014', '#6a1424', '#c78a1c'];
-function jars(h, r, x, y, z) {
+const HONEY = ['#c98a12', '#c98a12', '#9a5608', '#d9a83a', '#7a3c06', '#c98a12']; // acacia, chestnut, and what they could find
+function jars(h, r, x, y, z, of = BOTTLED) {
   for (let j = 0; j < 3; j += 1) for (let i = 0; i < 4; i += 1) {
-    const c = hue(BOTTLED[Math.floor(i / 2 + j * 1.7) % BOTTLED.length]).map((v) => v * r.range(0.85, 1.1)); const lid = hue(r.pick(['#a02a1c', '#b8a050', '#c4c4c0', '#2c5a38'])); const [px, pz, up] = [x - 0.225 + i * 0.15, z - 0.2 + j * 0.17, (2 - j) * 0.06];
+    const c = hue(of[Math.floor(i / 2 + j * 1.7) % of.length]).map((v) => v * r.range(0.85, 1.1)); const lid = hue(r.pick(['#a02a1c', '#b8a050', '#c4c4c0', '#2c5a38'])); const [px, pz, up] = [x - 0.225 + i * 0.15, z - 0.2 + j * 0.17, (2 - j) * 0.06];
     if (up) h.turned(px, y, pz, [[0.075, 0, hue('#6b4c2c')], [0.075, up, hue('#6b4c2c')], [0, up, hue('#6b4c2c')]], 0.9, 4);
     h.turned(px, y + up, pz, [[0.046, 0, c.map((v) => v * 0.5)], [0.052, 0.012, c], [0.052, 0.115, c.map((v) => v * 1.15)], [0.043, 0.132, c.map((v) => v * 0.8)]], 0.06, 14);
     h.turned(px, y + up, pz, [[0.045, 0.128, lid], [0.045, 0.15, lid], [0.041, 0.154, lid], [0, 0.154, lid]], 0.3, 14);
@@ -249,6 +251,7 @@ function bucket(h, r, x, y, z) {
 }
 
 /* What is in season, by the sort of stall: spring, summer, autumn, winter. */
+const TIMES = ['spring', 'summer', 'autumn', 'winter'];
 const STOCK = {
   roots: [['potato', 'onion', 'radish'], ['potato', 'onion', 'carrot'], ['potato', 'onion', 'beet'], ['potato', 'onion', 'cabbage']],
   salad: [['herbs', 'radish', 'cucumber'], ['tomato', 'cucumber', 'herbs'], ['pink', 'pepper', 'herbs'], ['cabbage', 'carrot', 'beet']],
@@ -257,10 +260,10 @@ const STOCK = {
   orchard: [['apple', 'walnut', 'strawberry'], ['plum', 'peach', 'pear'], ['persimmon', 'grapes', 'walnut'], ['mandarin', 'apple', 'walnut']],
   sweet: [['walnut', 'bottled', 'eggs'], ['walnut', 'bottled', 'eggs'], ['walnut', 'bottled', 'grapes'], ['walnut', 'bottled', 'persimmon']],
   spice: [['sacks', 'sacks', 'bottled'], ['sacks', 'sacks', 'bottled'], ['sacks', 'sacks', 'bottled'], ['sacks', 'sacks', 'bottled']],
+  honey: TIMES.map(() => ['honey', 'honey', 'honey']),
   dairy: [['cheeses', 'cheeses', 'eggs'], ['cheeses', 'cheeses', 'eggs'], ['cheeses', 'cheeses', 'eggs'], ['cheeses', 'cheeses', 'eggs']],
 };
 const ROUND = ['salad', 'fruit', 'roots', 'garden', 'sweet', 'orchard', 'spice', 'salad', 'dairy', 'fruit'];
-const TIMES = ['spring', 'summer', 'autumn', 'winter'];
 
 /* -------------------------------------------------------------------- */
 /* Out on the tables                                                     */
@@ -296,7 +299,7 @@ export function buildWares() {
     at(pen, what, more = {}) {
       const [x, z] = pen.world(0, 0); const id = places.length; const mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint);
       mesh.position.set(x, 0, z); mesh.rotation.y = Math.atan2(pen.s, pen.c); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = `wares-${what}-${id}`;
-      const sort = what === 'stall' ? ROUND[id % ROUND.length] : what; group.add(mesh); places.push({ x, z, what, sort, more, mesh, level: -1, made: [null, null, null] });
+      const sort = more.sort ?? (what === 'stall' ? ROUND[id % ROUND.length] : what); group.add(mesh); places.push({ x, z, what, sort, more, mesh, level: -1, made: [null, null, null] });
       return sort;
     },
     sort(camera, now) {

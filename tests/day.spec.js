@@ -200,6 +200,18 @@ test.describe('A day in town: what is open', () => {
     expect(await sellers(18.1)).toBe(0);
   });
 
+  test('whoever is still on the way to a stall when it shuts turns round, and sets nothing up', async ({ page }) => {
+    await load(page, makeSave({})); await at(page, 6.8);
+    await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('khoni'); s.alight(); const { x, z } = s.khoniCentre().stalls[0].buyer; s.putHerAt(x, z); }); await frames(page, 2);
+    // Three of whoever is about, sent to one that is shut already, which is the same thing.
+    const got = await page.evaluate(() => {
+      const s = window.Farm3DScene; s.khoniPeopleRun(5); let sent = 0; for (const q of s.khoniSpots().filter((k) => k.kind === 'sell')) if (sent < 3 && s.khoniSendTo(q.id)) sent += 1;
+      const coming = s.khoniSpots().filter((q) => q.kind === 'sell' && q.coming).length; let most = 0; for (let k = 0; k < 60; k += 1) most = Math.max(most, s.khoniPeopleRun(1).filter((p) => p.do === 'sell').length);
+      return { sent, coming, most, left: s.khoniSpots().filter((q) => q.kind === 'sell' && (q.by || q.coming)).length };
+    });
+    expect(got).toEqual({ sent: 3, coming: 3, most: 0, left: 0 });
+  });
+
   test('fewer people are about once it is dark, whatever the time is', async ({ page, browser, baseURL }) => {
     /* Half past six: dark for an hour in midwinter, and three hours of light
        still to go in midsummer. They are counted as she comes into the town:

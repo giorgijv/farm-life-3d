@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
-import { SITES, HIGH_STREET, BAZAAR, corners, overlap } from './khonisites.js';
+import { SITES, HIGH_STREET, BAZAAR, OUTDOORS, corners, overlap } from './khonisites.js';
 import { pane, roomOf } from './behind.js';
 import { slatted } from './wares.js';
 import { downpipe, putUp, washing } from './fittings.js';
@@ -76,6 +76,10 @@ const SIGNS = {
   stand1: ['1 ქუთაისი', 'KUTAISI', '#2f5c52'],
   stand2: ['2 მარტვილი', 'MARTVILI', '#2f5c52'],
   stand3: ['3 სამტრედია', 'SAMTREDIA', '#2f5c52'],
+  cheese: ['ყველი', 'CHEESE', '#a8791f'],
+  honey: ['თაფლი', 'HONEY', '#a85f14'],
+  spice: ['სანელებლები', 'SPICES', '#8e3a1c'],
+  nuts: ['კაკალი', 'WALNUTS', '#5f4327'],
 };
 const TRADES = ['bread', 'pharmacy', 'shop', 'cafe', 'khachapuri', 'salon', 'post', 'bank', 'books', 'flowers', 'meat', 'wine', 'shoes', 'sweets', 'clothes', 'canteen', 'shop'];
 const SIGN_W = 384;
@@ -387,7 +391,11 @@ function museum(pen, solids, views, signs, site, roll) {
 }
 
 /* The covered market: a roof on posts, open at the front, stalls beneath. */
-function market(pen, near, solids, views, signs, stalls, site, roll) {
+/* The four tables in the hall, two and two: whoever stands behind them has to get there,
+   and somebody is 68 centimetres wide in the walks (walks.js). */
+const TABLES = [-4.8, -1.3, 1.3, 4.8];
+const GAP = (TABLES[2] + TABLES[3]) / 2;
+function market(pen, near, solids, views, signs, stalls, site, roll, lamps) {
   const { w, d, yaw } = site;
   const h = 4.2;
   pen.box(0, 0, 0, w, 0.04, d, '#b3ab9b');
@@ -406,15 +414,38 @@ function market(pen, near, solids, views, signs, stalls, site, roll) {
   for (const s of [-1, 1]) solids.box(...pen.world(s * (w / 2 - 0.15), -0.9), 0.3, d - 1.9, yaw, h, 'market');
   const roofed = views.box(...pen.world(0, 0), w + 0.9, d + 0.9, yaw, h + 2, 'market');
   roofed.y0 = h - 0.1;
-  for (const x of [-4.6, -1.55, 1.55, 4.6]) stall(pen.from(x, -2.2), near.from(x, -2.2), solids, stalls, roll, false);
-  return { door: [0, d / 2 + 0.6] };
+  /* Inside it is as such halls are: oil paint to the shoulder, that can be washed
+     down of an evening, and whitewash over it. */
+  const wall = pen.from(0, 0).made('plain');
+  for (const [y, tall, thick, hex] of [[0.04, 1.5, 0.025, '#93b7aa'], [1.54, 0.05, 0.035, '#5d8577'], [1.59, h - 1.59, 0.015, '#eae5d6']]) {
+    wall.box(0, y, -d / 2 + 0.3 + thick / 2, w - 0.6, tall, thick, hex, 'klrB');
+    for (const s of [-1, 1]) wall.box(s * (w / 2 - 0.3 - thick / 2), y, -0.75, thick, tall, d - 2.2, hex, s < 0 ? 'lB' : 'rB');
+  }
+  /* A lamp over each table, and two over whoever comes in. */
+  for (const [x, z] of [...TABLES.map((x) => [x, -2.75]), [-GAP, 1.5], [GAP, 1.5]]) {
+    for (const e of [-0.5, 0.5]) pen.box(x + e, 3.42, z, 0.015, h - 3.42, 0.015, '#3d4347', 'tB');
+    pen.box(x, 3.36, z, 1.3, 0.06, 0.17, '#e4e6e2').of(KIND.lamp()).box(x, 3.32, z, 1.2, 0.04, 0.1, '#f4ecd2', 't').of(1);
+    const [lx, lz] = pen.world(x, z); lamps.push({ x: lx, z: lz, y: 3.1, r: 3.6, globe: true });
+  }
+  // Four tables, each with somebody's own name for it, and its sign hung over it from a pole.
+  pen.box(0, 2.95, -1.7, w - 0.6, 0.06, 0.06, '#6f8fa0', 'B');
+  Object.keys(OUTDOORS).slice(0, 4).forEach((id, i) => {
+    const x = TABLES[i];
+    stall(pen.from(x, -2.2), near.from(x, -2.2), solids, stalls, roll, false, id);
+    signs.put(pen, OUTDOORS[id].sign, x, 2.5, -1.64, 1.9);
+    views.box(...pen.world(x, -1.7), 2, 0.14, yaw, 2.9, 'hall sign').y0 = 2.42;
+    for (const e of [-0.8, 0.8]) pen.box(x + e, 2.86, -1.7, 0.02, 0.1, 0.02, '#3d4347');
+  });
+  /* In under it, and between the tables to where one stands behind them: what is second
+     to last on either side is before the gap. */
+  return { door: [0, d / 2 + 0.6], ways: [[-GAP, -3.15], [-GAP, -1.2], [0, 0.5], [GAP, -1.2], [GAP, -3.15]] };
 }
 
 /** A stall: a table of crates, and an awning if it is out in the open. The
-    seller stands behind it, at -z, and the customer in front. */
-export function stall(pen, near, solids, stalls, roll, awning = true) {
+    seller stands behind it, at -z, and the customer in front. `id`, if it is one of OUTDOORS. */
+export function stall(pen, near, solids, stalls, roll, awning = true, id = null) {
   const wares = pen.blocks.wares;
-  wares?.at(pen, 'stall');
+  wares?.at(pen, 'stall', { sort: OUTDOORS[id]?.wares });
   const w = 2.4;
   pen.box(0, 0.72, 0, w, 0.08, 0.95, '#a9835a', 'B');
   for (const s of [-1, 1]) pen.box(s * (w / 2 - 0.1), 0, 0, 0.09, 0.72, 0.8, '#8a6a48', 't');
@@ -451,7 +482,7 @@ export function stall(pen, near, solids, stalls, roll, awning = true) {
   solids.box(x, z, w, 0.95, yaw, 0.95, 'stall');
   const [sx, sz] = pen.world(0, -0.85);
   const [bx, bz] = pen.world(0, 0.95);
-  stalls.push({ x, z, yaw, seller: { x: sx, z: sz, yaw }, buyer: { x: bx, z: bz, yaw: yaw + Math.PI } });
+  stalls.push({ id, x, z, yaw, seller: { x: sx, z: sz, yaw }, buyer: { x: bx, z: bz, yaw: yaw + Math.PI } });
 }
 
 /* Flats, of the sort every town in the country has a few of: panels, four
@@ -1218,7 +1249,7 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
   const [hp, , hs] = at('townhall');
   say('townhall', hp, hs, townHall(hp, solids, views, signs, hs, dice(303)));
   const [bp, bn, bs] = at('market');
-  say('market', bp, bs, market(bp, bn, solids, views, signs, stalls, bs, dice(304)));
+  const hall = market(bp, bn, solids, views, signs, stalls, bs, dice(304), lamps); say('market', bp, bs, hall);
   for (const id of ['flatsA', 'flatsB']) {
     const [fp, fn, fs] = at(id);
     say(id, fp, fs, flats(fp, fn, solids, views, seats, fs, dice(id === 'flatsA' ? 305 : 306)), 'FLATS', 'კორპუსი');
@@ -1227,10 +1258,13 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
   {
     const made = twoStorey(gp, gn, solids, dice(307), { w: gs.w, d: gs.d });
     signs.put(gp, 'guesthouse', 0, 2.36, gs.d / 2 + 0.1, 3.4);
-    solids.box(gs.x, gs.z, gs.w, gs.d, gs.yaw, made.top, 'guesthouse');
+    // One can walk in under the balcony, between the posts that it stands on, and go in at the door.
+    const { body } = made.built; const front = body.z + body.d / 2;
+    solids.box(...gp.world(0, body.z), gs.w, body.d, gs.yaw, made.top, 'guesthouse');
+    for (const u of made.posts) solids.post(...gp.world(u, gs.d / 2 - 0.16), 0.17, 2.3, 'column');
     solids.box(...gp.world(made.sx, gs.d / 2 + made.out / 2), 1.1, made.out, gs.yaw, 1, 'stair');
     views.box(gs.x, gs.z, gs.w + 0.8, gs.d + 0.8, gs.yaw, made.top, 'guesthouse').y0 = made.built.eaves - 0.1;
-    say('guesthouse', gp, gs, { door: [0, gs.d / 2 + 0.8] });
+    say('guesthouse', gp, gs, { door: [made.door, front + 0.6], leaf: front });
   }
 
   const shopfronts = shops.map((s) => buildShop(blocks, solids, views, signs, s));
@@ -1257,7 +1291,9 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
 
   return {
     landmarks,
-    places, shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, station,
+    places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, station,
+    /** What sells something of its own, out here: the four in the hall, and the kiosks. */
+    counters: [...stalls.filter((s) => s.id), ...station.kiosks].map((s) => Object.assign(s, OUTDOORS[s.id], { open: s.inside ? 'kiosks' : 'bazaar' })),
     /** The signs are lit from after dusk until the last shop shuts. */
     light(lamp) { signMesh.material.emissiveIntensity = 0.45 + 0.45 * lamp; },
     report: { shops: shopfronts.length, places: places.length, lamps: lamps.length, poles, stalls: stalls.length, benches: seats.length, wires: wires.length / 6 },
