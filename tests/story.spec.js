@@ -415,6 +415,10 @@ test('with something to sell she is sent to a stall with somebody at it, and not
     const s = window.Farm3DScene; window.Farm3DBridge.load.take(); const { stop } = s.khoniCentre(); const out = { seen: 0, round: 0, wrong: [] };
     for (let k = 0; k < 90; k += 1) {
       const a = k * 2.4; const r = 3 + (k % 5) * 2; if (!s.putHerAt(stop.x + Math.cos(a) * r, stop.z + Math.sin(a) * r, 0)) continue;
+      if (k % 3 === 0) { // now and then somebody sets off for the one that she is nearest to
+        const all = s.khoniSpots(); const me = s.farmerAt(); const off = (p, q) => Math.hypot(p.x - q.x, p.z - q.z); const [q] = all.filter((p) => p.kind === 'sell' && p.by).sort((m, n) => off(m, me) - off(n, me));
+        if (q) s.khoniSendTo(all.filter((f) => f.kind === 'buy').sort((m, n) => off(m, q) - off(n, q))[0].id);
+      }
       s.khoniPeopleRun(3, 0.25); const { mark } = s.arrival(); const her = s.farmerAt(); const spots = s.khoniSpots(); if (!mark?.stand) continue;
       const by = (kind, p) => spots.find((q) => q.kind === kind && Math.hypot(q.x - p.x, q.z - p.z) < 0.05);
       const stalls = spots.filter((q) => q.kind === 'sell' && q.by).map((q) => { const [front] = spots.filter((f) => f.kind === 'buy').sort((m, n) => Math.hypot(m.x - q.x, m.z - q.z) - Math.hypot(n.x - q.x, n.z - q.z)); return { front, free: !front.by && !front.coming, far: Math.hypot(front.x - her.x, front.z - her.z) }; }).sort((m, n) => m.far - n.far);
@@ -436,6 +440,6 @@ test('with something to sell she is sent to a stall with somebody at it, and not
     }
     return out;
   });
-  expect(got.seen).toBeGreaterThan(30); expect(got.wrong).toEqual([]); expect(got.round).toBeGreaterThan(0);
+  expect(got.seen).toBeGreaterThan(30); expect(got.wrong).toEqual([]); expect(got.round, JSON.stringify(got)).toBeGreaterThan(5);
   expect(got.stays.asked).toBeGreaterThan(4); expect(got.stays.others, 'somebody else on their way to hers').toBeGreaterThan(0); expect(got.stays.moved).toBe(0);
 });

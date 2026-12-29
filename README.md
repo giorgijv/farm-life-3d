@@ -356,7 +356,7 @@ a yard and a gate you can walk in at, and behind them gardens and fields: hazels
 maize, vines, tea and hay. Their windows light up in the evening,
 and the whole town turns with the seasons. In the middle are the park with
 its fountain, St. George's church, a football pitch, the theatre, the museum, the
-town hall, a bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
+town hall, two schools, the hospital, the police, the old cemetery under its trees, a bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
 People walk to the shops, sell from the stalls, play backgammon in the park,
 sit by their gates, stop to talk, look up as the farmer goes by, and get out
 of the way of her car. There is traffic, which keeps right, queues, stops for
@@ -378,7 +378,7 @@ shoemaker, the flowers, the books, the post office and the bank, where one has s
 Whoever is behind the counter has a list: coffee that makes for quicker feet, bones for the
 dogs, a torch for the way home at night, a box of cakes or a jug of wine for the neighbours,
 who remember it; boots, a haircut that is to be seen from then on, a rose for the path.
-So can the four that belong to the town. In St. George's one lights a candle; in the museum are
+So can the four that belong to the town, and the five that belong to everybody: two schools, the hospital, the police and the petrol station. In St. George's one lights a candle; in the museum are
 six things and what there is to be said about them; the theatre has a play every evening at
 seven, and a seat in the second row; and at the town hall there is a stall of one's own to be had,
 and somebody who writes down what the farm is called: it is on a board over the gate from then on.
@@ -388,10 +388,10 @@ harvest fetches a third more and one comes back with a postcard; and there is a 
 **And one can knock at the neighbours'.** At Merab's somebody is always just about to eat, at Zhuzhuna's one walks on newspaper,
 at Gela's there is an engine on the table, and at Shalva's there is one chair too many, on purpose. Who is in is whoever is not
 out in the street; and what they have there is not to be had in any shop.
-**And at everybody else's**: 253 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
+**And at everybody else's**: 234 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
 there is something to be said about, and the one thing that is made there: honey, stockings, a handle for one's spade, tea to sleep on.
 Whoever works is out until half past five.
-That makes 291 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
+That makes 277 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
@@ -831,6 +831,7 @@ offline once loaded.
 - `households.js` — who lives in all the other houses, what they make and what they tell; `everybody.js` lays out and
   furnishes their rooms
 - `offices.js` — the City Hall and the Police Station inside, and `scarecrow.js` what comes of the uniform
+- `landmarks.js`, `khonipublic.js` — what the open map has besides: two schools, the hospital, the police, the petrol station and the old cemetery, from outside and from inside;
 - `khonitown.js` — the four that belong to the town: church, museum, theatre and town hall;
   `evening.js` is an evening at the play
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,

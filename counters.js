@@ -467,6 +467,53 @@ export const COUNTERS = {
       ];
     },
   },
+  /* ---- And what belongs to everybody: khonipublic.js ---- */
+
+  'k-school1': {
+    who: 'Lia', says: ({ hour }) => (hour < 14 ? 'They can hear you. They hear everything but me.' : 'Sit where you used to sit. Everybody does, sooner or later.'),
+    paint: '#4f7a68', stripe: '#8fb8a4', thanks: 'Good. And now write it down.',
+    has: (now) => [
+      { id: 'weather', emoji: '🌦️', name: 'The weather book of the sixth class', price: 14, does: { almanac: 5 }, tells: 'Every morning at eight, for three years. For five days they tell you what the sky will be doing, and so far the almanac has never been better.' },
+      { id: 'leaves', emoji: '🍂', name: 'Leaves out of the yard, for three beds', price: 17, does: { compost: 3 }, tells: 'Raked by the fourth class, who jumped into them first. Three beds give one more for it.' },
+      { id: 'tray', emoji: '🍲', name: 'A place in the dining room', price: 21, does: { feed: 0.8 }, tells: `What the children have, and as much of it. Good for ${lasts(0.8, now)}, and you carry your own tray back.` },
+    ],
+  },
+  'k-school2': {
+    who: 'Zurab', says: 'You walk like somebody who carries things on one side. Stand here. No. Straight.',
+    paint: '#2f5f8a', stripe: '#6f9cc4', thanks: 'And breathe. That one is for nothing.',
+    has: () => [
+      { id: 'bars', emoji: '🤸', name: 'Twenty minutes on the wall bars', price: 14, does: { quick: { by: 0.15, hours: 8 } }, tells: 'Up, hang, and down again slowly. Quicker by a seventh for eight hours, once you can feel your arms.' },
+      { id: 'shower', emoji: '🚿', name: 'A hot shower', price: 9, does: { looks: 1 }, tells: 'There is a trick to the tap. A twentieth more at the bazaar for the rest of today.' },
+      { id: 'ball', emoji: '⚽', name: 'A ball, hardly kicked', price: 11, does: { bag: { ball: 1 } }, tells: 'Into the bag with it. There are two in your street who have lost theirs over the same fence.' },
+    ],
+  },
+  'k-hospital': {
+    who: 'Dr. Natela', says: ({ hour }) => (hour >= 21 || hour < 6 ? 'If you can stand there and ask, you are not urgent. Sit down all the same.' : 'Say “a”. … That was an “o”.'),
+    paint: '#3f7f78', stripe: '#8fc4bc', thanks: 'And sleep. That I can’t give you.',
+    has: () => [
+      { id: 'drip', emoji: '💉', name: 'Vitamins, through the arm', price: 29, does: { quick: { by: 0.2, hours: 14 } }, tells: 'You feel nothing, and afterwards you feel everything. Quicker by a fifth, for fourteen hours.' },
+      { id: 'sleep', emoji: '😴', name: 'Something to sleep on', price: 14, does: { quiet: 3 }, tells: 'Three nights that no noise gets into. You are up fresh, and quicker until noon.' },
+      { id: 'blood', emoji: '🩸', name: 'To give some of your blood', price: 0, costs: '10 minutes', does: { blood: 1 }, tells: 'You get a glass of juice, a bar of chocolate, and a plaster with a dinosaur on it. By noon the whole bazaar knows, and gives a twentieth more, today and tomorrow. Not again for eight weeks.' },
+    ],
+  },
+  'k-police': {
+    who: 'Tengiz', says: ({ hour }) => (hour >= 21 || hour < 6 ? 'Nothing. It is a quiet town. That is because we are awake.' : 'If it has horns, it is at the end of the corridor.'),
+    paint: '#1f4f86', stripe: '#5f86b4', thanks: 'Written down. Whoever reads it.',
+    has: () => [
+      { id: 'round', emoji: '🚓', name: 'That they drive past, two nights', price: 26, does: { patrol: 2 }, tells: 'Past number 7, with the light on, tonight and tomorrow. No wolf stays for that.' },
+      { id: 'heard', emoji: '👂', name: 'Tea, and what they have heard', price: 10, does: { tells: 'wish', feed: 0.2 }, tells: 'They hear everything in here. What the bazaar will be after tomorrow, for example.' },
+      { id: 'umbrella', emoji: '🌂', name: 'An umbrella nobody has come for', price: 8, does: { looks: 1 }, tells: 'Black, with the head of a duck. With that over your arm you are somebody: a twentieth more at the bazaar, for the rest of today.' },
+    ],
+  },
+  'k-petrol': {
+    who: 'Jumber', says: ({ hour }) => (hour >= 22 || hour < 6 ? 'You as well? Sit down on the tyres, they are clean.' : 'Full? Or for as much as you have on you?'),
+    paint: '#2f7d54', stripe: '#6fb48c', thanks: 'And the windscreen I do for nothing.',
+    has: () => [
+      { id: 'tank', emoji: '⛽', name: 'A full tank, of the good one', price: 36, does: { fuel: 4 }, tells: 'The car goes a tenth better for it: today, and for three days more.' },
+      { id: 'coffee', emoji: '☕', name: 'What comes out of the machine', price: 5, does: { quick: { by: 0.1, hours: 4 } }, tells: 'It is brown, and it is hot. Quicker by a tenth, for four hours.' },
+      { id: 'roll', emoji: '🌭', name: 'A sausage, in a roll', price: 19, does: { feed: 0.7 }, tells: 'It has been going round since this morning, and has seen everybody. With mustard.' },
+    ],
+  },
   /* The four in St. Nino Street, at home. What there is there is cheaper than in a shop, there is one of it a day, and
      nobody would call it buying: each of them has their own way of not having taken anything for it. */
   'k-merab': {
@@ -629,6 +676,56 @@ export const LOOKS = {
     lost: {
       name: 'The lost property',
       says: ['An accordion, a cage with nobody in it, a pair of skis for two left feet, and one boot and a half. Nodar has written down for each of them which bus it came on, and in what weather.', 'Somebody has rung about the accordion. Very quietly, he says, and not from home.', 'The bear stays where he is. She will come back for him. They always do.'],
+    },
+  },
+  'k-school1': {
+    letters: {
+      name: 'The letters',
+      says: ['Thirty-three of them, and not one has a big one and a small one: a name begins like everything else. It is one of three scripts that this language has had, and all three are still written.', 'Under them hang the pictures of the first class. The house has two suns, because there was some yellow left over.'],
+    },
+    slate: {
+      name: 'The blackboard',
+      says: ['“37 × 4”, the long way round, and it is right. Next to it is a cow with five legs. One of them may be the tail.', 'It has been asked who drew that. Eleven of them said at once that it was a very good cow.'],
+    },
+  },
+  'k-school2': {
+    score: {
+      name: 'The score',
+      says: ['“8 ა — 41, 8 ბ — 39.” It has said that since the last day of the school year before last. Whoever puts it back has to play it again, and 8 ა are all at university.'],
+    },
+    bars: {
+      name: 'The wall bars',
+      says: ['Fourteen of them. On the top one there are two initials, a heart and a date. Zurab knows whose they are, and he was at the wedding.', '“One hand for yourself, one for the bar.” That is not a rule of the school’s. It is just so.'],
+    },
+  },
+  'k-hospital': {
+    eyes: {
+      name: 'The letters on the wall',
+      says: ['The first five say where you are. If you can read the last line, it says “divashli”, which is an apple, and there is nothing the matter with your eyes.', 'Everybody in Khoni knows it by heart. Dr. Natela has another one in the drawer.'],
+    },
+    doors: {
+      name: 'The doors that swing',
+      says: ['“Only when you are called.” Behind it somebody laughs, and a trolley goes by with one wheel that has something to say.', 'Upstairs, at the third window from the left, everybody who was born in this town in the last fifty years has been held up once for somebody in the yard to see.'],
+    },
+  },
+  'k-police': {
+    dog: {
+      name: 'Who is asleep on the mat',
+      says: ['She came in out of the rain, and was entered under “found”. In the box for “by whom” it says “by herself”.', 'The tag in her ear means that she has been to the vet, and belongs to nobody: that is, to everybody. All of them with a tag go about the town like that, and are fed by whoever has just had dinner.'],
+    },
+    board: {
+      name: 'What has been handed in',
+      says: ['“Umbrellas, 4. Keys, 9. A cow, 1.” The cow has been crossed out, and written in again, and crossed out.', 'It is all of glass here so that anybody can see what is being done. 112 is the number to ring, by day and by night, and it is the same one for the police, the doctor and the fire.'],
+    },
+  },
+  'k-petrol': {
+    roads: {
+      name: 'The road map',
+      says: ['To the right it goes to Kutaisi, down to Samtredia, and up to Martvili. The sea is on the left, where everybody’s finger goes first, and the paper is worn through there.', 'The ring is from a glass. Jumber says that it is a roundabout, and that they will build it yet.'],
+    },
+    tyres: {
+      name: 'The four tyres',
+      says: ['Somebody left them in March, and was only going to fetch a jack. “They are winter tyres,” says Jumber. “He’ll be back when it snows.”'],
     },
   },
   'k-guesthouse': {

@@ -66,7 +66,6 @@ import { buildWays } from './ways.js';
 import { across, buildGoing, lengthOf, wayTo } from './going.js';
 import { DOWNSTAIRS, TURN_RATE, UPSTAIRS, buildLegs, forTheWay, gear, indoors, stoops } from './legs.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
-import { buildWheel } from './wheel.js';
 import { buildMarks } from './marks.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -6620,8 +6619,8 @@ ${lit}`;
      road matters more if leaving it costs something — this is what keeps the
      drive on the route rather than making the route a suggestion. */
   const CAR_OFFROAD_TOP = 5.5;
-  /* Gela has been at it (tales.js), and it pulls like a young one. */
-  const tuned = () => (bridge.getState().tales?.gela?.tuned !== undefined ? 1.15 : 1);
+  /* Gela has been at it (tales.js), and it pulls like a young one; and there is good petrol in it (deeds.js). */
+  const tuned = () => { const s = bridge.getState(); return (s.tales?.gela?.tuned !== undefined ? 1.15 : 1) * (s.kept?.fuel >= s.day ? 1.1 : 1); };
 
   const carOnRoad = () => (town
     ? town.onRoad(carAt.x, carAt.z, 0.6)
@@ -6853,9 +6852,10 @@ ${lit}`;
   const ROAD_TOP = { highway: CAR_TOP, main: 11, street: 9, lane: 6.5, yard: 4.5 };
   const wheels = {};
   let nobodyAbout = false; // khoniFolkOut
-  const wheelHere = () => (wheels[town ? 'town' : 'country'] ??= buildWheel(town
+  const alone = ({ steer }) => ({ steer, top: Infinity }); // until that has come
+  const wheelHere = () => (wheels[town ? 'town' : 'country'] ??= outThere && outThere.buildWheel(town
     ? [...town.streets.edges.map((e) => ({ id: e.id, samples: e.samples, half: e.half, top: ROAD_TOP[e.cls] })), herDrive()]
-    : ROUTES.map((r) => ({ id: r.id, samples: r.samples, half: ROAD_WIDTH / 2, top: THROUGH.has(r.id) ? CAR_TOP : 8 })), { half: CAR_SOLID.hx, turn: CAR_TURN }));
+    : ROUTES.map((r) => ({ id: r.id, samples: r.samples, half: ROAD_WIDTH / 2, top: THROUGH.has(r.id) ? CAR_TOP : 8 })), { half: CAR_SOLID.hx, turn: CAR_TURN })) ?? { help: alone, back: alone };
   /* Her own: from the middle of the street, in at the gate, along the tracks that are
      worn there, and into the garage as far as it goes. */
   function herDrive() {
@@ -6884,7 +6884,7 @@ ${lit}`;
       return { ...h, top: Math.min(h.top, Math.max(1.2, Math.sqrt(2 * CAR_BRAKE * 0.7 * Math.max(0, room - 0.5)))) };
     }
     const clear = (p) => { for (const f of [0.4, 0.7, 1]) if (carNoRoom(carAt.x + (p.x - carAt.x) * f, carAt.z + (p.z - carAt.z) * f)) return false; return true; };
-    const h = wheelHere().help({ x: carAt.x, z: carAt.z, heading: carHeading, speed: carSpeed, steer: drive.x, over: drive.over }, clear);
+    const h = wheelHere().help({ x: carAt.x, z: carAt.z, heading: carHeading, speed: carSpeed, steer: drive.x, over: drive.over, pulls: tuned() }, clear);
     const v = Math.max(1, carSpeed);
     const room = roomBefore(-h.steer * CAR_TURN * Math.min(1, v / CAR_GRIP_SPEED) / v, (v * v) / (CAR_BRAKE * 1.4) + 1.8);
     return { ...h, top: Math.min(h.top, Math.max(1.4, Math.sqrt(2 * CAR_BRAKE * 0.7 * Math.max(0, room - 0.5)))) };
@@ -8078,6 +8078,7 @@ ${lit}`;
     // And the town's own.
     'k-church': 'Church of St. George', 'k-museum': 'Museum', 'k-theatre': 'Theatre', 'k-townhall': 'Town Hall',
     'k-station': 'Ticket Office', 'k-guesthouse': 'Guest House',
+    'k-school1': 'School No. 1', 'k-school2': 'School No. 2', 'k-hospital': 'Hospital', 'k-police': 'Police', 'k-petrol': 'Petrol Station',
     // And the four in St. Nino Street, where one knocks (nextdoor.js has put their doors up).
     'k-merab': 'Merab’s', 'k-zhuzhuna': 'Zhuzhuna’s', 'k-gela': 'Gela’s', 'k-shalva': 'Shalva’s',
   };

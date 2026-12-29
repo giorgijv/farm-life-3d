@@ -93,6 +93,9 @@ Each is finished, tested and live before the next is begun.
 3. **What is really there.** The green beside the park is the central stadium, and
    gets a pitch; St. George's stands between that and the park; a school, the hospital,
    the petrol station at the corner of St. Nino Street.
+   *Done (v124): the pitch and the church came with step 2; now two schools, the hospital,
+   the police, the petrol station and the old cemetery, each within 28 m of where the open
+   map has it, each with a door that opens, somebody behind it, and something to be had.*
 4. **Getting about.** The ways are two and a half times as long: how long the first
    walk, a day's work and the way to market take, on foot, by car and by minibus, and
    what has to be put right about the clock, the story and the minibus for that.

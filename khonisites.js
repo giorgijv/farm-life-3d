@@ -14,7 +14,7 @@
  */
 import { STAND, stand, toWorld } from './khonimap.js';
 
-const site = (px, w, d, yaw) => { const [x, z] = toWorld(px); return { x, z, w, d, yaw }; };
+const site = (px, w, d, yaw, more) => { const [x, z] = toWorld(px); return { x, z, w, d, yaw, ...more }; };
 export const SITES = {
   church: site([302, 573], 9, 13, 2.985), // its door to the west, as they are
   theatre: site([384.8, 663.8], 12, 8, -0.199),
@@ -24,6 +24,13 @@ export const SITES = {
   flatsA: site([500.1, 925.4], 22, 8, 0.027),
   flatsB: site([575.2, 926.8], 22, 8, -0.09),
   guesthouse: site([1009.3, 1719.2], 12, 9, 2.19),
+  /* And these have a place of their own on the open map (landmarks.js). `to` is as far as
+     the paving goes in front of the door; the rest is what stands about there: [across, out]. */
+  school1: site([54.7, 500.3], 21, 8.4, 1.03, { wall: '#e4c3a0', to: 9.3, ends: [[0, 9.3, 2.6]], lights: [[-5.6, 6.4]], trees: [[-9, 6.4, 'round', 7], [6.4, 6.2, 'round', 6.4], [10.2, 6.4, 'round', 7.2]] }),
+  school2: site([233.1, 666.9], 21, 14, 2.33, { wall: '#ead6a8', deep: 8.4, to: 13.8, court: [-7.4, 7.7], lights: [[2.6, 8.2]], trees: [[7.6, 9.6, 'round', 6.6]], ends: [[0, 13.8, 2.6]] }),
+  hospital: site([309.4, 956.4], 20, 9, 1.83, { to: 20.4, ends: [[0, 20.4, 3]], stands: { kind: 'van', at: [3.7, 12.3], turn: 0, bay: [1.9, 5.5, 9.1, 15.2], paint: '#f1f3f2', band: '#c8463c' }, lights: [[-3.1, 11], [3.1, 16]], trees: [[-8.4, 9.4, 'cypress', 7.5], [8.4, 9.4, 'cypress', 7.8], [-6.6, 14.6, 'round', 6.8], [7.2, 14, 'magnolia', 5], [-9.4, 17.4, 'pine', 7.5]] }),
+  police: site([228.6, 841.1], 10, 6.6, 2.86, { to: 11.2, ends: [[0, 10.6, 2.4]], stands: { kind: 'saloon', at: [4.3, 6.5], turn: 1, bay: [1.4, 6.8, 4.9, 7.8], paint: '#eceeef', band: '#1f4f86' }, lights: [[-2.8, 5.6]], trees: [[-7.4, 0.5, 'cypress', 6.5], [7.4, -1, 'round', 6]] }),
+  petrol: site([889.1, 1479], 8.4, 4.6, 0.12, { to: 20, wide: 18, drives: [[[-6.4, 11.6], [6.4, 11.6], [3.5, 20.6], [-8.5, 17.3]], [[6.4, 4.5], [16.2, 4.5], [10.2, 11.6], [6.4, 11.6]]], board: [-8.7, 12.4], ends: [[-3, 19, 6], [13, 8, 5]], lights: [[7.4, 2.2]], tubes: [[-2.6, 8, 4.15], [2.6, 8, 4.15]], trees: [[-6.6, -1, 'poplar', 7.5]] }),
 };
 
 /* What is sold in the open: at the four tables in the covered hall, and out of the four
@@ -45,6 +52,21 @@ export const OUTDOORS = {
    park down past the bazaar, by the names of its pieces. No house has its gate on
    it. */
 export const HIGH_STREET = ['WS-C', 'C-LP1', 'LP1-D', 'D-LP2', 'LP2-G1'];
+
+/* What must be left free: the ground each of them stands on, and as far as the street in
+   front of those that have paving to it. */
+export const KEPT = Object.values(SITES).flatMap((s) => {
+  if (!s.to) return [s];
+  const v = (s.to + s.d / 2) / 2;
+  return [s, { x: s.x + Math.sin(s.yaw) * v, z: s.z + Math.cos(s.yaw) * v, w: s.wide ?? s.w, d: s.to - s.d / 2, yaw: s.yaw }];
+});
+
+/* The old cemetery (`graveyard` in khonimap.js): the path through it, from the corner of
+   the main road to the lane behind; and in which of its sides there is a gate, how far along. */
+export const GROUND = {
+  way: [[408, 1207], [415, 1216], [434, 1262], [445, 1310], [436, 1362], [424, 1412], [404, 1448], [391, 1468]].map(toWorld),
+  gates: { 7: 0.5, 14: 0.5 },
+};
 
 /* The bazaar and the minibus stand: the ground inside the little loop and the
    strip between it and the street behind, on the map. The tables are in the middle

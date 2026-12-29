@@ -40,7 +40,7 @@ import { buildTurf } from './turf.js';
 import { lampOf, windowLamp } from './lamps.js';
 import { buildWares } from './wares.js';
 import { buildMountains } from './mountains.js';
-import { buildStreets, inside, MAP, PARK_NAME, ROADS, STATION_NAME, streetName } from './khonimap.js';
+import { buildStreets, GREEN_NAMES, inside, MAP, PARK_NAME, ROADS, STATION_NAME, streetName } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
    flicker at the far end of a street, near enough that none reads as a step. */
@@ -772,7 +772,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length;
     const cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
     blocks.snow = 0.9;
-    blocks.fan('ground', [cx, cz], poly, LAY.green, name === 'churchyard' ? INK.greenDeep : INK.green);
+    blocks.fan('ground', [cx, cz], poly, LAY.green, /yard/.test(name) ? INK.greenDeep : INK.green);
   }
 
   /* A place on a road out of town: `along` units in from where it leaves, and
@@ -834,11 +834,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
 
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
   scene.add(nino7.swing);
-  const gates = [...homes, ...nino7.doorsteps.map((gate) => ({ gate }))];
+  const gates = [...homes, ...nino7.doorsteps.map((gate, i) => ({ gate: { ...gate, wide: i ? 1.4 : 2.6 } }))];
   const wares = blocks.grained ? buildWares() : null; // what is on the stalls
   blocks.wares = wares;
   const centre = buildCentre({
-    blocks, solids, views, streets, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
+    blocks, solids, views, streets, yards, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
     lamps: [...nino7.lamps, ...nextDoor.flatMap((h) => h.lamps)],
   });
   const lights = air?.lamps ? air.lamps.plan([...centre.lamps.map(lampOf), ...centre.shops.map((s) => windowLamp(s.window))]) : null;
@@ -945,6 +945,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   function placeName(x, z) {
     if (inside(streets.greens.park, x, z)) return { id: 'park', ...PARK_NAME };
     if (inside(YARD, x, z)) return { id: 'station', ...STATION_NAME };
+    for (const id of Object.keys(GREEN_NAMES)) if (inside(streets.greens[id], x, z)) return { id, ...GREEN_NAMES[id] };
     const n = streets.nearest(x, z, 9);
     if (!n || n.distance > n.edge.half + n.edge.pave + 2.4 || !n.edge.name) return null;
     return { id: n.edge.name, ...streetName(n.edge.name) };

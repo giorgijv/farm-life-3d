@@ -83,7 +83,7 @@ test('whatever is on a list does something, for those who need it; and is not so
     }
     return out;
   });
-  expect(r.length).toBeGreaterThanOrEqual(153); // five shops in Farm City, and in Khoni fourteen, eight in the open, six that are nobody's shop, four where somebody lives round number seven, and twenty who make something
+  expect(r.length).toBeGreaterThanOrEqual(168); // five shops in Farm City, and in Khoni fourteen, eight in the open, eleven that are nobody's shop, four where somebody lives round number seven, and twenty who make something
   for (const o of r) expect(o).toEqual({ of: o.of, done: true, paid: true, does: true, tells: true, enough: true, poor: true });
 });
 

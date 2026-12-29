@@ -17,6 +17,7 @@ import { PI, FRONT, COLOURS, limewash, tiledWall, brickWall, clayFloor, flags, D
 import { SHOPS } from './khonishops.js';
 import { TOWNS } from './khonitown.js';
 import { WAYS } from './khoniway.js';
+import { PUBLICS } from './khonipublic.js';
 import { HOMES, OPENS } from './athome.js';
 import { roomFor } from './everybody.js';
 import { nobodyIn as nobodyElseIn } from './households.js';
@@ -475,7 +476,7 @@ const ROOMS = {
     design: shop, deep: 5.75, colours: { wall: '#f1e7c9', dado: '#8fb0c4', rail: '#3f6fa8', paint: '#b23a32', trim: '#7a241e' },
     cells: [board('მაღაზია', 'and what else?', [['თესლი', 'seed'], ['საკვები', 'feed'], ['ფარანი', 'a torch']], '#f7f1df', '#b23a32', '#3f6fa8'), label('seeds', 'თესლი', '#efe0b4', '#2f6b35'), label('feed', 'საკვები', '#e6d3a4', '#7a3b1c')],
   },
-  ...SHOPS, ...TOWNS, ...WAYS, ...HOMES,
+  ...SHOPS, ...TOWNS, ...WAYS, ...PUBLICS, ...HOMES,
 };
 export const HAS_ROOM = Object.keys(ROOMS);
 /** Why nobody opens there, or nothing: at a shop the hour says that already. */

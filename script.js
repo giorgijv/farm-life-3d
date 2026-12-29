@@ -108,6 +108,9 @@ const OPENING = {
   'k-townhall': { from: 9, to: 18 },
   // Somebody has to be there for the first bus. The guest house has no hours: it has a bell.
   'k-station': { from: 6.5, to: 20.5 },
+  // Nor the hospital, the police, or whoever sells petrol.
+  'k-school1': { from: 8.5, to: 18 },
+  'k-school2': { from: 8.5, to: 20 },
   // The neighbours have none either; but there are hours at which one does not knock.
   'k-merab': { from: 7.5, to: 21.5 },
   'k-zhuzhuna': { from: 8, to: 21 },

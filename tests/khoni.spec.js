@@ -832,7 +832,11 @@ test.describe('Khoni: the camera', () => {
     for (const h of spots) {
       const v = await standAt(page, h.gate.x + Math.sin(h.yaw) * 0.9, h.gate.z + Math.cos(h.yaw) * 0.9);
       expect(v, `gate ${h.id}`).not.toBeNull();
-      expect(v.clear, `gate ${h.id}`).toBe(1);
+      // Or it is as near to her as it ever comes, in a gateway as wide as she is, with nothing standing in it.
+      if (v.clear < 1) {
+        expect(v.distance, `gate ${h.id}`).toBeLessThan(1.71);
+        expect(await page.evaluate(({ from, to }) => [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].filter((k) => window.Farm3DScene.khoniHit(to.x + (from.x - to.x) * k, to.z + (from.z - to.z) * k, 0.05)), v), `gate ${h.id}`).toEqual([]);
+      }
       // The arm itself is as long as ever, whatever it has been folded to.
       expect(v.full, `gate ${h.id}`).toBeCloseTo(full, 0);
       if (v.share < 0.95) pulled += 1;
@@ -868,7 +872,7 @@ test.describe('Khoni: the centre', () => {
     await load(page);
     const { places, shops } = await page.evaluate(() => window.Farm3DScene.khoniCentre());
     expect(places.map((p) => p.id).sort()).toEqual(
-      ['church', 'flatsA', 'flatsB', 'flatsC', 'guesthouse', 'market', 'museum', 'station', 'theatre', 'townhall'],
+      ['church', 'flatsA', 'flatsB', 'flatsC', 'guesthouse', 'hospital', 'market', 'museum', 'petrol', 'police', 'school1', 'school2', 'station', 'theatre', 'townhall'],
     );
     expect(shops.length).toBeGreaterThan(10);
     // More than a handful of trades, and each of them written in Georgian first.

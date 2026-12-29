@@ -10,11 +10,12 @@ const SAVE_KEY = 'farmLife3dSave_v1';
 const EATS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
 const DONE = { 'k-pharmacy': 'Ketevan', 'k-salon': 'Makvala', 'k-shoes': 'Vakhtang', 'k-flowers': 'Darejan', 'k-books': 'Omar', 'k-post': 'Lamzira', 'k-bank': 'Jemal' };
 const TOWN = { 'k-church': 'Elene', 'k-museum': 'Eteri', 'k-theatre': 'Irma', 'k-townhall': 'Guranda', 'k-station': 'Nodar', 'k-guesthouse': 'Tamriko' };
+const ALL = { 'k-school1': 'Lia', 'k-school2': 'Zurab', 'k-hospital': 'Dr. Natela', 'k-police': 'Tengiz', 'k-petrol': 'Jumber' };
 const HOME = { 'k-merab': 'Nestan', 'k-zhuzhuna': 'Zhuzhuna', 'k-gela': 'Gela', 'k-shalva': 'Shalva' };
 /* The two halves of the main road by themselves, and what belongs to the town or is for
-   whoever comes to it (khonitown.js and khoniway.js; more of that is in townrooms.spec.js
+   whoever comes to it (khonitown.js, khoniway.js and khonipublic.js; more of that is in townrooms.spec.js
    and passing.spec.js); and the neighbours at home, who have athome.spec.js besides: each goes through every one of its rooms. */
-const HALVES = [['where one eats', EATS], ['where one has something done', DONE], ['what is the town’s own', TOWN], ['at the neighbours’', HOME]];
+const HALVES = [['where one eats', EATS], ['where one has something done', DONE], ['what is the town’s own', TOWN], ['what belongs to everybody', ALL], ['at the neighbours’', HOME]];
 const makeSave = (more = {}) => ({
   coins: 900, day: 10, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null, spoilsAt: null, rotten: false })), hurricanesSeen: 9,
@@ -199,13 +200,15 @@ for (const level of ['simple', 'medium']) test(`a torch lights the road in front
   await inKhoni(page, { level, hour: 23.5, dots: 0.5 });
   const lit = await page.evaluate(async () => {
     const s = window.Farm3DScene; const st = window.Farm3DBridge.getState(); const canvas = document.querySelector('#farmScene canvas');
-    // Somewhere out of the reach of every lamp, looking along the road.
-    s.putHerAt(...s.nino7At(38, 17), 1.5); s.khoniStandBehind(s.farmerAt().x, s.farmerAt().z, 1.5);
+    // Where the lamps are furthest off, whichever street that is, looking along it.
+    const { lampOf } = await import('/lamps.js'); const lamps = s.khoniCentre().lamps.map(lampOf);
+    const [, x, z, way] = s.khoniStreets().edges.filter((e) => !e.beyond && e.cls === 'street').flatMap((e) => e.pts.slice(0, -1).map(([a, b], i) => [Math.min(...lamps.map((l) => Math.hypot(l.x - a, l.z - b) - l.reach)), a, b, Math.atan2(e.pts[i + 1][0] - a, e.pts[i + 1][1] - b)])).sort((a, b) => b[0] - a[0])[0];
+    s.putHerAt(x, z, way); s.khoniStandBehind(s.farmerAt().x, s.farmerAt().z, way);
     const c = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }); const g = c.getContext('2d', { willReadFrequently: true });
     // How bright it is at each of some places before her: one or another is behind her, or a fence.
     const look = async () => {
       await window.pictures(10); const was = s.drawn(); while (s.drawn() === was) await window.pictures(1); const at = s.farmerAt(); const k = canvas.width / canvas.clientWidth; const out = []; g.drawImage(canvas, 0, 0, c.width, c.height);
-      for (const on of [1.8, 2.3, 2.8, 3.3]) for (const aside of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { const p = s.onScreen(at.x + Math.sin(1.5) * on - Math.cos(1.5) * aside, 0.05, at.z + Math.cos(1.5) * on + Math.sin(1.5) * aside); const d = g.getImageData(Math.round(p.x * k) - 1, Math.round(p.y * k) - 1, 3, 3).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; out.push(sum / 27); }
+      for (const on of [1.8, 2.3, 2.8, 3.3]) for (const aside of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { const p = s.onScreen(at.x + Math.sin(way) * on - Math.cos(way) * aside, 0.05, at.z + Math.cos(way) * on + Math.sin(way) * aside); const d = g.getImageData(Math.round(p.x * k) - 1, Math.round(p.y * k) - 1, 3, 3).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; out.push(sum / 27); }
       return out;
     };
     await new Promise((r) => setTimeout(r, 2500)); const before = await look(); st.torch = true; const night = await look(); st.torch = false; const after = await look(); st.torch = true; const dark = before.map((v, i) => Math.max(v, after[i])); window.itIs = 12; await new Promise((r) => setTimeout(r, 2500)); const day = await look(); st.torch = false; const plain = await look(); return { dark, night, day, plain };

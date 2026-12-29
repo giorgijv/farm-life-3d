@@ -34,10 +34,11 @@ export function mapLabels(streets, places = []) {
     out.push({ text: en, key, ...at[0], at, small: true, lane: !!ours, long: run.reduce((a, e) => a + e.length, 0) });
   }
   out.sort((a, b) => (b.key === 'nino') - (a.key === 'nino') || a.lane - b.lane || b.long - a.long); // her own before any
+  const first = out.splice(0, 2); // hers and the longest, which is the main road: before the places, that find room round them
   const park = streets.greens.park;
   const mid = (i) => park.reduce((a, p) => a + p[i], 0) / park.length;
   out.unshift({ text: PARK_NAME.en, x: mid(0), z: mid(1), small: true });
-  return [...places.map((p) => ({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true, when: p.when })), ...out];
+  return [...first, ...places.map((p) => ({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true, when: p.when })), ...out];
 }
 
 export function buildTownMap({ host, streets, labels, onPlace = null }) {
@@ -190,17 +191,28 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
         const key = `${w} ${h} ${shows.length}`;
         if (written.key !== key) {
           /* Nothing is written over anything else, nor over the edge. A street that
-             finds no room for it along the whole of itself goes without. */
-          const taken = [[w - 26 * dpr, 26 * dpr]];
+             finds no room for it along the whole of itself goes without; a place is
+             written above it or below, or beside it, wherever there is most room. */
+          const taken = [[w - 26 * dpr, 26 * dpr]]; const boxes = [];
+          const beside = (l, long) => {
+            const [x, y] = [px(l.x), pz(l.z)]; const side = l.up < 0 ? 1 : -1; const [step, high] = [11 * dpr, 6 * dpr]; let best = null;
+            for (const [i, [a, b]] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0.4, 1], [-0.4, 1], [0.4, -1], [-0.4, -1], [0.8, 1], [-0.8, 1], [0.8, -1], [-0.8, -1], [0, 2], [0, -2], [0.5, 2], [-0.5, 2], [0.5, -2], [-0.5, -2]].entries()) {
+              const [u, v] = [Math.max(long + 3 * dpr, Math.min(w - long - 3 * dpr, x + a * (long + 9 * dpr))), y + b * side * step];
+              const over = boxes.reduce((n, [c, d, far]) => n + Math.max(0, long + far + 8 * dpr - Math.abs(c - u)) * Math.max(0, high * 2 - Math.abs(d - v)), 0)
+                + taken.filter(([c, d]) => Math.abs(c - u) < long + 6 * dpr && Math.abs(d - v) < 10 * dpr).length * 90 * dpr + i * 0.01;
+              if (!best || over < best[0]) best = [over, u, v];
+              if (over < 1) break;
+            }
+            boxes.push([best[1], best[2], long]); return [best[1], best[2], 0];
+          };
           written = { key, list: [] };
           for (const l of shows) {
             ctx.font = font(l);
             const long = ctx.measureText(l.text).width / 2;
             const n = Math.ceil(long / (6 * dpr));
             if (l.at && long * 2 > l.long * scale * PX * (l.lane ? 1.1 : 1.7)) continue; // longer than the street is
-            const near = l.at ? 9 * dpr : 0;
-            for (const at of l.at ?? [l]) {
-              const [x0, y0, turn] = [px(at.x), pz(at.z) - (l.up ?? 0) * dpr, at.turn ?? 0];
+            for (const [at, near] of l.at ? [9, ...(l.lane ? [] : [8])].flatMap((r) => l.at.map((s) => [s, r * dpr])) : [[l, 0]]) { // a street proper has a second try, a little closer in
+              const [x0, y0, turn] = l.at ? [px(at.x), pz(at.z), at.turn] : beside(l, long);
               const spots = Array.from({ length: 2 * n + 1 }, (_, i) => [x0 + Math.cos(turn) * long * (i / n - 1), y0 + Math.sin(turn) * long * (i / n - 1)]);
               if (near && spots.some(([a, b]) => a < 0 || a > w || b < 0 || b > h || taken.some(([c, d]) => Math.abs(a - c) < near && Math.abs(b - d) < near))) continue;
               taken.push(...spots);

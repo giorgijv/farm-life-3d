@@ -198,6 +198,10 @@ export function parkCars({ streets, solids, views, homes, centre, besides = [] }
     if (k.high > 1.5) views.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
   }
   const keep = [...homes.map((h) => h.gate), ...centre.shops.map((s) => s.door), ...centre.places.map((p) => p.door)];
+  /* Nobody leaves one before a gate or where a path comes out: so much of the kerb is kept
+     clear to either side of its middle, whatever is how long. */
+  const clears = [...keep.map((k) => [k, k.wide ?? 1.4]), ...(centre.ends ?? []).map((k) => [k, k.r + 0.4])];
+  const before = (x, z, yaw, long) => clears.some(([k, r]) => { const [dx, dz] = [k.x - x, k.z - z]; const [s, c] = [Math.sin(yaw), Math.cos(yaw)]; return Math.abs(dx * s + dz * c) < long + r && Math.abs(dx * c - dz * s) < 6; });
   const near = (x, z, r) => keep.some((k) => Math.hypot(k.x - x, k.z - z) < r) || out.some((k) => Math.hypot(k.x - x, k.z - z) < 5);
   for (const e of streets.edges) {
     // On the pavement of the wide road, on the grass of the others: a narrow
@@ -215,7 +219,7 @@ export function parkCars({ streets, solids, views, homes, centre, besides = [] }
         const z = q.z + q.nz * o * side;
         // Facing the way that side of the road goes, or now and then not.
         const yaw = Math.atan2(q.nz, -q.nx) + (side > 0 ? 0 : Math.PI) + (roll() < 0.15 ? Math.PI : 0);
-        if (near(x, z, 3.4)) continue;
+        if (near(x, z, 3.4) || before(x, z, yaw, k.long)) continue;
         const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
         if ([-1, -0.5, 0, 0.5, 1].some((f) => solids.hit(x + s * k.long * f, z + c * k.long * f, k.wide + 0.25))) continue;
         const other = streets.nearest(x, z, 8, (n) => n === e);

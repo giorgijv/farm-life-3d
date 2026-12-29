@@ -9712,6 +9712,30 @@ The grass and the rain had the same thing to learn. Which ground is grass was on
 
 **And the dark end of it.** Which lamps reach which square of five metres is written down in a table (§76), and that table was 128 squares by 128. The town is 184 long now. What did not fit was left out without a word, so the southern third of Khoni, number 7 in it, had lamps that shone and lit nothing. It went out like that (v122): the tests looked at one lamp, and it was in the north. It was seen in a picture of a petrol station at night, and put right the same day (v123). The table is 144 by 208 now and says so when that is too little, and a test stands under the lamps at all four ends of the town, and under hers.
 
+## 129. What is really there
+
+*Step 3 of docs/STREETS_PLAN.md.* The streets are the real ones, and what stood along them was houses and shops. The open street map has more to say about the middle of Khoni: where the schools are, the hospital, the police, a petrol station at the corner of St. Nino Street, and a cemetery a street away from it.
+
+**Where, and what of it is ours.** Each stands within 28 m of its pin; that is checked by laying the one map over the other by five places which had nothing to do with it (`tests/landmarks.spec.js`). What they look like is not known. They are of a kind: a school of two storeys with a front that goes up past the eaves; a hospital painted when somebody important was coming; a police station all of glass, as they are in that country, so that anybody can look in. Nobody's name is on any of them. The schools are No. 1 and No. 2, as they are on the map, and whom they are named after is left out; the petrol is no make of petrol, and there is no red cross.
+
+| | What is in front of it | Who is in there | What there is |
+| --- | --- | --- | --- |
+| School No. 1 | trees, a flag, two benches | Lia, and five of the class until two | the weather book, leaves for the beds, a place in the dining room |
+| School No. 2 | a yard with one hoop | Zurab, in the hall with the wall bars | twenty minutes on those, a hot shower, a ball |
+| Hospital | a drive, and an ambulance | Dr. Natela | vitamins, something to sleep on; and one can give blood |
+| Police | a car with a blue light | Tengiz, and a dog on the mat | that they drive past, and what they have heard |
+| Petrol station | four pumps under a roof, a drive to either street | Jumber | a full tank, coffee, a sausage in a roll |
+
+**Two things that nothing did before.** With the good petrol the car goes a tenth better for four days. (It did not, with two thumbs: there is a sensible speed for every road, 11 on the main one, and what had been done to the car was not counted in it, Gela's tuning neither (§107). The first test that timed it came out at exactly as fast. Now the road's own speed goes up with it, and what a bend allows does not.) And whoever gives blood pays nothing, is given chocolate, and is thought well of at the bazaar, today and tomorrow; not again for eight weeks.
+
+**The old cemetery.** It has the outline that the map gives it, some 130 m from end to end: an iron rail, a gate at either end, a path between them under cypresses and pines, and families' plots to both sides of it, each with a kerb, a stone or two, and now and then a rail and a bench of its own, since one stays for a while. There is no name on any stone. It is on the way from the hospital to number 7, and one can go through. Nothing happens there.
+
+**What must be left free.** A pole stood on the path to the school, and somebody's pear tree on the drive of the hospital: whoever plants the gaps and puts up the poles did not know what a drive is. Now each place says how far its ground goes, and where one turns in (`KEPT` and `ends` in `khonisites.js`), and a test walks a body from the street to every door, and drives something as wide as a car to the pumps.
+
+**What it cost.** Seven thousand bytes more before the first picture, where there was room for five. So the hand that helps at the wheel (`wheel.js`, §99) comes after it now, with everything else that is out there: until then a car goes as it is steered, and nobody is at the wheel that soon.
+
+**At night.** The first pictures of them after dark had red curtains at the police station and lights on all over a school at half past nine: they had been given the windows of houses. There is no wallpaper and no curtain behind them now (`ROOM.office`), an office has a whiter lamp than a kitchen, and what is lit goes by what is done there: a school is dark but for a window or two, half a hospital is awake, and the police and the petrol station never put their light out. The petrol station has lamps under its roof that light the ground. One look at the kerbs came out of it as well: cars had been left where there was room, and with the dice shifted by an ambulance one of them stood before the gate of number 7. Nobody leaves one there any more, nor where a path comes out to the street; and the hospital, whose door is fifteen metres from the pavement, had been out of reach for everybody on foot but her.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

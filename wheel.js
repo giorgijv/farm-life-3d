@@ -17,13 +17,16 @@
 
    Going backwards it keeps to the way it came by, in the same manner.
 
+   What the thumb asks for is read in thumbs.js (`turned`), and this comes when the first
+   picture is up (outthere.js).
+
    This is arithmetic on the middles of roads: it knows neither the picture nor the
    town. `roads` are { samples: [{ x, z }], half, top }, and { mid } if there is only
    room for one on it, and that one goes down the middle; headings are as scene.js has them,
    (sin h, cos h), and a wheel turned to the right is more than nothing.
 
      const wheel = buildWheel(roads)
-     wheel.help({ x, z, heading, speed, steer }, clear) → { steer, top, road, turning } */
+     wheel.help({ x, z, heading, speed, steer, pulls }, clear) → { steer, top, road, turning } */
 
 const CELL = 8;
 const OFF = 2.4; // so far past the edge of it, it is still the road she is on
@@ -34,12 +37,6 @@ const INSIDE = 1.2;
 const WIDE = 0.7; // to turn right it is taken that much out from the near side, before and after
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-/** What a thumb so far (px) to the side of where it came down is asking for. Fine near the middle. */
-export function turned(px, reach = 58) {
-  const k = clamp(Math.abs(px) - 5, 0, reach) / reach;
-  return Math.sign(px) * k ** 1.35;
-}
 
 export function buildWheel(roads, { half: body = 0.8, turn = 1.5 } = {}) {
   const cells = new Map();
@@ -216,7 +213,7 @@ export function buildWheel(roads, { half: body = 0.8, turn = 1.5 } = {}) {
 
   /** `clear(p)`: is there nothing in the way between here and there? */
   function help(car, clear = () => true) {
-    const { x, z, heading, speed, steer } = car;
+    const { x, z, heading, speed, steer, pulls = 1 } = car; // `pulls`: how much better than others it goes
     const hard = Math.abs(steer) > HARD;
     let on = onWhich(x, z, heading);
 
@@ -269,7 +266,7 @@ export function buildWheel(roads, { half: body = 0.8, turn = 1.5 } = {}) {
     const mixed = asked < 0.02 ? run : sign * asked * (1 - Math.min(1, Math.max(0, keep) * 0.75)) + run * Math.max(0, keep);
 
     /* As fast as the next of it can be gone round. */
-    let top = on.road.top;
+    let top = on.road.top * (on.road.mid ? 1 : pulls);
     let then = { dx: on.p.dx * on.way, dz: on.p.dz * on.way };
     for (const f of [3, 6, 9, 12]) {
       const q = onward(on.road, on.s, on.way, f);

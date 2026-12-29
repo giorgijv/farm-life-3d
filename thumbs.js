@@ -20,7 +20,6 @@
  *   tick(ms)          something a finger should feel
  *   wheel(), steer(x) is she at the wheel; and there, which way and how far
  */
-import { turned } from './wheel.js';
 
 /** How far the knob goes, how far out running begins, and how far the ring lets
     a thumb get before it goes after it. In pixels. */
@@ -35,6 +34,12 @@ export function pushed(dx, dy) {
   const far = Math.hypot(dx, dy) || 1;
   const much = Math.min(1, far / RING.edge);
   return { x: (dx / far) * much, z: (dy / far) * much, run: far >= RING.run, far };
+}
+
+/** What one so far (px) to the side of where it came down on the wheel is asking for. Fine near the middle. */
+export function turned(px, reach = 58) {
+  const k = Math.max(0, Math.min(reach, Math.abs(px) - 5)) / reach;
+  return Math.sign(px) * k ** 1.35;
 }
 
 /** Whether it is on the mark, which is straight up from the middle; or as good as. */

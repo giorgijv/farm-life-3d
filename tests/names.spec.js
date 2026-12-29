@@ -119,6 +119,10 @@ test('the open map says what they are called: her own street and the main road, 
   expect(streets.filter((w) => w.spots.some(([x, y]) => x < 0 || y < 0 || x > size[0] || y > size[1])).map((w) => w.text)).toEqual([]);
   const over = streets.flatMap((w) => at.filter((v) => v !== w && w.spots.some(([x, y]) => v.spots.some(([a, b]) => Math.hypot(x - a, y - b) < 8))).map((v) => `${w.text} over ${v.text}`));
   expect(over).toEqual([]);
+  // Nor is a place: they stand close together round the park. All of them are there, and all of each.
+  const places = at.filter((w) => !w.street); expect(places.length).toBeGreaterThan(16);
+  expect(places.flatMap((w) => places.filter((v) => v !== w && w.spots.some(([x, y]) => v.spots.some(([a, b]) => Math.abs(x - a) < 6 && Math.abs(y - b) < 9))).map((v) => `${w.text} over ${v.text}`))).toEqual([]);
+  expect(places.filter((w) => w.spots.some(([x]) => x < 0 || x > size[0])).map((w) => w.text)).toEqual([]);
 });
 
 test('there are a tenth fewer people about than there were; and fewer than that where there is less to do', async ({ page }) => {

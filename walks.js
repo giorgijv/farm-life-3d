@@ -216,7 +216,7 @@ export function layWalks({ streets, solids, homes, centre, visits = {} }) {
       if (tied > 1) return n;
     }
     if (!tied) {
-      for (const m of near(x, z, 14, (k) => k !== n && (k.edge || k.open)).filter((m) => !over(n, m)).slice(0, 6)) {
+      for (const m of near(x, z, more.place ? 22 : 14, (k) => k !== n && (k.edge || k.open)).filter((m) => !over(n, m)).slice(0, 6)) {
         if (tie(n, m)) return n;
       }
       lost.push(more);

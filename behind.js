@@ -267,7 +267,7 @@ const FRAGMENT_ROOMS = /* glsl */`
     #endif
     // and from the lamp.
     float v = vWhose; bool telly = ! shop && ! office && fract( v * 23.0 ) > 0.86; float on = shop ? max( uOpen, 1.0 - smoothstep( uLit - 0.02, uLit + 0.001, v ) ) : 1.0 - smoothstep( uLit - 0.02, uLit + 0.001, v );
-    vec3 lamp = shop ? vec3( 1.0, 0.86, 0.66 ) : telly ? vec3( 0.32, 0.52, 1.0 ) * ( 0.75 + 0.25 * sin( uTime * 2.3 + sin( uTime * 5.1 + v * 90.0 ) * 1.7 ) ) : mix( vec3( 1.0, 0.50, 0.17 ), vec3( 1.0, 0.64, 0.32 ), fract( v * 11.0 ) );
+    vec3 lamp = shop ? vec3( 1.0, 0.86, 0.66 ) : telly ? vec3( 0.32, 0.52, 1.0 ) * ( 0.75 + 0.25 * sin( uTime * 2.3 + sin( uTime * 5.1 + v * 90.0 ) * 1.7 ) ) : office ? vec3( 1.0, 0.86, 0.68 ) : mix( vec3( 1.0, 0.50, 0.17 ), vec3( 1.0, 0.64, 0.32 ), fract( v * 11.0 ) );
     float power = on * uGlow * ( shop ? 2.3 : 2.9 ); if ( telly ) lampAt = vec3( shift, 1.1, deep * 0.55 );
     vec3 toLamp = lampAt - p; float l2 = dot( toLamp, toLamp ); light += lamp * power * ( 0.10 + 0.55 * max( dot( n, toLamp / sqrt( l2 ) ), 0.0 ) / ( 0.45 + l2 * ( shop ? 0.22 : 0.42 ) ) );
     vec3 c2 = c * light + lamp * power * glows * 0.9;

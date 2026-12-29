@@ -11,12 +11,13 @@
 import * as THREE from 'three';
 import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
-import { inside, toWorld, within } from './khonimap.js';
+import { GREEN_NAMES, inside, toWorld, within } from './khonimap.js';
 import { SITES, HIGH_STREET, BAZAAR, OUTDOORS, STALLS_AT, corners, overlap } from './khonisites.js';
 import { pane, roomOf } from './behind.js';
 import { slatted } from './wares.js';
 import { downpipe, putUp, washing } from './fittings.js';
 import { buildStation } from './station.js';
+import { buildLandmarks } from './landmarks.js';
 import { dice, glazing, doorway, railFence, tree, standing, twoStorey, LEAF, ROOF, PLASTER, thrown } from './khonihomes.js';
 
 const PALE = '#efe8d6';
@@ -53,6 +54,11 @@ const SIGNS = {
   museum: ['მუზეუმი', 'MUSEUM', '#5a4a2f'],
   market: ['ბაზარი', 'BAZAAR', '#2f6b45'],
   guesthouse: ['სასტუმრო', 'GUEST HOUSE', '#355c7d'],
+  school1: ['სკოლა №1', 'SCHOOL', '#7a4a2f'],
+  school2: ['სკოლა №2', 'SCHOOL', '#7a4a2f'],
+  hospital: ['საავადმყოფო', 'HOSPITAL', '#2f6f74'],
+  police: ['პოლიცია', 'POLICE', '#23405f'],
+  petrol: ['ბენზინი', 'PETROL', '#2f7d54'],
   bread: ['თონე', 'BREAD', '#a8622a'],
   pharmacy: ['აფთიაქი', 'PHARMACY', '#2f7d54'],
   shop: ['მაღაზია', 'SHOP', '#b23a32'],
@@ -1279,7 +1285,7 @@ function fountainWater(at, uniforms) {
 
 /** Everything above, built. `homes` and `shops` are already laid out, and
     `scene` takes what is not part of the blocks. */
-export function buildCentre({ blocks, solids, views, streets, shops, homes, scene, uniforms, anisotropy, lamps = [] }) {
+export function buildCentre({ blocks, solids, views, streets, yards, shops, homes, scene, uniforms, anisotropy, lamps = [] }) {
   const signs = new SignPainter();
   const seats = [];
   const stalls = [];
@@ -1330,6 +1336,7 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
     say('guesthouse', gp, gs, { door: [made.door, front + 0.6], leaf: front });
   }
 
+  const stood = buildLandmarks({ yards, blocks, solids, views, streets, signs, seats, lamps, say, bench, flag, lampPost });
   const shopfronts = shops.map((s) => buildShop(blocks, solids, views, signs, s));
   const green = park(blocks, solids, views, seats, lamps, streets, water);
   churchyard(blocks, solids, views, seats, lamps, streets, churchDoor);
@@ -1339,7 +1346,7 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
   const doors = [...homes.map((h) => h.gate), ...shopfronts.map((s) => s.door), ...places.map((p) => p.door)];
   // Nor where somebody getting up from a bench would walk into it.
   const knees = seats.map((s) => ({ x: s.x + Math.sin(s.yaw) * 0.75, z: s.z + Math.cos(s.yaw) * 0.75, r: 0.8 }));
-  const { wires, poles } = streetLamps(blocks, solids, lamps, streets, [...doors, ...knees], homes);
+  const { wires, poles } = streetLamps(blocks, solids, lamps, streets, [...doors, ...knees, ...stood.ends], homes);
 
   const signMesh = signs.build(anisotropy);
   const wireGeo = new THREE.BufferGeometry();
@@ -1349,13 +1356,14 @@ export function buildCentre({ blocks, solids, views, streets, shops, homes, scen
   scene.add(signMesh, wireMesh, station.board.mesh, lampLight(lamps, uniforms), fountainWater(water, uniforms));
 
   /* The ones worth finding on a map, and what it calls them. */
-  const label = { church: 'St. George’s', theatre: 'Theatre', museum: 'Museum', townhall: 'Town Hall', market: 'Bazaar', flatsA: 'Flats', guesthouse: 'Guest House', station: 'Bus station' };
+  const label = { church: 'St. George’s', theatre: 'Theatre', museum: 'Museum', townhall: 'Town Hall', market: 'Bazaar', flatsA: 'Flats', guesthouse: 'Guest House', station: 'Bus station', school1: 'School No. 1', school2: 'School No. 2', hospital: 'Hospital', police: 'Police', petrol: 'Petrol station' };
   const landmarks = places.filter((p) => label[p.id])
     .map((p) => ({ label: label[p.id], x: p.x, z: p.z, up: p.id === 'church' }));
+  for (const [id, { en }] of Object.entries(GREEN_NAMES)) { const all = streets.greens[id]; const mid = (k) => all.reduce((a, p) => a + p[k] / all.length, 0); landmarks.push({ label: en, x: mid(0), z: mid(1) }); }
 
   return {
     landmarks,
-    places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, vans: stand.vans, station,
+    places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, vans: [...stand.vans, ...stood.vans], ends: stood.ends, station,
     /** What sells something of its own, out here: the four in the hall, and the kiosks. */
     counters: [...stalls.filter((s) => s.id), ...station.kiosks].map((s) => Object.assign(s, OUTDOORS[s.id], { open: s.inside ? 'kiosks' : 'bazaar' })),
     /** The signs are lit from after dusk until the last shop shuts. */

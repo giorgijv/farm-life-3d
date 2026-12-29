@@ -282,7 +282,7 @@ test.describe('A day in town: the night on the farm', () => {
     // But on foot there is a way home from there, in at the door and up to the bed.
     await page.evaluate(() => { state.clock = 'quick'; render(); window.Farm3DScene.alight(); });
     await bed.click();
-    expect(await page.evaluate(() => { const s = window.Farm3DScene; const far = s.going().on; s.walkOn(100, 1 / 30); return far; })).toBe(true);
+    expect(await page.evaluate(() => { const s = window.Farm3DScene; const far = s.going().on; s.walkOn(240, 1 / 30); return far; })).toBe(true);
     await expect(page.locator('#toast')).toHaveText(/Good morning! It is \d\d:\d\d, day 2/);
   });
 

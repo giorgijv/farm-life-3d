@@ -18,7 +18,7 @@ import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { pane } from './behind.js';
 import { door, dropAt, fitOut, gasPipe, ridged, washing } from './fittings.js';
-import { SITES, HIGH_STREET, BAZAAR, STATION, YARD as BUSES, corners, overlap } from './khonisites.js';
+import { KEPT, HIGH_STREET, BAZAAR, STATION, YARD as BUSES, corners, overlap } from './khonisites.js';
 
 /** Numbers from 0 to 1, the same ones every time for the same seed. */
 export function dice(seed) {
@@ -98,7 +98,7 @@ function alongStreets(streets, signs, shops) {
   const { edges, greens } = streets;
   const station = atStation();
   const taken = filed();
-  for (const s of Object.values(SITES)) taken.put({ c: corners(s, 2.5), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 4 });
+  for (const s of KEPT) taken.put({ c: corners(s, 2.5), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 4 });
   for (const s of signs) taken.put(inView(s));
   for (const s of shops) taken.put({ c: corners(s, 0.6), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + 1 });
   for (const s of station) if (s.c) taken.put(s);
@@ -952,7 +952,7 @@ export function plantGaps(put, streets, plots, signs = [], shops = []) {
   const kept = [...Object.values(streets.greens), BAZAAR, ...atStation().filter((s) => s.poly).map((s) => s.poly)];
   const boxes = filed();
   const round = (list, pad, more) => { for (const s of list) boxes.put({ c: corners(s, pad), x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 + more }); };
-  round(plots, 0, 0); round(Object.values(SITES), 1.5, 2); round(shops, 0.8, 1.2);
+  round(plots, 0, 0); round(KEPT, 1.5, 2); round(shops, 0.8, 1.2);
   for (const s of [...signs.map(inView), ...atStation().filter((k) => k.c)]) boxes.put(s);
   const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]];
   const open = (x, z, r) => streets.gap(x, z) > Math.min(4.9, r + 0.4) && streets.past(x, z) < 26

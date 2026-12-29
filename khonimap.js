@@ -66,6 +66,8 @@ export function streetName(key) {
   return { en: `${en} ${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'} ${lane ? 'Lane' : 'Dead End'}`, ka: `${ka} ${['I', 'II', 'III', 'IV', 'V'][n - 1]} ${lane ? 'შესახვევი' : 'ჩიხი'}`, ours: true };
 }
 export const STATION_NAME = { ka: 'ავტოსადგური', en: 'Bus station' };
+/* What else has a name of its own to stand in. */
+export const GREEN_NAMES = { stadium: { ka: 'სტადიონი', en: 'Stadium' }, graveyard: { ka: 'ძველი სასაფლაო', en: 'The Old Cemetery' } };
 export const PARK_NAME = { ka: 'ხონის ბაღი', en: 'Khoni Park' };
 
 /* Where streets meet, and where they end. */
@@ -217,11 +219,13 @@ const WEST = { minX: toWorld([-250, 0])[0], minZ: toWorld([0, 120.6])[1], maxZ: 
 
 /* The green areas: Khoni Park; the bigger one beside it that carries the
    attraction pin, which is the football ground; and the corner of a third, cut off
-   by the picture's edge. And the ground that St. George's stands in. */
+   by the picture's edge. The old cemetery, as the open street map has it. And the
+   ground that St. George's stands in. */
 const GREENS = {
   park: [[117, 486], [136, 487], [180, 508], [214, 530], [228, 560], [231, 590], [224, 608], [194, 648], [172, 656], [100, 603], [60, 572], [63, 562]],
   stadium: [[208, 426], [243, 440], [257, 427], [264, 430], [268, 414], [290, 423], [338, 440], [353, 446], [417, 493], [355, 572], [221, 524], [179, 494]],
   grove: [[0, 366], [33, 328], [38, 392], [26, 391], [0, 378]],
+  graveyard: [[404, 1222], [420, 1240], [430, 1309], [413, 1358], [392, 1403], [372, 1427], [388, 1440], [383, 1465], [399, 1471], [460, 1505], [469, 1476], [459, 1414], [474, 1378], [459, 1277], [426, 1210]],
   churchyard: [[262, 537], [348, 568], [326, 596], [300, 624], [264, 620], [270, 580]],
 };
 

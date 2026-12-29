@@ -19,6 +19,7 @@ async function load(page, { empty = true } = {}) {
   await page.goto('/');
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
   await page.evaluate(() => window.Farm3DScene.solidsReady());
+  await page.waitForFunction(() => !!window.Farm3DScene.khoniPlates(), null, { timeout: 60_000 }); // and with it the help there is (outthere.js)
   if (empty) await page.evaluate(() => { window.Farm3DScene.khoniTrafficOut(true); window.Farm3DScene.khoniFolkOut(true); });
   await page.evaluate(() => window.Farm3DScene.board());
 }
@@ -39,7 +40,7 @@ test('it keeps to the right by itself, goes round the corner that is meant, and 
   await page.route('**/bare.html', async (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
   await page.goto('/bare.html');
   const got = await page.evaluate(async () => {
-    const { buildWheel, turned } = await import('/wheel.js');
+    const [{ buildWheel }, { turned }] = await Promise.all([import('/wheel.js'), import('/thumbs.js')]);
     const line = (a, b, n = 20) => Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + ((b[0] - a[0]) * i) / n, z: a[1] + ((b[1] - a[1]) * i) / n }));
     const H = 2.4; const roads = [['S', [0, -40], [0, 0]], ['N', [0, 0], [0, 30]], ['W', [-30, 0], [0, 0]], ['E', [0, 0], [30, 0]]].map(([id, a, b]) => ({ id, half: H, top: 9, samples: line(a, b) }));
     // Heading north, which is +z here, so that the right of it is -x.

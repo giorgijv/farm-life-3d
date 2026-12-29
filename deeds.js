@@ -40,6 +40,8 @@
  *   patrol   the last day that the police drive past
  *   coat     and the last that a scarecrow in one of theirs is any use
  *   major    the day that he came
+ *   fuel     the last day that there is any of the good one in the tank
+ *   blood    the day that they last gave some
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -68,6 +70,7 @@ const AWAY = 5 / 3; // what Kutaisi pays, of what one gets at the gate; and out 
 const BY_CRATE = 1.5;
 const FORM = 3; // days, that they take over one
 const SEEN_COMING = 3; // and as many before a storm nobody can be insured against it any more
+const AGAIN = 56; // days, before anybody is let give blood once more
 const LONGEST = 22; // letters: there is no more room for them on the board
 
 const LETTERS = [
@@ -94,7 +97,7 @@ export function clean(kept) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const out = {};
   const put = (name, v) => { if (v) out[name] = v; };
-  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids', 'insured', 'claim', 'form', 'forms', 'bench', 'patrol', 'coat', 'major']) put(name, whole(k[name]));
+  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids', 'insured', 'claim', 'form', 'forms', 'bench', 'patrol', 'coat', 'major', 'fuel', 'blood']) put(name, whole(k[name]));
   put('cases', whole(k.cases, 2 ** CASES.length - 1)); put('plays', whole(k.plays, 2 ** PLAYS.length - 1)); put('name', nameOf(k.name));
   if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
@@ -313,6 +316,15 @@ export function buildDeeds(farm) {
     looks: {
       idle: (days) => ((kept().looks ?? 0) >= day() + days - 1 ? 'There is nothing about you to be improved on today.' : ''),
       now: (days) => { kept().looks = Math.max(kept().looks ?? 0, day() + days - 1); },
+    },
+    /** Of the good one, for so many days: scene.js drives by it (`tuned`). */
+    fuel: {
+      idle: (days) => ((kept().fuel ?? 0) >= day() + days - 1 ? 'It is full. Any more would only run down the side.' : ''),
+      now: (days) => { kept().fuel = day() + days - 1; },
+    },
+    blood: {
+      idle: () => { const left = kept().blood ? kept().blood + AGAIN - day() : 0; return left > 0 ? `You have given. In ${left === 1 ? 'a day' : `${left} days`} they will be glad of it again.` : ''; },
+      now: () => { const k = kept(); k.blood = day(); k.looks = Math.max(k.looks ?? 0, day() + 1); farm.doIt({ feed: 0.4 }); },
     },
     boots: {
       idle: () => ((kept().boots?.until ?? 0) > day() + BOOTS.worn ? 'You have a pair on, and they are as good as new.' : ''),
