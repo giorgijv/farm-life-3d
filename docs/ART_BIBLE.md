@@ -9640,6 +9640,26 @@ Outside there was no room for it. The farm at its fullest may cost 90,000 triang
 
 **On what.** Looked at on screens of 320 by 568, 360 by 640, 390 by 780, 667 by 375, 844 by 390 and 768 by 1024. In all of them the whole list can be got to, nothing is cut off at the side, and she is beside it and not under it.
 
+## 126. A foot to a tread
+
+The new walk had one thing left out of it, and it was at her own front door. A stair was a slope: she walked up it as she walks down a street, with a metre to a step, her shins went into the treads and the foot behind her stood in the air.
+
+**How people do it.** Up a stair of ten steps in a hurry it is two at a time, and one at a time for whoever is in none. The foot is put down flat, the body leans over it, and it is the leg in front that lifts. Down it is one at a time and none is left out; the toes come first, the knee that stays behind gives, and the eyes are on the steps. And nobody runs: 1.6 metres a second up and 1.15 down is as fast as she goes there, whatever the stick says.
+
+**How it is done** (`flight` in `legs.js`). The way she goes is still a slope, for a body is not lifted by a step at a time; it is as high as each tread is over the middle of that tread. What goes from step to step is the feet. A foot that leaves the ground is told which tread it is going to, by where it would have come down on the flat, and gets there over the edge of the one before. A stride is made as long as one tread or two, or as long as legs are if somebody goes up a wide one aslant, and the last of them before a stair is made to fit, so that the first step is not missed. The hips come down as far as the lower foot needs. The slope is rounded off at both ends: there was a corner in it before, and her head went round it with a jerk of 1.3 metres a second. It is less than 0.75 now.
+
+**What was wrong with the stairs themselves.** Every foot was asked where it was put down, and a ray from above what is drawn there.
+
+- *They were not even.* The slab on top of the landing had been forgotten when the height was shared out among the steps: nine of 19 centimetres, and a last one of 24.
+- *She was over them.* The streets of Khoni lie six centimetres above the ground, and so does everybody's walk. A stair began at the ground and she was lifted by those six on top of it, up to the door. Now it begins where she walks.
+- *And before the City Hall and the police* the same: there the pavement and the tarmac come right up to the lowest step, and that step was only half as high as the others. All of them are alike now, and drawn from what lies before them.
+
+On a tread she is within two centimetres of what is drawn, at number 7 before the house and behind it, on the three steps down into the cellar, and before both of the houses in Farm City. Which treads she uses is the same at ten pictures a second as at a hundred and twenty.
+
+**Found on the way.** One of the tests at GitHub went wrong once and then not again, and it said 531 times over that something was nothing. A neighbour had come to their place, had not quite taken it yet, and that very moment their hour was over: they went off, but the last half step to a place that they had no more went with them, and each picture stopped at it. In a game that would have been for good. It takes less than half a second in which nobody ever looks, and it had been there since there were neighbours. That is mended; and should there be anything else wrong with one of them some day, they are gone from the street, it is written down where the tests look, and everybody else goes on.
+
+**What it cost.** What is loaded before the first picture may not be more than 1,030,000 bytes, and there were four hundred left. So eight long comments of `scene.js` which tell how something came to be, and are told in here as well, now only say why it is as it is.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

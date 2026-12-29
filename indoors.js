@@ -21,7 +21,8 @@ import { labelledBox, outsides, paint, placed } from './signs.js';
 import { checkerCanvas, floorCanvas, floorQuad, handled, lampsLit, makeAtlas, makeKit, noise, tiled, topLabelled, wallCanvas, wallQuad } from './interiors.js';
 import { Solids } from './khoni.js';
 import { furnish } from './furnish.js';
-import { HOUSE, LOT, PLAN, STAIR_OUT, doorSteps, houseToTown, townToHouse } from './plot.js';
+import { flight } from './legs.js';
+import { HOUSE, LOT, PLAN, STAIR_OUT, doorSteps, facingTown, houseToTown, townToHouse } from './plot.js';
 
 const { u: HU, v: HV } = HOUSE.half;
 const T = HOUSE.thick;
@@ -317,15 +318,14 @@ function doorsOut(kit, floor) {
 }
 const STEP = 0.27;
 const TALL = 1.62; // from her crown to her heels, lying down
-/** How far above the floor of the cellar its steps are: where she stands on them. */
-export function stepsUp(u, v) {
-  for (const d of Object.values(HOUSE.doors)) {
-    if (d.floor !== 'low' || Math.abs(u - d.u) > d.w / 2 + 0.12) continue;
-    const off = V - v * d.side;
-    if (off < 2 * STEP) return PLAN.house.down * Math.max(0, Math.min(2 / 3, 1 - (off + 0.1) / (3 * STEP)));
-  }
-  return 0;
+const STEPS = flight(PLAN.house.down, 3, STEP);
+/** The steps down into the cellar that somebody is on there, or next to. */
+export function stepsBy(u, v) {
+  for (const d of Object.values(HOUSE.doors)) if (d.floor === 'low' && Math.abs(u - d.u) < d.w / 2 + 0.12 && V - v * d.side < STEPS.end + 0.9) return { s: V - v * d.side, u: 0, v: -d.side, f: STEPS };
+  return null;
 }
+/** And how far above its floor they are there. */
+export const stepsUp = (u, v) => { const q = stepsBy(u, v); return q ? q.f.up(q.s) : 0; };
 
 /* What is round the house: grass, as far as one would look; and above, the front
    of it down to that, and the stair one came up by. */
@@ -554,7 +554,7 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   const beds = HOUSE.beds.filter((b) => b.floor === floor).map((b) => ({ id: b.id, ...spot(...b.by), feet: spot(b.head[0] + Math.sin(b.turn) * TALL, b.head[1] + Math.cos(b.turn) * TALL), yaw: LOT.yaw + b.turn }));
   return {
     house: true, floor, scene, filed, middle: spot(0, 0), doors, move, under, holds, roomAt, toLocal: local, update,
-    height: (x, z) => (up ? 0 : stepsUp(...townToHouse(x, z))),
+    height: (x, z) => (up ? 0 : stepsUp(...townToHouse(x, z))), stair: (x, z) => (up ? null : facingTown(stepsBy(...townToHouse(x, z)))),
     underfoot: (x, z) => { const room = roomAt(x, z); return (up ? room === 'back hall' : room !== 'long') ? 'tile' : 'wood'; },
     beds,
     // Where one stands before what is put by, and where that is.

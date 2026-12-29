@@ -30,6 +30,7 @@
  * is the same with its nought in the middle of the beds, and is what scene.js
  * lays the farm out in.
  */
+import { GROUND, flight } from './legs.js';
 
 /** Where it is, on the town's map, and which way it looks. */
 export const LOT = { x: 32.6, z: 113.1, w: 26, d: 28, yaw: 1.307 };
@@ -254,18 +255,22 @@ export const HOUSE = {
 /** How far the stair in front comes out, and where the one behind ends. */
 export const STAIR_OUT = HOUSE.stairs.front.deck + (HOUSE.stairs.front.n - 1) * HOUSE.stairs.front.run;
 export const STAIR_END = HOUSE.stairs.back.u0 - (HOUSE.stairs.back.n - 1) * HOUSE.stairs.back.run;
-/** How far above the ground somebody is who stands there on one of them; nought
-    where there is no stair. */
-export function stairAt(u, v) {
+const [FRONT, BACK] = [HOUSE.stairs.front, HOUSE.stairs.back].map(({ n, run }) => flight(HOUSE.up - GROUND, n, run)); // from where she walks up to the floor inside
+/** The one that somebody is on who stands there, or a step away from: how far down along it, which way
+    that goes, and what it is like (legs.js, `flight`). None where there is no stair. */
+export function stairBy(u, v) {
   const { front, back } = HOUSE.stairs;
-  const slope = (gone, long) => HOUSE.up * Math.max(0, Math.min(1, 1 - gone / long));
-  if (Math.abs(u - front.u) < front.w / 2 && v > HV - 0.01 && v < HV + STAIR_OUT) return slope(v - HV - front.deck, STAIR_OUT - front.deck);
-  if (v < 0.01 - HV && v > -HV - back.w && u > STAIR_END && u < back.u1) return slope(back.u0 - u, back.u0 - STAIR_END);
-  return 0;
+  if (Math.abs(u - front.u) < front.w / 2 && v > HV - 0.01 && v < HV + STAIR_OUT + 0.9) return { s: v - HV - front.deck, u: 0, v: 1, f: FRONT };
+  if (v < 0.01 - HV && v > -HV - back.w && u > STAIR_END - 0.9 && u < back.u1) return { s: back.u0 - u, u: -1, v: 0, f: BACK };
+  return null;
 }
+/** And how far above the street they are there. */
+export const stairAt = (u, v) => { const q = stairBy(u, v); return q ? q.f.up(q.s) : 0; };
 /** From the house's own frame to the plot's, and to the town's. */
 export const houseToTown = (u, v) => lotToTown(PLAN.house.x + u, PLAN.house.z + v);
 export const townToHouse = (x, z) => { const [a, b] = townToLot(x, z); return [a - PLAN.house.x, b - PLAN.house.z]; };
+/** Which way a stair of the house goes, in the town. */
+export function facingTown(q) { if (q) { const [[a, b], [c, d]] = [houseToTown(q.u, q.v), houseToTown(0, 0)]; q.x = a - c; q.z = b - d; } return q; }
 /** Where one stands outside a door, and just inside it, in the house's frame. */
 export function doorSteps(id) {
   const { floor, u, side, off } = HOUSE.doors[id];

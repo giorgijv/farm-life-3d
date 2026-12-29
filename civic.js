@@ -41,6 +41,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, labelledBox, placed } from './signs.js';
+import { flight } from './legs.js';
 
 const SERIF = 'Georgia, "Times New Roman", "DejaVu Serif", serif';
 const SANS = '"Helvetica Neue", Helvetica, Arial, "DejaVu Sans", sans-serif';
@@ -568,7 +569,7 @@ function stoneWindow(B, A, x, y, w, h, hood) {
 export const HALL = {
   width: 12, depth: 7.2, height: 6.6, podium: 0.6,
   portico: { columns: 6, span: 7.2, out: 1.75, column: 5.0 },
-  steps: { count: 5, width: 6.6, tread: 0.38 },
+  steps: { count: 5, width: 6.6, tread: 0.38, low: 0.06 }, // from the pavement up
   tower: { size: 2.8, top: 12.6, clockY: 11.0, clockR: 0.98 },
 };
 
@@ -588,7 +589,7 @@ function buildHall(A) {
   const podFront = -H.depth / 2 - 0.3 + podDepth;
   // A flight of steps up to it, across the width of the portico.
   for (let i = 0; i < H.steps.count; i += 1) {
-    const hgt = P - (P / H.steps.count) * i;
+    const hgt = P - ((P - H.steps.low) / H.steps.count) * i;
     const deep = H.steps.tread * (i + 1);
     stoneBox(B, H.steps.width, hgt, deep, 0, hgt / 2, podFront + deep / 2);
   }
@@ -890,7 +891,7 @@ function buildPolice(A) {
     swatchBox(F, A, 'iron', 0.05, 0.5, 0.05, dx + s * 0.9, 2.62, 0.04);
   }
   // Two steps up to it.
-  stoneBox(F, 2.0, 0.25, 1.2, dx, 0.125, 0.6);
+  stoneBox(F, 2.0, 0.27, 1.2, dx, 0.135, 0.6);
   stoneBox(F, 1.8, 0.5, 0.6, dx, 0.25, 0.3);
   // And a rail up either side of them.
   for (const s of [-1, 1]) {
@@ -1283,18 +1284,25 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
   }
   update(0, 0);
 
-  /* How high up one is on the way to either of the doors. It slopes, as a stair at
-     number 7 does: nobody is to be lifted by a step at a time. */
+  /* The way up to either of the doors: how far along it somebody is, and how high. That
+     slopes, as a stair at number 7 does: it is feet that go from step to step (legs.js). */
   const from = (b, x, z) => { const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)]; const [dx, dz] = [x - b.x, z - b.z]; return [dx * c - dz * s, dx * s + dz * c]; };
-  const up = ({ steps: q, porch = 0 }, high, x, z) => {
-    if (z > q.maxZ || z < q.minZ - porch) return 0;
-    return x < q.minX || x > q.maxX ? (z < q.minZ ? high : 0) : high * Math.min(1, (q.maxZ - z) / (q.maxZ - q.minZ - (porch ? 0 : 0.4)));
-  };
+  const ways = [
+    { b: hall, q: H.steps, from: H.footprint.maxZ - 0.3, f: flight(HALL.podium - HALL.steps.low, HALL.steps.count, HALL.steps.tread) }, // the first of them is as high as what it goes up to
+    { b: police, q: P.steps, from: P.steps.minZ - 0.2, f: flight(0.46, 2, 0.6) },
+  ];
+  function stair(x, z) {
+    for (const { b, q, from: z0, f } of ways) { const [u, v] = from(b, x, z); if (u > q.minX && u < q.maxX && v > z0 && v < q.maxZ + 0.9) return { s: v - q.minZ - f.run, x: Math.sin(b.yaw), z: Math.cos(b.yaw), f }; }
+    return null;
+  }
   function rise(x, z) {
-    const [hx, hz] = from(hall, x, z);
-    if (Math.abs(hx) < H.footprint.maxX && hz > H.footprint.maxZ - 0.3) return up({ steps: H.steps, porch: H.porch - H.footprint.maxZ + 0.3 }, HALL.podium, hx, hz);
-    const [px, pz] = from(police, x, z);
-    return px > P.steps.minX && px < P.steps.maxX && pz > P.steps.minZ - 0.2 ? up({ steps: P.steps }, 0.5, px, Math.max(pz, P.steps.minZ)) : 0;
+    const at = stair(x, z); if (at) return at.f.up(at.s);
+    const [u, v] = from(hall, x, z); return Math.abs(u) < H.footprint.maxX && v > ways[0].from && v < H.steps.minZ ? HALL.podium - HALL.steps.low : 0; // beside them, on the porch
+  }
+  /** And how high what they both go up from is: the pavement, and the tarmac before the police. */
+  function laid(x, z) {
+    const [[u, v], [a, b], q] = [from(hall, x, z), from(police, x, z), P.forecourt];
+    return Math.abs(u) < H.footprint.maxX && v > ways[0].from && v < H.steps.maxZ ? HALL.steps.low : a > q.minX && a < q.maxX && b > q.minZ - 0.2 && b < q.maxZ ? 0.04 : 0;
   }
 
   const onRoof = ({ x, z }) => { const q = worldBox(hall.x, hall.z, hall.yaw, { minX: x, maxX: x, minZ: z, maxZ: z }, '', 0); return { x: q.minX, z: q.minZ }; };
@@ -1351,7 +1359,7 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
     triangles: Object.values(meshes).reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0),
   };
   return {
-    object: group, solids, posts, benches: Q.benches, report, update, rise, roof, called, clock: () => shown,
+    object: group, solids, posts, benches: Q.benches, report, update, rise, laid, stair, roof, called, clock: () => shown,
     materials: { atlas: atlasMat }, detail: [furniture, meshes.fine],
   };
 }

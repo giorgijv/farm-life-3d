@@ -64,7 +64,7 @@ import { SITES } from './khonisites.js';
 import { BAYS, HOUSE as NO7, LONG, LOT, PLAN, WAYS_IN, houseToTown, inYard, lotToTown, townToHouse, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
 import { across, buildGoing, lengthOf, wayTo } from './going.js';
-import { TURN_RATE, buildLegs, forTheWay, gear, indoors, stoops } from './legs.js';
+import { DOWNSTAIRS, TURN_RATE, UPSTAIRS, buildLegs, forTheWay, gear, indoors, stoops } from './legs.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildWheel } from './wheel.js';
 import { buildTownMap } from './townmap.js';
@@ -1039,41 +1039,18 @@ function startScene(bridge) {
   const TRANSITION_WIDTH = 5; // how far beyond the flat rectangle the rise ramps in over
   const HILL_AMPLITUDE = 2.2;
 
-  /* The ground Farm City stands on, levelled the way the farm's is.
-
-     The city was built on the hills and never noticed. Every hand-placed
-     prop is set down at y = 0 whatever the terrain does underneath it —
-     dress() puts each one at (x, 0, z) — and out here the terrain rolls a
-     good two units either way. A plan view of the ground heights showed the
-     square's west side a unit above zero and its east side a unit and a half
-     below, with the house at the east edge of the square standing over a
-     hollow. Four suburban houses can get away with that from the road. A
-     high street of shopfronts cannot: a row of buildings on a slope shows
-     every one of them either buried or floating, and the eye reads the
-     line of their bases before it reads anything else about them.
-
-     So the town has a plateau of its own, level at zero like the farm, and
-     blended into the hills over the same TRANSITION_WIDTH. The edges are
-     set by what has to stand on it:
+  /* The ground Farm City stands on, levelled the way the farm's is: every prop
+     is set down at y = 0, and a row of shopfronts on a slope shows each one
+     buried or floating. Level at zero, and blended into the hills over the same
+     TRANSITION_WIDTH. The edges are set by what has to stand on it:
        west   -14   the old city's westernmost house reaches -12.0
-       east  42.8   the east end of High Street, and the City Hall Step 3
-                    put there, which reaches x 42.3 — first set at 40, which
-                    left the hall's east end and its square's east beds on
-                    the hills until the test that asks found it
+       east  42.8   the City Hall, which reaches x 42.3
        south  -21   the old city's southern house reaches -21.9
        north  -46   past the world's edge, so the town does not sit in a bowl
-                    with a rise behind it
 
-     The southern edge is the one that was chosen rather than forced. The
-     farm's own level ground stops at -15, and a town plateau that reached
-     down to meet it would have joined the two into one plain — the farm on
-     the outskirts of a town rather than a farm with a town nearby. At -21
-     the two transition bands meet in the middle of a six-unit seam, and the
-     seam is whatever the hill noise makes of it there. Measured: within a
-     few tenths of level across the farm's width (+0.42 at x -10, -0.40 at
-     x 20), falling away to -1.4 past the farm's east corner. It is a
-     shallow hollow more than a ridge, which is enough to say the town is
-     somewhere else without hiding it. */
+     The southern edge is chosen rather than forced. The farm's own level ground
+     stops at -15, and a plateau down to there would have joined the two into one
+     plain. At -21 there is a shallow hollow between them. */
   const TOWN_LEVEL = { minX: -14, maxX: 42.8, minZ: -46, maxZ: -21 };
 
   /* Every rectangle that is held level, as centre and half-extents. The
@@ -1152,28 +1129,14 @@ function startScene(bridge) {
   }
 
   /* The height of the terrain *mesh*, as opposed to the height of the
-     function it was built from. They are not the same number anywhere the
-     ground is not flat: the mesh only samples terrainHeight at its own grid
-     vertices, 1.28 units apart, and renders flat triangles between them, so
-     on any rise the drawn surface sits above the curve it approximates.
+     function it was built from: the mesh samples terrainHeight at its own grid
+     vertices, 1.28 units apart, with flat triangles between them. A road laid
+     by the function is under the hill it lies on.
 
-     The road found this out the hard way. Laid at terrainHeight plus a
-     centimetre or three, it spent every slope submerged in the hill it was
-     supposed to be lying on, and rendered as grass punching up through the
-     tarmac in patches. Interpolating between the same four grid corners the
-     mesh uses puts the ribbon on the surface that is actually drawn, and
-     leaves the lift doing the one job a lift should do — keeping two
-     coincident surfaces from fighting over the depth buffer.
-
-     On the cell's own triangle, not bilinearly across its four corners.
-     Bilinear was the first version and it was still wrong — by centimetres
-     rather than by a tenth of a unit, but the road only clears the ground by
-     six of them, so the black patches came back in smaller pieces. A
-     quadrilateral with four corners at four different heights is not flat
-     and the mesh does not pretend it is: buildTerrain splits every cell into
-     (a, c, b) and (b, c, d), which puts the seam on the anti-diagonal. Which
-     side of that seam a point falls on decides which plane it is standing
-     on, and this asks. */
+     On the cell's own triangle, not bilinearly across its four corners, which
+     is centimetres off: buildTerrain splits every cell into (a, c, b) and
+     (b, c, d), which puts the seam on the anti-diagonal, and which side of it
+     a point falls on decides which plane it is standing on. */
   function terrainGridHeight(x, z) {
     const step = (TERRAIN_HALF * 2) / TERRAIN_SEGMENTS;
     const gx = (x + TERRAIN_HALF) / step;
@@ -1526,40 +1489,18 @@ ${shader.fragmentShader.replace(
      the height field, not a sampled approximation of one — which is a dozen
      lines of arithmetic per pixel and no bytes at all. */
 
-  /* The dooryard, south-west of the field, near the camera.
+  /* The dooryard, south-west of the field, near the camera: in the north-west
+     corner the farmhouse covered it from here. And near is where water wants
+     to be, because the Fresnel term below is an angle and not a distance:
+     across a few metres of it the view runs from sky-mirror at the far lip to
+     see-through at the near one.
 
-     It was first dug in the quiet north-west corner between the farmhouse and
-     the orchard, which is where a farm would actually put a pond and which
-     cleared every neighbour on paper. The screenshot killed it: from this
-     camera the farmhouse sits at almost exactly the same bearing as that
-     corner and only half the distance, so it covered the water completely.
-     A pond nobody can see is not worth shading.
-
-     Here it is in the open foreground the default view had nothing in — and
-     near the camera is where water most wants to be anyway, because the
-     Fresnel term below is an angle, not a distance: across two metres of
-     nearby water the view angle swings far enough to run the whole way from
-     sky-mirror at the far lip to see-through at the near one, which is the
-     entire effect. The same pond twelve metres off would have been one flat
-     tone whatever the shader did.
-
-     It grew with the farm, from 2.7 by 2.3 units to 4.3 by 3.9. At the old
-     size it was two and a half metres across beside a house seven and a
-     half metres wide, which is not a pond, it is a puddle — the last piece
-     of the dooryard still carrying the doll's-house scale that everything
-     else had just been rescaled out of. Neither the shader nor the bowl
-     cares: both are built from POND's own four numbers. What had to move
-     was the handful of dooryard props left standing where the water now is,
-     and there is a test that none of them still are.
-
-     The neighbours, re-measured at the new size: the path spine stops at
-     x = -3.15 and the pond's widest point at -2.81; the branch out to the
-     pasture gate ends at z = 3.95 against the pond's northern lip at 4.37;
-     she spawns at z = 2.44, in front of it, not in it. It is well inside
-     the flat farm, so terrainHeight is exactly 0 under all of it — which is
-     why the bowl below is a mesh laid on top rather than a dent in the
-     terrain: at 1.28 units between terrain vertices, a pond even this size
-     would have had three of them to be carved out of. */
+     Its neighbours: the path spine stops at x = -3.15 and the pond's widest
+     point at -2.81; the branch out to the pasture gate ends at z = 3.95
+     against its northern lip at 4.37; she spawns at z = 2.44, in front of it.
+     It is inside the flat farm, so terrainHeight is 0 under all of it, and
+     the bowl is a mesh laid on top rather than a dent in a terrain that has a
+     vertex every 1.28 units. */
   const POND = { x: -0.65, z: 6.3, rx: 1.95, rz: 1.75 };
   /* Eighteen rings, up from fourteen. The shoreline work below reads the
      bank profile through these vertices, and the profile's interesting part
@@ -2056,27 +1997,14 @@ ${shader.fragmentShader.replace(
      on purpose, because what decides whether a thing is clutter is whether
      you would step over it, not how much ground it covers. */
   /* Where the tall things go is a camera question before it is a farm one.
-     The camera sits behind her, which for a farmer facing up the field means
-     it is standing in the dooryard — so a farmhouse put there, the obvious
-     place for it, spends most of the game between the camera and the
-     player's own character. Measured that way once and moved: the buildings
-     flank the field, west and east, where they are seen past her rather than
-     through. What is left in the dooryard is all knee-high.
+     The camera sits behind her, which for a farmer facing up the field is in
+     the dooryard: so the buildings flank the field, west and east, where they
+     are seen past her rather than through, and what is left in the dooryard is
+     knee-high.
 
-     Sizes are target heights, and they are the point of this pass. They used
-     to be chosen by width instead — "a 1.3 x 0.83 model asked to stand 3
-     units tall comes out 4.7 wide, which is how the first attempt put the
-     barn through the pen" — and that constraint was real, but the thing it
-     was really measuring was that the farm was too small, not that the
-     buildings were too big. A 2.3-unit farmhouse beside a 1.45-unit farmer
-     is a doll's house: she stands two-thirds the height of her own front
-     door. With the ground enlarged the widths fit, so the heights are set
-     from the buildings themselves — the farmhouse at 4.8 and the barn at
-     5.6, 3.3 and 3.9 times her, which is what a person next to a house
-     looks like. (The farmhouse is gone now, replaced in place by the stable
-     at 4.4, which inherited the ratio along with the site.) Both are rotated a quarter turn, so their long axis runs north-
-     south and the width the old note worried about is spent on the free
-     dimension rather than the crowded one. */
+     Sizes are target heights, set from the buildings themselves: 3.3 and 3.9
+     times her, which is what a person next to a house looks like. Both are
+     rotated a quarter turn, so that their long axis runs north-south. */
   /* -------------------------------------------------------------- */
   /* The country road, and the market at the end of it                */
   /* -------------------------------------------------------------- */
@@ -5450,7 +5378,7 @@ ${lit}`;
       if (d >= 0.02) {
         const to = Math.atan2(tx - at.x, tz - at.z);
         const then = next.via ? yardToTown(route.way[1].x, route.way[1].z) : null;
-        const on = onFoot.along(facing, to, forTheWay(route.long, walkSpeed()), left, { left: d, next: then && Math.atan2(then[0] - tx, then[1] - tz), after: lengthOf(route.way), stops: !then });
+        const on = onFoot.along(facing, to, onStairs(forTheWay(route.long, walkSpeed()), to), left, { left: d, next: then && Math.atan2(then[0] - tx, then[1] - tz), after: lengthOf(route.way), stops: !then });
         const from = { ...at };
         /* What is solid is taken out of it; not the pond, deliberately, for the
            reason recorded there. Whether she is there goes by the step she asked
@@ -5488,6 +5416,14 @@ ${lit}`;
     if (!town) return inside ? 0 : onRoof?.high ?? civicBuilt?.rise(x, z) ?? 0;
     return inside ? inside.height?.(x, z) ?? 0 : town.nino7.rise(x, z);
   }
+  /** The stair she is on or a step away from, if there is one. */
+  const stairHere = () => (inCar || onRoof ? null : (inside ? inside.stair : town ? town.nino7.stair : civicBuilt?.stair)?.(at.x, at.z) ?? null);
+  /** `want` metres a second, the way `to`: or as fast as one goes on that, and nobody runs up to one going down. */
+  function onStairs(want, to) {
+    const q = stairHere(); if (!q) return want;
+    const way = Math.sin(to) * q.x + Math.cos(to) * q.z; const [from, till] = way > 0.3 ? [-0.8, 0.1] : way < -0.3 ? [-0.2, 0.6] : [0, 0];
+    return q.s > from && q.s < q.f.end + till ? Math.min(want, way > 0.3 ? DOWNSTAIRS : UPSTAIRS) : want;
+  }
   function stepUp(dt) {
     if (inside) return raised();
     const { x, z } = me();
@@ -5500,7 +5436,7 @@ ${lit}`;
      on them is. */
   let kerbed = 0;
   function kerb(dt) {
-    const want = inside || !citizens ? 0 : citizens.ground(at.x, at.z) - groundAt(at.x, at.z);
+    const want = inside ? 0 : Math.max(citizens ? citizens.ground(at.x, at.z) - groundAt(at.x, at.z) : 0, onRoof ? 0 : civicBuilt?.laid(at.x, at.z) ?? 0);
     kerbed += (want - kerbed) * (1 - Math.exp(-16 * dt));
     if (Math.abs(want - kerbed) < 0.002) kerbed = want;
     return kerbed;
@@ -5626,44 +5562,20 @@ ${lit}`;
   // outside it rather than exactly on it. See where it is applied.
   const FACE_EPSILON = 1e-4;
 
-  /* The same trick keepOutOfPond plays, generalised to the solid props: put
-     her back on the surface she ran into rather than refusing the step, so a
-     wall slides her along itself instead of stopping her dead. A box is
-     resolved against the face she came in through, which leaves the part of
-     her movement that runs *along* the wall untouched; a trunk is the
-     pond's own radial push, which does the same thing for a round thing.
-     Everything in SOLIDS is convex, so pressing into one rounds a corner or
-     the trunk rather than wedging — there is no concave pocket to catch in.
+  /* The same trick keepOutOfPond plays, for solid props: put her back on the
+     surface she ran into rather than refusing the step, so a wall slides her
+     along itself. A box is resolved against the face she came in through; a
+     trunk is a radial push. Everything in SOLIDS is convex, so there is no
+     concave pocket to catch in.
 
-     This assumes a step shorter than the things it is walking into, and that
-     assumption has to be *made* true rather than hoped for: advanceFarmer
-     credits the real elapsed time to a starved frame on purpose (see the
-     visibility handler), so one stalled frame can ask for a step several
-     units long. moveWithCollision below is what makes it true, by cutting
-     any step into pieces no longer than MAX_SUBSTEP before it gets here.
-     Every caller goes through it.
+     This takes the step to be shorter than the things it walks into, which a
+     starved frame's is not: moveWithCollision below cuts it into pieces no
+     longer than MAX_SUBSTEP first, and every caller goes through that. (Out
+     through the nearest face, a long step once put her down behind the barn;
+     and swept against the whole of it, a trunk held her for good.)
 
-     That was learned the hard way, twice, both times from the tests rather
-     than from reading the code. A first version resolved a box by pushing
-     the destination out through whichever face was nearest — the textbook
-     answer, correct for short steps — and on four contending workers a long
-     step landed past the middle of the barn, found the far wall nearer, and
-     put her down outside the *back* of it. A second version tried to fix
-     that with a swept test against the whole step, which held for boxes but
-     broke trunks: a farmer already standing on a trunk's rim has the
-     nearest point of her next step at its own start, so every frame threw
-     the entire step away and she stood against the tree for good. Both are
-     gone; the fix for both is that steps are now small by construction.
-
-     Applied to walkToJob as well as to steering, which is where this parts
-     company with the pond. The pond could be left out of the queue's path
-     because nothing the queue walks to is anywhere near the water; the same
-     is true of the buildings and the orchard — every plot, gate and animal
-     sits inside the yard or the pen, and no solid comes within a unit of
-     either (there is a test that holds this to be true, because it is the
-     assumption that makes the queue safe). But the user-visible promise is
-     that she does not walk through walls, and a promise that lapses whenever
-     she is on an errand is not one. */
+     Applied to walkToJob as well as to steering: that she does not walk
+     through walls is true on an errand too. */
   const whatStops = () => (inside ?? onRoof ?? SOLIDS).solids ?? SOLIDS;
   function keepOutOfSolids(x, z, out, fromX = x, fromZ = z) {
     out.x = x;
@@ -5896,30 +5808,14 @@ ${lit}`;
      reason, even though there is nothing to do at either: she is meant to
      be able to walk round the outside and look at it. Being teleported home
      the moment her feet touch the gravel would be the whole feature, undone. */
-  /* Farm City is the one place that is not a circle. It used to be —
-     CITY_RADIUS round the square — and a circle was the right shape for a
-     square. It is the wrong one for a town laid along
-     a street: the old circle stops thirteen units from the square, which is
-     halfway along High Street, so a player who parked at the east end and
-     got out would have been walking inside a circle centred somewhere they
-     could not see.
+  /* Farm City is the one place that is not a circle, being laid along a
+     street. The walkable town is the levelled ground itself, held half a unit
+     in from its edges for the same float reason the circles are.
 
-     The walkable town is the levelled ground itself, held half a unit in
-     from its edges for the same float reason the circles are. The shop is a
-     separate question, and syncShop answers it: the tools are sold over
-     the counter inside Hardware & Feed on High Street.
-
-     And the civic square's own level ground with it, which reaches three
-     and a half units further south than the town's: the walk was the town's
-     rectangle alone, and it stopped her at z -21.5, a step past the
-     fountain, with the benches, two of the beds and the welcome board side
-     of the square beyond it. Measured before the fix: 55 of the square's
-     points out of reach on foot. The two have to overlap, or they are two
-     places rather than one, with a seam between them she cannot step
-     across — and the levelled ground overlaps by half a unit, which is
-     exactly what the half-unit inset takes off each of them. The first
-     version of this left that seam. So the square's walk keeps its other
-     three edges in from the ground's and runs its north edge on into the
+     And the civic square's own level ground with it, which reaches three and a
+     half units further south. The two have to overlap, or there is a seam
+     between them that she cannot step across: so the square's walk keeps its
+     other three edges in from the ground's and runs its north edge on into the
      town's. */
   const inset = (r) => ({ minX: r.minX + 0.5, maxX: r.maxX - 0.5, minZ: r.minZ + 0.5, maxZ: r.maxZ - 0.5 });
   const TOWN_WALK = inset(TOWN_LEVEL);
@@ -5939,27 +5835,12 @@ ${lit}`;
      the farm's rectangle, the town's two, a circle at each place at the end
      of a road, and one round the car wherever it is parked off the farm —
      and she is held to the shapes she is standing in, together with any
-     that overlap them.
+     that overlap them. (One at a time, whichever came first was a wall to the
+     other: she could walk from her car into town and not back.)
 
-     It used to be one region at a time, chosen by where she was: the town
-     first, then the places, then the parked car, then the farm. One at a
-     time is the right rule while the places are apart, and it was wrong
-     wherever two of them meet, because the order decided which one won
-     and the other became a wall. Measured, with the car left on the city
-     road 3.3 units short of the town's edge: she could get out and walk up
-     into town — the circle round the car reached that far — and then not
-     back, since in town the town's rectangle was the only region, and it
-     held her 3.2 units from the car against a reach of 2.35. A car parked
-     to look at the town lost for good, the thing PARKED_RADIUS exists to
-     prevent. And the same order penned her inside the circle round a car
-     left just outside the farm's fence, with the farm a step away.
-
-     Only shapes that overlap the ones she is in, never the rest, so this
-     is still not a union she could cross: the farm and the town are six
-     units of hillside apart, and a long frame — the step is real elapsed
-     time, unclamped — must not carry her over it. Off every shape (getting
-     out beside a car parked on the farm's very edge, say) she is held to
-     the one nearest her. */
+     Only shapes that overlap the ones she is in, never the rest: the farm and
+     the town are six units of hillside apart, and a long frame must not carry
+     her over it. Off every shape she is held to the one nearest her. */
   const WALK_SHAPES = [
     ROAM,
     ...TOWN_WALKS,
@@ -6133,7 +6014,7 @@ ${lit}`;
     stickWant.x = wantX / mag;
     stickWant.z = wantZ / mag;
 
-    const on = onFoot.steer(facing, Math.atan2(wantX, wantZ), inside ? indoors(mag, drive.run, walkSpeed()) : drive.run ? legs(true) * mag : gear(mag, walkSpeed()), dt);
+    const to = Math.atan2(wantX, wantZ); const on = onFoot.steer(facing, to, onStairs(inside ? indoors(mag, drive.run, walkSpeed()) : drive.run ? legs(true) * mag : gear(mag, walkSpeed()), to), dt);
     facing = on.facing;
     tread(on.x, on.z);
   }
@@ -6371,7 +6252,7 @@ ${lit}`;
     // Where there is no street to follow, she goes where it is looked.
     const { kind, stuck } = going.state();
     if (kind === 'on' && looked !== null && !town) going.on(looked);
-    const on = onFoot.along(facing, Math.atan2(to.x, to.z), going.far() ? legs(true) : forTheWay(going.whole(), walkSpeed()), dt, to);
+    const way = Math.atan2(to.x, to.z); const on = onFoot.along(facing, way, onStairs(going.far() ? legs(true) : forTheWay(going.whole(), walkSpeed()), way), dt, to);
     const [x, z] = [at.x, at.z];
     tread(to.x * on.far, to.z * on.far);
     facing = on.facing;
@@ -10180,7 +10061,7 @@ ${lit}`;
     doing = got > 0.25 ? 'pick-up' : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle';
     figure.play(dt, {
       does: doing,
-      speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing }, turn: glance(dt), ahead: onFoot.ahead(), goal: moving ? onFoot.goal() : 0, bank: onFoot.lean(), push: onFoot.push(), arms: onFoot.arms(),
+      speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing, stair: stairHere() }, turn: glance(dt), ahead: onFoot.ahead(), goal: moving ? onFoot.goal() : 0, bank: onFoot.lean(), push: onFoot.push(), arms: onFoot.arms(),
       sat: seat?.share ?? 0, seat: seat ? seat.spot.high - farmer.position.y : 0.45, crouch: got, full: full || parcel,
       far: Math.hypot(camera.position.x - at.x, camera.position.y - farmer.position.y - 1, camera.position.z - at.z),
     });
@@ -10811,6 +10692,8 @@ ${lit}`;
       townLook(camera);
       return url;
     },
+    /** How high what is drawn there is, from `high` down; but for her. */
+    drawnAt: (x, z, high) => { let y = null; farmer.traverse((m) => m.layers.disable(0)); const ray = new THREE.Raycaster(new THREE.Vector3(x, high, z), new THREE.Vector3(0, -1, 0)); y = ray.intersectObject(activeScene, true).find((h) => h.object.visible)?.point.y ?? null; farmer.traverse((m) => m.layers.enable(0)); return y; },
     /* And the same of the country, where the ground is not flat: `position` and
        `target` have their heights from the ground under each. */
     /** What there is at a place in the country, from the top down: what it is
@@ -11618,31 +11501,14 @@ ${lit}`;
   /* -------------------------------------------------------------- */
 
   /* A phone short of memory can drop a page's WebGL context at any moment,
-     and some of them never give it back. This is not a hypothetical: the
-     report that prompted this arrived as a screenshot of Microsoft Edge on
-     Android saying it had "removed some content to save storage space", over
-     a farm that had become a plain blue-to-green gradient.
+     and some of them never give it back. The canvas is then transparent, and
+     .farm-scene's own background shows through it under controls that look
+     perfectly operable.
 
-     That gradient is .farm-scene's own CSS background. Once the context is
-     gone the canvas has no drawing buffer at all and composites as fully
-     transparent whatever its alpha setting, so the backdrop shows straight
-     through it — and the drive stick and the Harvest button, being DOM
-     siblings rather than pixels, sit on top of it looking perfectly
-     operable. Reproduced exactly with WEBGL_lose_context: draw calls go 154
-     to 0 and stay there.
-
-     three.js already does its part. It listens for the same event, calls
-     preventDefault (which is what permits a restore at all), stops
-     rendering, and on webglcontextrestored rebuilds every buffer and
-     texture — verified by losing and restoring the context and finding the
-     frame afterwards identical to the frame before, 154 calls and 88,894
-     triangles either side. What it cannot do is the two things that actually
-     left the player stuck: say anything, and cope with a restore that never
-     arrives.
-
-     So the game keeps running the whole time — she walks, the clock turns, a
-     wolf takes a chicken — and the player watches a blank rectangle. The
-     only way out was a reload nobody had been told to perform. */
+     three.js does its part: it calls preventDefault, which is what permits a
+     restore at all, and rebuilds every buffer and texture when one comes.
+     What it cannot do is say anything, or cope with a restore that never
+     arrives; and the game would go on behind a blank rectangle. */
   let contextLost = false;
   let restoreDeadline = null;
   const sceneLost = document.getElementById('sceneLost');

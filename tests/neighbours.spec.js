@@ -295,6 +295,31 @@ test.describe('The neighbours: the people in them', () => {
     expect(r.back).toBeLessThan(1.6);
   });
 
+  test('whoever is called away again the moment they have got somewhere simply goes', async ({ page }) => {
+    /* They came to a place, had not quite taken it yet, and their hour was over: from then on they
+       were on their way to a place that they had no more, and not one picture was drawn after that. */
+    const wrong = []; page.on('console', (m) => { if (/farm:/.test(m.text())) wrong.push(m.text()); }); await inTheStreet(page, { hour: 8 });
+    const r = await page.evaluate(() => {
+      const s = window.Farm3DScene; let hour = 8; Object.defineProperty(window.Farm3DBridge.getState(), 'hour', { get: () => hour, set() {}, configurable: true }); s.khoniTrafficOut(true); const out = {};
+      const of = (id, seconds = 0.05) => s.khoniPeopleRun(seconds, 0.05).find((p) => p.own === id);
+      /* Who, in whose hour they are first, when they go somewhere else, and when they are to be home; and how long they have been there when they are called away. */
+      for (const [id, one, two, home] of [['nestan', 9, 18, 21], ['zhuzhuna', 14, 15.5, 23], ['gela', 9, 12, 23]]) for (const after of [0, 0.1, 0.2, 0.3]) {
+        hour = one; of(id, 40); hour = two; let was = null; let came = false; for (let i = 0; i < 1400 && !came; i += 1) { const p = of(id); came = p?.do === 'own' && was === 'walk'; was = p?.do; }
+        if (after) of(id, after); hour = home; of(id, 60); (out[id] ??= []).push(came ? of(id)?.do ?? 'in' : 'never came');
+      }
+      return out;
+    });
+    expect(wrong).toEqual([]); for (const [id, all] of Object.entries(r)) expect(all, id).toEqual(['in', 'in', 'in', 'in']);
+  });
+
+  test('and if something is wrong with one of them the others do not stand still for it', async ({ page }) => {
+    const wrong = []; page.on('console', (m) => { if (/farm:/.test(m.text())) wrong.push(m.text()); }); page.on('pageerror', (e) => wrong.push(`thrown: ${e.message}`));
+    await page.route('**/people.js', async (r) => { const q = await r.fetch(); const text = await q.text(); const a = "    p.t += dt;\n"; expect(text.split(a)).toHaveLength(2); await r.fulfill({ response: q, body: text.replace(a, `${a}    if (window.ill && p.own === 'nestan') p.nobody.x = 0;\n`) }); });
+    await inTheStreet(page, { hour: 18 });
+    const r = await page.evaluate(() => { const s = window.Farm3DScene; const there = (id) => s.khoniPeopleRun(0.05).some((p) => p.own === id); const before = there('nestan'); window.ill = true; const all = s.khoniPeopleRun(3); const ill = all.some((p) => p.own === 'nestan'); window.ill = false; s.khoniPeopleRun(20); return { before, ill, others: all.length, after: there('nestan') }; });
+    expect(r).toMatchObject({ before: true, ill: false, after: true }); expect(r.others).toBeGreaterThan(4); expect(wrong.length).toBeGreaterThan(0); expect(wrong.filter((q) => !/farm: nestan in the street/.test(q))).toEqual([]);
+  });
+
   test('ask something the first time, and it can be answered in more ways than yes', async ({ page }) => {
     await inTheStreet(page);
     const said = await talk(page, 'gela');

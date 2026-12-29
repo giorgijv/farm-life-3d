@@ -420,9 +420,9 @@ export function buildFigure(stock, as, more = {}) {
         b.stride = sat > 0.3 || crouch > 0.3 ? near(b.stride, 0, 14) : near(b.stride, Math.min(1, speed / 1.1), 10);
         b.phase = (b.phase + (b.speed / strideOf(b.speed, b.tall)) * dt) % 1;
       } else {
-        stepOut(b, dt, speed, gone, sat > 0.3 || crouch > 0.3, goal, at ? Math.abs(wrapped(at.yaw - (b.faced ?? at.yaw))) : 0); if (at) b.faced = at.yaw;
+        stepOut(b, dt, speed, gone, sat > 0.3 || crouch > 0.3, goal, at ? Math.abs(wrapped(at.yaw - (b.faced ?? at.yaw))) : 0, at); if (at) b.faced = at.yaw;
       }
-      if (at) { b.feet ??= buildFeet(); b.feet.at(at.x, at.z, at.yaw, dt, sat > 0.05, (b.last ?? null) !== null); }
+      if (at) { b.feet ??= buildFeet(); b.feet.at(at.x, at.z, at.yaw, dt, sat > 0.05, (b.last ?? null) !== null, at.stair); }
       b.sat = sat; b.seat = seat; b.crouch = crouch; b.bank = bank * (1 - sat); b.push = push * (1 - sat);
       spring(look, turn, 9, 1, dt);
       // From one thing to the next: it starts gently, and it ends gently.

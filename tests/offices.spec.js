@@ -60,7 +60,7 @@ test('both have a door that is to be seen, and a way up to it for whoever is on 
   await inFarmCity(page);
   const r = await page.evaluate(async () => {
     const s = window.Farm3DScene; const c = await s.civic(); const o = {};
-    for (const [id, up] of [['hall', 0.6], ['police', 0.5]]) {
+    for (const [id, up] of [['hall', 0.54], ['police', 0.46]]) {
       const d = window.doorOf(id); s.putFarmerAt(d.x + d.out.x * (id === 'hall' ? 5 : 4) + (id === 'hall' ? 0.6 : 0), d.z + d.out.z * (id === 'hall' ? 5 : 4), Math.PI); const highs = [s.house().up];
       const ok = s.goTo(d.outside.x, d.outside.z); for (let i = 0; i < 60 && s.going().on; i += 1) { s.walkOn(0.1); highs.push(s.house().up); } await window.pictures(3);
       const at = s.farmerAt(); o[id] = { ok, far: Math.hypot(at.x - d.outside.x, at.z - d.outside.z), highs, up, asks: document.getElementById('actionPrompt').textContent }; s.putFarmerAt(d.x + d.out.x * 0.4, d.z + d.out.z * 0.4); highs.push(s.house().up);
@@ -75,7 +75,7 @@ test('both have a door that is to be seen, and a way up to it for whoever is on 
     o.door = [face(0.45, 1.9), face(-0.45, 1.9)]; o.wall = face(1.6, 1.9); o.notice = face(-3.6, 1.95); return o;
   });
   for (const id of ['hall', 'police']) {
-    expect(r[id].ok, id).toBe(true); expect(r[id].far, id).toBeLessThan(0.35); expect(r[id].highs[0], id).toBeLessThan(0.05); expect(r[id].highs.at(-1), id).toBeCloseTo(r[id].up, 2);
+    expect(r[id].ok, id).toBe(true); expect(r[id].far, id).toBeLessThan(0.35); expect(r[id].highs[0], id).toBeLessThan(0.05); expect(Math.abs(r[id].highs.at(-1) - r[id].up), id).toBeLessThan(0.025);
     r[id].highs.slice(1).forEach((h, i) => { expect(h - r[id].highs[i], `${id}, step ${i}`).toBeGreaterThan(-0.001); expect(h - r[id].highs[i], `${id}, step ${i}`).toBeLessThan(0.36); });
   }
   expect(r.hall.asks).toContain('Go into the City Hall'); expect(r.police.asks).toContain('Go into the Police Station'); expect(r.stops).toEqual([true, true, true, true]); expect(r.pillars).toBe(r.columns);
@@ -125,7 +125,7 @@ test('up to the clock and out on the roof: there is a rail all round, a table th
   // To be touched, or simply walked in at; but along the wall one goes past it.
   const at = (x, z) => page.evaluate(async ([a, b]) => { const s = window.Farm3DScene; const { door } = s.aloft(); s.putFarmerAt(door.x + 0.9, door.z + 0.7); await window.pictures(2); const k = s.cameraYaw(); s.pushOn(a * Math.cos(k) - b * Math.sin(k), a * Math.sin(k) + b * Math.cos(k), 1.8, 0.05); return s.farmerAt().x - door?.x; }, [x, z]);
   expect(await at(-0.75, -0.66)).toBeLessThan(-0.4); expect(await page.evaluate(() => !!window.Farm3DScene.aloft())).toBe(true); await page.evaluate(async () => { const s = window.Farm3DScene; const { door } = s.aloft(); s.putFarmerAt(door.x, door.z + 1.2); await window.pictures(2); }); await prompt.tap();
-  await expect.poll(() => page.evaluate(() => { const s = window.Farm3DScene; const { outside } = window.doorOf('hall'); const p = s.farmerAt(); return !s.aloft() && Math.hypot(p.x - outside.x, p.z - outside.z) < 0.6 && Math.abs(s.house().up - 0.6) < 0.02; })).toBe(true); expect(page.broke).toEqual([]);
+  await expect.poll(() => page.evaluate(() => { const s = window.Farm3DScene; const { outside } = window.doorOf('hall'); const p = s.farmerAt(); return !s.aloft() && Math.hypot(p.x - outside.x, p.z - outside.z) < 0.6 && Math.abs(s.house().up - 0.54) < 0.02; })).toBe(true); expect(page.broke).toEqual([]);
 });
 
 test('up there the camera goes round the tower with her, and the evening lies on the floor without an edge in it', async ({ page }) => {

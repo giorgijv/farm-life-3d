@@ -93,6 +93,9 @@ export const dutyOf = (run) => lerp(0.62, 0.28, run);
 /** And how much of that is ahead of the hips: it leaves the ground further behind
     somebody than it came down in front of them. */
 export const aheadOf = (run) => lerp(0.367, 0.34, run);
+/** Two steps of `b` as they go now: on a stair it is so many treads, whatever they would rather. */
+export const strideNow = (b, run = b.run ?? 0) => lerp(strideOf(b.speed, b.tall, run), b.tread ?? 0, Math.abs(b.climb ?? 0));
+let stair = 0; // of whoever is being drawn: 1 up one, -1 down
 /* The way through the air, in eight steps: how far along it a foot is, how much
    higher than the straight line between where it left and where it comes down, and
    how its toe is tipped. It is what people's knees and hips have been measured at
@@ -112,7 +115,8 @@ const END = { z: 0, y: 0, tip: 0 };
 function planted(w, reach, run, ankle, k, o) {
   const heel = lerp(0.36, 0.18, run); const toe = lerp(1.02, 1.0, run); const lift = lerp(0.56, 0.42, run);
   let tip = 0; let pivot = 0;
-  if (w < 0.15) { tip = heel * (1 - w / 0.15) ** 1.5; pivot = -0.055 * k; } else if (w > lift) { tip = -toe * ((w - lift) / (1 - lift)) ** lerp(1.6, 1.7, run); pivot = lerp(0.18, 0.165, run) * k; }
+  // Up a stair a foot comes down flat, and down one on its toes.
+  if (w < 0.15) { const by = (1 - w / 0.15) ** 1.5; tip = heel * (1 - Math.abs(stair)) * by; pivot = -0.055 * k; if (stair < 0) { tip += 0.55 * stair * by; pivot += 0.235 * k * -stair; } } else if (w > lift) { tip = -toe * ((w - lift) / (1 - lift)) ** lerp(1.6, 1.7, run); pivot = lerp(0.18, 0.165, run) * k; }
   const [c, s] = [Math.cos(tip), Math.sin(tip)];
   o.z = reach * (aheadOf(run) - w) + pivot - pivot * c - ankle * s; o.y = -pivot * s + ankle * c; o.tip = tip;
   return o;
@@ -123,7 +127,7 @@ export function footAt(u, reach, duty, run, ankle, k, o = foot, had = 1) {
   const w = (u - duty) / (1 - duty); const at = (what) => (run <= 0 ? through(WALKS[what], w) : run >= 1 ? through(RUNS[what], w) : lerp(through(WALKS[what], w), through(RUNS[what], w), run));
   o.z = lerp(END.z, START.z, at('along'));
   o.y = lerp(END.y, START.y, w) + at('over') * k;
-  o.tip = at('tip');
+  o.tip = at('tip'); if (stair) o.tip = lerp(o.tip, START.tip, Math.abs(stair) * ease(clamp((w - 0.35) / 0.65, 0, 1)));
   if (had < 1) { // it has had only so much of its time on the ground: up from there, and then as any other
     const [y, tip] = [END.y, END.tip]; planted(had, reach, run, ankle, k, END); const f = (1 - w) ** 4;
     o.z = lerp(END.z, START.z, at('along')); o.y += (END.y - y) * f; o.tip += (END.tip - tip) * f;
@@ -198,7 +202,7 @@ export function bear(f, b, out, at = 0) {
   const thigh = f.thigh * size; const shin = f.shin * size; const leg = thigh + shin; const k = leg / 0.86; const ankle = f.ankle * size;
   const go = b.stride ?? 0; const speed = b.speed ?? 0; const sat = b.sat ?? 0; const crouch = b.crouch ?? 0; const { t = 0, beat = 0 } = b;
   const run = b.run ?? runOf(speed); const duty = dutyOf(run); const phase = b.phase ?? 0;
-  const reach = strideOf(speed, b.tall, run) * duty;
+  const reach = strideNow({ ...b, speed, run }) * duty; stair = b.climb ?? 0; const [ups, downs] = [Math.max(0, stair), Math.max(0, -stair)]; const fore = (0.10 * ups - 0.05 * downs) * k;
   const bank = b.bank ?? 0; const push = b.push ?? 0;
 
   /* ---- The feet, which everything else has to be able to reach ---- */
@@ -213,24 +217,25 @@ export function bear(f, b, out, at = 0) {
     if (sat > 0) { stand.z = lerp(stand.z, (0.40 + 0.05 * ahead) * k, sat); ax = lerp(ax, side * wide * (b.apart ?? 1.2), sat); }
     if (crouch > 0) { const back = first; stand.z = lerp(stand.z, lerp(0.15, -0.22, back) * k, crouch); stand.tip = -0.85 * crouch * back; stand.y += 0.10 * k * crouch * back; ax = lerp(ax, side * wide * 1.4, crouch); }
     let [z, y, tip] = [stand.z, stand.y, stand.tip]; ax0 = ax;
-    let [down, air, flat, holds] = [true, 0, z, 1]; // on the ground, or how far through the air; what it stands on; and how much of them it carries
+    let [down, air, flat, holds, will] = [true, 0, z, 1, z]; // on the ground, or how far through the air; what it stands on; and how much of them it carries
     if (go > 0) {
       let u = phase + (s ? 0.5 : 0); u -= Math.floor(u);
       /* Slowing down from a run, one that is in the air stays there until it is on its way
          down: a walk has them on the ground for longer, and it would drag behind on its toes. */
       const left = b.feet ? b.feet.leaves(s, u, duty, run) : duty; const had = b.feet?.had(s) ?? 1; air = clamp((u - left) / (1 - left), 0, 1);
-      footAt(u, reach, left, run, ankle, k, foot, had);
+      footAt(u, reach, left, run, ankle, k, foot, had); foot.z += fore;
       down = u < left; holds = down ? 1 - ease(clamp((u / left - 0.55) / 0.35, 0, 1)) * go : lerp(1, ease(clamp((air - 0.65) / 0.35, 0, 1)), Math.min(1, go * 2));
       if (b.feet) {
         /* What the ground has hold of is the sole and not the ankle, which goes on
            ahead as the heel comes up. So that has to be carried on through the air,
            or a foot jumps back by a hand's breadth as it leaves the ground. */
-        flat = lerp(z, down ? reach * (aheadOf(run) - u / left) : foot.z - lerp(END.z - reach * (aheadOf(run) - had), START.z - reach * aheadOf(run), air), go);
+        flat = lerp(z, down ? reach * (aheadOf(run) - u / left) + fore : foot.z - lerp(END.z - reach * (aheadOf(run) - had), START.z - reach * aheadOf(run), air), go);
       }
+      will = reach * aheadOf(run) + fore + (1 - air) * (1 - left) * (reach / duty);
       z = lerp(z, foot.z, go); y = lerp(y, foot.y, go); tip = lerp(tip, foot.tip, go); ax = lerp(ax, side * wide * lerp(0.62, 0.35, run) + (down ? 0 : side * k * lerp(0.016, 0.022, run) * Math.sin(TAU * air + 2.6) * Math.sin(Math.PI * air)), go); out2 = lerp(out2, 0.09, go);
     }
     // The ground has hold of whoever has feet of their own (legs.js).
-    F.turn = 0; if (b.feet) { const o = b.feet.hold(s, ax, flat, down, air, go, ax0, stand.z); ax += o.x; z += o.z; y += o.y; holds *= o.on; F.turn = o.turn; }
+    F.turn = 0; if (b.feet) { const o = b.feet.hold(s, ax, flat, down, air, go, ax0, stand.z, will); ax += o.x; z += o.z; y += o.y; holds *= o.on; F.turn = o.turn; }
     F.x = ax; F.y = y; F.z = z; F.tip = tip; F.out = out2; F.holds = holds;
   }
 
@@ -270,13 +275,13 @@ export function bear(f, b, out, at = 0) {
     const short = y - F.y - Math.sqrt(Math.max(0.3 * leg * leg, (leg * 0.9985) ** 2 - off));
     less = Math.max(less, 0.5 * (short + Math.sqrt(short * short + (lerp(0.002, 0.006, go) * k) ** 2)) * F.holds); // and a leg is not suddenly at its end
   }
-  less = clamp(less, 0, 0.16 * k); if (b.feet) less = b.feet.sink(less);
+  less = clamp(less, 0, (0.16 + 0.16 * Math.abs(stair)) * k); if (b.feet) less = b.feet.sink(less);
   o0[1] -= less * Math.max(0, 1 - sat * 2);
 
   /* ---- The back, the neck and the head ---- */
   const breath = Math.sin(t * 1.5 + beat) * 0.010;
   const step = (i, x, y, z) => { mul(R[PARENT[i]], turned(x, y, z, T), R[i]); };
-  const twist = p[14]; const bent = p[8] + w.lean + w.nod + push * 0.55;
+  const twist = p[14]; const bent = p[8] + w.lean + w.nod + push * 0.55 + 0.17 * ups + 0.03 * downs;
   /* From how the hips are to how the shoulders are, over the length of the back:
      over a hip that is up the shoulder is down. And back again to the head, which
      is kept level and looks where they are going. */
@@ -284,8 +289,8 @@ export function bear(f, b, out, at = 0) {
   step(1, bent * 0.45, twist * 0.35 + yaw * 0.45, roll * 0.55);
   step(2, bent * 0.55 + breath, twist * 0.53 + yaw * 0.55, roll * 0.45);
   const level = (w.lean + push * 0.9) * 0.8 + w.nod * 0.9;
-  step(3, p[10] * 0.4 - breath - level * 0.55, p[9] * 0.4 - w.chestYaw * 0.55, -chest * 0.45);
-  step(4, p[10] * 0.6 - level * 0.45, p[9] * 0.6 - w.chestYaw * 0.4, p[9] * 0.05 - chest * 0.35);
+  step(3, (p[10] + 0.3 * downs) * 0.4 - breath - level * 0.55, p[9] * 0.4 - w.chestYaw * 0.55, -chest * 0.45);
+  step(4, (p[10] + 0.3 * downs) * 0.6 - level * 0.45, p[9] * 0.6 - w.chestYaw * 0.4, p[9] * 0.05 - chest * 0.35);
   step(5, (p[18] ?? 0) * 0.22, 0, 0);
   /* ---- The arms ---- */
   for (let s = 0; s < 2; s += 1) {

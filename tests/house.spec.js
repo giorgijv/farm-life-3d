@@ -89,7 +89,8 @@ test('up the stair with the stick, a step at a time and not over its side, in at
   // (She has to turn round first, and that is not done at a run.)
   await settled(page); await page.evaluate(() => { for (let i = 0; i < 14 && window.at().floor; i += 1) window.push(0, 1, 0.05); }); await frames(page);
   now = await at(page);
-  expect(now.floor).toBeNull(); expect(now.up).toBeCloseTo(await page.evaluate(() => window.plan.HOUSE.up), 1); expect(now.v).toBeGreaterThan(3.3);
+  expect(now.floor).toBeNull(); expect(now.feet).toBeCloseTo(await page.evaluate(() => window.plan.HOUSE.up), 1); // as high as the floor she has come off
+  expect(now.v).toBeGreaterThan(3.3);
   await expect(prompt(page)).toContainText('Go in');
   expect(page.broke).toEqual([]);
 });
@@ -97,7 +98,7 @@ test('up the stair with the stick, a step at a time and not over its side, in at
 test('by the back: along the wall, up, and in, and there is a way through to the front', async ({ page }) => {
   await load(page);
   await page.evaluate(() => window.put(0.2, -3.8, Math.PI / 2)); await frames(page);
-  await page.evaluate(() => window.push(1, 0, 1.4)); await frames(page);
+  await page.evaluate(() => window.push(1, 0, 2.6)); await frames(page);
   let now = await at(page); expect(now.up).toBeGreaterThan(1.8); expect(now.floor).toBeNull();
   await expect(prompt(page)).toContainText('Go in');
   await settled(page); await page.evaluate(() => window.push(0, 1, 0.6)); await frames(page);

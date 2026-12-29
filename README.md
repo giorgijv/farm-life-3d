@@ -1108,6 +1108,11 @@ they come to a stand over both feet whenever they are let go of, with none dragg
 going back, and that whoever stands is not a statue. `tests/legs.spec.js` covers the ground
 they cover: how soon they are at their pace, and that it is the same on a slow machine.
 
+`tests/stairs.spec.js` covers going up and down: on an empty page, that there is a foot to every
+tread, up by twos and down by ones, over the edges and not through them, without a jerk, and at any
+number of pictures a second; and in the game, on every stair there is, that what she stands on is
+what is drawn.
+
 `tests/counter.spec.js` covers what the shops sell: that there is somebody behind every
 counter, that whatever is on a list does something and is not sold to those it would do nothing
 for, that what is in the bag is there when it is needed, and that all of it can be read and

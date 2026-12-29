@@ -24,7 +24,8 @@ import { Blocks, KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { dice, standing, glazing, vines, LEAF } from './khonihomes.js';
 import { BULBS } from './farmyard.js';
-import { HOUSE, LOT, PLAN, STAIR_END, STAIR_OUT, doorSteps, houseToTown, lotToTown, stairAt, townToHouse, townToLot } from './plot.js';
+import { HOUSE, LOT, PLAN, STAIR_END, STAIR_OUT, doorSteps, facingTown, houseToTown, lotToTown, stairAt, stairBy, townToHouse, townToLot } from './plot.js';
+import { GROUND } from './legs.js';
 import { WHEN, crown } from './trees.js';
 import { SPRIGS } from './sprigs.js';
 
@@ -194,7 +195,7 @@ function stair(pen, near, x, z, { w, deck, run, n }, h) {
   pen.box(x, 0, z + deck / 2, w, h, deck, '#a9a294');
   pen.box(x, h, z + deck / 2, w + 0.08, 0.05, deck + 0.04, '#c4bdad', 'B');
   for (let i = 0; i < n - 1; i += 1) {
-    const y = h - ((i + 1) * h) / n;
+    const y = GROUND + (HOUSE.up - GROUND) * (1 - (i + 1) / n); // each as high as the next, and the last on to what lies on the landing
     pen.tone(i % 2 ? 0.97 : 1.03).box(x, 0, z + deck + i * run + run / 2, w, y, run, '#b8b1a2', 'k');
   }
   pen.tone(1);
@@ -241,7 +242,7 @@ function backStair(pen, near, half, { u0, u1, w, run, n }, h) {
   pen.box((u0 + u1) / 2, h, z, u1 - u0 + 0.04, 0.05, w + 0.04, '#c4bdad', 'B');
   for (const u of [u0 + 0.08, u1 - 0.08]) pen.box(u, 0, edge + 0.04, 0.13, h - 0.14, 0.13, '#a9a294', 't');
   for (let i = 0; i < n - 1; i += 1) {
-    const y = h - ((i + 1) * h) / n;
+    const y = GROUND + (HOUSE.up - GROUND) * (1 - (i + 1) / n);
     pen.tone(i % 2 ? 0.97 : 1.03).box(u0 - i * run - run / 2, 0, z, run, y, w, '#b8b1a2', 'f');
   }
   pen.tone(1);
@@ -910,7 +911,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
       return { id, floor, x, z, in: { x: ix, z: iz }, at: { x: ax, z: az }, off: long, out: { x: (x - ax) / long, z: (z - az) / long }, half: wide / 2, up: floor === 'up' ? HOUSE.up : 0 };
     }),
     /** How far up one of its stairs that is, for somebody who can climb them. */
-    rise: (x, z) => stairAt(...townToHouse(x, z)),
+    rise: (x, z) => stairAt(...townToHouse(x, z)), stair: (x, z) => facingTown(stairBy(...townToHouse(x, z))),
     /* They open by themselves for whoever is coming: the wide pair for a car,
        and stay open while there is one between them, and the narrow one for
        somebody on foot. Neither, while they are `locked`. */

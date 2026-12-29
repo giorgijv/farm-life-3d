@@ -209,8 +209,10 @@ test('in the game: she is up from a bed as she goes, never tilted like a post, l
   await page.goto('/?graphics=medium');
   await page.waitForFunction(() => !!window.Farm3DScene && window.Farm3DScene.onFoot().feet !== null, null, { timeout: 120_000 });
   /* From here on a picture is a twentieth of a second, whatever the machine makes of it: there
-     are some at GitHub that take a third of one, and what is looked at here is over in that. */
+     are some at GitHub that take a third of one, and what is looked at here is over in that.
+     Nor is any of them painted: there are six hundred, and it is numbers that are asked for. */
   await page.evaluate(() => {
+    for (const k of ['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[k] = () => {};
     let waiting = []; let at = performance.now(); window.requestAnimationFrame = (f) => waiting.push(f);
     window.picture = async () => { await new Promise((r) => { setTimeout(r); }); const all = waiting; waiting = []; at += 50; all.forEach((f) => f(at)); };
   });

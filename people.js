@@ -28,7 +28,7 @@ import { BUILD } from './farmer.js';
 import { pushOut } from './khoni.js';
 import { dress, swingArms } from './bodies.js';
 import { MORE, POSE } from './gait.js';
-import { buildFeet, stepOut } from './legs.js';
+import { GROUND, buildFeet, stepOut } from './legs.js';
 
 const { THIGH, SHIN, HIP_Y } = BUILD;
 const TAU = Math.PI * 2;
@@ -39,7 +39,7 @@ const PLAIN = 19; // and further off than this, without a face
 const NEAR = 66; // as far as places are kept filled
 const FAR = 88; // where the forgotten are forgotten
 const BODY = 0.27;
-export const GROUND = 0.06;
+export { GROUND };
 
 /* The numbers of a pose, by name: the first sixteen in the order folk.js wants
    them in, and a few more that only a body with elbows can do (gait.js). */
@@ -479,7 +479,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       if (s.high) p.rising = { x: s.x, z: s.z, to: s.stand, high: s.high, t: 0 };
     }
     if (s.coming === p) s.coming = null;
-    p.spot = null;
+    p.spot = p.slide = null; // the last half step to it as well, if they are called away in the middle of that
   }
   function settle(p, s) {
     p.spot = s;
@@ -1368,7 +1368,9 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
           }
           tend();
         }
-        for (const p of people) if (!p.gone) { step(p, d); if (ground) p.y = under(p.x, p.z); if (!p.gone) pose(p, d, clock); }
+        /* Should there be something wrong with one of them, they are gone: everybody else is not to
+           stand still for it, and the picture with them. */
+        for (const p of people) if (!p.gone) try { step(p, d); if (ground) p.y = under(p.x, p.z); if (!p.gone) pose(p, d, clock); } catch (err) { console.warn(`farm: ${p.own ?? 'somebody'} in the street`, err); gone(p); }
         for (let i = people.length - 1; i >= 0; i -= 1) if (people[i].gone) people.splice(i, 1);
       }
       light();
