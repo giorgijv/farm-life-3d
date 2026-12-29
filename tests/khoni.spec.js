@@ -596,9 +596,9 @@ const walkTo = (page, x, z, ms = 12000) => page.evaluate(([px, pz, limit]) => ne
     const dx = px - p.x;
     const dz = pz - p.z;
     const d = Math.hypot(dx, dz);
-    if (d < 0.35 || performance.now() - t0 > limit) {
+    if (d < 0.35 || s.interior() || performance.now() - t0 > limit) {
       s.drive(0, 0);
-      done({ x: p.x, z: p.z, left: d });
+      done({ x: p.x, z: p.z, left: d, in: s.interior()?.id ?? null });
       return;
     }
     /* The stick is read across the screen, so the way there is turned by the camera; and it
@@ -686,16 +686,24 @@ test.describe('Khoni: the houses', () => {
     expect(shut).toEqual([]);
   });
 
-  test('she goes in at a gate, and neither the fence nor the wall lets her through', async ({ page }) => {
+  test('she goes in at a gate and in at the door, and neither the fence nor the wall lets her through', async ({ page }) => {
     await load(page);
     await page.evaluate(() => window.Farm3DScene.travel('khoni'));
     const h = (await page.evaluate(() => window.Farm3DScene.khoniHomes())).find((k) => k.kind === 'oda' && k.w > 12);
     const out = [Math.sin(h.yaw), Math.cos(h.yaw)];
     await standAt(page, h.gate.x + out[0] * 0.4, h.gate.z + out[1] * 0.4);
-    expect((await walkTo(page, h.door.x, h.door.z)).left).toBeLessThan(0.4);
-    // On through the house: she is stopped at the front of it.
+    // It is the middle of the day, and there is somebody at home: she has only to walk up to it.
+    await page.evaluate(() => window.Farm3DScene.roomsReady());
+    expect((await walkTo(page, h.door.x, h.door.z)).in).toBe(`h-${h.id}`);
+    await page.evaluate(() => window.Farm3DScene.leave());
+    // But two metres along from the door she is stopped at the front of the house.
+    const front = [Math.sin(h.house.yaw), Math.cos(h.house.yaw)];
+    const beside = await page.evaluate(([[x, z], [a, b]]) => [2, -2, 2.6, -2.6].map((k) => [x + a * 0.6 + b * k, z + b * 0.6 - a * k]).find((p) => !window.Farm3DScene.khoniHit(...p)) ?? null, [[h.door.x, h.door.z], front]);
+    expect(beside).not.toBeNull();
+    await standAt(page, ...beside);
     const wall = await walkTo(page, h.house.x, h.house.z, 1500);
-    expect(wall.left).toBeGreaterThan(h.house.d / 2);
+    expect(wall.in).toBeNull();
+    expect((wall.x - h.house.x) * front[0] + (wall.z - h.house.z) * front[1]).toBeGreaterThan(h.house.d / 2);
     /* And out through the fence, at a stretch of it with nothing else near
        on either side, so that it is the fence that stops her. */
     const side = [out[1], -out[0]];

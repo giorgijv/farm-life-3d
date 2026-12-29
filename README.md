@@ -380,6 +380,9 @@ harvest fetches a third more and one comes back with a postcard; and there is a 
 **And one can knock at the neighbours'.** At Merab's somebody is always just about to eat, at Zhuzhuna's one walks on newspaper,
 at Gela's there is an engine on the table, and at Shalva's there is one chair too many, on purpose. Who is in is whoever is not
 out in the street; and what they have there is not to be had in any shop.
+**And at everybody else's**: 119 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
+there is something to be said about, and the one thing that is made there: honey, stockings, a handle for one's spade, tea to sleep on.
+Whoever works is out until half past five.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
@@ -814,6 +817,8 @@ offline once loaded.
   `kiosks.js` the four at the bus station, `hive.js` the bees at number 7, and `presents.js` what the neighbours
   say to whatever one brings them
 - `athome.js` — the four neighbours at home, and who opens; `homekit.js` is what people have in their houses
+- `households.js` — who lives in all the other houses, what they make and what they tell; `everybody.js` lays out and
+  furnishes their rooms
 - `khonitown.js` — the four that belong to the town: church, museum, theatre and town hall;
   `evening.js` is an evening at the play
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,

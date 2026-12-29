@@ -34,9 +34,10 @@ FORMS = [
   dict(name='eka', shape=dict(male=0, age=1.25, muscle=.45, weight=.55, height=.52, ideal=.5, details=nose(.35, .25)), skin=FM, brow='eyebrow002', eyes='darkbrown',
        hide=['outfit_male_casualsuit05', 'shoes_shoes03'],
        wear=[cloth('male_casualsuit05', 'top', [0, 2, 3], (1900, 640, 150), white=()), jeans('male_casualsuit05', 1), shoe(3), hair('long01', 'hairA'), hair('bob02', 'hairB', (900, 420, 140)), dict(make='scarf'), BAG]),
+  # Her blouse has no sleeves (a height of over 90 would keep them): there is a jacket over it, and they came through that wherever she bent an arm.
   dict(name='bebia', shape=dict(male=0, age=1.85, muscle=.4, weight=.72, height=.32, ideal=.3, details=nose(.6, .4) + [('head/head-round', .3)]), skin=FO, brow='eyebrow004', eyes='darkbrown',
        hide=['outfit_female_elegantsuit01'],
-       wear=[cloth('toigo_female_suit', 'top', [0], (1700, 560, 140), ext='png'), cloth('female_elegantsuit01', 'white', [0], (420, 140, 40), only=(lambda J: J[A['waist']][1] + .2, lambda J: 99), lift=-.16), dict(make='under', deep=.3), dict(make='skirt', to=.17, full=1.12), shoe(3), hair('rehmanpolanski_hair_bun_brown', 'hairA', (1200, 560, 280)), SCARF, BAG]),
+       wear=[cloth('toigo_female_suit', 'top', [0], (1700, 560, 140), ext='png'), cloth('female_elegantsuit01', 'white', [0], (420, 140, 40), only=(lambda J: J[A['waist']][1] + .2, lambda J: 89), lift=-.16), dict(make='under', deep=.3), dict(make='skirt', to=.17, full=1.12), shoe(3), hair('rehmanpolanski_hair_bun_brown', 'hairA', (1200, 560, 280)), SCARF, BAG]),
   # men
   dict(name='gio', shape=dict(male=1, age=1.0, muscle=.55, weight=.45, height=.6, ideal=.7, details=nose(.5, .3)), skin=MY, brow='eyebrow008', eyes='darkbrown',
        hide=['outfit_male_casualsuit01', 'shoes_shoes02'],

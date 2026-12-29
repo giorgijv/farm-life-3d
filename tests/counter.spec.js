@@ -57,6 +57,8 @@ test('whatever is on a list does something, for those who need it; and is not so
   await load(page);
   const r = await page.evaluate(async () => {
     const { COUNTERS } = await import('./counters.js'); const { counter } = window.Farm3DBridge; const st = window.Farm3DBridge.getState(); const out = []; let so = null; await counter.ready(); const { load } = window.Farm3DBridge;
+    // And of the houses that are anybody's one for each thing that is made in them, which between them have all there is off the stove.
+    const { settle, listed } = await import('./households.js'); const made = new Map(); for (const h of settle(Array.from({ length: 125 }, (_, i) => [`h-${i}`, { kind: 'oda', x: i * 90, z: 0 }])).values()) if (!made.has(h.make)) { made.set(h.make, h); listed(h); }
     let hour = 11; Object.defineProperty(st, 'hour', { get: () => hour, set() {}, enumerable: true, configurable: true });
     const need = () => {
       const now = Date.now();
@@ -81,7 +83,7 @@ test('whatever is on a list does something, for those who need it; and is not so
     }
     return out;
   });
-  expect(r.length).toBeGreaterThanOrEqual(113); // five shops in Farm City, and in Khoni fourteen, eight in the open, six that are nobody's shop, and four where somebody lives
+  expect(r.length).toBeGreaterThanOrEqual(153); // five shops in Farm City, and in Khoni fourteen, eight in the open, six that are nobody's shop, four where somebody lives round number seven, and twenty who make something
   for (const o of r) expect(o).toEqual({ of: o.of, done: true, paid: true, does: true, tells: true, enough: true, poor: true });
 });
 

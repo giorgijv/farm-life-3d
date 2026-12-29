@@ -2819,6 +2819,14 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   const moves = design.moves?.({ group, material, mats, A, rich, hall });
   let moved = null; // and how it is just now
   let company = null; // how things stood in the street when the door was opened
+  /** What it takes up on the graphics card, given back. */
+  const undo = () => {
+    for (const { crowd } of [served, ...sitting.map((g) => g.body)].filter(Boolean)) crowd.undo();
+    group.traverse((o) => o.geometry?.dispose());
+    for (const m of Object.values(mats)) { m.map?.dispose(); m.dispose(); }
+    sun.shadow.dispose();
+  };
+
   /* night: 0 by day, 1 at midnight, the scene's skyNight. dt: seconds. And the
      hour, where there is somebody who goes home; and `more`, the day and what is
      kept in the save, for what `moves`. */
@@ -2873,7 +2881,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   const rest = design.rest && { ...toWorld(...design.rest.at), yaw: spec.yaw + design.rest.yaw };
 
   return {
-    scene, solids, walk, door, toLocal, update, atCounter, stock, looks, show, rest,
+    scene, solids, walk, door, toLocal, update, atCounter, stock, looks, show, rest, undo,
     // The window display's extent in the room's frame, or null.
     display: displayBox.isEmpty() ? null : { min: displayBox.min.toArray(), max: displayBox.max.toArray() },
     /* The room as its shop window shows it: without the street wall and

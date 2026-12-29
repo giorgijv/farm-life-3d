@@ -6461,9 +6461,9 @@ ${lit}`;
     }
     if (carObject && !inCar) out.push({ is: 'car', x: carAt.x, z: carAt.z, low: 0.2, high: 1.3, wide: 1.1, stand: beside(carAt, 1.6), fits: (t) => t.type === 'car' });
     if (!atHome()) {
-      for (const id of Object.keys(town ? KHONI_NAMES : ENTERABLE)) {
+      for (const id of doorsHere()) {
         const d = doorOf(id);
-        if (d && Math.hypot(d.x - at.x, d.z - at.z) < 60) out.push({ is: 'enter', ...(town && { out: d.out }), id, x: d.x, z: d.z, low: 0, high: 2.2, wide: 0.8, stand: d.outside, fits: (t) => t.type === 'enter' && t.id === id });
+        if (d && Math.hypot(d.x - at.x, d.z - at.z) < (id.startsWith('h-') ? 24 : 60)) out.push({ is: 'enter', ...(town && { out: d.out }), id, x: d.x, z: d.z, low: 0, high: 2.2, wide: 0.8, stand: d.outside, fits: (t) => t.type === 'enter' && t.id === id });
       }
     }
     const people = (town ?? citizens)?.people;
@@ -8149,7 +8149,7 @@ ${lit}`;
   const doorCache = new Map();
   function doorOf(id) {
     if (doorCache.has(id)) return doorCache.get(id);
-    if (KHONI_NAMES[id]) return khoniDoorOf(id);
+    if (KHONI_NAMES[id] || id.startsWith('h-')) return khoniDoorOf(id);
     const f = shopFrame(id);
     if (!f) return null;
     const door = {
@@ -8180,13 +8180,25 @@ ${lit}`;
   };
   /* As khonicentre.js says it. The front of a shop is the front of its plot; of the
      others it is known how far out from the middle it is (`face`). */
-  const shopInKhoni = (id) => khoni?.centre.shops.find((k) => `k-${k.trade}` === id) ?? khoni?.centre.places.find((k) => k.face && `k-${k.id}` === id) ?? khoni?.homes.find((h) => h.who && `k-${h.who}` === id)?.room ?? null;
+  const shopInKhoni = (id) => khoni?.centre.shops.find((k) => `k-${k.trade}` === id) ?? khoni?.centre.places.find((k) => k.face && `k-${k.id}` === id) ?? khoni?.homes.find((h) => h.who && `k-${h.who}` === id)?.room ?? otherHomes().get(id) ?? null;
+  /* And everybody else's: a hundred and nineteen houses, and six stairs in the flats. They go by a
+     number, and who lives there nobody knows before the rooms have come (households.js). */
+  let others = null;
+  const otherHomes = () => (others ??= khoni && new Map([
+    ...khoni.homes.filter((h) => !h.who).map((h) => [`h-${h.id}`, h.room]),
+    ...khoni.centre.places.filter((p) => p.doors).flatMap((p) => p.doors.map(([x, z], i) => {
+      const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)]; const u = (x - p.x) * c - (z - p.z) * s; const along = u + (i ? -1 : 1) * 1.4;
+      return [`h-${p.id}${i}`, { kind: 'flat', x: p.x + along * c, z: p.z - along * s, yaw: p.yaw, w: 8, d: p.d, face: p.d / 2, deep: 5.1, door: { x, z }, knock: { x, z } }];
+    })),
+  ])) ?? new Map();
+  const doorsHere = () => (town ? [...Object.keys(KHONI_NAMES), ...otherHomes().keys()] : Object.keys(ENTERABLE));
+  const isDoor = (id) => (town ? !!KHONI_NAMES[id] || otherHomes().has(id) : !!ENTERABLE[id]);
   function khoniDoorOf(id) {
     const shop = shopInKhoni(id);
     if (!shop) return null;
     const out = { x: Math.sin(shop.yaw), z: Math.cos(shop.yaw) };
     const [x, z] = shop.knock ? [shop.knock.x - out.x * 0.5, shop.knock.z - out.z * 0.5] : shop.face ? [shop.x + out.x * shop.face + out.z * shop.along, shop.z + out.z * shop.face - out.x * shop.along] : [shop.door.x - out.x * 0.5, shop.door.z - out.z * 0.5];
-    const door = { name: KHONI_NAMES[id], x, z, outside: { x: x + out.x * 0.75, z: z + out.z * 0.75 }, out, half: 0.43, home: !!shop.knock };
+    const door = { get name() { return KHONI_NAMES[id] ?? khoniRooms?.doorName(id) ?? 'the door'; }, x, z, outside: { x: x + out.x * 0.75, z: z + out.z * 0.75 }, out, half: 0.43, home: !!shop.knock };
     doorCache.set(id, door);
     return door;
   }
@@ -8195,7 +8207,7 @@ ${lit}`;
   let khoniRooms = null;
   let khoniRoomsComing = null;
   function roomsReady() {
-    khoniRoomsComing ??= import('./khonirooms.js').then((m) => { khoniRooms = m; return m; }, (err) => {
+    khoniRoomsComing ??= import('./khonirooms.js').then((m) => { m.settle([...otherHomes()]); khoniRooms = m; return m; }, (err) => {
       khoniRoomsComing = null; // and is asked for again, at the next door
       console.warn('farm: the shops in Khoni did not come', err);
       return null;
@@ -8205,11 +8217,11 @@ ${lit}`;
   /** Which of them she is at the door of, or null. */
   function khoniDoorBy(reach = DOOR_REACH) {
     let best = null;
-    for (const id of Object.keys(KHONI_NAMES)) {
+    for (const id of doorsHere()) {
       const d = doorOf(id);
       if (!d) continue;
       const far = Math.hypot(d.outside.x - at.x, d.outside.z - at.z);
-      if (far < (d.home ? 5 : 14) && !khoniRooms) roomsReady(); // her own neighbours are within fourteen of her gate
+      if (far < (d.home ? 5 : 14) && !khoniRooms) roomsReady(); // there is hardly a place without somebody's door within fourteen
       if (far <= reach && (!best || far < best.distance)) best = { type: 'enter', id, name: d.name, home: d.home, distance: far };
     }
     return best;
@@ -8219,7 +8231,7 @@ ${lit}`;
 
   /* The room the shop's block leaves inside its walls. */
   function roomSpec(id) {
-    if (KHONI_NAMES[id]) return khoniRooms && shopInKhoni(id) ? khoniRooms.roomSpecOf(id, KHONI_NAMES[id], shopInKhoni(id), { town: khoni, home: LOT }) : null;
+    if (KHONI_NAMES[id] || id.startsWith('h-')) return khoniRooms && shopInKhoni(id) ? khoniRooms.roomSpecOf(id, doorOf(id).name, shopInKhoni(id), { town: khoni, home: LOT }) : null;
     const def = ENTERABLE[id];
     const f = shopFrame(id);
     const block = blockOf(def.block);
@@ -8265,6 +8277,7 @@ ${lit}`;
   /* Built the first time she goes in, not at load: a room is fifteen
      thousand triangles and a new set of shaders nobody needs who never opens
      the door. The fade covers the frame it costs. */
+  const HOMES_KEPT = 3;
   const interiors = new Map();
   function interiorOf(id) {
     if (interiors.has(id)) return interiors.get(id);
@@ -8279,6 +8292,9 @@ ${lit}`;
     if (room) room.sells = ENTERABLE[id]?.sells ?? 'list';
     if (folkStock) room?.embody?.(folkStock);
     interiors.set(id, room);
+    /* The shops are kept, and the last few of the houses: there are too many of those for all of them. */
+    const homes = [...interiors.keys()].filter((k) => k.startsWith('h-'));
+    for (const k of homes.slice(0, Math.max(0, homes.length - HOMES_KEPT))) if (interiors.get(k) !== inside) { interiors.get(k)?.undo(); interiors.delete(k); }
     return room;
   }
 
@@ -8549,7 +8565,7 @@ ${lit}`;
   let outsideView = null;
 
   function enterShop(id) {
-    if (inside || inCar || !(town ? KHONI_NAMES : ENTERABLE)[id]) return false;
+    if (inside || inCar || !isDoor(id)) return false;
     /* Shut. Whoever is already in there when the hour comes is served and let
        out in their own time, as anywhere; it is only the door that is locked.
        Walked into as well as pressed, so it is not said again at every step. */
@@ -8658,7 +8674,7 @@ ${lit}`;
       return;
     }
     if (performance.now() - leftAt < 600) return;
-    for (const id of Object.keys(town ? KHONI_NAMES : ENTERABLE)) {
+    for (const id of doorsHere()) {
       const door = doorOf(id);
       if (!door) continue;
       const dx = at.x - door.x;
@@ -10857,6 +10873,9 @@ ${lit}`;
     /* The shops she can go into: their doors as seen from the pavement,
        going in and coming out, and the room she is in. */
     shopDoors: () => Object.keys(town ? KHONI_NAMES : ENTERABLE).map((id) => ({ id, ...doorOf(id) })),
+    /* And everybody else's, and which of them are still standing as they were left. */
+    homeDoors: () => [...otherHomes()].map(([id, room]) => ({ id, ...doorOf(id), room })),
+    roomsStanding: () => [...interiors.keys()],
     /** Khoni's rooms have come. */
     roomsReady: () => roomsReady().then((m) => !!m),
     enter: (id) => (id in NO7.doors ? enterHouse(id) : enterShop(id)),
@@ -10931,7 +10950,7 @@ ${lit}`;
       }
       return { glass: picture(v.glass), truth: picture(v.truth), mask: picture(v.mask), inPlace: picture(inPlace) };
     },
-    interiorReport: (id) => (ENTERABLE[id] || KHONI_NAMES[id] ? (interiorOf(id)?.report ?? null) : null),
+    interiorReport: (id) => (ENTERABLE[id] || KHONI_NAMES[id] || id.startsWith('h-') ? (interiorOf(id)?.report ?? null) : null),
     interiorLights: () => inside?.state() ?? null,
     /** Where the street has her: in a shop, a step inside its door. */
     whereabouts,

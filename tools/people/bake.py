@@ -134,7 +134,7 @@ class Somebody:
         sel = np.zeros(len(tri), bool)
         for i in (range(len(ps)) if piece is None else piece): sel |= ps[i]
         if only: # the part of it between two heights
-            y = V[tri][:, :, 1].mean(1); arm = W[tri][:, :, AT['armL']:AT['handR'] + 1].sum(2).mean(1) > .4; sel &= np.where(arm, only[1](self.J) > 90, (y > only[0](self.J)) & (y < only[1](self.J)))
+            y = V[tri][:, :, 1].mean(1); with_ = only[1](self.J) > 90; arm = W[tri][:, :, AT['armL']:AT['handR'] + 1].sum(2).mean(1) > (.4 if with_ else .12); sel &= np.where(arm, with_, (y > only[0](self.J)) & (y < only[1](self.J)))
         for w, mask in (('white', sum((ps[i] for i in white), np.zeros(len(tri), bool)) & sel), (None, None)):
             m = mask if w else sel & ~sum((ps[i] for i in white), np.zeros(len(tri), bool))
             if m.any(): self.add(p, V, tri[m], tuv[m], px['uv'], tex, w or tint, W, wear, want if not w else tuple(int(t * m.sum() / max(1, sel.sum())) + 8 for t in want), N, dens, loose=hair, prune=not hair, lift=lift, lock=only is not None)
@@ -182,7 +182,7 @@ class Somebody:
         for t, u in zip(tri, tuv): # the seam
             c = t % cols
             if c.max() == cols - 1 and c.min() == 0: u[c == 0] += cols
-        W = self.cloth(V, self.torso(V), 2.1); self.add('skirt', V, tri[:, ::-1], tuv[:, ::-1], uvv, tex, tint, W, wear, want, dens=300)
+        W = self.cloth(V, self.torso(V), 2.1); self.add('skirt', V, tri, tuv, uvv, tex, tint, W, wear, want, dens=300)
 
     def headpoints(self):
         r = K.base['regions'][:13380]; return self.R[:13380][(r == 0) | (r == 1)], self.R[:13380][r == 0]

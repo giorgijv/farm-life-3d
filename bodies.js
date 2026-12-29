@@ -328,6 +328,11 @@ export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, str
     group, most, uniforms, paint, table,
     figure: (id) => figures.get(id),
     begin() { n = 0; triangles = 0; for (const s of sets.values()) s.n = 0; },
+    /** Gone for good. Only what is their own: the figure itself is everybody's, and is taken off them first. */
+    undo() {
+      for (const { geo } of sets.values()) { for (const a of Object.keys(geo.attributes)) if (a !== 'row') geo.deleteAttribute(a); geo.setIndex(null); geo.dispose(); }
+      sets.clear(); group.clear(); table.dispose(); paint.dispose(); shade.dispose();
+    },
     /** One more: `as` is from `dress`, `b` is what gait.js wants to know, and
         `far` is how many metres off they are, `here` how much they are there at
         all. Gives back which row is theirs, or -1 if there is no room. */

@@ -9563,6 +9563,31 @@ And one that is only the tests': a worker takes over when the one before it has 
 
 **What it costs to draw:** Merab's 7,800 triangles, Gela's 10,000, Zhuzhuna's 10,800, Shalva's 11,900, against the thirty-five thousand that a room may have. Nothing of it is fetched before somebody is near a door in Khoni. What the furniture is made with is a file of its own (`homekit.js`), because the next step is everybody else's.
 
+## 123. Everybody else's
+
+*Step 6 of the houses:* a hundred and nineteen of them, and six flats at the bus station. Till now a wall with windows in it; now one knocks, and somebody opens or is said to be out.
+
+**Nobody drew a hundred and twenty-five rooms.** Who lives in one comes out of its number (`households.js`), and is the same every time: one of ten kinds of family, from an old lady by herself to three generations; a name that no other door in the town has; a way of opening; a photograph, and what is told about it; and the one thing that is made there. There are twenty of those, from honey to radios, each in five to seven of the homes. None is made next door as well: whoever wants a churchkhela has to walk for it, and learn where.
+
+**How a room is laid out** (`layOut` in `everybody.js`). It is as big as the house is outside: from 5.9 by 3.8 metres to 9.2 by 5.1. First the table, with who opens behind it; then whatever this family needs along the walls, the largest first, where there is room for it; and then it is walked through, on a grid of ten centimetres and by somebody as wide as she is. If a chair cannot be got to, or there is a corner nobody can reach, it is laid out again. Nearly all of them are right the first time, and it takes ten to twenty milliseconds. How old the people are says what the furniture is like: wood on the walls and lace on the armchair, or a refrigerator and stripes.
+
+**Who is in.** Whoever works is out from half past eight until half past five on weekdays, the children are at school, and whoever is old is on a bench until lunch if it is dry. If it is the one who opens, it says so at the door, and when they will be back; if not, there is a chair empty.
+
+**What there is to buy** is there once a day, for the whole town and not for each house that has it: otherwise there would be seven jars of honey a day. It costs less than in a shop, or does something that no shop does: a shoemaker who sews boots for two more weeks, a teacher who lends a novel, a woman who writes down what the wholesalers say to one another on short wave.
+
+**What of it is so.** What a home tells about its trade was looked up where it says that something *is* so, and is given as somebody's opinion where it is one. The chonguri's fourth string is half as long as the others and always sounds the same ([1](https://en.wikipedia.org/wiki/Choghur), [2](https://emuseum.nmmusd.org/objects/63421/chonguri)); in the west of the country there are three voices, and none is only there to accompany ([3](https://en.unesco.org/silkroad/silk-road-themes/intangible-cultural-heritage/georgian-polyphonic-singing)); maize bread is baked between clay pans that heat one another ([4](https://madloba.info/en/blog/georgian-cuisine/mchadi/), [5](https://en.wikipedia.org/wiki/Mchadi)); a silkworm eats for about a month, and its thread is some three hundred metres to one and a half thousand ([6](https://www.wikipedia.org/wiki/Sericulture), [7](https://earthsky.org/earth/lifeform-of-the-week-a-silkworms-work-is-never-done/)). Two things were wrong, and were changed: Imeretian saffron and marigold had been two plants, and are one ([8](https://boisdejasmin.com/2017/10/yellow-marigolds-and-blue-fenugreek-georgian-spices.html)); and on the blue tablecloth there was a tree, for which nothing was to be found, unlike for the fish, the deer and the cutlery ([9](https://www.hali.com/editorial/travellers-tales-declarations-of-independence), [10](https://georgia.travel/georgian-goods)). The soldiers with their churchkhela are only what is said, and it says so.
+
+**What was wrong with it, and who found it.**
+
+- *Every home that one had been in stayed on the graphics card.* A room can be thrown away, but the people in it had tables of their own, and nobody had ever needed to throw away people. Found by a test that goes into twelve one after the other and counts. Now no more than three rooms are kept, and the rest is given back.
+- *Old ladies had their skirts inside out.* In the street one saw the far side of a black skirt and took it for the near one. Sat down in an armchair there was no lap to be seen, only the cushion. It was so for every one of them in the town since §77, and is now the right way round in the file itself; and a test asks it of everything that everybody wears.
+- *White specks on black sleeves*, wherever an arm was bent: the blouse under the jacket had sleeves too. It has none now.
+- *“My husband says so,” said a man.* What is told by whoever opens goes by who that is.
+- *Two old men in suits, and one of them was a lady.* At home people were dressed by a list of their own. They are the ones of the street now, without hat, coat and bag; and whoever is in black out there has a cardigan for the house.
+- *The furniture came too early.* A neighbour's door counted like a shop's, at fourteen metres, and there is hardly a place in the town without a house within fourteen. A home's door counts from five.
+
+**What it costs.** Between 7,700 and 11,100 triangles a room, against the thirty-five thousand that one may have. All of it together is two files, which are not fetched before somebody is at a door.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

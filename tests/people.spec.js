@@ -67,6 +67,35 @@ test('everybody in the file is whole, has clothes on, and nothing under them', a
   expect(got.filter((f) => f.shins > 20).map((f) => f.name).sort()).toEqual(['bebia', 'lali', 'nana']);
 });
 
+/* Two things that nobody saw until the old ladies were sat down in an armchair. Their long skirt was
+   inside out, so that what one saw of it was the far side, and in a chair the chair; and the white
+   blouse under their jacket had sleeves, which came through the jacket's wherever an arm was bent. */
+test('what they wear is the right way out, and what is under a jacket has no sleeves', async ({ page }) => {
+  await bare(page);
+  const got = await page.evaluate(() => [...window.stock.figures.values()].map((f) => {
+    const { position: P, kind, bone } = f.geo.attributes; const index = f.geo.index.array; const [WHITE, BOTTOM] = [6, 3]; let sleeves = 0;
+    const inwards = f.parts.map(([from, count]) => {
+      let wrong = 0; let all = 0;
+      for (let k = from; k < from + count; k += 3) {
+        const at = [index[k], index[k + 1], index[k + 2]]; const ink = kind.getX(at[0]) % 16;
+        if (ink === WHITE && at.every((i) => bone.getX(i) >= 8 && bone.getX(i) <= 13)) sleeves += 1;
+        if (ink !== BOTTOM) continue;
+        const [a, b, c] = at.map((i) => [P.getX(i), P.getY(i), P.getZ(i)]); const u = b.map((v, j) => v - a[j]); const v = c.map((w, j) => w - a[j]);
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const big = Math.hypot(...n);
+        all += big; if (n[0] * (a[0] + b[0] + c[0]) + n[2] * (a[2] + b[2] + c[2]) < 0) wrong += big;
+      }
+      return all ? wrong / all : 0;
+    });
+    return { name: f.name, sleeves, inwards };
+  }));
+  expect(got).toHaveLength(16);
+  for (const f of got) {
+    expect(f.sleeves, f.name).toBe(0);
+    // The inside of a trouser leg does face the middle of them: a fifth or so.
+    for (const share of f.inwards) expect(share, f.name).toBeLessThan(0.3);
+  }
+});
+
 /* A shirt of few triangles lies closer than one of many, and hair the same: what is under
    it came through it, and from ten metres off there were people with bare shoulders and a
    bald place. Cloth is green here and hair is blue, and what is red is neither. */

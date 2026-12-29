@@ -36,6 +36,7 @@ async function inTheStreet(page, { hour = 18, ...save } = {}) {
 const itIs = (page, { hour, day = null }) => page.evaluate(([h, d]) => {
   const st = window.Farm3DBridge.getState();
   if (d) st.day = d;
+  st.subsidiesPaid = 1e6; // what every morning brings comes at the next tick, and that may be between two looks at the purse
   Object.defineProperty(st, 'hour', { get: () => h, set() {}, enumerable: true, configurable: true });
   window.Farm3DScene.khoniPeopleRun(40, 0.1);
 }, [hour, day]);

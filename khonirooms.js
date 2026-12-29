@@ -18,6 +18,10 @@ import { SHOPS } from './khonishops.js';
 import { TOWNS } from './khonitown.js';
 import { WAYS } from './khoniway.js';
 import { HOMES, OPENS } from './athome.js';
+import { roomFor } from './everybody.js';
+import { nobodyIn as nobodyElseIn } from './households.js';
+
+export { doorName, settle } from './households.js';
 
 /** A loaf of the bread that is baked here: long, and drawn out to a point at both ends. */
 const shoti = (p, x, y, z, yaw = 0, dark = false, s = 1) => { p.ball(dark ? 'goldDark' : 'gold', 0.07 * s, x, y + 0.035 * s, z, [2.9, 0.5, 0.95], yaw); p.ball(dark ? 'gold' : 'dough', 0.045 * s, x, y + 0.055 * s, z, [2.2, 0.35, 0.6], yaw, 0); };
@@ -475,13 +479,13 @@ const ROOMS = {
 };
 export const HAS_ROOM = Object.keys(ROOMS);
 /** Why nobody opens there, or nothing: at a shop the hour says that already. */
-export const nobodyIn = (id, n) => OPENS[id]?.out(n) ?? null;
+export const nobodyIn = (id, n) => (OPENS[id] ? OPENS[id].out(n) ?? null : nobodyElseIn(id, n));
 
 /** What interiors.js is to build, for one of the shops as khonicentre.js has put it up;
     or for one of the houses that are everybody's, which are not as big inside as the
     ground they stand on, and say themselves how big they are (khonitown.js). */
 export function roomSpecOf(id, name, at, { town = null, home = null } = {}) {
-  const room = ROOMS[at.trade ?? at.id];
+  const room = ROOMS[at.trade ?? at.id] ?? roomFor(id, at);
   if (!room) return null;
   const [s, c] = [Math.sin(at.yaw), Math.cos(at.yaw)];
   const half = room.half ?? at.w / 2 - 0.16; const face = at.face ?? at.d / 2;
@@ -497,6 +501,7 @@ export function roomSpecOf(id, name, at, { town = null, home = null } = {}) {
     door: { x: along, w: room.door ?? 1.05 },
     town, home, // which is on a table in the museum
     host: OPENS[id]?.who ?? null, // whose guest one is
+    house: room.house, // and who lives there, if nobody has drawn it
     colours: room.colours, floor: room.floorOf ?? 'boards', underfoot: room.underfoot, walls: room.wall, ground: room.floor,
     cells: [...COMMON, ...room.cells], draw: room.draw ? { ...DRAWN, ...room.draw } : DRAWN, paint: room.more ? { ...COLOURS, ...room.more } : COLOURS, wide: true,
   };

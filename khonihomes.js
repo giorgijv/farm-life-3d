@@ -855,6 +855,8 @@ export function buildPlot(blocks, solids, views, plot) {
     id: plot.id, kind, x: plot.x, z: plot.z, yaw: plot.yaw, w, d, street: plot.street,
     house: { x: house.x, z: house.z, w: hwid, d: hdep, yaw: plot.yaw, h: built.top },
     gate: { x: outX, z: outZ }, door: { x: inX, z: inZ }, bench,
+    // For whoever knocks (everybody.js): the house alone, how far in it goes, its own front door, and where one stands.
+    room: { kind, x: house.x, z: house.z, yaw: plot.yaw, w: hwid, d: hdep, face: built.built.wallFront, deep: built.built.wallFront - built.built.wallBack, door: (([x, z]) => ({ x, z }))(house.world(built.door ?? built.sx, built.built.wallFront + 0.5)), knock: { x: inX, z: inZ } },
     ...(blocks.grained && { drop: (() => { const [x, y, z] = dropAt(built.built, gx > hx ? 1 : -1); const [a, b] = house.world(x, z); return [a, y, b]; })() }),
   };
 }

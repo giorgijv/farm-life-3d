@@ -115,8 +115,12 @@ Each is finished, tested and put up before the next is begun.
    Whoever else is in is whoever is not out in the street just then. What they have is there once a day and costs less
    than in a shop: socks out of one's own wool, what is in a coffee cup about tomorrow, two children who feed the
    animals at six, a ball that has been over the fence since the summer. Nobody in any of the four would call it buying.*
-6. **Everybody else's.** The houses and the flats: laid out by what each house measures, furnished by who
+6. ✓ **Everybody else's.** The houses and the flats: laid out by what each house measures, furnished by who
    lives there, and each with the one thing that it makes.
+   *Done: 119 houses and six flats, and no two doors with the same name on them. Ten kinds of family, twenty things
+   that are made, and never the same one next door. Each room is laid out by itself and walked through before anybody
+   sees it; a test does it again for all 125, and goes from the gate to every one of their doors on foot. Found on the
+   way: rooms that stayed on the graphics card for ever, and old ladies with their skirts inside out.*
 7. **Farm City's two.** The City Hall and the police station.
 8. **Phones, what it costs, and every door.** All of them gone in at and out of again, by a test, and
    something bought behind each; the size of a thumb; what is held in memory; how long a room takes to be there.

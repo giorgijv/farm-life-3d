@@ -3544,7 +3544,7 @@ function promptLabel(target) {
     if (target.home) return isOpen(target.id) ? `🚪 Knock at ${target.name}` : `🌙 Not before ${opensAt(target.id)}, at ${target.name}`;
     return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
   }
-  if (target.type === 'leave') return `🚪 Back out to ${target.id.startsWith('k-') ? 'the street' : 'High Street'}`;
+  if (target.type === 'leave') return `🚪 Back out to ${/^[kh]-/.test(target.id) ? 'the street' : 'High Street'}`;
   if (target.type === 'counter' && target.sells === 'list') return '🛒 See what there is';
   if (target.type === 'counter') return plugWanted() ? `🔌 Buy the plug for Gela, ${PLUG_COSTS}💰` : '🔧 See the tools for sale';
   if (target.type === 'store') return target.act === 'take' ? '🧺 Load up for the bazaar' : '🧺 Put it all back';
