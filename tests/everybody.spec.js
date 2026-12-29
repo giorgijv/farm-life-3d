@@ -150,13 +150,13 @@ test('what there is of a thing is once a day, and not once in every house that m
   expect(r).toEqual({ first: [true, 29, 1], second: [false, 0, 0], tomorrow: [true, 29, 1], two: true });
 });
 
-test('of all the rooms that one has been in the last three are left standing, and what the others took up is given back', async ({ page }) => {
+test('of all the rooms that one has been in the last four are left standing, and what the others took up is given back', async ({ page }) => {
   await inTheStreet(page, { level: 'medium' });
   const r = await page.evaluate(async () => {
-    const s = window.Farm3DScene; window.itIs = 18.5; const ids = window.the((h) => h.kind === 'oda').slice(0, 12).map((h) => h.id); const took = []; const kept = [];
-    for (const id of ids) { await window.knock(id); s.leave(); await window.pictures(2); const { geometries, textures } = s.drawCost(); took.push([geometries, textures]); kept.push(s.roomsStanding().filter((k) => k.startsWith('h-'))); }
+    const s = window.Farm3DScene; window.itIs = 18.5; const ids = window.the((h) => h.kind === 'oda').slice(0, 6).flatMap((h, k) => [h.id, ['k-bread', 'k-books', 'k-flowers', 'k-shoes', 'k-sweets', 'k-wine'][k]]); const took = []; const kept = [];
+    for (const id of ids) { if (id.startsWith('k-')) { const { outside } = s.shopDoors().find((d) => d.id === id); s.putHerAt(outside.x, outside.z); if (!s.enter(id)) return id; await window.pictures(3); } else await window.knock(id); s.leave(); await new Promise((r) => setTimeout(r, 380)); await window.pictures(2); const { geometries, textures } = s.drawCost(); took.push([geometries, textures]); kept.push(s.roomsStanding()); }
     const back = await window.knock(ids[0]); return { ids, took, last: kept.at(-1), most: Math.max(...kept.map((k) => k.length)), back: back.in, bodies: s.khoniPeople().bodies };
   });
-  expect(r.most).toBe(3); expect(r.last).toEqual(r.ids.slice(-3)); expect(r.back).toBe(r.ids[0]);
+  expect(r.most).toBe(4); expect(r.last).toEqual(r.ids.slice(-4)); expect(r.back).toBe(r.ids[0]);
   const [g, t] = [0, 1].map((k) => Math.max(...r.took.slice(7).map((q) => q[k])) - Math.max(...r.took.slice(3, 7).map((q) => q[k]))); expect(g, JSON.stringify(r.took)).toBeLessThan(25); expect(t, JSON.stringify(r.took)).toBeLessThan(8); expect(page.broke).toEqual([]);
 });

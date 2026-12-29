@@ -127,8 +127,12 @@ Each is finished, tested and put up before the next is begun.
    a bench with the farm's name on it, and everything worth a twentieth more. A patrol that keeps the wolf off for three
    nights, a scarecrow in uniform, and Major, who is retired. Found on the way: a front door that nobody had ever seen,
    a dog that was never hungry again, and an edge in the evening light of every street.*
-8. **Phones, what it costs, and every door.** All of them gone in at and out of again, by a test, and
+8. ✓ **Phones, what it costs, and every door.** All of them gone in at and out of again, by a test, and
    something bought behind each; the size of a thumb; what is held in memory; how long a room takes to be there.
+   *Done: 157 doors, with nothing but a finger. The last four rooms are left standing and the rest are put away, which
+   is 225 MB on the card after a round of the shops where it was 585. An arrow to whoever sells, where a hall is wider
+   than a phone. A room is there in a thirtieth of a second, and in a seventh on something four times as slow. Found on
+   the way: a chair that one was caught at, and could not get away from.*
 
 ## What to be careful of
 

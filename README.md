@@ -387,6 +387,7 @@ out in the street; and what they have there is not to be had in any shop.
 **And at everybody else's**: 119 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
 there is something to be said about, and the one thing that is made there: honey, stockings, a handle for one's spade, tea to sleep on.
 Whoever works is out until half past five.
+That makes 157 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
@@ -1127,6 +1128,11 @@ its board.
 `tests/everybody.spec.js` covers all the other houses and the flats: that somebody lives in each and
 no two are called the same, that every room is walked through to its corners and every door is got to
 on foot, who is in at what hour, and what is made there.
+
+`tests/everydoor.spec.js` goes in at every one of the 157 doors with nothing but a finger, over to
+whoever sells there, by an arrow if they are not in the picture, buys something, and comes out in
+front of the same door; and it asks from half a metre to half a metre of the rooms whether there is a
+way to the counter, and nothing on it that one is caught at.
 
 `tests/offices.spec.js` covers Farm City's City Hall and Police Station: the way up to both doors, and
 that one sees them; everything there is to be looked at or bought in there, and what comes of it, the

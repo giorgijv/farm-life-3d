@@ -9624,6 +9624,22 @@ The plan had other things for them: papers for the two houses in the country, an
 
 Outside there was no room for it. The farm at its fullest may cost 90,000 triangles from wherever one looks, and before any of this it was at 89,841: two flights of steps, two doors and a railing made it 91,687. The limit has stayed where it was. Panels, rails and door knobs are drawn only for those who are within forty metres of them, as the benches in the square are; and what is too thin to be seen from where one stands, a gutter or a window sill sixty metres away, is left out in the country as it has been in Khoni since it was built. Nobody had thought of the country then, where it takes off 4,600. It is 86,563 now, with one passer-by more in it than there was before. Six pictures from before and after were laid side by side: there is nothing to be seen of it.
 
+## 125. Every door
+
+*Step 8 of the houses, and the last.* There are 157 doors in the game that are gone in at: eight in Farm City, twenty-four in Khoni with something written over them, and 125 with somebody's name on them. Until now a test went to a few of each kind and took the others for the same. Now it goes to all of them, and does it as somebody with a phone does, with nothing but a finger: touches the door, touches the counter, touches what is there to be had, shuts the list, touches the way out. At each it asks whether something was bought and money went for it, whether what one has to touch is as big as a thumb (44 points), whether anything hangs out over the side, and whether she is in front of the same door again afterwards.
+
+**What it found.**
+
+- *One was caught at a chair.* In the café she set off for the counter and now and then stood still on the way. Asked from every place in the room, half a metre apart, she was caught from seven of 68; and it was so in other rooms too. There were two causes. Indoors the way was planned to exactly her width, and in walking one is not as exact as that; it has a centimetre to spare now. The other was as old as the walls. Whoever stood right against something, to the last bit of a number, and wanted to go straight away from it, was held back as if they were walking into it, for one touches a wall as one leaves it, too. That was `>` where it should have been `>=`. Of 3,577 places in 53 rooms one was caught from 32, and is from none. A test asks it again in 43 of them.
+- *Whoever sells was not to be seen.* The museum, the theatre, the town hall, the café and the City Hall are wider than a phone held upright, and from the door there was nobody there. At the edge of the picture there is an arrow now, with how many metres it is.
+- *In front of a door there may be somebody.* A finger on it says hello to them, which is right; there is room beside them.
+
+**What is held.** A room was built when one first went in, and then it stood there for good. That is quick the second time, and after a round of the twenty-four shops there were 585 megabytes on the graphics card, where in the street there are 149. A phone that has no more to give does not say so: it takes the picture away. Now the last four rooms that one has been in are left standing, for one goes back to where one has just been, and the others are put away. It is 225 megabytes after one round, and the same after three. (The shops of Farm City that are looked into through their windows stay; they are photographed for that.)
+
+**How long it takes.** To put up a room again takes 27 thousandths of a second as a rule and 57 at the most, on the machine this was made on, and on one held to a quarter of its speed 141 and 314. One that is still standing takes two. For so long the last picture of the street stays; then it is black, and the room comes out of that in four tenths of a second. On a quick phone it is one or two pictures, and eight or nine on a slow one, which is noticed by whoever looks for it. These are the sums alone. What the graphics card needs for the first picture of a room, which is drawn behind the black, could not be measured here, where there is none.
+
+**On what.** Looked at on screens of 320 by 568, 360 by 640, 390 by 780, 667 by 375, 844 by 390 and 768 by 1024. In all of them the whole list can be got to, nothing is cut off at the side, and she is beside it and not under it.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

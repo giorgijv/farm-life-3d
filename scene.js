@@ -5702,21 +5702,17 @@ ${lit}`;
         const t2 = (hi - from) / d;
         const near = Math.min(t1, t2);
         const far = Math.max(t1, t2);
-        /* Not `>`. Standing exactly on a face — which is precisely where
-           this function put her on the previous frame — makes that axis's
-           entry fraction exactly zero, and a strict comparison against an
-           enter that also starts at zero then leaves hitAxis unset. The
-           step is treated as having begun inside the box, the fallback
-           below reaches for the nearest face, and a step long enough to
-           pass the building's midline finds that the nearest face is the
-           far one: she is pushed out through the back wall of the barn.
-           Observed, not theorised — the wall tests failed this way on four
-           contending workers, where a stalled frame asks for a step several
-           units long, and never on a quiet machine, where it cannot. */
+        /* Not `>`. Standing exactly on a face makes that axis's entry
+           fraction zero, and a strict comparison against an enter that also
+           starts at zero leaves hitAxis unset: the step is taken for one that
+           began inside the box, and one long enough to pass the building's
+           midline has her pushed out through its back wall. Seen where a
+           stalled frame asked for a step several units long. */
         if (near >= enter) { enter = near; hitAxis = axis; }
         if (far < exit) exit = far;
       }
-      if (missed || enter > exit || enter > 1) continue;
+      // Only touched, as by whoever stands right against it and goes away from it, is not walked into.
+      if (missed || enter >= exit || enter > 1) continue;
 
       /* hitAxis is null when she began the step already inside the box —
          which should not happen, but a resized building or a restored save
@@ -5802,16 +5798,15 @@ ${lit}`;
   /* Is this point inside something it should not be? Used only by the
      safety net below, which is why it answers about the *place* rather than
      resolving a movement into it. */
-  function insideSolid(x, z) {
+  function insideSolid(x, z, round = BODY_RADIUS) {
     if (insideCar(x, z)) return true;
     const solids = whatStops();
     for (const b of solids.boxes) {
       if (b.id === HER_CAR || b.id === CLIMBS) continue;
-      if (x > b.minX - BODY_RADIUS && x < b.maxX + BODY_RADIUS
-        && z > b.minZ - BODY_RADIUS && z < b.maxZ + BODY_RADIUS) return true;
+      if (x > b.minX - round && x < b.maxX + round && z > b.minZ - round && z < b.maxZ + round) return true;
     }
     for (const p of solids.posts) {
-      if (Math.hypot(x - p.x, z - p.z) < p.r + BODY_RADIUS) return true;
+      if (Math.hypot(x - p.x, z - p.z) < p.r + round) return true;
     }
     return false;
   }
@@ -5860,13 +5855,9 @@ ${lit}`;
          getting stuck — she stops responding to the stick in one particular
          spot and there is no way to see why.
 
-         It was not hypothetical. The market stall's footprint and the
-         enlarged pond shared a seam: 249 sampled points sat inside both,
-         in a band at x 1.00-1.32, z 5.46-6.82. The pond pushed her east
-         into the stall, the stall pushed her west into the water. That
-         overlap is gone (the stall moved, and a test now holds the two
-         apart) — this stays because the next one should cost a refused
-         step rather than a stuck farmer.
+         It has happened, between the market stall and the pond. A test holds
+         those two apart now; this stays because the next one should cost a
+         refused step rather than a stuck farmer.
 
          Refusing means keeping where she was, which is always somewhere she
          legitimately stood. The exception is the farmer who is *already*
@@ -5890,13 +5881,6 @@ ${lit}`;
      Two regions rather than one box, and they do not touch — the farm ends at
      z 10.2 and the square starts at 27.8. She cannot walk between them; the
      only way into the second is to drive, which is the whole point of it.
-
-     This is also a bug fix for the step that added the market. The clamp was
-     a single ROAM box applied to every step, so parking at the market and
-     getting out left her standing 27 units outside it, and her first step
-     snapped her back to the farm's southern fence. Nothing reported it
-     because getting out at the market is the last thing anyone does; it
-     showed up the moment the shop below gave her a reason to.
 
      The region is chosen by where she *is*, not where she is going, so there
      is no edge to cross that could teleport her: whichever one she is in, she
@@ -6186,7 +6170,7 @@ ${lit}`;
          and the narrow one beside it is out of the way for whoever is on foot. */
       return town.solids.hit(x, z, BODY_RADIUS + 0.03 + room, CLIMBS) !== null;
     }
-    if (insideSolid(x, z) || (!inside && inPondFootprint(x, z, BODY_RADIUS + room))) return true;
+    if (insideSolid(x, z, BODY_RADIUS + 0.01 + room) || (!inside && inPondFootprint(x, z, BODY_RADIUS + room))) return true;
     return (!inside && Math.max(Math.abs(x), Math.abs(z)) > WORLD_EDGE) || !walkable.some((s) => gapTo(s, x, z) <= 0.02);
   }
   /** And what may not be there tomorrow: her car, and the cows. */
@@ -8312,10 +8296,10 @@ ${lit}`;
   /* Built the first time she goes in, not at load: a room is fifteen
      thousand triangles and a new set of shaders nobody needs who never opens
      the door. The fade covers the frame it costs. */
-  const HOMES_KEPT = 3;
-  const interiors = new Map();
+  const KEPT = 4;
+  const interiors = new Map(); // the one she was in last at the end of it
   function interiorOf(id) {
-    if (interiors.has(id)) return interiors.get(id);
+    if (interiors.has(id)) { const room = interiors.get(id); interiors.delete(id); interiors.set(id, room); return room; }
     const spec = roomSpec(id);
     if (!spec) return null;
     let room = null;
@@ -8327,9 +8311,10 @@ ${lit}`;
     if (room) room.sells = ENTERABLE[id]?.sells ?? 'list';
     if (folkStock) room?.embody?.(folkStock);
     interiors.set(id, room);
-    /* The shops are kept, and the last few of the houses: there are too many of those for all of them. */
-    const homes = [...interiors.keys()].filter((k) => k.startsWith('h-'));
-    for (const k of homes.slice(0, Math.max(0, homes.length - HOMES_KEPT))) if (interiors.get(k) !== inside) { interiors.get(k)?.undo(); interiors.delete(k); }
+    /* Those are kept that are seen through a shop window, and of all others the last
+       few: seventeen megabytes on the card each, and there are a hundred and fifty. */
+    const others = [...interiors.keys()].filter((k) => !ENTERABLE[k]?.block);
+    for (const k of others.slice(0, -KEPT)) if (interiors.get(k) !== inside) { interiors.get(k)?.undo(); interiors.delete(k); }
     return room;
   }
 
@@ -9852,14 +9837,19 @@ ${lit}`;
     }
     return null; // whoever is waiting has what they are waiting for over their head as it is
   }
+  /** Whoever sells in here, where the room is wider than the picture and they are outside it. */
+  function seller() {
+    const k = !inside.house && inside.sells && inside.keeper; const { x, y } = k ? onScreen(k.x, 1.4, k.z) : at;
+    return k && (x < 0 || y < 0 || x > canvas.clientWidth) ? [{ x: k.x, z: k.z, ink: '#f0b23c', stand: true }] : [];
+  }
   function syncMarks() {
     if (!marks) return;
     const whole = document.body.classList.contains('whole') && !door.is && !door.since;
     marks.about(whole ? whereIs(about) : null);
-    const [to] = whole && town && !inside ? errandMark() : [];
+    const [to] = !whole ? [] : inside ? seller() : town ? errandMark() : [];
     const { x, z } = inCar ? carAt : at;
     const far = to ? Math.hypot(to.x - x, to.z - z) : 0;
-    marks.wanted(to && far > (to.stand ? 2 : 4) ? { x: to.x, y: GROUND + 2.5, z: to.z, ink: to.ink, far } : null);
+    marks.wanted(to && far > (to.stand ? 2 : 4) ? { x: to.x, y: inside ? 1.4 : GROUND + 2.5, z: to.z, ink: to.ink, far } : null);
     marks.draw(camera);
   }
 

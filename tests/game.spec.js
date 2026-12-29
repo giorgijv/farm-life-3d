@@ -6065,10 +6065,15 @@ test.describe('walls she cannot walk through', () => {
      stillness to wait for. Long enough to cross the farm twice at
      WALK_SPEED, so wherever she ends up is where the world would not let
      her go any further. */
+  /* For so long, and then for as long as she still gets anywhere: a machine
+     that draws four pictures a second has her half as far by then. */
   const shove = (page, x, z, ms = 9000) => page.evaluate(async ([dx, dz, t]) => {
-    const s = window.Farm3DScene;
+    const s = window.Farm3DScene; const t0 = performance.now(); let was = s.farmerAt(); let still = 0;
     s.drive(dx, dz);
-    await new Promise((r) => setTimeout(r, t));
+    while (still < 12 || performance.now() - t0 < t) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = s.farmerAt(); still = Math.hypot(now.x - was.x, now.z - was.z) > 0.004 ? 0 : still + 1; was = now;
+    }
     s.drive(0, 0);
     await new Promise((r) => requestAnimationFrame(r));
     const at = s.farmerAt();
@@ -6079,10 +6084,11 @@ test.describe('walls she cannot walk through', () => {
      there swings round after her, so the stick is held over again each frame. */
   const shoveInYard = (page, x, z, ms = 5000) => page.evaluate(async ([dx, dz, t]) => {
     const s = window.Farm3DScene;
-    const t0 = performance.now();
-    while (performance.now() - t0 < t) {
+    const t0 = performance.now(); let was = s.farmerAt(); let still = 0;
+    while (still < 12 || performance.now() - t0 < t) {
       s.driveInYard(dx, dz);
       await new Promise((r) => requestAnimationFrame(r));
+      const now = s.farmerAt(); still = Math.hypot(now.x - was.x, now.z - was.z) > 0.004 ? 0 : still + 1; was = now;
     }
     s.drive(0, 0);
     await new Promise((r) => requestAnimationFrame(r));
