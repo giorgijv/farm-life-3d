@@ -3795,7 +3795,7 @@ body:not(.whole) :is(.first-steps, .first-dot) { display: none; }
 .map-feet {
   position: absolute;
   left: 50%;
-  bottom: 10px;
+  bottom: 18px;
   padding: 6px 12px;
   border-radius: 14px;
   background: rgb(50 40 28 / 0.82);

@@ -32,9 +32,9 @@ import { GROUND, buildFeet, stepOut } from './legs.js';
 
 const { THIGH, SHIN, HIP_Y } = BUILD;
 const TAU = Math.PI * 2;
-const MOST = 68; // all told
-const POSTED = 38; // of them, how many may be stopping somewhere
-const DRAWN = 50; // in one picture
+const MOST = 61; // all told
+const POSTED = 34; // of them, how many may be stopping somewhere
+const DRAWN = 45; // in one picture
 const PLAIN = 19; // and further off than this, without a face
 const NEAR = 66; // as far as places are kept filled
 const FAR = 88; // where the forgotten are forgotten
@@ -140,6 +140,9 @@ export function somebody(roll, sort, cold) {
 
 /* By the hour: how many are walking, near her, on a dry day. */
 const OUT = [[0, 3], [5, 3], [7, 14], [9, 26], [12, 27], [15, 26], [18, 29], [21, 17], [23, 6], [24, 3]];
+/* And fewer than that, walking or stopping, so that with those who are always there it comes
+   to a tenth fewer in all: there is room to look about. But nobody behind a stall is let go. */
+const SHARE = 0.86;
 function byHour(table, hour) {
   for (let i = 1; i < table.length; i += 1) {
     if (hour <= table[i][0]) {
@@ -655,14 +658,14 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       party.forEach((k) => done.add(k));
       const rule = POSTS[s.kind];
       const joined = (s.group ?? []).some((k) => k.by);
-      if (!s.theirs && !roll.chance(joined ? 0.95 : rule.full * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
+      if (!s.theirs && !roll.chance(joined ? 0.95 : rule.full * (s.kind === 'sell' ? 1 : SHARE) * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
       if (posted + party.length > room.posted && !makeRoom(s)) break;
       for (const k of party) if (fill(k, filling)) { sent += 1; posted += 1; } else k.next = clock + 3;
     }
 
     /* The walkers. */
     const walking = people.filter((p) => p.do === 'walk' && !p.spot).length;
-    const want = byHour(OUT, hour) * (1 - 0.5 * rain) * (1 - 0.45 * dark) * room.out * (busy?.(her.x, her.z) ?? 1);
+    const want = byHour(OUT, hour) * (1 - 0.5 * rain) * (1 - 0.45 * dark) * SHARE * room.out * (busy?.(her.x, her.z) ?? 1);
     for (let k = walking; k < want && k < walking + (filling ? 40 : 2) && people.length < room.all; k += 1) setOut(filling);
   }
   function setOut(filling) {

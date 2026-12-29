@@ -6,7 +6,7 @@
  * down, and the bag on their back.
  */
 import * as THREE from 'three';
-import { stand, STAND } from './khonimap.js';
+import { stand, STAND, streetName } from './khonimap.js';
 
 /* -------------------------------------------------------------------- */
 /* Which way                                                             */
@@ -62,7 +62,8 @@ export function wayTo(streets, from, to) {
   return { turns, points, length: end.d };
 }
 
-const CALLED = { main: 'the main road', japaridze: 'Al. Japaridze Street', nino: 'St. Nino Street', kakabadze: 'P. Kakabadze Street' };
+/** A street as anybody would say it. */
+export const called = (key) => (key === 'main' ? 'the main road' : streetName(key).en);
 const MINUTES = ['A minute', 'Two minutes', 'Three minutes', 'Four minutes', 'Five minutes'];
 /** The same in words, as somebody would say it. `sights` are the places anybody
     would know, [{ x, z, words }]: the first it goes past, a little way on, is said. */
@@ -71,7 +72,7 @@ export function directions(way, sights = []) {
   const named = way.turns.filter((t) => t.name);
   const last = named[named.length - 1];
   if (!last || named.length < 2 && way.length < 45) return 'It’s just there: the iron gate, with the grapes behind it.';
-  if (named.length < 2) return last.turn ? `Keep along here, and ${CALLED[last.name]} is on the ${last.turn}. ${walk}` : `Keep along here to the iron gate. ${walk}`;
+  if (named.length < 2) return last.turn ? `Keep along here, and ${called(last.name)} is on the ${last.turn}. ${walk}` : `Keep along here to the iron gate. ${walk}`;
   const on = named[named.length - 2];
   const from = way.points[0];
   let sight = null;
@@ -80,8 +81,8 @@ export function directions(way, sights = []) {
     sight = sights.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 24 && Math.hypot(q.x - from.x, q.z - from.z) > 24);
     if (sight) break;
   }
-  const out = way.turns[0].name === on.name ? `Follow ${CALLED[on.name]}` : `Get out on to ${CALLED[on.name]} and follow it`;
-  return `${out} ${sight ? `past ${sight.words}` : 'right along'}. ${CALLED[last.name]} is ${last.turn ? `on the ${last.turn}` : 'at the end'}. ${walk}`;
+  const out = way.turns[0].name === on.name ? `Follow ${called(on.name)}` : `Get out on to ${called(on.name)} and follow it`;
+  return `${out} ${sight ? `past ${sight.words}` : 'right along'}. ${called(last.name)} is ${last.turn ? `on the ${last.turn}` : 'at the end'}. ${walk}`;
 }
 
 /* -------------------------------------------------------------------- */

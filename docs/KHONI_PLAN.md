@@ -32,7 +32,9 @@ middle of the road pixels it sat on, and the result scored against the image:
   data. The last bend of the lane along the bottom is a guess too.
 - **Names:** only the names printed on the map are used: Khoni Park (ხონის
   ბაღი), the Khoni-Matkhoji-Martvili road, Al. Japaridze Street, St. Nino
-  Street. Streets the map leaves unnamed stay unnamed in the game.
+  Street. Streets the map leaves unnamed stay unnamed in the game. *(Until
+  version 121: see docs/STREETS_PLAN.md for what they are called now, and
+  which of those names are the game's own.)*
 - **Not on the map:** what stands where. The map shows streets and two green
   areas, not buildings. St. George's stands beside the central park in life,
   so it goes in the green area next to it; the town hall, theatre, bazaar,
@@ -42,8 +44,9 @@ middle of the road pixels it sat on, and the result scored against the image:
 ## Size
 
 One map pixel is 0.18 units, so the town is 194 x 346 units with 2,760 units of
-road. That is roughly a third of life size: about half a minute end to end by
-car, and a minute and a half on foot.
+road. That was put down here as roughly a third of life size, by eye; measured
+against the open street map it is a fifth (docs/STREETS_PLAN.md). About half a
+minute end to end by car, and a minute and a half on foot.
 
 ## How it fits the game
 

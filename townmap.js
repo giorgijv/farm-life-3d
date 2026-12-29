@@ -10,11 +10,35 @@
  * well as shown. The town is drawn once, on a canvas nobody sees. After that
  * a frame costs one copy of a small piece of it and one arrow.
  */
+import { PARK_NAME, streetName } from './khonimap.js';
+
 const INK = {
   land: '#e9e4d3', street: '#ffffff', edge: '#c9c1ab', main: '#f4c95d', mainEdge: '#c9982f',
   green: '#a9d48f', building: '#cdbfa5', her: '#d8433b', car: '#2f6fd0', text: '#4a4232', place: '#8a3f2a',
 };
 const PX = 5; // canvas pixels to a unit of the town
+
+/** What goes on the map: every street, the longest first, with all the places it
+    could be written at, `at`: along itself, the way it runs there, from the middle of its
+    longest stretch outwards; and the places there are to find. */
+export function mapLabels(streets, places = []) {
+  const runs = new Map();
+  for (const e of streets.edges) if (e.name && !e.beyond) runs.set(e.name, [...runs.get(e.name) ?? [], e]);
+  const out = [];
+  for (const [key, run] of runs) {
+    const at = run.sort((a, b) => b.length - a.length).flatMap(({ samples: list }) => {
+      const mid = (list.length - 1) / 2;
+      return list.filter((_, i) => i % 3 === Math.floor(mid) % 3).sort((a, b) => Math.abs(a.s - list[Math.floor(mid)].s) - Math.abs(b.s - list[Math.floor(mid)].s));
+    }).map((s) => { const turn = Math.atan2(-s.nx, s.nz); return { x: s.x, z: s.z, turn: turn > Math.PI / 2 ? turn - Math.PI : turn < -Math.PI / 2 ? turn + Math.PI : turn }; });
+    const { en, ours } = streetName(key);
+    out.push({ text: en, key, ...at[0], at, small: true, lane: !!ours, long: run.reduce((a, e) => a + e.length, 0) });
+  }
+  out.sort((a, b) => (b.key === 'nino') - (a.key === 'nino') || a.lane - b.lane || b.long - a.long); // her own before any
+  const park = streets.greens.park;
+  const mid = (i) => park.reduce((a, p) => a + p[i], 0) / park.length;
+  out.unshift({ text: PARK_NAME.en, x: mid(0), z: mid(1), small: true });
+  return [...places.map((p) => ({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true, when: p.when })), ...out];
+}
 
 export function buildTownMap({ host, streets, labels, onPlace = null }) {
   const { bounds } = streets;
@@ -118,6 +142,7 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
     ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
   }
   let marked = [];
+  let written = {}; // where the names go, on a map of this size
   let shown = null;
   let shownUntil = 0;
 
@@ -159,13 +184,37 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
       if (open) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        for (const l of labels) {
-          if (l.when && !l.when()) continue; // a house, once she knows whose it is
-          ctx.font = `600 ${Math.round((l.small ? 9.5 : 11.5) * dpr)}px sans-serif`;
+        ctx.lineJoin = 'round';
+        const shows = labels.filter((l) => !l.when || l.when()); // a house, once she knows whose it is
+        const font = (l) => `600 ${Math.round((l.lane ? 8 : l.small ? 9.5 : 11.5) * dpr)}px sans-serif`;
+        const key = `${w} ${h} ${shows.length}`;
+        if (written.key !== key) {
+          /* Nothing is written over anything else, nor over the edge. A street that
+             finds no room for it along the whole of itself goes without. */
+          const taken = [[w - 26 * dpr, 26 * dpr]];
+          written = { key, list: [] };
+          for (const l of shows) {
+            ctx.font = font(l);
+            const long = ctx.measureText(l.text).width / 2;
+            const n = Math.ceil(long / (6 * dpr));
+            if (l.at && long * 2 > l.long * scale * PX * (l.lane ? 1.1 : 1.7)) continue; // longer than the street is
+            const near = l.at ? 9 * dpr : 0;
+            for (const at of l.at ?? [l]) {
+              const [x0, y0, turn] = [px(at.x), pz(at.z) - (l.up ?? 0) * dpr, at.turn ?? 0];
+              const spots = Array.from({ length: 2 * n + 1 }, (_, i) => [x0 + Math.cos(turn) * long * (i / n - 1), y0 + Math.sin(turn) * long * (i / n - 1)]);
+              if (near && spots.some(([a, b]) => a < 0 || a > w || b < 0 || b > h || taken.some(([c, d]) => Math.abs(a - c) < near && Math.abs(b - d) < near))) continue;
+              taken.push(...spots);
+              written.list.push({ l, x: x0, y: y0, turn, spots });
+              break;
+            }
+          }
+        }
+        for (const { l, x: x0, y: y0, turn } of written.list) {
+          ctx.font = font(l);
           ctx.fillStyle = l.place ? INK.place : INK.text;
           ctx.save();
-          ctx.translate(px(l.x), pz(l.z) - (l.up ?? 0) * dpr);
-          ctx.rotate(l.turn ?? 0);
+          ctx.translate(x0, y0);
+          ctx.rotate(turn);
           ctx.lineWidth = 3 * dpr;
           ctx.strokeStyle = 'rgba(255,255,255,0.85)';
           ctx.strokeText(l.text, 0, 0);
@@ -195,7 +244,13 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
       ctx.stroke();
       ctx.fill();
       ctx.restore();
-      if (open) cross(ctx, w - 26 * dpr, 26 * dpr, dpr);
+      if (open) {
+        cross(ctx, w - 26 * dpr, 26 * dpr, dpr);
+        ctx.font = `${7.5 * dpr}px sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = INK.text;
+        ctx.fillText('Street names © OpenStreetMap contributors', 10 * dpr, h - 7 * dpr);
+      }
     },
     /** The name of where she is, for a few seconds each time it changes. */
     name(place, now) {
@@ -213,6 +268,6 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
       }
       if (!street.hidden && now > shownUntil) street.hidden = true;
     },
-    state: () => ({ hidden: button.hidden, open, street: street.hidden ? null : street.textContent, marks: marked }),
+    state: () => ({ hidden: button.hidden, open, street: street.hidden ? null : street.textContent, marks: marked, names: (written.list ?? []).map((e) => e.l.text), written: (written.list ?? []).map(({ l, spots }) => ({ text: l.text, street: !!l.at, spots })) }),
   };
 }

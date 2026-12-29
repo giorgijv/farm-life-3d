@@ -107,7 +107,7 @@ const driveAlong = (page, pts, until = null, ms = 40000) => page.evaluate(([path
 }), [pts, until, ms]);
 
 test.describe('Khoni: the map', () => {
-  test('is the town on the map: its size, its streets, and only the names it prints', async ({ page }) => {
+  test('is the town on the map: its size, its streets, and what they are called', async ({ page }) => {
     await load(page);
     const s = await page.evaluate(() => window.Farm3DScene.khoniStreets());
     const streets = s.edges.filter((e) => !e.beyond);
@@ -123,10 +123,6 @@ test.describe('Khoni: the map', () => {
     expect(length()).toBeLessThan(2850);
     expect(length('main')).toBeGreaterThan(250);
 
-    /* The two maps print four street names. Every other street on them has none,
-       and one with a name here would be one somebody made up. */
-    expect([...new Set(streets.map((e) => e.name))].sort((a, b) => String(a).localeCompare(String(b))))
-      .toEqual(['japaridze', 'kakabadze', 'main', 'nino', null].sort((a, b) => String(a).localeCompare(String(b))));
     const names = await page.evaluate(() => {
       const t = window.Farm3DScene;
       const mid = (name) => {
@@ -134,9 +130,10 @@ test.describe('Khoni: the map', () => {
           .reduce((a, b) => (b.length > a.length ? b : a));
         return e.pts[Math.floor(e.pts.length / 2)];
       };
-      return ['main', 'japaridze', 'nino'].map((n) => t.khoniPlaceName(...mid(n)));
+      return ['main', 'japaridze', 'nino', 'nino/1', 'tamar.1'].map((n) => t.khoniPlaceName(...mid(n)));
     });
-    expect(names.map((n) => n.ka)).toEqual(['ხონი-მათხოჯი-მარტვილი', 'ალ. ჯაფარიძის ქუჩა', 'წმ. ნინოს ქუჩა']);
+    expect(names.map((n) => n.ka)).toEqual(['სოლომონ მეორის ქუჩა', 'ალ. ჯაფარიძის ქუჩა', 'წმ. ნინოს ქუჩა', 'წმ. ნინოს I შესახვევი', 'თამარ მეფის I ჩიხი']);
+    expect(names.map((n) => n.en)).toEqual(['Solomon Meori Street', 'Al. Japaridze Street', 'St. Nino Street', 'St. Nino 1st Lane', 'Tamar Mepe 1st Dead End']);
   });
 
   test('is one network: every street can be driven to from the road in', async ({ page }) => {

@@ -40,7 +40,7 @@ import { buildTurf } from './turf.js';
 import { lampOf, windowLamp } from './lamps.js';
 import { buildWares } from './wares.js';
 import { buildMountains } from './mountains.js';
-import { buildStreets, inside, MAP, NAMES, PARK_NAME, ROADS, STATION_NAME } from './khonimap.js';
+import { buildStreets, inside, MAP, PARK_NAME, ROADS, STATION_NAME, streetName } from './khonimap.js';
 
 /* The layers of the ground, lowest first. Far enough apart that they do not
    flicker at the far end of a street, near enough that none reads as a step. */
@@ -935,14 +935,13 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     return streets.exits.find((e) => Math.hypot(x - e.x, z - e.z) < 6) ?? null;
   }
 
-  /** What to call where someone is standing: a street with a name on the
-      map, or the park. Null where the map has no name for it. */
+  /** What to call where someone is standing: a street, the park or the station. */
   function placeName(x, z) {
     if (inside(streets.greens.park, x, z)) return { id: 'park', ...PARK_NAME };
     if (inside(YARD, x, z)) return { id: 'station', ...STATION_NAME };
     const n = streets.nearest(x, z, 9);
     if (!n || n.distance > n.edge.half + n.edge.pave + 1.5 || !n.edge.name) return null;
-    return { id: n.edge.name, ...NAMES[n.edge.name] };
+    return { id: n.edge.name, ...streetName(n.edge.name) };
   }
 
   const town = {

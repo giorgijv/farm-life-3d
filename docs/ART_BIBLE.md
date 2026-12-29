@@ -9660,6 +9660,18 @@ On a tread she is within two centimetres of what is drawn, at number 7 before th
 
 **What it cost.** What is loaded before the first picture may not be more than 1,030,000 bytes, and there were four hundred left. So eight long comments of `scene.js` which tell how something came to be, and are told in here as well, now only say why it is as it is.
 
+## 127. What the streets are called
+
+*Step 1 of docs/STREETS_PLAN.md, which says how the town was measured against the open street map and what is to follow from it.* On the pictures that the town was traced from there are four names, and every other street had none, because one with a name would have been one that somebody had made up. The open street map knows eight more of them, and three of the roads out: Solomon Meori Street, which is the main road from the park down, Ilia Chavchavadze Street, Akhalgazrdoba, Gorgasali, Tamar Mepe, Gegia and Bagrationi Street. It was laid over the picture first, half of the trace within 2.4 metres of it, so that it is known which is which.
+
+**The rest are lanes.** Twenty-four streets have no name on either map. In Khoni a small street is called after the one that it leaves, with a number: Chanturia 1st Lane, Mose Khoneli 3rd Lane. So these are too, and one that goes nowhere is a dead end. The one behind number 7 is St. Nino 1st Lane. They are this game's names until somebody who lives there says better; `streetName` marks each of them `ours`, and one word in `khonimap.js` puts any of them right.
+
+**Where one sees it.** On the screen on coming into a street, in Georgian and in Latin letters. On a post at the corner, with a blue plate for each of the streets that meet there, which points the way it goes; there are forty-nine for fifty-two crossings, for two that are a few steps apart have one between them. A post looks for its own place: off the road and the pavement, where nothing stands, and not where anybody walks. And on the map, where a name is written along its street wherever it finds room for itself: nothing is written over anything else, and a street too short for its name goes without. The spikes round the letters are gone as well, which had been there from the first day.
+
+**A tenth fewer people.** Counted within sixty steps of her in seven streets at noon, before and after: 419 and 373. Those who are at home round number 7 are as many as ever, so the others are one in seven fewer, and that comes to one in nine altogether. In Farm City too.
+
+**What it cost.** Nothing: the map in the corner is not in the first picture any more and comes a moment after it, so what is loaded before that is 2,600 bytes less than it was.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -118,10 +118,11 @@ test('the ring comes to the thumb, and what it does depends on how far that goes
   const there = await ring.boundingBox();
   expect(there.x + there.width / 2).toBeCloseTo(150, 0); expect(there.y + there.height / 2).toBeCloseTo(600, 0);
   /* How fast, by her own watch and the ground she covers: by the pictures, since a
-     step is taken for each and is as long as that took. */
+     step is taken for each and is as long as that took. Fourteen metres are enough where
+     they are slow: there is a corner not far on. */
   const pace = () => page.evaluate(() => new Promise((done) => {
     const s = window.Farm3DScene; let from = null; const seen = [];
-    const tick = (now) => { const p = s.farmerAt(); if (!from || p.x !== from.x || p.z !== from.z) { seen.push([now, p]); from = p; } if (seen.length > 38) { const [a, b] = [seen[2], seen[38]]; done(Math.hypot(b[1].x - a[1].x, b[1].z - a[1].z) / ((b[0] - a[0]) / 1000)); } else requestAnimationFrame(tick); };
+    const tick = (now) => { const p = s.farmerAt(); if (!from || p.x !== from.x || p.z !== from.z) { seen.push([now, p]); from = p; } if (seen.length > 38 || (seen.length > 8 && Math.hypot(p.x - seen[2][1].x, p.z - seen[2][1].z) > 14)) { const [a, b] = [seen[2], seen.at(-1)]; done(Math.hypot(b[1].x - a[1].x, b[1].z - a[1].z) / ((b[0] - a[0]) / 1000)); } else requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }));
   // She sets off from standing, and from there to a pace is none yet: how many pictures that is depends on the machine.

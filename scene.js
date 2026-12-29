@@ -59,7 +59,7 @@ import { buildKhoni, pushOut } from './khoni.js';
 import { GROUND } from './people.js';
 import { meadow } from './meadow.js';
 import { inSquares } from './squares.js';
-import { mapLabels, MAP } from './khonimap.js';
+import { MAP } from './khonimap.js';
 import { SITES } from './khonisites.js';
 import { BAYS, HOUSE as NO7, LONG, LOT, PLAN, WAYS_IN, houseToTown, inYard, lotToTown, townToHouse, townToLot } from './plot.js';
 import { buildWays } from './ways.js';
@@ -67,7 +67,6 @@ import { across, buildGoing, lengthOf, wayTo } from './going.js';
 import { DOWNSTAIRS, TURN_RATE, UPSTAIRS, buildLegs, forTheWay, gear, indoors, stoops } from './legs.js';
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildWheel } from './wheel.js';
-import { buildTownMap } from './townmap.js';
 import { buildMarks } from './marks.js';
 import { buildTalk, brief } from './talk.js';
 import { buildSpeech } from './speech.js';
@@ -2713,6 +2712,7 @@ ${shader.fragmentShader.replace(
   const mapOpened = firstPicture.then(() => sendOut()).then((made) => {
     outThere = made;
     camera.layers.enable(made.DISPLAY_LAYER); // a shop's window display is on a layer of its own (interiors.js)
+    signpost();
   });
 
   /* What the kits have for plants, and what is grown instead of each on a
@@ -8859,13 +8859,23 @@ ${lit}`;
       for (const [x, z] of made.posts) khoni.views.post(...yardToTown(p.x + x, p.z + z), 0.12, 2.4, 'post').slim = true;
     }
     talk = buildTalk({ town: khoni });
+    signpost();
+    return khoni;
+  }
+
+  /* The map in the corner, and what the streets are called at their corners: when
+     both the town and what it takes have come (outthere.js). */
+  function signpost() {
+    if (!khoni || !outThere || khoni.plates) return;
+    khoni.plates = outThere.buildPlates({ streets: khoni.streets, solids: khoni.solids, walks: khoni.walks, doors: [...khoni.homes.map((h) => h.gate), ...khoni.centre.shops.map((s) => s.door), ...khoni.centre.places.map((p) => p.door)], anisotropy: textureAnisotropy() });
+    khoni.scene.add(khoni.plates.mesh);
     if (canvas.parentElement) {
-      townMap = buildTownMap({
-        host: canvas.parentElement, streets: khoni.streets, labels: mapLabels(khoni.streets, [...khoni.centre.landmarks, ...khoni.homes.filter((h) => h.who).map((h) => ({ label: NEIGHBOURS[h.who].name[0], x: h.house.x, z: h.house.z, when: () => Object.keys(NEIGHBOURS).some((k) => NEIGHBOURS[k].home === h.who && bridge.neighbours.memory(k)) })), { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
+      townMap = outThere.buildTownMap({
+        host: canvas.parentElement, streets: khoni.streets, labels: outThere.mapLabels(khoni.streets, [...khoni.centre.landmarks, ...khoni.homes.filter((h) => h.who).map((h) => ({ label: NEIGHBOURS[h.who].name[0], x: h.house.x, z: h.house.z, when: () => Object.keys(NEIGHBOURS).some((k) => NEIGHBOURS[k].home === h.who && bridge.neighbours.memory(k)) })), { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
         onPlace: (x, z) => { outOfTheShop(); return goTo(x, z); },
       });
+      townMap.show(!!town);
     }
-    return khoni;
   }
 
   /* Is any of the yard to be seen from where she is? It is behind a house and a
@@ -10664,6 +10674,7 @@ ${lit}`;
     khoniOnRoad: (x, z, margin) => khoniBuilt().onRoad(x, z, margin),
     khoniPlaceName: (x, z) => khoniBuilt().placeName(x, z),
     townMap: () => townMap?.state() ?? null,
+    khoniPlates: () => khoniBuilt().plates?.posts ?? null,
     onTownMap: (x, z) => townMap?.onIt(x, z) ?? null,
     /* A picture of Khoni from anywhere, as a data URL, by this frame's
        light: how the town is looked over, and how a test looks at a part of

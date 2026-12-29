@@ -13,7 +13,7 @@
  * (neighbours.js).
  */
 
-import { asked, directions, wayTo } from './arrival.js';
+import { asked, called, directions, wayTo } from './arrival.js';
 
 const NAMES = {
   woman: [['Nino', 'ნინო'], ['Ana', 'ანა'], ['Eka', 'ეკა'], ['Lela', 'ლელა'], ['Salome', 'სალომე'], ['Keti', 'ქეთი'], ['Maka', 'მაკა'], ['Tea', 'თეა'], ['Irma', 'ირმა'], ['Khatuna', 'ხათუნა']],
@@ -147,7 +147,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
     const { x, z } = g.gate;
     const street = town.placeName(x, z);
     const near = town.centre.places.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
-    const where = street?.en ? `the gate on ${street.en.replace('Khoni–Matkhoji–Martvili road', 'the main road')}`
+    const where = street?.en ? `the gate on ${called(street.id)}`
       : Math.hypot(near.x - x, near.z - z) < 45 ? `a gate near ${NEAR_TO[near.id]}` : 'a gate out on the edge of town';
     places.push({ id: `gate-${g.id}`, x, z, yaw: g.yaw, home: true, where, theirs: !!g.who });
   }

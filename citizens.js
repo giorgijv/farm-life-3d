@@ -20,7 +20,7 @@ import { buildPeople } from './people.js';
 import { buildTalk } from './talk.js';
 
 /* All there is to be at once: a phone draws these as well as the street. */
-const ROOM = { all: 40, posted: 26, drawn: 34, out: 0.62 };
+const ROOM = { all: 36, posted: 23, drawn: 31, out: 0.62 };
 const MEETS = 1.2; // a lane that ends this near another ends on it
 
 /* What they talk about, where that is not what anybody would: see talk.js. */

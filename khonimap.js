@@ -12,10 +12,9 @@
  * into a town — scaled, smoothed, and joined into a network that knows
  * which streets meet where.
  *
- * Two things the map gives and one it does not. It gives the streets and
- * their names, where it prints one; a street it leaves unnamed has no name
- * here either. It does not say what stands where, so that is not in this
- * file.
+ * It gives the streets, and the names of some of them; docs/STREETS_PLAN.md
+ * says where the rest are from. It does not say what stands where, so that is
+ * not in this file.
  *
  * And a second picture came later, with a pin in it: where the bus station is.
  * It is of the same town, a little smaller and turned by a third of a right
@@ -28,7 +27,7 @@
  * the town a test can hold up against the map by itself.
  */
 
-/* The picture, and what one pixel of it comes to. The scale is a third of
+/* The picture, and what one pixel of it comes to. The scale is a fifth of
    life or thereabouts: big enough that a house and its yard fit between two
    streets, small enough to drive across in half a minute. North is to the
    right of the picture and nine degrees down, by its own compass. */
@@ -37,13 +36,31 @@ const mid = { x: MAP.width / 2, y: MAP.height / 2 };
 export const toWorld = ([px, py]) => [(px - mid.x) * MAP.scale, (py - mid.y) * MAP.scale];
 export const toPixel = (x, z) => [x / MAP.scale + mid.x, z / MAP.scale + mid.y];
 
-/* The names the map prints, in Georgian as it prints them, and in English. */
-export const NAMES = {
-  main: { ka: 'ხონი-მათხოჯი-მარტვილი', en: 'Khoni–Matkhoji–Martvili road' },
-  japaridze: { ka: 'ალ. ჯაფარიძის ქუჩა', en: 'Al. Japaridze Street' },
-  nino: { ka: 'წმ. ნინოს ქუჩა', en: 'St. Nino Street' },
-  kakabadze: { ka: 'პ. კაკაბაძის ქუჩა', en: 'P. Kakabadze Street' },
+/* What the streets are called: the first three as the picture prints them, and the
+   rest from the open street map, © OpenStreetMap contributors. `main` is the main
+   road, which is what anybody calls it. */
+const STREETS = {
+  japaridze: ['Al. Japaridze', 'ალ. ჯაფარიძის'], nino: ['St. Nino', 'წმ. ნინოს'], kakabadze: ['P. Kakabadze', 'პ. კაკაბაძის'],
+  main: ['Solomon Meori', 'სოლომონ მეორის'], chavchavadze: ['Ilia Chavchavadze', 'ილია ჭავჭავაძის'], akhalgazrdoba: ['Akhalgazrdoba', 'ახალგაზრდობის'],
+  gorgasali: ['Gorgasali', 'გორგასლის'], tamar: ['Tamar Mepe', 'თამარ მეფის'], gegia: ['Gegia', 'გეგიას'], bagrationi: ['Bagrationi', 'ბაგრატიონის'],
 };
+const HIGHWAYS = {
+  martvili: ['Khoni–Matkhoji–Martvili', 'ხონი-მათხოჯი-მარტვილი'], senaki: ['Senaki–Bandza–Khoni', 'სენაკი-ბანძა-ხონი'],
+  kutaisi: ['Khoni–Kutaisi', 'ხონი-ქუთაისი'], samtredia: ['Khoni–Samtredia', 'ხონი-სამტრედია'],
+};
+/** A street's name by its key, { en, ka }. `nino/1` is a lane off St. Nino Street
+    and `main.1` a dead end off the main road: no map has a name for those, so they
+    have the one that such a street gets here, after the one that it leaves and with
+    a number, and `ours` says so. */
+export function streetName(key) {
+  if (!key) return null;
+  if (HIGHWAYS[key]) return { en: `${HIGHWAYS[key][0]} road`, ka: HIGHWAYS[key][1] };
+  const [, of, how, n] = /^(\w+)(\W?)(\d?)$/.exec(key);
+  const [en, ka] = STREETS[of];
+  if (!how) return { en: `${en} Street`, ka: `${ka} ქუჩა` };
+  const lane = how === '/';
+  return { en: `${en} ${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'} ${lane ? 'Lane' : 'Dead End'}`, ka: `${ka} ${['I', 'II', 'III', 'IV', 'V'][n - 1]} ${lane ? 'შესახვევი' : 'ჩიხი'}`, ours: true };
+}
 export const STATION_NAME = { ka: 'ავტოსადგური', en: 'Bus station' };
 export const PARK_NAME = { ka: 'ხონის ბაღი', en: 'Khoni Park' };
 
@@ -64,14 +81,14 @@ const N = {
   jpS1: [439, 750], dl1: [910, 1311], ln2b: [743, 1135], ln3b: [990, 1094], l1u: [390, 1475],
   l1d: [459, 1721], G1b: [432, 823],
 };
-/* The stretches between them: from, to, what kind of road, its name if the
-   map prints one, the bends on the way, and `true` where the phone's own
+/* The stretches between them: from, to, what kind of road, the key of its name
+   (streetName), the bends on the way, and `true` where the phone's own
    buttons covered the map and the join is a guess. */
 const E = [
-  ['hwN', 'hwS0', 'highway', null, [[391.7, 12], [323, 120]]],
-  ['hwS0', 'H1', 'highway', null, [[240, 255], [220, 289], [156, 392]]],
-  ['H1', 'J0', 'highway', null, []],
-  ['hwL', 'J0', 'highway', null, []],
+  ['hwN', 'hwS0', 'highway', 'chavchavadze', [[391.7, 12], [323, 120]]],
+  ['hwS0', 'H1', 'highway', 'chavchavadze', [[240, 255], [220, 289], [156, 392]]],
+  ['H1', 'J0', 'highway', 'chavchavadze', []],
+  ['hwL', 'J0', 'highway', 'martvili', []],
   ['J0', 'WS', 'main', 'main', [[111.9, 628.7]]],
   ['WS', 'C', 'main', 'main', []],
   ['C', 'LP1', 'main', 'main', [[190, 690]]],
@@ -86,76 +103,76 @@ const E = [
   ['RD', 'BR', 'main', 'main', []],
   ['BR', 'mE', 'main', 'main', [[979.9, 1546.5], [1040.8, 1554.6]]],
   ['wq', 'H1', 'street', 'kakabadze', [[37, 417], [78, 443]]],
-  ['H1', 'A', 'street', null, [[122.1, 469.8], [176.5, 497.9]]],
-  ['A', 'B', 'street', null, [[230, 533], [236.6, 548.7], [240, 568], [236.5, 589.6], [227.2, 609.8]]],
-  ['B', 'C', 'street', null, [[199.4, 646.2]]],
-  ['B', 'E2', 'lane', null, [[250.2, 640.5], [285.1, 638.5]]],
-  ['A', 'K', 'lane', null, [[243, 443], [256.9, 436], [270, 440], [302, 436], [338, 435], [353, 443]]],
-  ['WS', 'wE', 'street', null, [[143, 663], [112.5, 719.8], [86.5, 782.8], [60.2, 848.3], [47, 922], [44.5, 973.9], [31, 1045.8], [21, 1078.3], [15.5, 1102.1], [12, 1138], [9, 1210], [11, 1270], [11, 1322], [7, 1350]]],
-  ['D', 'E', 'street', null, [[280.9, 668.7]]],
-  ['E', 'E2', 'street', null, []],
-  ['E2', 'F', 'street', null, [[351.9, 580.9]]],
-  ['F', 'K', 'street', null, []],
-  ['K', 'P', 'street', null, [[468.4, 449.4], [508.7, 410.8]]],
-  ['P', 'L', 'street', null, [], true],
-  ['L', 'M', 'street', null, [[671, 255], [771, 120], [804.5, 81.6]]],
-  ['M', 'N', 'street', null, []],
-  ['F', 'F1', 'lane', null, []],
-  ['hwS0', 'jt', 'street', null, [[363, 255], [432, 289]]],
-  ['jt', 'P', 'street', null, [], true],
-  ['jt', 't2', 'street', null, [[477, 255], [569, 120]]],
-  ['t2', 't1', 'street', null, []],
-  ['t1', 'M', 'street', null, []],
-  ['N', 'O', 'street', null, [[949, 46]]],
-  ['O', 'oE', 'street', null, [[1023, 51], [1041, 38]]],
-  ['O', 'Q', 'street', null, [[986, 120], [937, 256], [928, 288], [868, 390], [842.9, 432.5], [819.1, 479.5]]],
-  ['L', 'P', 'lane', null, [[692, 324], [698, 370], [694.2, 401.1], [636, 387]]],
-  ['K', 'Q', 'lane', null, [[447, 507], [492.8, 527.5], [532.9, 540.5], [578, 552.5], [712.1, 553.5]]],
-  ['Q', 'R', 'lane', null, [[852.2, 619.6]]],
-  ['R', 'S', 'lane', null, []],
-  ['S', 'sE', 'lane', null, [[912.1, 642.5], [970, 657], [1044, 660]]],
-  ['S', 's2', 'street', null, [[913.6, 605.7], [960, 552], [1036, 474], [1051.9, 464.5]]],
+  ['H1', 'A', 'street', 'kakabadze/1', [[122.1, 469.8], [176.5, 497.9]]],
+  ['A', 'B', 'street', 'kakabadze/1', [[230, 533], [236.6, 548.7], [240, 568], [236.5, 589.6], [227.2, 609.8]]],
+  ['B', 'C', 'street', 'kakabadze/1', [[199.4, 646.2]]],
+  ['B', 'E2', 'lane', 'kakabadze/3', [[250.2, 640.5], [285.1, 638.5]]],
+  ['A', 'K', 'lane', 'kakabadze/2', [[243, 443], [256.9, 436], [270, 440], [302, 436], [338, 435], [353, 443]]],
+  ['WS', 'wE', 'street', 'main/1', [[143, 663], [112.5, 719.8], [86.5, 782.8], [60.2, 848.3], [47, 922], [44.5, 973.9], [31, 1045.8], [21, 1078.3], [15.5, 1102.1], [12, 1138], [9, 1210], [11, 1270], [11, 1322], [7, 1350]]],
+  ['D', 'E', 'street', 'main/3', [[280.9, 668.7]]],
+  ['E', 'E2', 'street', 'main/3', []],
+  ['E2', 'F', 'street', 'main/3', [[351.9, 580.9]]],
+  ['F', 'K', 'street', 'main/3', []],
+  ['K', 'P', 'street', 'main/3', [[468.4, 449.4], [508.7, 410.8]]],
+  ['P', 'L', 'street', 'akhalgazrdoba/2', [], true],
+  ['L', 'M', 'street', 'akhalgazrdoba/2', [[671, 255], [771, 120], [804.5, 81.6]]],
+  ['M', 'N', 'street', 'akhalgazrdoba/3', []],
+  ['F', 'F1', 'lane', 'main.2', []],
+  ['hwS0', 'jt', 'street', 'akhalgazrdoba', [[363, 255], [432, 289]]],
+  ['jt', 'P', 'street', 'main/3', [], true],
+  ['jt', 't2', 'street', 'akhalgazrdoba', [[477, 255], [569, 120]]],
+  ['t2', 't1', 'street', 'akhalgazrdoba/3', []],
+  ['t1', 'M', 'street', 'akhalgazrdoba/3', []],
+  ['N', 'O', 'street', 'akhalgazrdoba/3', [[949, 46]]],
+  ['O', 'oE', 'street', 'akhalgazrdoba/3', [[1023, 51], [1041, 38]]],
+  ['O', 'Q', 'street', 'gorgasali/3', [[986, 120], [937, 256], [928, 288], [868, 390], [842.9, 432.5], [819.1, 479.5]]],
+  ['L', 'P', 'lane', 'akhalgazrdoba/4', [[692, 324], [698, 370], [694.2, 401.1], [636, 387]]],
+  ['K', 'Q', 'lane', 'gorgasali/2', [[447, 507], [492.8, 527.5], [532.9, 540.5], [578, 552.5], [712.1, 553.5]]],
+  ['Q', 'R', 'lane', 'gorgasali/2', [[852.2, 619.6]]],
+  ['R', 'S', 'lane', 'gorgasali/4', []],
+  ['S', 'sE', 'lane', 'gorgasali/4', [[912.1, 642.5], [970, 657], [1044, 660]]],
+  ['S', 's2', 'street', 'gorgasali/5', [[913.6, 605.7], [960, 552], [1036, 474], [1051.9, 464.5]]],
   ['E', 'jpS', 'street', 'japaridze', [[314.8, 668.5], [360.1, 679.5], [430, 693]]],
   ['jpS', 'Z', 'street', 'japaridze', [[467, 707]]],
   ['Z', 'U', 'street', 'japaridze', [[520, 750], [536.8, 760.5], [612.4, 793.1], [642.2, 802], [664, 805], [695.9, 803], [760, 797]]],
   ['U', 'jpE', 'street', 'japaridze', [[828, 793], [880, 801], [920, 811], [960, 820], [1036.2, 835], [1068, 846]]],
-  ['Z', 'T', 'street', null, [[503, 691.5], [560.4, 705.5], [594.1, 713.5], [648.1, 720], [690, 723], [723.9, 711.5], [750, 706], [770, 705], [791.9, 707.5]]],
-  ['jpS', 'jpS1', 'lane', null, []],
-  ['R', 'T', 'street', null, []],
-  ['T', 'U', 'street', null, [[796, 780]]],
-  ['U', 'V', 'street', null, [[734.2, 899.1]]],
-  ['V', 'W', 'street', null, [[659.1, 1049.6], [645.5, 1083.8], [631, 1137.8]]],
-  ['W', 'X', 'street', null, [[588.6, 1335.6]]],
-  ['X', 'Y', 'street', null, [[557.9, 1396.4], [555, 1414], [565.5, 1448.2], [579, 1480], [582, 1538], [595.5, 1592.1], [604, 1636], [617.2, 1681.1], [625.9, 1697.4], [688.7, 1790.2], [725.2, 1842.6]]],
-  ['V0', 'V', 'street', null, [[480, 958], [540, 957], [590, 960], [630, 969]]],
-  ['V', 'ln2', 'street', null, [[739.5, 1018.9], [768, 1034]]],
-  ['ln2', 'ln3', 'street', null, [[788.6, 1051.4], [803.6, 1069.3], [830, 1095], [904, 1142], [939.8, 1159.5]]],
-  ['ln3', 'a', 'street', null, []],
-  ['a', 'b', 'street', null, [[1032, 1178.5]]],
-  ['b', 'bE', 'street', null, []],
-  ['a', 'c', 'street', null, [[1014, 1200], [1030.1, 1219.3]]],
-  ['b', 'c', 'street', null, []],
-  ['c', 'd', 'street', null, [[1066.5, 1286.2], [1059.6, 1309.5], [1040.7, 1345.8]]],
-  ['d', 'BR', 'street', null, [[976, 1434], [932, 1484]]],
-  ['W', 'dl', 'lane', null, [[670, 1249], [731.8, 1272.5], [768, 1289], [884, 1338], [898.1, 1342.5], [903.9, 1342.5]]],
-  ['dl', 'd', 'lane', null, []],
-  ['dl', 'dl1', 'lane', null, [[912.5, 1326.1]]],
-  ['ln2', 'ln2b', 'lane', null, [[762.1, 1085.3]]],
-  ['ln3', 'ln3b', 'lane', null, []],
+  ['Z', 'T', 'street', 'japaridze/1', [[503, 691.5], [560.4, 705.5], [594.1, 713.5], [648.1, 720], [690, 723], [723.9, 711.5], [750, 706], [770, 705], [791.9, 707.5]]],
+  ['jpS', 'jpS1', 'lane', 'japaridze.1', []],
+  ['R', 'T', 'street', 'gorgasali', []],
+  ['T', 'U', 'street', 'gorgasali', [[796, 780]]],
+  ['U', 'V', 'street', 'gorgasali', [[734.2, 899.1]]],
+  ['V', 'W', 'street', 'gorgasali', [[659.1, 1049.6], [645.5, 1083.8], [631, 1137.8]]],
+  ['W', 'X', 'street', 'gorgasali', [[588.6, 1335.6]]],
+  ['X', 'Y', 'street', 'nino/1', [[557.9, 1396.4], [555, 1414], [565.5, 1448.2], [579, 1480], [582, 1538], [595.5, 1592.1], [604, 1636], [617.2, 1681.1], [625.9, 1697.4], [688.7, 1790.2], [725.2, 1842.6]]],
+  ['V0', 'V', 'street', 'tamar', [[480, 958], [540, 957], [590, 960], [630, 969]]],
+  ['V', 'ln2', 'street', 'tamar', [[739.5, 1018.9], [768, 1034]]],
+  ['ln2', 'ln3', 'street', 'tamar', [[788.6, 1051.4], [803.6, 1069.3], [830, 1095], [904, 1142], [939.8, 1159.5]]],
+  ['ln3', 'a', 'street', 'tamar', []],
+  ['a', 'b', 'street', 'tamar', [[1032, 1178.5]]],
+  ['b', 'bE', 'street', 'tamar', []],
+  ['a', 'c', 'street', 'tamar/2', [[1014, 1200], [1030.1, 1219.3]]],
+  ['b', 'c', 'street', 'tamar/1', []],
+  ['c', 'd', 'street', 'tamar/1', [[1066.5, 1286.2], [1059.6, 1309.5], [1040.7, 1345.8]]],
+  ['d', 'BR', 'street', 'tamar/1', [[976, 1434], [932, 1484]]],
+  ['W', 'dl', 'lane', 'gorgasali/1', [[670, 1249], [731.8, 1272.5], [768, 1289], [884, 1338], [898.1, 1342.5], [903.9, 1342.5]]],
+  ['dl', 'd', 'lane', 'gorgasali/1', []],
+  ['dl', 'dl1', 'lane', 'gorgasali.1', [[912.5, 1326.1]]],
+  ['ln2', 'ln2b', 'lane', 'tamar.1', [[762.1, 1085.3]]],
+  ['ln3', 'ln3b', 'lane', 'tamar.2', []],
   ['NIN', 'Y', 'street', 'nino', [[837, 1553.7], [820, 1618], [805.4, 1674.4], [786, 1732], [778, 1768], [760.5, 1816.2]]],
   ['Y', 'ninB', 'street', 'nino', [[733, 1895.7]]],
-  ['RD', 'rlE', 'street', null, [[880.8, 1553.4], [916, 1576], [940, 1596], [986, 1648], [1020, 1696]]],
-  ['G', 'l1', 'street', null, [[371.7, 1227.6], [348, 1250], [324, 1278], [302.8, 1309.1], [283.7, 1331.6], [258.2, 1353.4], [239.1, 1387.5], [228, 1414], [226, 1450]]],
-  ['l1', 'I1', 'street', null, [[225, 1590], [223.5, 1647.9], [213.5, 1675.8], [196, 1710]]],
-  ['swL', 'I1', 'street', null, [[46, 1730]]],
-  ['I1', 'sw', 'street', null, [[215, 1822]], true],
-  ['sw', 'swB', 'street', null, []],
-  ['l1', 'l1b', 'lane', null, [[259.8, 1517.5], [319.8, 1542.5]]],
-  ['l1b', 'l1u', 'lane', null, []],
-  ['l1b', 'l1d', 'lane', null, [[428, 1594], [435.2, 1600.6], [442, 1614.3], [447.5, 1640.1]]],
-  ['sw', 'ninB', 'lane', null, [[286, 1865], [308, 1858], [330, 1846], [361.9, 1836.5], [392, 1837], [434, 1843], [507.8, 1867.5], [582, 1901], [650, 1925]]],
-  ['LP1', 'LP2', 'lane', null, [[199.7, 747.6], [184.9, 745.5], [168.7, 755.5], [160.5, 766.9], [167.4, 782.7], [181, 795.9], [193.2, 804.5], [201.8, 805.5], [223, 816], [233, 815]]],
-  ['G1', 'G1b', 'lane', null, [[372.9, 809.5]]],
+  ['RD', 'rlE', 'street', 'gegia', [[880.8, 1553.4], [916, 1576], [940, 1596], [986, 1648], [1020, 1696]]],
+  ['G', 'l1', 'street', 'main/4', [[371.7, 1227.6], [348, 1250], [324, 1278], [302.8, 1309.1], [283.7, 1331.6], [258.2, 1353.4], [239.1, 1387.5], [228, 1414], [226, 1450]]],
+  ['l1', 'I1', 'street', 'main/4', [[225, 1590], [223.5, 1647.9], [213.5, 1675.8], [196, 1710]]],
+  ['swL', 'I1', 'street', 'main/5', [[46, 1730]]],
+  ['I1', 'sw', 'street', 'main/4', [[215, 1822]], true],
+  ['sw', 'swB', 'street', 'main/4', []],
+  ['l1', 'l1b', 'lane', 'main.3', [[259.8, 1517.5], [319.8, 1542.5]]],
+  ['l1b', 'l1u', 'lane', 'main.3', []],
+  ['l1b', 'l1d', 'lane', 'main.3', [[428, 1594], [435.2, 1600.6], [442, 1614.3], [447.5, 1640.1]]],
+  ['sw', 'ninB', 'lane', 'nino/2', [[286, 1865], [308, 1858], [330, 1846], [361.9, 1836.5], [392, 1837], [434, 1843], [507.8, 1867.5], [582, 1901], [650, 1925]]],
+  ['LP1', 'LP2', 'lane', 'main/2', [[199.7, 747.6], [184.9, 745.5], [168.7, 755.5], [160.5, 766.9], [167.4, 782.7], [181, 795.9], [193.2, 804.5], [201.8, 805.5], [223, 816], [233, 815]]],
+  ['G1', 'G1b', 'lane', 'main.1', [[372.9, 809.5]]],
 ];
 
 /* The block with the bus station in it, in the first picture's pixels, which
@@ -182,12 +199,12 @@ const E_WEST = [
   ['BI', 'KB', 'street', 'kakabadze', []],
   ['BO', 'BI', 'street', 'kakabadze', []],
   ['wK', 'BO', 'street', 'kakabadze', []],
-  ['HB', 'hwL', 'highway', null, [[-52, 506]]],
-  ['wH', 'HB', 'highway', null, [[-209, 498]]],
-  ['wM', 'HB', 'main', null, [[-205, 379]]],
-  ['KB', 'HB', 'street', null, []],
-  ['KB', 'NS', 'street', null, []],
-  ['NS', 'nS', 'street', null, [[-93, 202]]],
+  ['HB', 'hwL', 'highway', 'senaki', [[-52, 506]]],
+  ['wH', 'HB', 'highway', 'samtredia', [[-209, 498]]],
+  ['wM', 'HB', 'main', 'kutaisi', [[-205, 379]]],
+  ['KB', 'HB', 'street', 'senaki', []],
+  ['KB', 'NS', 'street', 'senaki', []],
+  ['NS', 'nS', 'street', 'bagrationi', [[-93, 202]]],
   ['BI', 'BO', 'yard', null, [pin(9, 4.4), pin(10.6, 7.4), pin(13.4, 8.4), pin(23.6, 8.4), pin(26.4, 7.4), pin(28, 4.4)]],
 ];
 /* As far as one can go that way: a piece on the side of the town, not a whole
@@ -503,28 +520,6 @@ function network(N, E, EXITS, west) {
   }
 
   return { nodes, edges, exits, greens, bounds, core, west: side, past, keepIn, nearest, onRoad, gap };
-}
-
-/** Where each name goes on a map of the town, and which way it runs: on the
-    middle of the longest stretch that carries it. */
-export function mapLabels(streets, places = []) {
-  const out = [];
-  for (const [id, name] of Object.entries(NAMES)) {
-    const run = streets.edges.filter((e) => e.name === id && !e.beyond)
-      .reduce((a, b) => (!a || b.length > a.length ? b : a), null);
-    if (!run) continue;
-    const s = run.samples[Math.floor(run.samples.length / 2)];
-    let turn = Math.atan2(-s.nx, s.nz);
-    if (turn > Math.PI / 2) turn -= Math.PI;
-    if (turn < -Math.PI / 2) turn += Math.PI;
-    out.push({ text: name.en, x: s.x, z: s.z, turn, small: true });
-  }
-  const park = streets.greens.park;
-  const cx = park.reduce((a, p) => a + p[0], 0) / park.length;
-  const cz = park.reduce((a, p) => a + p[1], 0) / park.length;
-  out.push({ text: PARK_NAME.en, x: cx, z: cz, small: true });
-  for (const p of places) out.push({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true, when: p.when });
-  return out;
 }
 
 /** Those of some polygons that come within `r` of (x, z), or near it: what is

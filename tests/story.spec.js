@@ -79,7 +79,7 @@ test.describe('The arrival', () => {
     await expect.poll(async () => (await now(page)).way?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(300);
     const way = (await now(page)).way;
     expect(way.length).toBeLessThan(420);
-    expect(way.turns.map((t) => t.name).filter(Boolean)).toEqual(['kakabadze', 'main', 'nino']);
+    expect(way.turns.map((t) => t.name).filter(Boolean)).toEqual(['kakabadze', 'senaki', 'martvili', 'main', 'nino']);
     expect(way.said).toMatch(/main road.*St\. Nino Street is on the right/);
     const heard = await page.evaluate(async () => {
       const s = window.Farm3DScene; const out = [];

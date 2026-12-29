@@ -345,8 +345,11 @@ on a map of the middle of the town, traced and scaled, from the highway down
 past Khoni Park to St. Nino Street, where number 7 is. You can drive or walk all
 of it. The highway goes out to the country road, a little way past the villa's
 turning. A map in the corner
-opens to show the whole town, and turning into a street the real map names
-shows that name in Georgian and English. The snow of the Caucasus stands
+opens to show the whole town with its streets by name, and turning into a street
+shows what it is called, in Georgian and English, as the plate at the corner does.
+The names are the real ones where a map has one, part of them ©
+[OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; small lanes
+that no map names are called after the street they leave (docs/STREETS_PLAN.md). The snow of the Caucasus stands
 along the north. Along the streets are over a hundred houses of the kind
 built there, raised off the ground with a balcony across the front, each with
 a yard and a gate you can walk in at. Their windows light up in the evening,
@@ -842,6 +845,7 @@ offline once loaded.
 - `land.js` — what it stands on: the roads as they are laid, the fields beyond
   the last of them, and the hedgerows
 - `townmap.js` — the map in the corner, and the name of the street
+- `plates.js` — the posts at the corners, with what the streets are called
 - `thumbs.js` — what fingers do: the ring that walks her, the wheel and the pedals,
   the camera, and a touch on something
 - `going.js` — how she gets by herself to where a finger was put
@@ -1167,8 +1171,12 @@ painted; that they can be talked to; that her car stops for them, that they let 
 if it is only standing for them, and that it is held up by nobody while the farm is not
 being drawn; and that they are the same crowd as Khoni's.
 
+`tests/names.spec.js` covers what its streets are called: that every one has a name, all
+along it, and which of the names are on a map; the posts at the corners; the names on the
+map, none over another; and how many people there are about.
+
 `tests/khoni.spec.js` covers the second town: that it is the size of the map it
-was traced from and shows only the names the map prints, that every street can
+was traced from, that every street can
 be reached from the road in and none crosses another without a junction, that
 nothing solid stands in any of them, that driving off the end of the farm's
 road east arrives there on the right-hand side of the highway with the load
