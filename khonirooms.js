@@ -17,6 +17,7 @@ import { PI, FRONT, COLOURS, limewash, tiledWall, brickWall, clayFloor, flags, D
 import { SHOPS } from './khonishops.js';
 import { TOWNS } from './khonitown.js';
 import { WAYS } from './khoniway.js';
+import { HOMES, OPENS } from './athome.js';
 
 /** A loaf of the bread that is baked here: long, and drawn out to a point at both ends. */
 const shoti = (p, x, y, z, yaw = 0, dark = false, s = 1) => { p.ball(dark ? 'goldDark' : 'gold', 0.07 * s, x, y + 0.035 * s, z, [2.9, 0.5, 0.95], yaw); p.ball(dark ? 'gold' : 'dough', 0.045 * s, x, y + 0.055 * s, z, [2.2, 0.35, 0.6], yaw, 0); };
@@ -470,9 +471,11 @@ const ROOMS = {
     design: shop, deep: 5.75, colours: { wall: '#f1e7c9', dado: '#8fb0c4', rail: '#3f6fa8', paint: '#b23a32', trim: '#7a241e' },
     cells: [board('მაღაზია', 'and what else?', [['თესლი', 'seed'], ['საკვები', 'feed'], ['ფარანი', 'a torch']], '#f7f1df', '#b23a32', '#3f6fa8'), label('seeds', 'თესლი', '#efe0b4', '#2f6b35'), label('feed', 'საკვები', '#e6d3a4', '#7a3b1c')],
   },
-  ...SHOPS, ...TOWNS, ...WAYS,
+  ...SHOPS, ...TOWNS, ...WAYS, ...HOMES,
 };
 export const HAS_ROOM = Object.keys(ROOMS);
+/** Why nobody opens there, or nothing: at a shop the hour says that already. */
+export const nobodyIn = (id, n) => OPENS[id]?.out(n) ?? null;
 
 /** What interiors.js is to build, for one of the shops as khonicentre.js has put it up;
     or for one of the houses that are everybody's, which are not as big inside as the
@@ -493,6 +496,7 @@ export function roomSpecOf(id, name, at, { town = null, home = null } = {}) {
     room: { minX: -half, maxX: half, back: -Math.min(room.deep, at.d - 0.16) }, tall: room.tall, sill: room.sill,
     door: { x: along, w: room.door ?? 1.05 },
     town, home, // which is on a table in the museum
+    host: OPENS[id]?.who ?? null, // whose guest one is
     colours: room.colours, floor: room.floorOf ?? 'boards', underfoot: room.underfoot, walls: room.wall, ground: room.floor,
     cells: [...COMMON, ...room.cells], draw: room.draw ? { ...DRAWN, ...room.draw } : DRAWN, paint: room.more ? { ...COLOURS, ...room.more } : COLOURS, wide: true,
   };

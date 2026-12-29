@@ -64,7 +64,8 @@ test('whatever is on a list does something, for those who need it; and is not so
         chickens: [{ id: 1, name: 'A', state: 'hungry', feedAt: null, starvesAt: now + 5000, starvingWarned: false, legacy: false }] });
       Object.assign(st, { compost: 0, cows: [{ id: 3, name: 'B', state: 'producing', feedAt: now - 1000, starvesAt: null, starvingWarned: false, legacy: false }], kept: { boots: { until: st.day + 2 }, bank: { in: 1000 }, ...(so === 'owes' && { bank: { in: 1000, owes: 340, by: st.day + 3 } }), ...(so === 'bees' && { hive: 5 }), seen: st.day } });
       // Something in her arms that somebody could want of her: more milk than she can carry. And the hour that a bed is made up for.
-      if (so === 'bees') st.bag.honey = 1; load.unloadCar(); Object.assign(st.inventory, { milk: 30 }); load.take(); hour = so === 'night' ? 21 : 11;
+      if (so === 'bees') st.bag.honey = 1; load.unloadCar(); Object.assign(st.inventory, { milk: 30, wool: 7 }); load.take(); hour = so === 'night' ? 21 : 11;
+      st.tales.zhuzhuna = { part: 0, on: st.day, at: {}, want: null, away: null, gossip: st.day }; // and she has said something about her today
       Object.assign(st.plots[0], { crop: 'carrot', plantedAt: now / 1000 - 1e6, spoilsAt: now + 5000, rotten: false }); counter.now(); // which looks through what is kept, before it is compared
     };
     const seen = () => { const { coins, ...rest } = structuredClone({ coins: st.coins, bag: st.bag, seedBag: st.seedBag, quick: st.quick, quiet: st.quiet, read: st.read, torch: st.torch, dog: [st.dogs[0].state, st.dogs[0].shiftHours], fed: st.farmerFedUntil > Date.now(), hen: [st.chickens[0].state, st.chickens[0].starvesAt], cow: st.cows[0].feedAt, compost: st.compost, kept: st.kept, bed: st.plots[0].spoilsAt, store: st.inventory }); return { coins, rest: JSON.stringify(rest) }; };
@@ -80,7 +81,7 @@ test('whatever is on a list does something, for those who need it; and is not so
     }
     return out;
   });
-  expect(r.length).toBeGreaterThanOrEqual(98); // five shops in Farm City, and in Khoni fourteen, eight in the open, and six that are nobody's shop
+  expect(r.length).toBeGreaterThanOrEqual(113); // five shops in Farm City, and in Khoni fourteen, eight in the open, six that are nobody's shop, and four where somebody lives
   for (const o of r) expect(o).toEqual({ of: o.of, done: true, paid: true, does: true, tells: true, enough: true, poor: true });
 });
 

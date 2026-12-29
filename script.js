@@ -107,6 +107,11 @@ const OPENING = {
   'k-townhall': { from: 9, to: 18 },
   // Somebody has to be there for the first bus. The guest house has no hours: it has a bell.
   'k-station': { from: 6.5, to: 20.5 },
+  // The neighbours have none either; but there are hours at which one does not knock.
+  'k-merab': { from: 7.5, to: 21.5 },
+  'k-zhuzhuna': { from: 8, to: 21 },
+  'k-gela': { from: 8, to: 23 },
+  'k-shalva': { from: 9, to: 23.5 },
 };
 function isOpen(place, hour = state.hour) {
   const h = OPENING[place];
@@ -442,6 +447,8 @@ const BAG = {
   oldwine: { emoji: '🍾', name: 'bottle from before' },
   flowers: { emoji: '💐', name: 'bunch of flowers' },
   book: { emoji: '📕', name: 'picture book' },
+  socks: { emoji: '🧦', name: 'pair of socks' },
+  ball: { emoji: '⚽', name: 'ball' },
 };
 const BAG_HOLDS = 6;       // of each
 const SEED_BAG_HOLDS = 24; // beds' worth, of each
@@ -3534,6 +3541,7 @@ function promptLabel(target) {
   if (target.type === 'halt') return target.left === undefined ? '✋ Stop here' : target.left > 1 ? `✋ Stop, with ${target.left} to go` : '✋ Stop';
   /* A shop's door, and the way back out of it. */
   if (target.type === 'enter') {
+    if (target.home) return isOpen(target.id) ? `🚪 Knock at ${target.name}` : `🌙 Not before ${opensAt(target.id)}, at ${target.name}`;
     return isOpen(target.id) ? `🚪 Go into the ${target.name}` : `🔒 The ${target.name} opens at ${opensAt(target.id)}`;
   }
   if (target.type === 'leave') return `🚪 Back out to ${target.id.startsWith('k-') ? 'the street' : 'High Street'}`;
@@ -5676,7 +5684,7 @@ function deedsReady() {
       state: () => state, goods: GOODS, bagHolds: BAG_HOLDS, night, seasonOf: seasonOn, nextStorm: nextHurricaneDay, say: (text) => showToast(text),
       livestock: () => LIVESTOCK_ORDER.flatMap((kind) => state[ANIMALS[kind].stateKey].map((animal) => ({ animal, def: ANIMALS[kind] }))),
       along: (key) => broughtTo(atList.by).find((g) => g.key === key)?.qty ?? 0, partWith,
-      brought: () => broughtTo(atList.by), inArms: () => goodsAt('arms'), gate: goodPrice, bazaar: bazaarPrice, listOf, eat, whyNot, doIt,
+      brought: () => broughtTo(atList.by), inArms: () => goodsAt('arms'), gate: goodPrice, bazaar: bazaarPrice, listOf, eat, whyNot, doIt, tale: carryOut,
       dark: inTheDark, save: saveState, pass: passTheTime, sleep: passTheNight, bedtime: canSleep, clock: clockText,
       backByBus: () => window.Farm3DScene?.backByBus(), wakeThere: () => window.Farm3DScene?.wakeThere(),
       real: () => state.clock === 'khoni', evening: eveningOut, takes: animalProduceTime, seeds: (key, n) => { state.seedBag[key] = Math.min(SEED_BAG_HOLDS, seedBought(key) + n); },

@@ -7546,9 +7546,11 @@ ${lit}`;
     if (inside) {
       if (seat) return seat.leaving ? null : inTown('stand', '🚪 Slip out');
       const d = Math.hypot(inside.door.inside.x - at.x, inside.door.inside.z - at.z);
-      if (d <= DOOR_REACH) return { type: 'leave', id: inside.report.id, name: inside.report.name, distance: d };
-      /* And at a counter that sells something, to be served. */
-      if (inside.sells && inside.atCounter(at.x, at.z)) {
+      /* And at a counter that sells something, to be served: in a small room that is
+         no further from the door than an arm is long, and it goes by which is nearer. */
+      const { counter } = inside.report; const served = inside.sells && inside.atCounter(at.x, at.z);
+      if (d <= DOOR_REACH && !(served && Math.hypot(counter.x - at.x, counter.z - at.z) < d)) return { type: 'leave', id: inside.report.id, name: inside.report.name, distance: d };
+      if (served) {
         const door = town && doorOf(inside.report.id)?.outside; // and what is in the car goes along with her, where that is at the door
         return { type: 'counter', id: inside.report.id, name: inside.report.name, sells: inside.sells, by: !!door && carIsBy(door.x, door.z), distance: 0 };
       }
@@ -8173,16 +8175,18 @@ ${lit}`;
     // And the town's own.
     'k-church': 'Church of St. George', 'k-museum': 'Museum', 'k-theatre': 'Theatre', 'k-townhall': 'Town Hall',
     'k-station': 'Ticket Office', 'k-guesthouse': 'Guest House',
+    // And the four in St. Nino Street, where one knocks (nextdoor.js has put their doors up).
+    'k-merab': 'Merab’s', 'k-zhuzhuna': 'Zhuzhuna’s', 'k-gela': 'Gela’s', 'k-shalva': 'Shalva’s',
   };
   /* As khonicentre.js says it. The front of a shop is the front of its plot; of the
      others it is known how far out from the middle it is (`face`). */
-  const shopInKhoni = (id) => khoni?.centre.shops.find((k) => `k-${k.trade}` === id) ?? khoni?.centre.places.find((k) => k.face && `k-${k.id}` === id) ?? null;
+  const shopInKhoni = (id) => khoni?.centre.shops.find((k) => `k-${k.trade}` === id) ?? khoni?.centre.places.find((k) => k.face && `k-${k.id}` === id) ?? khoni?.homes.find((h) => h.who && `k-${h.who}` === id)?.room ?? null;
   function khoniDoorOf(id) {
     const shop = shopInKhoni(id);
     if (!shop) return null;
     const out = { x: Math.sin(shop.yaw), z: Math.cos(shop.yaw) };
-    const [x, z] = shop.face ? [shop.x + out.x * shop.face + out.z * shop.along, shop.z + out.z * shop.face - out.x * shop.along] : [shop.door.x - out.x * 0.5, shop.door.z - out.z * 0.5];
-    const door = { name: KHONI_NAMES[id], x, z, outside: { x: x + out.x * 0.75, z: z + out.z * 0.75 }, out, half: 0.43 };
+    const [x, z] = shop.knock ? [shop.knock.x - out.x * 0.5, shop.knock.z - out.z * 0.5] : shop.face ? [shop.x + out.x * shop.face + out.z * shop.along, shop.z + out.z * shop.face - out.x * shop.along] : [shop.door.x - out.x * 0.5, shop.door.z - out.z * 0.5];
+    const door = { name: KHONI_NAMES[id], x, z, outside: { x: x + out.x * 0.75, z: z + out.z * 0.75 }, out, half: 0.43, home: !!shop.knock };
     doorCache.set(id, door);
     return door;
   }
@@ -8205,11 +8209,13 @@ ${lit}`;
       const d = doorOf(id);
       if (!d) continue;
       const far = Math.hypot(d.outside.x - at.x, d.outside.z - at.z);
-      if (far < 14 && !khoniRooms) roomsReady();
-      if (far <= reach && (!best || far < best.distance)) best = { type: 'enter', id, name: d.name, distance: far };
+      if (far < (d.home ? 5 : 14) && !khoniRooms) roomsReady(); // her own neighbours are within fourteen of her gate
+      if (far <= reach && (!best || far < best.distance)) best = { type: 'enter', id, name: d.name, home: d.home, distance: far };
     }
     return best;
   }
+  /* How things are in the street, for whoever is to say whether anybody is at home. */
+  const asItIs = () => ({ hour: bridge.daySkyState().hour, season: bridge.currentSeason(), rain: sky2.rain, ...bridge.neighbours.about() });
 
   /* The room the shop's block leaves inside its walls. */
   function roomSpec(id) {
@@ -8548,7 +8554,8 @@ ${lit}`;
        out in their own time, as anywhere; it is only the door that is locked.
        Walked into as well as pressed, so it is not said again at every step. */
     if (!bridge.isOpen(id)) {
-      if (performance.now() - triedAt > 4000) bridge.announce(`🔒 Shut. The ${doorOf(id).name} opens at ${bridge.opensAt(id)}.`);
+      const { name, home } = doorOf(id);
+      if (performance.now() - triedAt > 4000) bridge.announce(home ? `🌙 There is no light on. One does not knock at ${name} before ${bridge.opensAt(id)}.` : `🔒 Shut. The ${name} opens at ${bridge.opensAt(id)}.`);
       triedAt = performance.now();
       return false;
     }
@@ -8557,6 +8564,8 @@ ${lit}`;
       roomsReady().then((m) => { const d = doorOf(id); if (m && town && !inside && Math.hypot(d.outside.x - at.x, d.outside.z - at.z) < DOOR_REACH + 0.5) enterShop(id); });
       return true;
     }
+    const n = town && doorOf(id).home ? asItIs() : null; const out = n && khoniRooms.nobodyIn(id, n);
+    if (out) { if (performance.now() - triedAt > 4000) bridge.announce(out); triedAt = performance.now(); return false; }
     const room = interiorOf(id);
     if (!room) return false;
     if (town) { armFull(); outsideReach = reach3(); halt(); lampOnHer(0); }
@@ -8579,7 +8588,7 @@ ${lit}`;
     frameInterior();
     fadeThrough();
     if (room.sells === 'list') bridge.counter.ready(); // to be there by the time she is at it
-    bridge.announce(room.greeting(bridge.daySkyState().hour));
+    bridge.announce(room.greeting(bridge.daySkyState().hour, n));
     return true;
   }
 
@@ -9990,7 +9999,7 @@ ${lit}`;
       season: bridge.currentSeason(),
       ...bridge.neighbours.about(), // the day, and how things stand with the neighbours
       // She is at the gate of number 7 with the key, and not on her bench.
-      elsewhere: shutOut() ? ['tsiala'] : [],
+      elsewhere: shutOut() ? ['tsiala'] : inside?.host ? [inside.host] : [], // or has come in with her, to put the kettle on
       rain: Math.max(sky2.rain, Math.min(1, stormNear())),
       her: { ...(inCar ? { x: carAt.x, z: carAt.z } : whereabouts()), foot: !inCar },
       cars: townCars(),

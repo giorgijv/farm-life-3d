@@ -10,10 +10,11 @@ const SAVE_KEY = 'farmLife3dSave_v1';
 const EATS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
 const DONE = { 'k-pharmacy': 'Ketevan', 'k-salon': 'Makvala', 'k-shoes': 'Vakhtang', 'k-flowers': 'Darejan', 'k-books': 'Omar', 'k-post': 'Lamzira', 'k-bank': 'Jemal' };
 const TOWN = { 'k-church': 'Elene', 'k-museum': 'Eteri', 'k-theatre': 'Irma', 'k-townhall': 'Guranda', 'k-station': 'Nodar', 'k-guesthouse': 'Tamriko' };
+const HOME = { 'k-merab': 'Nestan', 'k-zhuzhuna': 'Zhuzhuna', 'k-gela': 'Gela', 'k-shalva': 'Shalva' };
 /* The two halves of the main road by themselves, and what belongs to the town or is for
    whoever comes to it (khonitown.js and khoniway.js; more of that is in townrooms.spec.js
-   and passing.spec.js): each goes through every one of its rooms. */
-const HALVES = [['where one eats', EATS], ['where one has something done', DONE], ['what is the town’s own', TOWN]];
+   and passing.spec.js); and the neighbours at home, who have athome.spec.js besides: each goes through every one of its rooms. */
+const HALVES = [['where one eats', EATS], ['where one has something done', DONE], ['what is the town’s own', TOWN], ['at the neighbours’', HOME]];
 const makeSave = (more = {}) => ({
   coins: 900, day: 10, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null, spoilsAt: null, rotten: false })), hurricanesSeen: 9,
@@ -93,6 +94,7 @@ for (const [half, SHOPS] of HALVES) test(`${half}: there is somebody behind ever
   await inKhoni(page);
   for (const [id, who] of Object.entries(SHOPS)) {
     const r = await page.evaluate(async (shop) => {
+      window.Farm3DBridge.getState().farmerFedUntil = Date.now() + 60_000; // she could do with something, or at Merab's there is nothing for her
       const s = window.Farm3DScene; window.before(shop); if (!s.enter(shop)) return 'shut'; await window.pictures(3);
       const k = s.touchable().find((q) => q.is === 'counter'); if (!k?.ahead) return 'not to be seen'; s.touchAt(k.x, k.y);
       for (let i = 0; i < 120 && document.getElementById('counter')?.hidden !== false; i += 1) { s.walkOn(0.1); await window.pictures(1); }
@@ -113,7 +115,7 @@ for (const [half, SHOPS] of HALVES) test(`${half}: each room is inside its own f
   const rooms = await page.evaluate(async (ids) => {
     const s = window.Farm3DScene; const { shops, places } = s.khoniCentre(); const out = [];
     for (const id of ids) {
-      window.before(id); s.enter(id); const r = s.interior(); const shop = shops.find((q) => `k-${q.trade}` === id) ?? places.find((q) => `k-${q.id}` === id); const { walk } = r; const own = Object.entries(r.pieces);
+      window.before(id); s.enter(id); const r = s.interior(); const shop = shops.find((q) => `k-${q.trade}` === id) ?? places.find((q) => `k-${q.id}` === id) ?? s.khoniHomes().find((h) => h.who && `k-${h.who}` === id).room; const { walk } = r; const own = Object.entries(r.pieces);
       const cell = 0.1; const nx = Math.floor((walk.maxX - walk.minX) / cell); const nz = Math.floor((walk.maxZ - walk.minZ) / cell); const at = (i, j) => [walk.minX + (i + 0.5) * cell, walk.minZ + (j + 0.5) * cell];
       const free = []; for (let j = 0; j < nz; j += 1) for (let i = 0; i < nx; i += 1) free.push(!s.blocked(...at(i, j)));
       const first = Math.floor((r.door.inside.z - walk.minZ) / cell - 0.5) * nx + Math.floor((r.door.inside.x - walk.minX) / cell); const seen = new Set([first]); const todo = [first];

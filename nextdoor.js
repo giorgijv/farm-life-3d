@@ -178,14 +178,17 @@ function put(blocks, solids, views, pen, near, make, x, z, o, seed, h = null) {
 }
 
 /** What the rest of the town knows a home by: see buildPlot in khonihomes.js. */
-function known(blocks, plot, pen, o, { house, built, top, doorX, foot, out }, gate, more) {
+function known(blocks, plot, pen, o, { house, built, top, doorX, foot, out, sx, door = sx }, gate, more) {
   const [gx, gz] = pen.world(...gate);
   const [dx, dz] = pen.world(doorX, foot + 0.35);
+  const [kx, kz] = more.shut ? pen.world(gate[0] - 0.62, gate[1] + 0.2) : [dx, dz]; const [ix, iz] = house.world(door, built.wallFront + 0.5);
   return {
     id: plot.id, who: plot.who, moved: plot.moved, kind: o.kind, x: plot.x, z: plot.z, yaw: plot.yaw, w: plot.w, d: plot.d, street: plot.street,
     house: { x: house.x, z: house.z, w: o.w, d: o.d, yaw: plot.yaw, h: top },
     gate: { x: gx, z: gz }, // Through a door on the ground they can be seen to go; up a flight of steps they are not.
     door: { x: dx, z: dz, deep: o.kind === 'cottage' ? out + 0.8 : 0 }, bench: null,
+    // For whoever is let in: the house alone, its own front door, and where one stands to knock.
+    room: { id: plot.who, x: house.x, z: house.z, yaw: plot.yaw, w: o.w, d: o.d, face: built.wallFront, door: { x: ix, z: iz }, knock: { x: kx, z: kz } },
     ...(blocks.grained && { drop: (() => { const [x, y, z] = dropAt(built, 1); const [a, b] = house.world(x, z); return [a, y, b]; })() }),
     // Nobody but their own goes in and out of it, and this is how far it goes.
     often: 0, yard: (more.ring ?? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [(a * plot.w) / 2, (b * plot.d) / 2])).map(([x, z]) => pen.world(x, z)),

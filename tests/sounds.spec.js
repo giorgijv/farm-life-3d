@@ -217,7 +217,9 @@ test('she hears her own engine while she is in the car, and the street from wher
 
 test('a shop has a floor of its own, and shuts the wind out', async ({ page }) => {
   await load(page); await touch(page);
-  const got = await page.evaluate(async () => { const s = window.Farm3DScene; s.travel('country'); await window.after(700); const o = { ok: s.enter('grocer') }; await window.after(700); o.on = s.groundUnder(); o.leaves = s.heard().air.leaves; return o; });
+  const got = await page.evaluate(async () => { const s = window.Farm3DScene; s.travel('country'); await window.after(700); const o = { ok: s.enter('grocer') };
+    for (let i = 0; i < 40; i += 1) { await window.after(150); if (i > 3 && s.heard().air.leaves === 0) break; } // it dies away, and by pictures
+    o.on = s.groundUnder(); o.leaves = s.heard().air.leaves; return o; });
   expect(got).toEqual({ ok: true, on: 'wood', leaves: 0 });
 });
 

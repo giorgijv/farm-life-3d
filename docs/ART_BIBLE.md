@@ -9530,6 +9530,39 @@ And one that is only the tests': a worker takes over when the one before it has 
 
 **What it costs to draw:** the ticket office some 4,800 triangles, the guest house 11,400; all four kiosks with what is in them 12,400, which are only there for whoever is near. The rooms, the postcards, the hive and what a neighbour says to a jar of honey are fetched when they are wanted, and a game in which nobody goes there fetches none of them.
 
+## 122. The four round number 7, at home
+
+*Step 5 of the houses:* Merab's, Zhuzhuna's, Gela's and Shalva's. They had been standing round number 7 since §105 with their doors shut, and everybody in them had to be met in the street.
+
+**One knocks.** A shop has hours. A house has somebody who opens, or not: it is always the same one (`OPENS` in `athome.js`), and if they are somewhere else it is said where. On the evening of the feast nobody in the street opens, because they are all at number 7, and there is a place free. Whoever else is in the room is whoever is not out of doors just then. The street asks `where` in `neighbours.js` for that and the room asks the same, so that nobody can be in both. The children are at school until two, and when Merab is up in the hills his chair is empty.
+
+**A room is made out of what they are like,** and it is as big as the house is outside, less the walls.
+
+- *Merab's* has five of everything: five chairs, five pairs of boots by size, a plan of who does what this week, on which Vato has put himself down for the ice cream. How tall everybody was is on the edge of a door.
+- *Zhuzhuna's* has twelve of everything, and all of it is behind glass. One walks on newspaper. The covers are still on the sofa, and there is a card on it. At the window that looks out on number 7 are a hard chair and volume fourteen.
+- *Gela's* has no line between the kitchen and the garage. What is being washed up is a carburettor, and the sofa was the back seat of something. The one tidy thing in the house is the wall with the spanners on it.
+- *Shalva's* is one table with eleven chairs round it. On the wall is what he drinks to, and in what order. That was looked up: a horn has no foot, and so one cannot put it down before it is empty ([1](https://www.atlasobscura.com/foods/khantsi-georgian-wine-drinking-horn)); whoever leads the table says what is drunk to, and when ([2](https://en.wikipedia.org/wiki/Tamada)). What comes after what is told differently wherever one asks, and so the list on the wall is his, and says so.
+
+**It is not a shop, and nobody in any of the four would call it one.** The money goes into a jar for the sea, or under the jug because the jug does not stand straight. What there is, there is once a day, and it is cheaper than over a counter. Some of it is not to be had anywhere else:
+
+- *Socks*, for three of one's own wool. They are a present, and each of the neighbours has something to say to them.
+- *What is in the cup.* Zhuzhuna turns it over and reads it, and it is so: she gives what the bazaar will be the day after and what the sky does tomorrow, and both come out of the same place as the thing itself does.
+- *Tako and Vato see to the animals.* At six in the morning whoever is hungry has been fed, and it does not come out of the store.
+- *She has seen nothing.* What Zhuzhuna has said about one today she takes back, for a candle.
+- *One of the balls.* It has the day on it on which it came over her fence. Whoever takes it over the street hears whose it was.
+
+**What was wrong with it, and who found it.**
+
+- *Of four lists three could not be opened with a thumb.* These rooms are small, and one is always near the door in them: the button said that one could go out, and went on saying it at the table. Whichever of the two is nearer has it now.
+- *Whoever had had Zhuzhuna's coffee got none from Gela.* What has been had today is kept by its name, and there were two called the same. A test goes through all four lists now, at three hours of the day.
+- *There was a lamp in front of one face and a plant in front of another.* No test looks for that; it was seen in a picture.
+- *It was always day outside the windows.* The panes are painted, and nothing had told them. They go dark with the street now.
+
+- *What is in the rooms was fetched from across the street.* A shop's door counts from fourteen metres off, and with the neighbours' doors among them there was one within fourteen metres of number 7 itself. A door at which one knocks counts from five now.
+- *The whole of the tests, 986 of them, found four that failed.* That was one. Two went by how fast the machine is, and are measured now once she has turned and once the wind has died away. And one was wrong: it had the same ball asked about twice in one house on one day. A third of that first kind, a touch that was over too late, had come up in step 4b's check.
+
+**What it costs to draw:** Merab's 7,800 triangles, Gela's 10,000, Zhuzhuna's 10,800, Shalva's 11,900, against the thirty-five thousand that a room may have. Nothing of it is fetched before somebody is near a door in Khoni. What the furniture is made with is a file of its own (`homekit.js`), because the next step is everybody else's.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

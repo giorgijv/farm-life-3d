@@ -2619,19 +2619,19 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   function embody(stock) {
     if (served) return;
     const { look, who } = design.keeper; const woman = design.keeper.figure === 'female';
-    served = buildFigure(stock, dress({ sort: woman ? 'woman' : 'man', figure: woman ? 'lali' : 'keeper', style: 1, tall: woman ? 1.64 : 1.76, build: 1.02, beat: spec.id.length * 0.9, skin: '#d9a57e', hair: look.hair ?? 0x35271a, top: look.shirt ?? 0xe9e1cf, bottom: look.trousers ?? 0x3a3a3e, extra: look.apron ?? 0xe9e1cf, apron: look.apron, whiskers: look.beard, ...who }, worn(who)), { toneMapped: false, beat: spec.id.length * 1.7 });
+    served = buildFigure(stock, who?.as ? dress(who.as, who.bits) : dress({ sort: woman ? 'woman' : 'man', figure: woman ? 'lali' : 'keeper', style: 1, tall: woman ? 1.64 : 1.76, build: 1.02, beat: spec.id.length * 0.9, skin: '#d9a57e', hair: look.hair ?? 0x35271a, top: look.shirt ?? 0xe9e1cf, bottom: look.trousers ?? 0x3a3a3e, extra: look.apron ?? 0xe9e1cf, apron: look.apron, whiskers: look.beard, ...who }, worn(who)), { toneMapped: false, beat: spec.id.length * 1.7 });
     served.object.position.copy(keeper.object.position);
     served.object.rotation.copy(keeper.object.rotation);
     served.object.name = keeper.object.name;
     group.add(served.object);
     keeper.object.visible = false;
-    (design.guests ?? []).forEach(({ at: [x, z, side = 0], yaw = -side * Math.PI / 2, up = 0, seat = 0.46, does = 'sit', talks = 0.45, sort, style, part = null, from, to, hours = [[from, to]] }, i) => {
-      const body = buildFigure(stock, dress({ sort, style: 1, tall: { woman: 1.64, bebia: 1.58, papa: 1.7, girl: 1.3, boy: 1.3 }[sort] ?? 1.75, build: 1, beat: i * 1.3 + 0.4, skin: ['#d9a57e', '#c99468', '#e0b48e'][i % 3], ...style }, worn(style)), { toneMapped: false, beat: i * 2.1 + 0.7 });
+    (design.guests ?? []).forEach(({ at: [x, z, side = 0], yaw = -side * Math.PI / 2, up = 0, seat = 0.46, does = 'sit', talks = 0.45, sort, style, part = null, from, to, hours = [[from, to]], as, bits, there }, i) => {
+      const body = buildFigure(stock, as ? dress(as, bits) : dress({ sort, style: 1, tall: { woman: 1.64, bebia: 1.58, papa: 1.7, girl: 1.3, boy: 1.3 }[sort] ?? 1.75, build: 1, beat: i * 1.3 + 0.4, skin: ['#d9a57e', '#c99468', '#e0b48e'][i % 3], ...style }, worn(style)), { toneMapped: false, beat: i * 2.1 + 0.7 });
       body.object.position.set(x, up, z);
       body.object.rotation.y = yaw; // or across the table, with their back to `side`
       body.object.name = `guest:${spec.id}:${i}`;
       group.add(body.object);
-      sitting.push({ body, hours, beat: i * 2.6, does: [does].flat(), seat, talks, part });
+      sitting.push({ body, hours, beat: i * 2.6, does: [does].flat(), seat, talks, part, there });
     });
     // Who stands is in the way, for as long as they are there; who sits is where the chair is.
     for (const g of sitting) if (!g.does.includes('sit')) g.post = { id: 'guest', ...toWorld(g.body.object.position.x, g.body.object.position.z), r: 0.22 };
@@ -2818,6 +2818,7 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   })(design.show);
   const moves = design.moves?.({ group, material, mats, A, rich, hall });
   let moved = null; // and how it is just now
+  let company = null; // how things stood in the street when the door was opened
   /* night: 0 by day, 1 at midnight, the scene's skyNight. dt: seconds. And the
      hour, where there is somebody who goes home; and `more`, the day and what is
      kept in the save, for what `moves`. */
@@ -2831,7 +2832,8 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
     mats.glow.emissiveIntensity = (0.8 + 2.2 * lit) * hall.light;
     if (served) served.play(Math.min(dt, 0.1), { does: 'serve' }); else keeper.mixer.update(Math.min(dt, 0.1));
     for (const g of sitting) {
-      g.body.object.visible = g.hours.some(([from, to]) => hour >= from && hour < to);
+      // In a shop it goes by the hour; at home by who was in when somebody knocked.
+      g.body.object.visible = g.there ? g.there(company) : g.hours.some(([from, to]) => hour >= from && hour < to);
       if (g.post && solids.posts.includes(g.post) !== g.body.object.visible) { if (g.body.object.visible) solids.posts.push(g.post); else solids.posts.splice(solids.posts.indexOf(g.post), 1); }
       // They look at each other, and now and then at what is on the table, and take turns to talk.
       const t = clock * 0.5 + g.beat; const does = g.does[Math.floor(t / 3) % g.does.length];
@@ -2883,7 +2885,8 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
     },
     stockShown: () => JSON.parse(JSON.stringify(shown)),
     embody,
-    greeting: design.greeting, // (hour 0-24) => what the shopkeeper says
+    greeting: (hour, n = null) => { company = n; return design.greeting(hour, n); }, // (hour 0-24) => what the shopkeeper says
+    host: spec.host ?? null, // or whose guest one is there
     view: { box, centre: { x: centre.x, y: 0.9, z: centre.z }, out: door.out, wide: !!spec.wide },
     /* Whoever is behind the counter, for a finger to be put on them. */
     keeper: toWorld(design.keeper.x, design.keeper.z),

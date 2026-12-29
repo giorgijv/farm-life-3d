@@ -444,7 +444,54 @@ export const COUNTERS = {
       ];
     },
   },
+  /* The four in St. Nino Street, at home. What there is there is cheaper than in a shop, there is one of it a day, and
+     nobody would call it buying: each of them has their own way of not having taken anything for it. */
+  'k-merab': {
+    who: 'Nestan', says: ({ hour }) => (hour < 11 ? 'You’ll have something first. Then you can tell me what you came for.' : 'Money? Not in this house. There’s a jar on the shelf, for when the children go to the sea, and I never look who’s been at it.'),
+    paint: '#7f8a5a', stripe: '#b9c4a0', thanks: 'There. And take a second one, he won’t miss it.',
+    has: (now) => [
+      once('plate', now.hour < 11 ? { emoji: '🥞', name: 'Pancakes, with Tsiala’s jam', price: 15, does: { feed: 0.8 }, tells: `Into the jar for the sea. Good for ${lasts(0.8, now)}, and one with a face on it.` }
+        : now.hour < 17 ? { emoji: '🍲', name: 'A plate of the bean stew', price: 18, does: { feed: 1 }, tells: `Into the jar for the sea. Good for ${lasts(1, now)}, and it was only ever meant to be tasted.` }
+          : { emoji: '🍽️', name: 'Supper, in Merab’s place or beside him', price: 22, does: { feed: 1.25 }, tells: `Into the jar for the sea. Good for ${lasts(1.25, now)}, and for hearing how everybody’s day was, one over the other.` }),
+      once('socks', { emoji: '🧦', name: 'Socks, by Tsiala', price: 0, costs: '3 🧶', does: { knit: 3 }, tells: 'Three of your wool, and she had begun on them before you sat down. A present: nobody in this street has ever said no to them.' }),
+      { id: 'kids', emoji: '🧒', name: 'Tako and Vato see to your animals', price: 8, does: { kids: 1 }, tells: `Two ice creams, paid in advance. Tomorrow at six everybody at number 7 who is hungry is fed, and it does not come out of your store.` },
+    ],
+  },
+  'k-zhuzhuna': {
+    who: 'Zhuzhuna', says: ({ hour }) => (hour >= 18 ? 'It’s late to be wanting things.' : 'I don’t sell. I put it on the table, and you put something on the table. That’s all that is.'),
+    paint: '#6b5a4a', stripe: '#8f7f6a', thanks: 'Don’t thank me. I’d only have to answer.',
+    has: () => [
+      once('cup', { emoji: '☕', name: 'A coffee, and what is in the cup', price: 11, does: { cup: 1, quick: { by: 0.1, hours: 4 } }, tells: 'She turns it over on the saucer, and reads it: what the bazaar will be after tomorrow, and what the sky will do. Quicker for four hours, too.' }),
+      once('tkemali', { emoji: '🫙', name: 'A jar of her tkemali', price: 13, does: { spice: 5 }, tells: 'Sour plums, and something that she will not say. Whatever you cook at home for five days is good for a quarter longer.' }),
+      once('unsaid', { emoji: '🤐', name: 'She has seen nothing', price: 18, does: { tale: ['zhuzhuna', { unsaid: true, quiet: 4 }] }, tells: 'For candles. What she has said about you today she takes back, at the same counter that she said it over; and for four days she finds nothing.' }),
+      once('ball', { emoji: '⚽', name: 'One of the balls', price: 6, does: { bag: { ball: 1 } }, tells: 'With the date on it. She will not say that she is giving it back, only that it is in the way. There are two over the street who have been looking for it.' }),
+    ],
+  },
+  'k-gela': {
+    who: 'Gela', says: ({ hour }) => (hour >= 20 ? 'Hold this. … No, by the other end. … What was it you wanted?' : 'Whatever it is, I can make it go. It might be louder afterwards.'),
+    paint: '#3b5876', stripe: '#6f8a92', thanks: 'If it comes off, bring it back. Both parts.',
+    has: (now) => [
+      once('flask', { emoji: '☕', name: 'Coffee out of the flask', price: 6, does: { quick: { by: 0.15, hours: 5 } }, tells: 'He made it on Monday, and it has only got stronger. Quicker for five hours.' }),
+      once('hoe', { emoji: '🪓', name: 'Your hoe, on his wheel', price: 14, does: { quick: { by: 0.1, hours: 30 } }, tells: 'An edge that one could shave with. Quicker round the beds until tomorrow evening.' }),
+      once('soles', { emoji: '👢', name: 'Soles cut out of a tyre', price: 24, does: { mend: 1 }, tells: 'Two weeks more of the boots that you have on, and they grip in the wet. One can see in the mud where you have been, and what size.' }),
+      once('potatoes', { emoji: '🥔', name: 'Potatoes, off the top of the stove', price: 9, does: { feed: 0.6 }, tells: `With salt, out of a hubcap. It has been washed. Good for ${lasts(0.6, now)}.` }),
+    ],
+  },
+  'k-shalva': {
+    who: 'Shalva', says: ({ hour }) => (hour < 12 ? 'Sit down and don’t say how it was. I was there. I think I was there.' : 'Pay? One does not pay at a table! … One may put something under the jug, because it does not stand straight.'),
+    paint: '#8c3b35', stripe: '#a86a4a', thanks: 'Gaumarjos! To the hand that gives, and to the hand that has finally put its money away!',
+    has: (now) => [
+      once('supper', now.hour < 13 ? { emoji: '🫓', name: 'Khachapuri from yesterday', price: 14, does: { feed: 0.9 }, tells: `Cold, with a pickle. He swears by it. Good for ${lasts(0.9, now)}.` }
+        : { emoji: '🍢', name: 'Everything on the table, once round', price: 26, does: { feed: 1.6 }, tells: `Meat off the fire, aubergines, beans, bread, and it is all pushed towards you. Good for ${lasts(1.6, now)}.` }),
+      once('jug', { emoji: '🏺', name: 'A jug of his, to take along', price: 20, does: { bag: { wine: 1 } }, tells: 'A present, and not for whoever is driving. It is not Badri’s; but it is from the garden behind this wall.' }),
+      once('press', { emoji: '🍂', name: 'What the press left over', price: 10, does: { compost: 6 }, tells: 'Skins, stalks and pips, out of the barrow. The next six beds that you sow grow quicker for it.' }),
+      once('song', now.hour >= 17 ? { emoji: '🎶', name: 'A song, on two strings', price: 9, does: { book: 1 }, tells: 'It is about a vine, and it has eleven verses. You go home humming, and tomorrow you are up as if you had slept for two.' }
+        : { emoji: '🎶', name: 'A song, in the middle of the day', price: 5, does: { quick: { by: 0.1, hours: 6 } }, tells: 'A short one, for work. One cannot help keeping time with it: quicker for six hours.' }),
+    ],
+  },
 };
+/** What there is of a thing once a day: see `daily` in deeds.js. It goes by the name of it, and so no two houses have the same. */
+function once(id, { does, ...line }) { return { id, ...line, does: { daily: [id, does] } }; }
 /** What a farm could be called, for whoever cannot think of anything. */
 const CALLED = ['Under the Vine', 'The Quince Tree', 'Three Roses', 'Good Morning', 'The Sunny Yard'];
 
@@ -537,6 +584,58 @@ export const LOOKS = {
     world: {
       name: 'The map with the pins',
       says: ['The red one is Khoni, and a blue one is for wherever somebody has come from who has slept here. Tamriko gives them the pin, and they have to find it for themselves.', 'That is why there is one in the middle of the Atlantic. He was very tired, she says, and she did not like to say anything.'],
+    },
+  },
+  'k-merab': {
+    duties: {
+      name: 'Who does what',
+      says: ['Five names down the side, and seven days across. Merab ruled the lines, and Nestan has filled it in, in pencil, because of him.', 'On Saturday it says that Vato is to tidy up under his bed. It said so last Saturday as well. Somebody has added, in green: “It is tidy under there, one just can’t see it.”'],
+    },
+    heights: {
+      name: 'How tall they were',
+      says: ['A line for each birthday, red for Vato and blue for Tako, and a small one, high up, that says “Mama”.', 'There is one red line that is far too high for its year. He stood on the cat’s dish.'],
+    },
+  },
+  'k-zhuzhuna': {
+    notes: {
+      name: 'The book by the window',
+      says: ({ day }) => ['“St. Nino Street, vol. 14.” On the left is when, and on the right is what.', `${['“6.10. Light on at 7. Up already, or still?” “6.40. The hens. All of them.” “7.15. Sang.”', '“11.05. Carries it past again. Heavier on the way there.” “11.20. Did not greet.” “11.21. Greeted.”', '“13.30. The soldier has washed the car. It was clean.” “13.50. Rain. Serves him right.” “14.10. Took the little one’s hood up for him. Nobody saw.”'][day % 3]}`, 'The last of these has been crossed out, and then written in again, smaller.'],
+    },
+    balls: {
+      name: 'The balls',
+      says: ['Nineteen of them, by the day that they came over the fence, with a card to each. Four shelves, and room on the lowest.', 'They have been pumped up. She must do that herself; there is nobody else here who would.'],
+    },
+    cat: {
+      name: 'The cat',
+      says: ['There is no cat. She does not keep one, they make hairs.', 'It is grey, it is asleep, and it is lying on the one place on that sofa where the cover has been taken off.'],
+    },
+  },
+  'k-gela': {
+    calendar: {
+      name: 'The calendar',
+      says: ['Four days of it have a green ring round them. Those are the ones on which he did not touch it.', 'One was a funeral, two were a fever, and on the twenty-fifth there is only: “Asked not to. By number 7. Quiet. Heard an owl.”'],
+    },
+    engine: {
+      name: 'What is on the table',
+      says: ({ hour }) => ['An engine, or most of one. It is waiting for something that has been on its way from Kutaisi since the spring.', hour >= 18 ? 'There is a plate beside it, and a knife and a fork. The fork is the one with the oil on.' : 'He eats at the corner that is free. It is a different corner every week.'],
+    },
+    seat: {
+      name: 'The sofa',
+      says: ['The back seat of something large and brown. It has two headrests, and somewhere down the side there is an ashtray that still opens.', 'The belts are there as well. He says that one gets used to it.'],
+    },
+  },
+  'k-shalva': {
+    toasts: {
+      name: 'The list on the wall',
+      says: ['What he drinks to, and in what order: to peace, to Georgia, to neighbours, to mothers, to the vine, to the guest. Every table has an order of its own, and this one is his. It goes on on the back, and after that on the door.', 'Whoever leads a table here is called the tamada, and it is he who says when. That is why Shalva has never yet been made to stop.'],
+    },
+    horns: {
+      name: 'The horns',
+      says: ['Goat, most of them, and one of an ox, with a rim of silver. In Georgia it is called a kantsi, and the point of it is the point of it: it cannot be put down before it is empty.', 'The dust in them is this week’s. He dries them himself, and hangs them up by whom he last drank with.'],
+    },
+    clock: {
+      name: 'The clock',
+      says: ['It says what it has said since the wedding, and that was at ten to two in the morning.', 'He will not have it mended. It is right twice a day, he says, and one of the two is worth staying up for.'],
     },
   },
 };

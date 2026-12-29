@@ -377,6 +377,9 @@ and somebody who writes down what the farm is called: it is on a board over the 
 **And there is something for whoever is only passing through.** Under the roof of the bazaar are cheese, honey, spices
 and walnuts, and a hive to take home; at the bus station four kiosks, and a ticket office with a day in Kutaisi, where the
 harvest fetches a third more and one comes back with a postcard; and there is a guest house for a night that nobody hammers in.
+**And one can knock at the neighbours'.** At Merab's somebody is always just about to eat, at Zhuzhuna's one walks on newspaper,
+at Gela's there is an engine on the table, and at Shalva's there is one chair too many, on purpose. Who is in is whoever is not
+out in the street; and what they have there is not to be had in any shop.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
@@ -810,6 +813,7 @@ offline once loaded.
 - `khoniway.js` — the ticket office and the guest house; `journey.js` the postcards of the day in Kutaisi,
   `kiosks.js` the four at the bus station, `hive.js` the bees at number 7, and `presents.js` what the neighbours
   say to whatever one brings them
+- `athome.js` — the four neighbours at home, and who opens; `homekit.js` is what people have in their houses
 - `khonitown.js` — the four that belong to the town: church, museum, theatre and town hall;
   `evening.js` is an evening at the play
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,

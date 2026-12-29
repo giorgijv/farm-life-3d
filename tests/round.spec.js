@@ -32,13 +32,14 @@ const byPlot = async (page, id) => {
   }, id);
   expect(there, `at plot ${id + 1}`).toBe(true);
 };
-/** A thumb on the button, for as long as it takes, or as is said. */
+/** A thumb on the button, for as long as it takes, or as is said: by the times written on it, and not by how
+    long this machine was about it. One that is behind is half a second over a touch of sixty thousandths. */
 async function hold(page, ms = 700, meanwhile = null) {
   const cdp = await page.context().newCDPSession(page); const b = await page.locator('#actionFace').boundingBox(); const at = [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at });
+  const down = Date.now() / 1000; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at, timestamp: down });
   const said = meanwhile && await meanwhile(cdp, at[0]);
   await page.waitForTimeout(ms);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], ...(!meanwhile && { timestamp: down + ms / 1000 }) });
   return said;
 }
 const says = (page) => page.evaluate(() => { const b = document.getElementById('actionPrompt'); return [b.textContent, b.dataset.many ?? '', b.classList.contains('holding')]; });

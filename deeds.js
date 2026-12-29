@@ -30,6 +30,9 @@
  *   trips    and how many times that makes
  *   crate    { day, pays }: one that has gone there without them, and what comes back for it
  *   lost     the day that they last had something out of the lost property
+ *   had      { day, of }: what they have had of the neighbours' today, by its name
+ *   cup      the day that Zhuzhuna last looked into theirs
+ *   kids     the morning that Tako and Vato will see to the animals
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -75,10 +78,11 @@ export function clean(kept) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const out = {};
   const put = (name, v) => { if (v) out[name] = v; };
-  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost']) put(name, whole(k[name]));
+  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids']) put(name, whole(k[name]));
   put('cases', whole(k.cases, 2 ** CASES.length - 1)); put('plays', whole(k.plays, 2 ** PLAYS.length - 1)); put('name', nameOf(k.name));
   if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
+  if (whole(k.had?.day) && Array.isArray(k.had.of)) out.had = { day: whole(k.had.day), of: k.had.of.filter((s) => typeof s === 'string').slice(0, 24) };
   if (whole(k.boots?.until)) out.boots = { until: whole(k.boots.until) };
   if (whole(k.crate?.day)) out.crate = { day: whole(k.crate.day), pays: whole(k.crate.pays, 1e5) };
   if (Array.isArray(k.roses)) { const r = k.roses.map((d) => whole(d)).filter(Boolean).slice(0, ROSES); if (r.length) out.roses = r; }
@@ -126,6 +130,7 @@ export function buildDeeds(farm) {
   const earned = (coins) => { const s = farm.state(); s.coins += coins; s.stats.totalCoinsEarned += coins; };
 
   const lit = () => { const c = kept().candles; return c?.day === day() ? c : { day: day(), up: 0, down: 0 }; };
+  const had = () => (kept().had?.day === day() ? kept().had : { day: day(), of: [] });
   const DOES = {
     /** One that is lit in the church, `up` or `down`: that is all it does. */
     candle: {
@@ -203,6 +208,34 @@ export function buildDeeds(farm) {
     lost: {
       idle: (does) => (kept().lost === day() ? 'That was all there is for today. Something else always turns up.' : farm.whyNot(does)),
       now: (does) => { kept().lost = day(); return farm.doIt(does); },
+    },
+    /** What there is once a day, at somebody's own table: its name, and what it does. */
+    daily: {
+      idle: ([name, does]) => (had().of.includes(name) ? 'You have had that today. Tomorrow there is another.' : farm.whyNot(does)),
+      now: ([name, does]) => { const h = had(); h.of.push(name); kept().had = h; return farm.doIt(does); },
+    },
+    /** Three of wool, if they have it with them, and what Tsiala makes of it. */
+    knit: {
+      idle: (wool) => {
+        const { inventory, bag } = farm.state(); const n = farm.along('wool');
+        if (n < wool) return inventory.wool >= wool ? 'You have as much as that, but it is not here.' : `That takes three of wool, and you have ${n || 'none'} with you.`;
+        return (bag.socks ?? 0) >= farm.bagHolds ? 'There is no more room for those in your bag.' : '';
+      },
+      now: (wool) => { const { bag } = farm.state(); farm.partWith('wool', wool); bag.socks = (bag.socks ?? 0) + 1; },
+    },
+    /** Tomorrow, out of what is left in the cup: what the bazaar will want, and what is coming down on it. */
+    cup: {
+      idle: () => (kept().cup === day() ? 'She has turned it over already. It does not say anything else the second time.' : ''),
+      now: () => { kept().cup = day(); return `“${farm.doIt({ tells: 1 })} And here at the edge: ${skyOf(day() + 1, farm.seasonOf(day() + 1)).toLowerCase()}. I only read what is there.”`; },
+    },
+    kids: {
+      idle: () => (kept().kids > day() ? 'They have promised already, both of them, and shaken hands on it.' : farm.livestock().length || farm.state().dogs.length ? '' : 'You have no animals for them to see to.'),
+      now: () => { kept().kids = day() + 1; },
+    },
+    /** Something that is between the farm and one of the four houses (carryOut in script.js). */
+    tale: {
+      idle: ([home, deed]) => { const t = farm.state().tales[home]; return !t ? 'You would have to have been introduced first.' : deed.unsaid && t.gossip !== day() ? 'She has not said anything about you today. Yet.' : ''; },
+      now: ([home, deed]) => { farm.tale(home, deed); },
     },
     /** In a bed that somebody else has made, where nobody hammers, and with breakfast. */
     night: {
@@ -357,6 +390,11 @@ export function buildDeeds(farm) {
     let jars = 0;
     if (k.hive) for (let n = 0; n < Math.min(nights, 28); n += 1) { const age = today - n - k.hive; if (age > 0 && age % JAR === 0 && farm.seasonOf(today - n) !== 'winter') jars += 1; }
     if (jars) { give('honey', jars); queue.push(`🍯 The bees have been busy, and so has Bondo: ${jars > 1 ? `there are ${jars} jars` : 'there is a jar'} of your own honey in the bag.`); }
+    if (k.kids && k.kids <= today) {
+      const late = k.kids < today; delete k.kids; const any = !late && !farm.whyNot({ fodder: 1 });
+      if (any) farm.doIt({ fodder: 1 });
+      queue.push(any ? '🧒 Tako and Vato have been in the yard since six. Whatever was hungry has eaten, and one of the hens has a ribbon on.' : '🧒 Tako and Vato have been, but there was nobody hungry. They have talked to them instead.');
+    }
     if (k.almanac >= today && nights) queue.push(`📖 The almanac, for today: ${almanacSays(today)}`);
     if (first) sayNext();
   }

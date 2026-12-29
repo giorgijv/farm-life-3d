@@ -8646,11 +8646,19 @@ test.describe('moving her is comfortable', () => {
   };
   /* Pushes the stick and reports which way she actually went, as an angle in
      the same convention the scene uses: atan2(dx, dz). */
+  /* From where she has come round to it: she turns with a step or two, as people do,
+     and in the first eight tenths of a second half of the way was that. */
   const pushed = (page, x, z, ms = 800) => page.evaluate(async ([dx, dz, t]) => {
     const s = window.Farm3DScene;
-    const from = s.farmerAt();
     s.drive(dx, dz);
-    await new Promise((r) => setTimeout(r, t));
+    const wait = (n) => new Promise((r) => setTimeout(r, n)); const till = performance.now() + 5000;
+    for (let last = s.farmerAt(); performance.now() < till;) {
+      await wait(80); const now = s.farmerAt(); const turn = now.facing - last.facing;
+      if (Math.hypot(now.x - last.x, now.z - last.z) > 0.1 && Math.abs(Math.sin(turn / 2)) < 0.01) break;
+      last = now;
+    }
+    const from = s.farmerAt();
+    await wait(t);
     s.drive(0, 0);
     const to = s.farmerAt();
     return {
@@ -8687,7 +8695,7 @@ test.describe('moving her is comfortable', () => {
       const straight = await pushed(page, 0, -1);
       expect(straight.moved).toBeGreaterThan(1);
       // Away from the camera is the camera's yaw turned around.
-      expect(wrap(straight.went - (straight.yaw + Math.PI))).toBeLessThan(0.35);
+      expect(wrap(straight.went - (straight.yaw + Math.PI))).toBeLessThan(0.15);
 
       // Now swing the shot right round and ask again. The world direction she
       // should walk in is completely different; the screen direction is not.
@@ -8711,7 +8719,7 @@ test.describe('moving her is comfortable', () => {
       const orbited = await pushed(page, 0, -1);
       expect(Math.abs(orbited.yaw - straight.yaw)).toBeGreaterThan(0.6);
       expect(orbited.moved).toBeGreaterThan(1);
-      expect(wrap(orbited.went - (orbited.yaw + Math.PI))).toBeLessThan(0.5);
+      expect(wrap(orbited.went - (orbited.yaw + Math.PI))).toBeLessThan(0.15);
     });
 
   test('she turns rather than snapping round', async ({ page }) => {

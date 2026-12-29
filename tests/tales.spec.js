@@ -511,6 +511,19 @@ test.describe('Something out of the bag, for one of them', () => {
     const { flowers, book, ...back } = await bag(page); expect([flowers, book]).toEqual([undefined, undefined]); expect(back.churchkhela).toBeGreaterThan(0);
   });
 
+  test('Tsiala’s socks, and a ball that has come back over the fence', async ({ page }) => {
+    await inTheStreet(page, { ...four, bag: { socks: 3, ball: 2 }, tales: { ...four.tales, zhuzhuna: tale(99, { at: { fault: 3 }, gossip: 9 }) } });
+    expect(await give(page, 'gela', 'give')).toMatchObject({ ask: 'giftsocks', said: expect.stringContaining('Four evenings') }); expect((await state(page)).tales.gela.hush).toBe(9 + 3);
+    expect(await give(page, 'shalva', 'give')).toMatchObject({ ask: 'giftsocks' }); expect(await give(page, 'zhuzhuna', 'give')).toMatchObject({ ask: 'giftsocks', said: expect.stringContaining('They’re not wrong') });
+    const { tales } = await state(page); expect(tales.zhuzhuna.at.fault).toBe(9 + 9); expect(tales.zhuzhuna.gossip).toBeUndefined(); expect(await bag(page)).toEqual({ ball: 2, churchkhela: 3 });
+    // The ball is for the house that it came from, to either of them; and nobody else asks what it is.
+    expect(await give(page, 'merab', 'give')).toMatchObject({ ask: 'giftball' }); expect((await state(page)).tales.merab.fence).toBe(9 + 6);
+    for (const id of ['gela', 'shalva', 'zhuzhuna']) expect((await give(page, id, 'give')).ask, id).not.toBe('giftball');
+    // One house asks about the same thing once in a day, whichever of them it is.
+    expect((await give(page, 'nestan', 'give')).ask).not.toBe('giftball'); await itIs(page, { hour: 18, day: 10 });
+    expect(await give(page, 'nestan', 'give')).toMatchObject({ ask: 'giftball', said: expect.stringContaining('From memory') }); expect(await bag(page)).toEqual({ churchkhela: 5 });
+  });
+
   test('is for somebody else, and stays in the bag, and is asked about again tomorrow', async ({ page }) => {
     await inTheStreet(page, { ...four, bag: { cakes: 1 } });
     expect((await give(page, 'nestan', 'keep')).said).toContain('before the children see it'); expect(await bag(page)).toEqual({ cakes: 1 });
@@ -591,7 +604,7 @@ test.describe('What somebody is waiting for', () => {
       ];
       // What there has to be for each of them to come up at all.
       const pieces = { tales: { gela: { part: 1, on: 10, at: {}, seek: { belt: 0, hinge: 0, plug: 0 } } } };
-      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, gifthoney: { bag: { honey: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
+      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, gifthoney: { bag: { honey: 1 } }, giftsocks: { bag: { socks: 1 } }, giftball: { bag: { ball: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
       const say = (id, now, ask) => {
         const w = speak(id, now, { met: 1, last: now.day, told: {} });
         const at = `${id} ${ask}`;

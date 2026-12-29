@@ -110,7 +110,11 @@ Each is finished, tested and put up before the next is begun.
      and a jar from it every four days. A day in Kutaisi with whatever there is to sell, and a postcard of it; or a
      crate that goes there without one. Something else every day out of the lost property. A night in the guest house,
      where nobody hammers.*
-5. **The neighbours at home.** Merab's, Zhuzhuna's, Gela's and Shalva's: four rooms that could only be theirs.
+5. ✓ **The neighbours at home.** Merab's, Zhuzhuna's, Gela's and Shalva's: four rooms that could only be theirs.
+   *Done: one knocks, and it is always the same one who opens, unless they are somewhere else, and then it says where.
+   Whoever else is in is whoever is not out in the street just then. What they have is there once a day and costs less
+   than in a shop: socks out of one's own wool, what is in a coffee cup about tomorrow, two children who feed the
+   animals at six, a ball that has been over the fence since the summer. Nobody in any of the four would call it buying.*
 6. **Everybody else's.** The houses and the flats: laid out by what each house measures, furnished by who
    lives there, and each with the one thing that it makes.
 7. **Farm City's two.** The City Hall and the police station.
