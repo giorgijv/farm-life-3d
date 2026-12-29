@@ -29,4 +29,5 @@ export { buildStrays } from './strays.js';
 export { buildWheel } from './wheel.js';
 export { buildGale } from './gale.js';
 export { reply, speak } from './sayings.js';
+export { buildSpeech } from './speech.js';
 export { buildSounds, footOn } from './sounds.js';

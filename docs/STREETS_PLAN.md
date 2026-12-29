@@ -99,6 +99,9 @@ Each is finished, tested and live before the next is begun.
 4. **Getting about.** The ways are two and a half times as long: how long the first
    walk, a day's work and the way to market take, on foot, by car and by minibus, and
    what has to be put right about the clock, the story and the minibus for that.
+   *Done (v125): a minute and a half to the bazaar at a run, and there is a second bus stop,
+   twenty seconds from her gate; whoever gets on says where to; nobody waits longer than it
+   takes to look round. The clock is as it was: there and back is three minutes of a day of 24.*
 5. **Phones, and what it costs.** Three times the houses' distances and more of them:
    how long it takes to build, how much memory, what a picture costs at the worst corner;
    every door; the whole walk.

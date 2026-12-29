@@ -95,7 +95,7 @@ export const asked = (k, way, sights) => ({ ka: null, en: ASKED[Math.floor(k * A
 
 /** The neighbour at the gate, with the key; and to somebody who has been here before. */
 export const withTheKey = (first) => (first
-  ? { ka: 'მობრძანდი!', en: 'Come in, come in! You have your grandmother’s walk. Here’s the key. Up the drive, and in under the grapes: the beds are behind. I’ve kept one going for you.' }
+  ? { ka: 'მობრძანდი!', en: 'Come in, come in! You have your grandmother’s walk. Here’s the key. Up the drive, and in under the grapes: the beds are behind. I’ve kept one going for you. And for the bazaar, the minibus stops at the corner.' }
   : { ka: 'მობრძანდი!', en: 'Come in! You know the way: up the drive, and in under the grapes.' });
 
 /* -------------------------------------------------------------------- */

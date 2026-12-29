@@ -705,18 +705,22 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   /* ---- The minibus ------------------------------------------------------ */
 
   /* It comes in on one main road and goes out on the other, and stops at the
-     shelter on the way, on whichever side of the road it is going down. Every
+     shelter on the way, on whichever side of the road it is going down; and at the
+     one by the corner of St. Nino Street, if it comes by there. Every
      other one comes by the bus station first: off the highway, down the street
      to it, along the platform, and back out to the main road by the way it came. */
-  const shelter = town.centre.stop;
-  const calls = lanes.filter((l) => !l.beyond && major(l)).map((l) => {
+  const callsAt = (shelter, place) => lanes.filter((l) => !l.beyond && major(l)).map((l) => {
     let best = null;
     for (const p of l.pts) {
       const d = Math.hypot(p.x - shelter.x, p.z - shelter.z);
       if (!best || d < best.d) best = { d, s: p.s, lane: l, x: p.x, z: p.z };
     }
-    return best && { ...best, place: 'bazaar' };
+    return best && { ...best, place };
   }).filter((b) => b && b.d < 15).sort((a, b) => a.d - b.d);
+  const calls = callsAt(town.centre.stop, 'bazaar');
+  const corner = callsAt(town.centre.corner, 'corner');
+  /** All the stops there are on a way, one after another. */
+  const allOn = (way, at) => { const by = corner.find((c) => way.includes(c.lane)); return by ? [...at, by].sort((p, q) => way.indexOf(p.lane) - way.indexOf(q.lane) || p.s - q.s) : at; };
   const stops = calls.slice(0, 1);
   const other = calls.find((c) => c.lane.dir !== stops[0]?.lane.dir && c.lane.edge === stops[0]?.lane.edge) ?? calls.find((c) => c.lane.dir !== stops[0]?.lane.dir);
   if (other) stops.push(other);
@@ -763,7 +767,7 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         if (!p || !q) continue;
         const way = [...p, ...q.slice(1)];
         // Not one that goes out past where it came in.
-        if (new Set(way.map((k) => k.edge ?? k)).size === way.length) routes.push({ way, call, calls: [call] });
+        if (new Set(way.map((k) => k.edge ?? k)).size === way.length) routes.push({ way, call, calls: allOn(way, [call]) });
       }
     }
   }
@@ -776,16 +780,29 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
           if (!legs || legs.some((k) => !k)) continue;
           const way = [...legs[0], ...legs[1].slice(1), ...legs[2].slice(1)];
           // Back along the street it came by, but never twice the same way.
-          if (new Set(way).size === way.length) byStation.push({ way, call: platform, calls: [platform, call] });
+          if (new Set(way).size === way.length) byStation.push({ way, call: platform, calls: allOn(way, [platform, call]) });
         }
       }
     }
   }
   let busAt = 6;
+  const SOON = 160; // as far as it goes in twenty seconds
   let hailed = 0;
   let from = 'bazaar'; // where she waved
   let sent = 0;
-  const calling = (place) => cars.find((c) => c.bus && !c.gone && c.stop && (!place || c.stop.at.place === place || c.then.some((s) => s.at.place === place))) ?? null;
+  const callsBy = (c, place) => c.bus && !c.gone && c.stop && (!place || c.stop.at.place === place || c.then.some((s) => s.at.place === place));
+  const calling = (place) => cars.find((c) => callsBy(c, place)) ?? null;
+  /** How far one has still to go to where she waits; and the nearest of them, if any is on its way there. */
+  function offBy(c, place) {
+    let s = -c.s;
+    for (const l of c.way) {
+      const at = [c.stop, ...c.then].find((k) => k.at.place === place && k.at.lane === l);
+      if (at) return s + at.at.s;
+      s += l.length;
+    }
+    return Infinity;
+  }
+  const farOff = (place) => Math.min(Infinity, ...cars.filter((c) => callsBy(c, place)).map((c) => offBy(c, place)));
   /** Where on its way it is when she waves: round some corner, a minute's drive short of
       her at the most, and where she does not see it come out of nothing. */
   function onItsWay(way, call) {
@@ -806,9 +823,11 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     if (!routes.length) return null;
     const wanted = hailed > clock ? from : by;
     // Waved for, it comes down the side of the road the shelter is on.
-    const near = routes.filter((r) => r.call === stops[0]);
+    const near = wanted === 'corner' ? [...routes, ...byStation].filter((r) => r.calls.includes(corner[0])) : routes.filter((r) => r.call === stops[0]);
     const past = byStation.length && (wanted ? wanted === 'station' : sent % 2 === 1);
-    const { way, calls: at } = roll.pick(past ? byStation : hailed > clock && near.length ? near : routes);
+    const { way, calls: all } = roll.pick(past ? byStation : wanted && near.length ? near : routes);
+    // It is let start late, and does not stop at what it has not passed then.
+    const at = hailed > clock ? all.slice(Math.max(0, all.findIndex((c) => c.place === from))) : all;
     const short = hailed > clock ? onItsWay(way, at[0]) : null;
     const l = way[0];
     // Not on top of whatever is on that road already.
@@ -1027,12 +1046,18 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
       return null;
     },
     room,
-    /** She has waved for the minibus: one comes, whatever the hour, to `place`. */
-    hail(place = 'bazaar') { hailed = clock + 90; from = place; },
-    hailed: () => hailed > clock,
+    /** She has waved for the minibus: one comes, whatever the hour, to `place`. One that is
+        only just coming into town is not waited for: that takes it two minutes. */
+    hail(place = 'bazaar') {
+      hailed = clock + 90; from = place;
+      for (const c of cars) if (callsBy(c, place) && offBy(c, place) > SOON && !seen(c.x, c.z)) gone(c); // there can be two of them
+    },
+    /** While she is asked where to, it stays: but not for ever. */
+    wait(c, seconds = 15) { if (c.stop) c.stop.wait = Math.max(c.stop.wait, c.stop.t + seconds); },
+    hailed: (place) => hailed > clock && from === place, // and at another one it can be waved for again
     /** The minibus, if it is standing at its stop within reach of (x, z). */
     boarding: (x, z, r = 4.4) => cars.find((c) => c.bus && c.stop?.in && c.v < 0.3 && Math.hypot(c.x - x, c.z - z) < r) ?? null,
-    coming: (place) => !!calling(place),
+    coming: (place) => farOff(place) < SOON,
     state: () => cars.map((c) => ({
       id: c.id, kind: c.kind, x: c.x, z: c.z, yaw: c.yaw, v: c.v, cls: c.way[0].turn ? 'turn' : c.way[0].cls, edge: c.way[0].edge?.id ?? null, dir: c.way[0].dir ?? 0,
       off: c.off, lane: laneOff(c), why: c.why, waited: c.waited, keeps: c.holds.filter((t) => t !== c.way[0] && c.way.includes(t)).length,

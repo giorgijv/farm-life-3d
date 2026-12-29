@@ -173,8 +173,8 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
       const ctx = view.getContext('2d');
       ctx.fillStyle = INK.land;
       ctx.fillRect(0, 0, w, h);
-      /* Closed, the sixty-odd units round her; open, the whole town. */
-      const scale = open ? Math.min(w / sheet.width, h / sheet.height) : w / (66 * PX);
+      /* Closed, as far round her as the next few corners are; open, the whole town. */
+      const scale = open ? Math.min(w / sheet.width, h / sheet.height) : w / (120 * PX);
       const cx = open ? sheet.width / 2 : X(x);
       const cz = open ? sheet.height / 2 : Z(z);
       const px = (vx) => (X(vx) - cx) * scale + w / 2;

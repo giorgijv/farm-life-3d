@@ -2338,7 +2338,7 @@ test.describe('Khoni: living there', () => {
       if (!b) return null;
       // Over to its door, on whichever side there is somewhere to stand.
       let on = false;
-      for (const side of [-1, 1]) for (const d of [1.7, 2.1, 2.5]) if (!on) on = s.putHerAt(b.x + Math.cos(b.yaw) * d * side, b.z - Math.sin(b.yaw) * d * side) && s.khoniLife().target?.what === 'ride';
+      for (const side of [-1, 1]) for (const d of [1.7, 2.1, 2.5]) if (!on) on = s.putHerAt(b.x + Math.cos(b.yaw) * d * side, b.z - Math.sin(b.yaw) * d * side) && s.khoniLife().target?.what === 'answer';
       // It does not go without her.
       s.khoniPeopleRun(15, 0.05);
       return { t, on, still: s.khoniLife().target?.what, stopped: now()?.stopped };
@@ -2347,9 +2347,11 @@ test.describe('Khoni: living there', () => {
     expect(bus.t).toBeLessThan(45);
     expect(bus.on).toBe(true);
     expect(bus.stopped).toBeGreaterThan(12);
-    expect(bus.still).toBe('ride');
+    expect(bus.still).toBe('answer'); // and it asks her where to
     await frames(page);
-    await press(page);
+    await expect(page.locator('#answers button')).toHaveCount(2); // the bus station, or home
+    await page.evaluate(() => document.querySelector('#answers button[data-key="home"]').click());
+    await frames(page);
     expect(await page.evaluate(() => [window.Farm3DScene.place(), window.Farm3DScene.atHome()])).toEqual(['khoni', true]);
     const home = await page.evaluate(() => ({ her: window.Farm3DScene.farmerAt(), car: window.Farm3DScene.car() }));
     // The car is home too, and she is beside it and not in it: or beside where it stands when it is out.

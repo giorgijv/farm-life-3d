@@ -119,14 +119,14 @@ test.describe('The bus station: what goes on there', () => {
     expect(Math.max(...late)).toBeLessThan(9);
   });
 
-  test('a minibus comes along the platform and stops there, goes on to the bazaar, and out of town', async ({ page }) => {
+  test('a minibus comes along the platform and stops there, goes on to the bazaar, to the corner of her own street, and out of town', async ({ page }) => {
     await atStation(page, { hour: 11 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const id = s.khoniBus('station');
       const { platform, stops } = s.khoniTraffic();
-      const { station } = s.khoniCentre();
-      const seen = { id, start: null, stood: [0, 0], order: [], off: 99, gone: false, uninvited: 0 };
+      const { station, corner } = s.khoniCentre();
+      const seen = { id, start: null, stood: [0, 0, 0], order: [], off: 99, gone: false, uninvited: 0 };
       const by = (list, b) => Math.min(...list.map((q) => Math.hypot(q.x - b.x, q.z - b.z)));
       // Three minutes, as a rule; and more behind a cow.
       for (let t = 0; t < 420; t += 0.5) {
@@ -135,7 +135,7 @@ test.describe('The bus station: what goes on there', () => {
         if (!b) { seen.gone = true; break; }
         seen.start ??= [b.x, b.z];
         if (b.v > 0.05 || !(b.stopped > 0.5)) continue;
-        const which = by([platform], b) < 3 ? 0 : by(stops, b) < 3 ? 1 : 2;
+        const which = by([platform], b) < 3 ? 0 : by(stops, b) < 3 ? 1 : by([corner], b) < 9 ? 2 : 3;
         seen.stood[which] = (seen.stood[which] ?? 0) + 0.5;
         if (seen.order.at(-1) !== which) seen.order.push(which);
         if (!which) seen.off = Math.hypot(b.x - station.x, b.z - station.z);
@@ -145,10 +145,11 @@ test.describe('The bus station: what goes on there', () => {
     });
     expect(r.id).not.toBeNull();
     expect(Math.hypot(r.start[0] + 124, r.start[1] + 131)).toBeGreaterThan(50);
-    expect(r.order).toEqual([0, 1]);
+    expect(r.order).toEqual([0, 1, 2]);
     expect(r.stood[0]).toBeGreaterThan(10);
     expect(r.stood[0]).toBeLessThan(25);
     expect(r.stood[1]).toBeGreaterThan(5);
+    expect(r.stood[2]).toBeGreaterThan(5);
     // Near enough to the platform to step into, though it has gone round somebody.
     expect(r.off).toBeLessThan(4.4);
     expect(r.gone).toBe(true);
@@ -192,14 +193,14 @@ test.describe('The bus station: what goes on there', () => {
       for (; t < 110 && !(now()?.stopped > 0.3); t += 0.25) s.khoniPeopleRun(0.24, 0.05);
       const b = now(); if (!b) return null;
       const off = Math.hypot(b.x - platform.x, b.z - platform.z); const target = s.khoniLife().target?.what;
-      for (let i = 0; i < 20 && !button.textContent.includes('Get on'); i += 1) await new Promise((r) => requestAnimationFrame(r));
-      const says = button.textContent; button.click();
+      const home = () => document.querySelector("#answers:not([hidden]) button[data-key=home]"); for (let i = 0; i < 20 && !home(); i += 1) await new Promise((r) => requestAnimationFrame(r));
+      const says = home().textContent; home().click();
       return { t, off, target, says, then: [s.place(), s.atHome()] };
     });
     expect(bus).not.toBeNull();
     expect(bus.off).toBeLessThan(1);
-    expect(bus.target).toBe('ride'); // from where she stood on the platform
-    expect(bus.says).toBe('🚐 Get on, and home');
+    expect(bus.target).toBe('answer'); // from where she stood on the platform
+    expect(bus.says).toContain('🏠 Home, please');
     expect(bus.then).toEqual(['khoni', true]);
   });
 });

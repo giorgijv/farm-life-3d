@@ -68,7 +68,6 @@ import { DOWNSTAIRS, TURN_RATE, UPSTAIRS, buildLegs, forTheWay, gear, indoors, s
 import { buildPedals, buildThumbs, touched } from './thumbs.js';
 import { buildMarks } from './marks.js';
 import { buildTalk, brief } from './talk.js';
-import { buildSpeech } from './speech.js';
 import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
 import { NEIGHBOURS, hasAll } from './neighbours.js';
 import { callsRound, partOf, sought, wanted } from './tales.js';
@@ -9000,11 +8999,14 @@ ${lit}`;
     putDownTools();
     const place = khoniBuilt();
     travelTo(place, whereKept());
-    const to = setDown();
-    [at.x, at.z] = [to.x, to.z];
-    facing = to.yaw;
+    putDown(setDown());
     settleIn(place);
     trod = 0; gone = 0; looked = 0;
+  }
+  /** Standing there, and seen from behind. */
+  function putDown({ x, z, yaw }) {
+    [at.x, at.z] = [x, z];
+    facing = yaw;
     const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
     controls.target.set(at.x, groundAt(at.x, at.z) + CAM_LOOK_Y, at.z);
     camera.position.set(at.x - dx * 4.4, groundAt(at.x, at.z) + 2.3, at.z - dz * 4.4);
@@ -9257,10 +9259,12 @@ ${lit}`;
      shown to speech.js and what it is worth to script.js. This is only what
      is in reach, and what the button then does. */
   let talk = null;
-  const speech = canvas.parentElement ? buildSpeech({ host: canvas.parentElement, onDrop: dropErrand, onGo: () => goToMark() }) : null;
+  let speech = null; // nobody has anything to say before the first picture
+  if (canvas.parentElement) mapOpened.then(() => { speech = outThere.buildSpeech({ host: canvas.parentElement, onDrop: dropErrand, onGo: () => goToMark() }); syncErrand(); }).catch(() => {});
   let lastNear = null; // { p, at }: whoever the button last offered to talk to
   let offer = null; // { errand, p, until }: asked, and not yet answered
   let asked = null; // { p, ask, answers, at, until }: a neighbour's question, likewise
+  let waved = null; // the stop she has waved at, and is still by
   const heard = {}; // the last few things each neighbour has said
   let seat = null; // { spot, t, from, leaving, share }
   let turnTo = null; // which way to turn to, to be polite
@@ -9305,7 +9309,9 @@ ${lit}`;
   function answer(key) {
     const { p, ask, answers } = asked ?? {};
     if (!p || !answers.some((a) => a.key === key)) return false;
+    const { ride } = asked;
     asked = null;
+    if (ride) return rideTo(key);
     // What they say to it depends on how things were, and not on what comes of it.
     const words = outThere.reply(p.own, ask, key, { ...townNow(), ...bridge.neighbours.now(carIsBy(at.x, at.z)) });
     bridge.neighbours.told(p.own, ask, key, NEIGHBOURS[p.own].home, words?.deed);
@@ -9339,10 +9345,11 @@ ${lit}`;
     const { people, traffic, centre } = town;
     // Whoever is waiting at the gate with the key is not waiting for eggs.
     const errand = shutOut() ? null : bridge.khoni.errand();
-    const bus = traffic.boarding(at.x, at.z, seat ? 7 : 4.4);
+    if (waved && awayFrom(waved) > 5) waved = null;
+    const bus = traffic.boarding(at.x, at.z, waved ? 10 : seat || [centre.stop, centre.corner].some((q) => awayFrom(q) < 3.2) ? 7 : 4.4); // whoever has waved is waited for
 
     // The answers are on buttons of their own; this one says the first of them.
-    if (asked && (performance.now() > asked.until || awayFrom(asked.p) > 3.6 || asked.p.gone)) dropQuestion();
+    if (asked && (asked.ride ? asked.p !== bus : performance.now() > asked.until || awayFrom(asked.p) > 3.6 || asked.p.gone)) dropQuestion();
     if (asked) return inTown('answer', '');
     // Things that are only there for a moment come before things that stay.
     if (offer && (performance.now() > offer.until || awayFrom(offer.p) > 3.6 || offer.p.gone)) offer = null;
@@ -9362,7 +9369,14 @@ ${lit}`;
       const w = people.waiting();
       if ((w && awayFrom(w) < 2.4) || awayFrom(town.nino7.wicket) < 2.6) return inTown('key', `🔑 Talk to ${bridge.story.neighbour.name[0]}`);
     }
-    if (bus) return inTown('ride', shutOut() ? '🚐 Get on, to St. Nino Street' : '🚐 Get on, and home');
+    if (bus && shutOut()) { if (bus.stop.at.place !== 'corner') return inTown('ride', '🚐 Get on, to St. Nino Street'); }
+    else if (bus) {
+      // Where to? Home is a few steps from the corner.
+      const answers = Object.entries(BUS_TO).filter(([key]) => key !== bus.stop.at.place && !(key === 'home' && bus.stop.at.place === 'corner')).map(([key, label]) => ({ key, label }));
+      asked = { p: bus, ride: true, answers, at: performance.now() };
+      traffic.wait(bus);
+      return inTown('answer', '');
+    }
 
     const found = [];
     const add = (score, target) => found.push([score - (lastWhat === target.what ? 0.25 : 0), target]);
@@ -9406,8 +9420,9 @@ ${lit}`;
     }
     const bench = people.seatNear(at.x, at.z, facing);
     if (bench) add(bench.score, inTown('sit', '🪑 Sit down', { spot: bench.spot }));
-    for (const [place, stop, near] of [['bazaar', centre.stop, 3.2], ['station', centre.station, 5]]) {
-      if (awayFrom(stop) < near && !traffic.hailed() && !traffic.coming(place)) add(awayFrom(stop) * 0.4 + 0.5, inTown('wave', '🚐 Wave for the minibus', { place }));
+    for (const [place, stop, near] of [['bazaar', centre.stop, 3.2], ['corner', centre.corner, 3.2], ['station', centre.station, 5]]) {
+      if (place === 'corner' && shutOut()) continue; // they are there
+      if (awayFrom(stop) < near && !traffic.hailed(place) && !traffic.coming(place)) add(awayFrom(stop) * 0.4 + 0.5, inTown('wave', '🚐 Wave for the minibus', { place, stop }));
     }
     if (carObject) {
       const d = Math.hypot(carAt.x - at.x, carAt.z - at.z);
@@ -9422,7 +9437,7 @@ ${lit}`;
 
   /* Walked away from, or waited out: it is asked again another time. */
   function dropQuestion() {
-    if (speech?.state().said?.name === talk.nameOf(asked.p)[0]) speech.quiet();
+    if (!asked.ride && speech?.state().said?.name === talk.nameOf(asked.p)[0]) speech.quiet();
     asked = null;
   }
 
@@ -9513,7 +9528,7 @@ ${lit}`;
       return true;
     }
     if (target.what === 'wave') {
-      traffic.hail(target.place);
+      traffic.hail(target.place); waved = target.stop;
       bridge.announce('🚐 There’s a minibus on its way.');
       return true;
     }
@@ -9521,20 +9536,29 @@ ${lit}`;
     return false;
   }
 
+  const BUS_TO = { home: '🏠 Home, please', bazaar: '🧺 To the bazaar', station: '🚌 To the bus station' };
+  /** Down the road, with whatever she has in her arms; her car stays where it is. */
+  function rideTo(key) {
+    if (key === 'home') return rideHome();
+    const { traffic, centre } = town;
+    if (!traffic.boarding(at.x, at.z, 11)) return false;
+    travelTo(town, { x: carAt.x, z: carAt.z, heading: carHeading });
+    putDown(key === 'station' ? setDown() : centre.stop);
+    town.people.arrive(); traffic.arrive();
+    bridge.announce(key === 'station' ? '🚐 The bus station.' : '🚐 The bazaar.');
+    return true;
+  }
+
   /* The minibus takes her to her own gate, and somebody brings the car: unless
      it never left, and is in the garage. */
   function rideHome() {
-    if (!town.traffic.boarding(at.x, at.z, 8)) return false;
+    if (!town.traffic.boarding(at.x, at.z, 11)) return false;
     // Without the key it is as far as the gate.
     if (shutOut()) {
       travelTo(town, whereKept());
       const { wicket } = town.nino7;
       const [ox, oz] = [Math.sin(LOT.yaw), Math.cos(LOT.yaw)];
-      Object.assign(at, { x: wicket.x + ox * 3.4 + oz * 1.2, z: wicket.z + oz * 3.4 - ox * 1.2 });
-      facing = LOT.yaw + Math.PI;
-      controls.target.set(at.x, groundAt(at.x, at.z) + CAM_LOOK_Y, at.z);
-      camera.position.set(at.x + ox * 4.4, groundAt(at.x, at.z) + 2.3, at.z + oz * 4.4);
-      controls.update();
+      putDown({ x: wicket.x + ox * 3.4 + oz * 1.2, z: wicket.z + oz * 3.4 - ox * 1.2, yaw: LOT.yaw + Math.PI });
       bridge.announce('🚐 St. Nino Street, number 7.');
       return true;
     }
@@ -10619,8 +10643,8 @@ ${lit}`;
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
     inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
     khoniCentre: () => {
-      const { places, shops, seats, lamps, stalls, counters, park, stop, station: { board, ...station } } = khoniBuilt().centre;
-      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, counters, park, stop, station: { ...station, board: board.shows() } }));
+      const { places, shops, seats, lamps, stalls, counters, park, stop, corner, station: { board, ...station } } = khoniBuilt().centre;
+      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, counters, park, stop, corner, station: { ...station, board: board.shows() } }));
     },
     /* What stands at a point, if anything does, for something `r` across. */
     khoniHit: (x, z, r = BODY_RADIUS) => khoniBuilt().solids.hit(x, z, r) || null,

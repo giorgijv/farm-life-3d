@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { GREEN_NAMES, inside, toWorld, within } from './khonimap.js';
-import { SITES, HIGH_STREET, BAZAAR, OUTDOORS, STALLS_AT, corners, overlap } from './khonisites.js';
+import { SITES, HIGH_STREET, BAZAAR, CORNER, OUTDOORS, STALLS_AT, corners, overlap } from './khonisites.js';
 import { pane, roomOf } from './behind.js';
 import { slatted } from './wares.js';
 import { downpipe, putUp, washing } from './fittings.js';
@@ -980,6 +980,19 @@ function stadium(blocks, solids, views, seats, streets) {
 /* The bazaar outdoors, and the minibus stand                            */
 /* -------------------------------------------------------------------- */
 
+/** Where one waits for the minibus, `p` in the middle of it: a roof on four legs, glass
+    behind, and a bench that three can sit on. */
+function shelter(p, yaw, solids, views, seats) {
+  p.box(0, 0, -0.7, 3.4, 2.3, 0.08, '#7fa3b5').box(0, 2.3, 0, 3.8, 0.1, 2.0, '#e8b53c', 'B');
+  for (const s of [-1, 1]) p.box(s * 1.65, 0, 0.75, 0.08, 2.3, 0.08, IRON, 't').box(s * 1.65, 0, -0.35, 0.05, 2.0, 0.7, '#7fa3b5');
+  p.box(0, 0.42, -0.42, 2.8, 0.07, 0.42, WOOD, 'B');
+  for (const s of [-1, 1]) p.box(s * 1.2, 0, -0.42, 0.1, 0.42, 0.36, IRON, 't');
+  solids.box(...p.world(0, -0.55), 3.5, 0.6, yaw, 2.3, 'shelter');
+  views.box(...p.world(0, 0), 3.8, 2.0, yaw, 2.4, 'shelter').y0 = 2.3;
+  const [x, z] = p.world(0, -0.42);
+  seats.push({ x, z, yaw, seats: 3, stop: true });
+}
+
 function bazaar(blocks, solids, views, seats, lamps, stalls, streets) {
   const roll = dice(79);
   const [cx, cz] = STALLS_AT;
@@ -1014,15 +1027,7 @@ function bazaar(blocks, solids, views, seats, lamps, stalls, streets) {
     }
   }
   if (stand) {
-    const p = frame.from(...stand);
-    p.box(0, 0, -0.7, 3.4, 2.3, 0.08, '#7fa3b5').box(0, 2.3, 0, 3.8, 0.1, 2.0, '#e8b53c', 'B');
-    for (const s of [-1, 1]) p.box(s * 1.65, 0, 0.75, 0.08, 2.3, 0.08, IRON, 't').box(s * 1.65, 0, -0.35, 0.05, 2.0, 0.7, '#7fa3b5');
-    p.box(0, 0.42, -0.42, 2.8, 0.07, 0.42, WOOD, 'B');
-    for (const s of [-1, 1]) p.box(s * 1.2, 0, -0.42, 0.1, 0.42, 0.36, IRON, 't');
-    solids.box(...p.world(0, -0.55), 3.5, 0.6, yaw, 2.3, 'shelter');
-    views.box(...p.world(0, 0), 3.8, 2.0, yaw, 2.4, 'shelter').y0 = 2.3;
-    const [x, z] = p.world(0, -0.42);
-    seats.push({ x, z, yaw, seats: 3, stop: true });
+    shelter(frame.from(...stand), yaw, solids, views, seats);
   }
   const out = [];
   for (const v of [-6.4, -1.4, 3.6]) {
@@ -1342,6 +1347,11 @@ export function buildCentre({ blocks, solids, views, streets, yards, shops, home
   churchyard(blocks, solids, views, seats, lamps, streets, churchDoor);
   stadium(blocks, solids, views, seats, streets);
   const stand = bazaar(blocks, solids, views, seats, lamps, stalls, streets);
+  // And another at the corner of St. Nino Street, with something under it to stand on.
+  const nino = blocks.at(CORNER.x, CORNER.z, CORNER.yaw).on('solid');
+  blocks.flat('ground', ...[[-2.2, -1.2], [2.2, -1.2], [2.2, 2.1], [-2.2, 2.1]].map((p) => nino.world(...p)), 0.02, '#b3aa98');
+  shelter(nino, CORNER.yaw, solids, views, seats);
+  const [cornerX, cornerZ] = nino.world(0, 1.1);
   const station = buildStation({ blocks, solids, views, seats, lamps, signs, anisotropy, bench, flats, say });
   const doors = [...homes.map((h) => h.gate), ...shopfronts.map((s) => s.door), ...places.map((p) => p.door)];
   // Nor where somebody getting up from a bench would walk into it.
@@ -1360,10 +1370,11 @@ export function buildCentre({ blocks, solids, views, streets, yards, shops, home
   const landmarks = places.filter((p) => label[p.id])
     .map((p) => ({ label: label[p.id], x: p.x, z: p.z, up: p.id === 'church' }));
   for (const [id, { en }] of Object.entries(GREEN_NAMES)) { const all = streets.greens[id]; const mid = (k) => all.reduce((a, p) => a + p[k] / all.length, 0); landmarks.push({ label: en, x: mid(0), z: mid(1) }); }
+  landmarks.push({ label: 'Bus stop', x: cornerX, z: cornerZ, up: true });
 
   return {
     landmarks,
-    places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, vans: [...stand.vans, ...stood.vans], ends: stood.ends, station,
+    places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, corner: { x: cornerX, z: cornerZ, yaw: CORNER.yaw }, vans: [...stand.vans, ...stood.vans], ends: stood.ends, station,
     /** What sells something of its own, out here: the four in the hall, and the kiosks. */
     counters: [...stalls.filter((s) => s.id), ...station.kiosks].map((s) => Object.assign(s, OUTDOORS[s.id], { open: s.inside ? 'kiosks' : 'bazaar' })),
     /** The signs are lit from after dusk until the last shop shuts. */

@@ -2034,7 +2034,8 @@ function helpSections() {
         + 'butcher’s, down to the wine and at the general shop. They keep hours, and whoever is behind '
         + 'the counter has a list. After dark a torch from the general shop lights the road before you.',
         'The rest of the town is there to be walked round. The highway north goes out '
-        + 'to the market and to Farm City, and the minibus brings you home.',
+        + 'to the market and to Farm City. The minibus stops at the bazaar, at the bus station and '
+        + 'at the corner of St. Nino Street: wave for it, and say where to.',
       ],
     },
     {

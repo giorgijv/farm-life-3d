@@ -53,6 +53,10 @@ export const OUTDOORS = {
    it. */
 export const HIGH_STREET = ['WS-C', 'C-LP1', 'LP1-D', 'D-LP2', 'LP2-G1'];
 
+/* Where the minibus stops on the main road for St. Nino Street: on the verge a few steps
+   short of the corner, on the side that goes to the bazaar. */
+export const CORNER = { x: 125.5, z: 241.1, w: 4.4, d: 2.4, yaw: -0.52 };
+
 /* What must be left free: the ground each of them stands on, and as far as the street in
    front of those that have paving to it. */
 export const KEPT = Object.values(SITES).flatMap((s) => {

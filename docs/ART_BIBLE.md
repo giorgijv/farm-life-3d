@@ -9736,6 +9736,26 @@ The grass and the rain had the same thing to learn. Which ground is grass was on
 
 **At night.** The first pictures of them after dark had red curtains at the police station and lights on all over a school at half past nine: they had been given the windows of houses. There is no wallpaper and no curtain behind them now (`ROOM.office`), an office has a whiter lamp than a kitchen, and what is lit goes by what is done there: a school is dark but for a window or two, half a hospital is awake, and the police and the petrol station never put their light out. The petrol station has lamps under its roof that light the ground. One look at the kerbs came out of it as well: cars had been left where there was room, and with the dice shifted by an ambulance one of them stood before the gate of number 7. Nobody leaves one there any more, nor where a path comes out to the street; and the hospital, whose door is fifteen metres from the pavement, had been out of reach for everybody on foot but her.
 
+## 130. Getting about
+
+*Step 4 of docs/STREETS_PLAN.md.* Everything is two and a half times as far from everything as it was, and that was wanted. What was not, is that the game should be a walk. So first the ways were timed, from her gate and at a run, which is how most people play it:
+
+| Petrol station | Guest house | Hospital | Flats | Bazaar | Police | Church, town hall | School No. 1 | Bus station |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 19 s | 29 s | 77 s | 80 s | 92 s | 93 s | 113 s | 120 s | 147 s |
+
+A day is 24 minutes. To market and back at a run is three of them, and by car, at what the main road allows, under two. On the quick clock a minute is an hour, so that is three hours of her day, or two: much for a kilometre, and still a morning's errand, with the bazaar open until the evening. So the clock was left alone. (On the other clock, where an hour is an hour, it is three minutes.)
+
+**The minibus** did two things, and one of them badly: it came to the bazaar when she waved for it, and it took her home. On the way there it was no use to anybody, since the nearest place it stopped at was the one she was going to. Now there is a second shelter on the main road, a few steps short of the corner of St. Nino Street and twenty seconds from her gate; it stops at the bus station, at the bazaar and at the corner, and whoever gets on says where to. The answers are the ones she gives people (§96), under the thumb: *To the bazaar, To the bus station, Home, please*; never the place where she is standing. What she has in her arms comes along. The car stays where she left it, unless she goes home: then it is in the drive in the morning, as before.
+
+**Nobody waits.** From the edge of town to the bazaar the minibus takes two minutes now, and nobody stands at a stop in a game for two minutes. So one that is only just coming into town is not counted as on its way: if she waves, and it cannot be seen from where she is, another is let start a street away. And it stays while she is asked. Timed eight times at each of the three, wherever the last one was: the middle one under forty-five seconds and none over seventy-five, and as a rule it is ten to twenty (`tests/about.spec.js`). The one time it was ninety it had been sent round to the bus station first, for somebody who was waving at the corner.
+
+**One garden the fewer.** The first shelter at the corner moved fifteen houses, up to the other end of the town: every garden is laid by dice that count the gardens before it. So the shelter is looked at last, whose garden it stands in has none, and nobody else notices.
+
+**The map** in the corner showed sixty-six metres, which used to be three streets and was now somebody's fence. It shows a hundred and twenty. On the opened one there were five new places round the park and one lay over the other, *School No. 2* over the *Theatre*. A place is written above itself, or below, or beside, wherever there is most room, and it goes for every size of telephone; her own street and the main road are written before any of them, or on a small one there was no room left for the name of the main road.
+
+**What it cost.** Nothing before the first picture: what people say, and the bubble it is said in (`speech.js`), comes after that now, since nobody has anything to say before it. That is some eighteen hundred bytes less than step 3, with the second shelter in it.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
