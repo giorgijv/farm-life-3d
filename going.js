@@ -12,6 +12,7 @@
 import { buildWays } from './ways.js';
 
 const NEAR = 26; // as far as a way is looked for on the ground itself, in metres
+const WIDE = 75; // as far as a path is looked for, by somebody who is in a field
 const ROUND = 14; // and round something in the way: past that, only a few steps on
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -61,15 +62,28 @@ function byWeb(a, b, { blocked, also, walks, gate, home }) {
     const at = out ? null : gate?.(p);
     const way = at && (overHome(p, at, home) ?? across(p, at, blocked, by));
     const on = way?.length && apart(way[way.length - 1], at) < 0.6 && reach(at, by, true);
-    return on ? [on[0], [...way, ...on[1]]] : null;
+    return on ? [on[0], [...way, ...on[1]]] : out ? null : overFields(p, by);
   };
-  const [from, to] = [reach(a, also), reach(b, null)];
-  const web = from && to && walks.way(from[0], to[0]);
+  /* And behind the gardens there are fields, and no path within sight. So the ground is
+     gone over from there outwards, until there is one. */
+  const overFields = (p, by) => {
+    const cell = 0.4; const key = (x, z) => Math.floor(x / cell) * 1e5 + Math.floor(z / cell);
+    const paths = new Map(walks.near(p.x, p.z, WIDE, (k) => k.on && k.door === undefined).map((n) => [key(n.x, n.z), n]));
+    if (!paths.size) return null;
+    let n = null;
+    const way = buildWays({ area: { minX: p.x - WIDE, maxX: p.x + WIDE, minZ: p.z - WIDE, maxZ: p.z + WIDE }, blocked, cell }).find(p, (x, z) => { n = paths.get(key(x, z)) ?? null; return !!n && walks.clear({ x, z }, n, 0.26); }, by);
+    return way && [n, way];
+  };
+  /* Into somebody's garden that is shut in all round there is no way: then it is as far
+     as the path that is nearest to it. */
+  const from = reach(a, also); const inside = from && reach(b, null);
+  const to = inside ?? (from && walks.near(b.x, b.z, WIDE * 3, (k) => k.on && k.door === undefined).slice(0, 1).map((n) => [n, []])[0]);
+  const web = to && walks.way(from[0], to[0]);
   if (!web) return null;
   let on = 0; let off = web.length - 1;
   if (!from[1].length) for (let i = 1; i < web.length && apart(web[i], a) < 7; i += 1) if (walks.clear(a, web[i])) on = i;
   if (!to[1].length) while (off > on && apart(web[off - 1], b) < 7 && walks.clear(web[off - 1], b)) off -= 1;
-  return [...from[1], ...web.slice(on, off + 1), ...to[1].reverse(), b].map(({ x, z }) => ({ x, z }));
+  return [...from[1], ...web.slice(on, off + 1), ...(inside ? [...to[1].reverse(), b] : [])].map(({ x, z }) => ({ x, z }));
 }
 
 /** The way from `a` to `b` wherever they are, or null. `gate(p)`: if that is in a

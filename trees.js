@@ -692,8 +692,21 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
   let wide = null; // and in the wide one
   const sets = () => [leaves, ...wood, shade.leaves, shade.wood, wide.leaves, wide.wood];
   let counts = null; // of bunches: in the picture, and near enough to throw a shadow into it, and all
-  /** Once everything is planted. */
-  function build() {
+  /* The most of them there can be to draw, wherever it is looked at from, seeing `far`. */
+  function mostOf(far, size) {
+    const SIDE = 60; const counted = new Map(); let most = 0;
+    for (const t of planted) {
+      const [r, n] = [Math.min(far + t.tall, t.reach < 1 ? 1e9 : t.reach) + SIDE * 0.71, size(t)];
+      if (r > 1e5) return planted.reduce((sum, k) => sum + size(k), 0);
+      for (let i = Math.ceil((t.x - r) / SIDE); i * SIDE <= t.x + r; i += 1) for (let j = Math.ceil((t.z - r) / SIDE); j * SIDE <= t.z + r; j += 1) {
+        if ((i * SIDE - t.x) ** 2 + (j * SIDE - t.z) ** 2 > r * r) continue;
+        const k = i * 4096 + j; const sum = (counted.get(k) ?? 0) + n; counted.set(k, sum); if (sum > most) most = sum;
+      }
+    }
+    return most;
+  }
+  /** Once everything is planted, for somebody who can see so far. */
+  function build(far = 1e9) {
     const all = [...forms.values()];
     let [c, s] = [0, 0];
     // To the bunch, so that no bunch has twigs of two trees in it.
@@ -708,8 +721,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
     // What makes up the last bunch of each has no size and is never due.
     uniforms.cards.value = table(cards, PER_CARD, (q) => q ?? [0, 0, 0, 0, 0, 1e-5, 0, 0, 1e-5, 0, 0, 9, 0, 1, 0, -1]);
     uniforms.sticks.value = table(sticks, PER_STICK, (q) => q ?? [0, 0, 0, 0, 0, 1e-4, 0, 0, 0, 0, 0, 9]);
-    const room = planted.reduce((n, t) => [n[0] + Math.ceil(t.form.cards.length / BUNCH), n[1] + Math.ceil(t.form.sticks.length / STICKS)], [0, 0]);
-    const most = room.map((n) => Math.max(1, n));
+    const most = [(t) => Math.ceil(t.form.cards.length / BUNCH), (t) => Math.ceil(t.form.sticks.length / STICKS)].map((size) => Math.max(1, mostOf(far, size)));
     leaves = bunch(most[0]);
     wood = SIDES.map((n) => faggot(most[1], n));
     [shade, wide] = [0, 1].map(() => ({ leaves: bunch(most[0]), wood: faggot(most[1], 3) }));
@@ -745,6 +757,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
   const m4 = new THREE.Matrix4();
   const ball = new THREE.Sphere();
   const order = [];
+  let about = null; // those near enough to have to be asked, and where that was found out
   /** Which to draw, and how much of each: before each picture. */
   function sort(camera, far = 200) {
     if (!leaves) return;
@@ -754,7 +767,8 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
     order.length = 0;
     // A long lens brings a tree nearer.
     const zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.45;
-    for (const t of planted) {
+    if (!about || about.far !== far || about.n !== planted.length || Math.hypot(e[12] - about.x, e[14] - about.z) > 12) about = { far, n: planted.length, x: e[12], z: e[14], all: planted.filter((t) => Math.hypot(t.x - e[12], t.z - e[14]) < far + t.tall + 13) };
+    for (const t of about.all) {
       const d = Math.hypot(t.x - e[12], t.y + t.tall * 0.5 - e[13], t.z - e[14]);
       if (d > Math.min(far + t.tall, t.reach)) continue;
       ball.center.set(t.x, t.y + t.tall * 0.5, t.z);

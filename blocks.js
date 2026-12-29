@@ -465,9 +465,10 @@ export class Pen {
 
   tri(a, b, c, hex) {
     const part = this.part();
+    if (!this.one) this.shapes += 1;
+    if (part.idle) return this; // it is only being planned
     const ink = linear(hex);
     const made = this.stuff ?? ink.made;
-    if (!this.one) this.shapes += 1;
     part.tri(
       this.wx(a[0], a[2]), this.y + a[1], this.wz(a[0], a[2]),
       this.wx(b[0], b[2]), this.y + b[1], this.wz(b[0], b[2]),

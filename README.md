@@ -341,21 +341,22 @@ with them. The two shops are deliberately not the same shop:
   nothing just then.
 
 **And home is a town too: Khoni.** It is on its real street plan: every street
-on a map of the middle of the town, traced and scaled, from the highway down
-past Khoni Park to St. Nino Street, where number 7 is. You can drive or walk all
-of it. The highway goes out to the country road, a little way past the villa's
+on a map of the middle of the town, traced, from the highway down past Khoni Park
+to St. Nino Street, where number 7 is, and half as far from one to the other as in
+life. You can drive or walk all of it. The highway goes out to the country road, a little way past the villa's
 turning. A map in the corner
 opens to show the whole town with its streets by name, and turning into a street
 shows what it is called, in Georgian and English, as the plate at the corner does.
 The names are the real ones where a map has one, part of them ©
 [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; small lanes
 that no map names are called after the street they leave (docs/STREETS_PLAN.md). The snow of the Caucasus stands
-along the north. Along the streets are over a hundred houses of the kind
+along the north. Along the streets are two hundred and sixty houses of the kind
 built there, raised off the ground with a balcony across the front, each with
-a yard and a gate you can walk in at. Their windows light up in the evening,
+a yard and a gate you can walk in at, and behind them gardens and fields: hazels,
+maize, vines, tea and hay. Their windows light up in the evening,
 and the whole town turns with the seasons. In the middle are the park with
-its fountain, St. George's church, the theatre, the museum, the town hall, a
-bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
+its fountain, St. George's church, a football pitch, the theatre, the museum, the
+town hall, a bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
 People walk to the shops, sell from the stalls, play backgammon in the park,
 sit by their gates, stop to talk, look up as the farmer goes by, and get out
 of the way of her car. There is traffic, which keeps right, queues, stops for
@@ -387,10 +388,10 @@ harvest fetches a third more and one comes back with a postcard; and there is a 
 **And one can knock at the neighbours'.** At Merab's somebody is always just about to eat, at Zhuzhuna's one walks on newspaper,
 at Gela's there is an engine on the table, and at Shalva's there is one chair too many, on purpose. Who is in is whoever is not
 out in the street; and what they have there is not to be had in any shop.
-**And at everybody else's**: 119 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
+**And at everybody else's**: 253 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
 there is something to be said about, and the one thing that is made there: honey, stockings, a handle for one's spade, tea to sleep on.
 Whoever works is out until half past five.
-That makes 157 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
+That makes 291 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.
@@ -786,7 +787,9 @@ offline once loaded.
   from, and the network of streets built from it
 - `khoni.js` — Khoni itself: the ground, the streets, what is solid in it
   and what is on the horizon
-- `khonihomes.js` — Khoni's plots, houses, yards, fences and trees
+- `khonihomes.js` — Khoni's plots, houses, yards, gardens, fences and trees
+- `yards.js` — which of those are drawn: the ones that can be seen, a square of the
+  town at a time
 - `nextdoor.js` — the four houses round number 7, and what is in their yards
 - `neighbours.js` — whoever lives in them: how they look and where they are when
 - `sayings.js` — and what they say
@@ -1171,7 +1174,9 @@ painted; that they can be talked to; that her car stops for them, that they let 
 if it is only standing for them, and that it is held up by nobody while the farm is not
 being drawn; and that they are the same crowd as Khoni's.
 
-`tests/names.spec.js` covers what its streets are called: that every one has a name, all
+`tests/distances.spec.js` covers how far apart things are in Khoni: half as far as in
+life, checked against the open street map, with gardens and no street behind number 7;
+and that what is not near is not drawn. `tests/names.spec.js` covers what its streets are called: that every one has a name, all
 along it, and which of the names are on a map; the posts at the corners; the names on the
 map, none over another; and how many people there are about.
 

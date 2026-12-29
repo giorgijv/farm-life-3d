@@ -20,18 +20,22 @@
  * It is of the same town, a little smaller and turned by a third of a right
  * angle, and the pin is just outside the first one, off its left-hand edge. The
  * block it stands in is traced from there and laid on to the first by four
- * corners that are in both (N_WEST, below). Everything that was in the town
- * before stays where it was.
+ * corners that are in both (N_WEST, below).
  *
  * No three.js in here, and nothing about the scene: this is the one part of
  * the town a test can hold up against the map by itself.
  */
 
-/* The picture, and what one pixel of it comes to. The scale is a fifth of
-   life or thereabouts: big enough that a house and its yard fit between two
-   streets, small enough to drive across in half a minute. North is to the
-   right of the picture and nine degrees down, by its own compass. */
-export const MAP = { width: 1080, height: 1930, scale: 0.18, north: { x: 0.988, z: 0.156 } };
+/* The picture, and what of life there is in it. A pixel of it is 0.928 metres of
+   Khoni: that was measured against the open street map, to within a metre over
+   the whole of it. And a distance here is `life` of what it is there. People, cars,
+   houses and the width of a road are as large as they are; it is only how far one
+   thing is from the next that is less, so that there is still room between two
+   streets for the gardens that are there, and nobody has to walk for an hour.
+   All of the town hangs on that one number. North is to the right of the picture
+   and nine degrees down, by its own compass. */
+export const MAP = { width: 1080, height: 1930, metres: 0.928, life: 0.5, north: { x: 0.988, z: 0.156 } };
+MAP.scale = MAP.metres * MAP.life;
 const mid = { x: MAP.width / 2, y: MAP.height / 2 };
 export const toWorld = ([px, py]) => [(px - mid.x) * MAP.scale, (py - mid.y) * MAP.scale];
 export const toPixel = (x, z) => [x / MAP.scale + mid.x, z / MAP.scale + mid.y];
@@ -171,7 +175,7 @@ const E = [
   ['l1b', 'l1u', 'lane', 'main.3', []],
   ['l1b', 'l1d', 'lane', 'main.3', [[428, 1594], [435.2, 1600.6], [442, 1614.3], [447.5, 1640.1]]],
   ['sw', 'ninB', 'lane', 'nino/2', [[286, 1865], [308, 1858], [330, 1846], [361.9, 1836.5], [392, 1837], [434, 1843], [507.8, 1867.5], [582, 1901], [650, 1925]]],
-  ['LP1', 'LP2', 'lane', 'main/2', [[199.7, 747.6], [184.9, 745.5], [168.7, 755.5], [160.5, 766.9], [167.4, 782.7], [181, 795.9], [193.2, 804.5], [201.8, 805.5], [223, 816], [233, 815]]],
+  ['LP1', 'LP2', 'street', 'main/2', [[199.7, 747.6], [184.9, 745.5], [168.7, 755.5], [160.5, 766.9], [167.4, 782.7], [181, 795.9], [193.2, 804.5], [201.8, 805.5], [223, 816], [233, 815]]],
   ['G1', 'G1b', 'lane', 'main.1', [[372.9, 809.5]]],
 ];
 
@@ -209,14 +213,16 @@ const E_WEST = [
 ];
 /* As far as one can go that way: a piece on the side of the town, not a whole
    strip down it. */
-const WEST = { minX: toWorld([-250, 0])[0], minZ: toWorld([0, 120.6])[1], maxZ: -66 };
+const WEST = { minX: toWorld([-250, 0])[0], minZ: toWorld([0, 120.6])[1], maxZ: toWorld([0, 598])[1] };
 
 /* The green areas: Khoni Park; the bigger one beside it that carries the
-   attraction pin; and the corner of a third, cut off by the picture's edge. */
+   attraction pin, which is the football ground; and the corner of a third, cut off
+   by the picture's edge. And the ground that St. George's stands in. */
 const GREENS = {
   park: [[117, 486], [136, 487], [180, 508], [214, 530], [228, 560], [231, 590], [224, 608], [194, 648], [172, 656], [100, 603], [60, 572], [63, 562]],
-  garden: [[208, 426], [243, 440], [257, 427], [264, 430], [268, 414], [290, 423], [338, 440], [353, 446], [417, 493], [355, 572], [221, 524], [179, 494]],
+  stadium: [[208, 426], [243, 440], [257, 427], [264, 430], [268, 414], [290, 423], [338, 440], [353, 446], [417, 493], [355, 572], [221, 524], [179, 494]],
   grove: [[0, 366], [33, 328], [38, 392], [26, 391], [0, 378]],
+  churchyard: [[262, 537], [348, 568], [326, 596], [300, 624], [264, 620], [270, 580]],
 };
 
 /* What each kind of road is, in world units: half the carriageway, and the
@@ -236,10 +242,8 @@ const STREET_PAVE = 1.3;
 
 /* Roads that run off the picture. The first is the way in from the farm.
    Each carries on past the edge of town as far as anyone can see. */
-const EXITS = ['hwN', 'hwL', 'wq', 'wE', 'swL', 'swB', 'mE', 'rlE', 'bE', 'jpE', 'sE', 's2', 'oE', 'N', 't2'];
+const EXITS = ['hwN', 'wE', 'swL', 'swB', 'mE', 'rlE', 'bE', 'jpE', 'sE', 's2', 'oE', 'N', 't2', 'wM', 'wH', 'wK', 'nS'];
 const BEYOND = 116;
-/* With that block on, two of them go on into it, and four go out of it. */
-const EXITS_WEST = [...EXITS.filter((id) => id !== 'hwL' && id !== 'wq'), 'wM', 'wH', 'wK', 'nS'];
 
 /* Rounds the corners off a polyline without moving its ends: each corner is
    replaced by two points a quarter of the way along either side of it. */
@@ -384,17 +388,11 @@ export function askRoads(edges) {
    nearest(x, z, reach): the closest road, how far off its middle that is,
    and how far along it;
    bounds: the whole of it, corner to corner; `past(x, z)` is how far outside the
-   town that is, which has a corner out of it, and `keepIn` keeps a step inside.
-   before: the same, without the bus station's block. What was laid out by that is
-   laid out by it still, so that nobody's house has moved. */
+   town that is, which has a corner out of it, and `keepIn` keeps a step inside. */
 export function buildStreets() {
-  const before = network(N, E, EXITS, null);
-  return { ...network({ ...N, ...N_WEST }, [...E, ...E_WEST], EXITS_WEST, WEST), before };
-}
-
-function network(N, E, EXITS, west) {
+  const at = { ...N, ...N_WEST };
   const nodes = {};
-  for (const [id, p] of Object.entries(N)) {
+  for (const [id, p] of Object.entries(at)) {
     const [x, z] = toWorld(p);
     nodes[id] = { id, x, z, edges: [] };
   }
@@ -402,7 +400,7 @@ function network(N, E, EXITS, west) {
   const addEdge = (a, b, cls, name, pts, more = {}) => {
     const id = `${a}-${b}`;
     // Out of town nobody is near enough to see how smooth a road is.
-    const { samples, length } = sampled(rounded(pts), more.beyond ? 7 : 1.6);
+    const { samples, length } = sampled(rounded(pts), more.beyond ? 7 : 2.2);
     const edge = {
       id, a, b, cls, name, half: ROADS[cls].half,
       pave: PAVED.has(id) ? STREET_PAVE : ROADS[cls].pave,
@@ -413,30 +411,30 @@ function network(N, E, EXITS, west) {
     nodes[b].edges.push(edge);
     return edge;
   };
-  for (const [a, b, cls, name, via, guess = false] of E) {
-    addEdge(a, b, cls, name, [N[a], ...via, N[b]].map(toWorld), { guess, west: a in N_WEST || b in N_WEST });
+  for (const [a, b, cls, name, via, guess = false] of [...E, ...E_WEST]) {
+    addEdge(a, b, cls, name, [at[a], ...via, at[b]].map(toWorld), { guess, west: a in N_WEST || b in N_WEST });
   }
 
   const half = { x: mid.x * MAP.scale, z: mid.y * MAP.scale };
   const core = { minX: -half.x, maxX: half.x, minZ: -half.z, maxZ: half.z };
-  const bounds = { ...core, minX: west ? west.minX : core.minX };
+  const bounds = { ...core, minX: WEST.minX };
   const outOf = (b, x, z) => Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ, 0);
-  const side = west && { ...west, maxX: core.minX + 1 };
-  const past = (x, z) => (side ? Math.min(outOf(core, x, z), outOf(side, x, z)) : outOf(core, x, z));
+  const side = { ...WEST, maxX: core.minX + 1 };
+  const past = (x, z) => Math.min(outOf(core, x, z), outOf(side, x, z));
   /** Where a step that would be out of town is stopped: `to` is put right, to the
       nearest there is of the town. */
   function keepIn(to) {
     if (past(to.x, to.z) <= 0) return to;
-    const b = side && outOf(side, to.x, to.z) < outOf(core, to.x, to.z) ? side : core;
+    const b = outOf(side, to.x, to.z) < outOf(core, to.x, to.z) ? side : core;
     to.x = Math.max(b.minX, Math.min(b.maxX, to.x));
     to.z = Math.max(b.minZ, Math.min(b.maxZ, to.z));
     return to;
   }
   /** Which way is out, from a place on the edge. */
   const outward = (x, z) => {
-    const on = (a, b) => Math.abs(a - b) < 2;
+    const on = (a, b) => Math.abs(a - b) < 4;
     if (on(x, core.maxX)) return [1, 0];
-    if (on(x, bounds.minX) || (on(x, core.minX) && !(side && z > side.minZ && z < side.maxZ))) return [-1, 0];
+    if (on(x, bounds.minX) || (on(x, core.minX) && !(z > side.minZ && z < side.maxZ))) return [-1, 0];
     return [0, Math.sign(z)];
   };
 
@@ -470,10 +468,10 @@ function network(N, E, EXITS, west) {
      all; less than nothing on it, and never more than GAP_REACH.
 
      Laying out the town's plots asks this several hundred thousand times, so
-     it is worked out once for every half unit of the ground, by each leg of
-     each road writing to the squares it is near, and read back from there. */
+     it is worked out once for every unit of the ground, by each leg of each road
+     writing to the squares it is near, and read back from there. */
   const GAP_REACH = 5;
-  const GAP_STEP = 0.5;
+  const GAP_STEP = 1;
   const GAP_PAD = 30;
   const [gapX, gapZ] = [bounds.minX - GAP_PAD, bounds.minZ - GAP_PAD];
   const gapW = Math.ceil((bounds.maxX + GAP_PAD - gapX) / GAP_STEP) + 1;

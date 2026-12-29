@@ -105,11 +105,11 @@ test('in at every door of Farm City, something bought, and out again', async ({ 
 test('in at every door of Khoni that says over it what it is, where an arrow shows the way to whoever sells if they cannot be seen, something bought, and out again', async ({ page }) => {
   const { ids, go } = await all(page, 'khoni', 'shopDoors'); const r = await go(ids); if (process.env.TELL) console.log(r.map((o) => JSON.stringify(o)).join('\n')); right(r); expect(await page.evaluate(() => window.arrows)).toBeGreaterThan(1); expect(page.broke).toEqual([]);
 });
-const PARTS = 6;
+const PARTS = 12;
 for (let part = 0; part < PARTS; part += 1) test(`in at every house and flat of Khoni, something bought, and out again: ${part + 1} of ${PARTS}`, async ({ page }) => {
-  const { ids, go } = await all(page, 'khoni', 'homeDoors'); const mine = ids.filter((_, i) => i % PARTS === part); const r = await go(mine); if (process.env.TELL) console.log(ids.length, r.map((o) => JSON.stringify(o)).join('\n')); expect(ids.length).toBe(125); right(r); expect(page.broke).toEqual([]);
+  const { ids, go } = await all(page, 'khoni', 'homeDoors'); const mine = ids.filter((_, i) => i % PARTS === part); const r = await go(mine); if (process.env.TELL) console.log(ids.length, r.map((o) => JSON.stringify(o)).join('\n')); expect(ids.length).toBeGreaterThan(230); right(r); expect(page.broke).toEqual([]);
 });
-for (const [town, doors, every, what] of [['country', 'shopDoors', 1, 'in Farm City'], ['khoni', 'shopDoors', 1, 'on the streets of Khoni'], ['khoni', 'homeDoors', 12, 'at people’s homes']]) test(`from wherever one stands in a room there is a way to whoever sells there, and nothing on it that one is caught at: ${what}`, async ({ page }) => {
+for (const [town, doors, every, what] of [['country', 'shopDoors', 1, 'in Farm City'], ['khoni', 'shopDoors', 1, 'on the streets of Khoni'], ['khoni', 'homeDoors', 25, 'at people’s homes']]) test(`from wherever one stands in a room there is a way to whoever sells there, and nothing on it that one is caught at: ${what}`, async ({ page }) => {
   await anAfternoonIn(page, town); const ids = await page.evaluate(([k, n]) => window.Farm3DScene[k]().map((d) => d.id).filter((_, i) => i % n === 0), [doors, every]);
   let n = 0; for (const id of ids) { const r = await page.evaluate((k) => window.everywhere(k), id); expect(r, id).toMatchObject({ caught: [] }); expect(r.n, id).toBeGreaterThan(12); n += r.n; }
   if (process.env.TELL) console.log(ids.length, n); expect(page.broke).toEqual([]);

@@ -29,7 +29,7 @@ And that is what is seen from the farm:
 | | In life | Until now | Now to be |
 | --- | --- | --- | --- |
 | From the gate of number 7 to the middle of the street behind | 190 m | 37 | 95 |
-| From the back fence to that street | | 4 | 60 |
+| From the back fence to that street | | 11 | 80 |
 | Along St. Nino Street to the main road | 97 m | 19 | 48 |
 | From the gate to the bazaar | 1,180 m | 230 | 590 |
 | From the bus station to the gate | 1,630 m | 315 | 815 |
@@ -42,7 +42,7 @@ And that is what is seen from the farm:
 the game asks of anybody, to go from the bus station to number 7, is over four
 minutes at a run and six and a half on foot, and every way to market three. At a
 half it is two and three, and one and a half to market; and behind the back fence
-there are sixty metres of other people's gardens before there is a street.
+there are eighty metres of other people's gardens before there is a street.
 
 It is one number (`MAP.life` in `khonimap.js`), and everything in the town is laid
 out by it. Should it one day be all of life after all, that is where it is changed.
@@ -88,7 +88,8 @@ Each is finished, tested and live before the next is begun.
 2. **The distances.** The town at half of life. Number 7 where it is on its street,
    its four neighbours round it as they were drawn, gardens and fields behind it as
    far as the next street. Everything else that stands in the town in the place that
-   the map gives it.
+   the map gives it. *(Done: `docs/ART_BIBLE.md`, 128. The pitch, St. George's and the
+   bazaar's own square came with it, since they are where they are.)*
 3. **What is really there.** The green beside the park is the central stadium, and
    gets a pitch; St. George's stands between that and the park; a school, the hospital,
    the petrol station at the corner of St. Nino Street.

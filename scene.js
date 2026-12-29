@@ -631,7 +631,7 @@ function startScene(bridge) {
     if (inside) return () => {};
     const who = from ? from.position : inCar ? carAt : at;
     const yaw = from ? new THREE.Euler().setFromQuaternion(from.quaternion, 'YXZ').y : cameraYaw();
-    const movers = town ? [...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes, farmer, carObject] : [...citizens?.people.meshes ?? [], farmer, carObject];
+    const movers = town ? [...town.people.meshes, ...town.traffic.meshes, ...town.strays?.meshes ?? [], farmer, carObject] : [...citizens?.people.meshes ?? [], farmer, carObject];
     return daylight.aim(activeScene, toSun, who.x, who.z, yaw, movers);
   }
 
@@ -4251,10 +4251,13 @@ ${shader.fragmentShader.replace(
   let rainActiveCount = 0;
   let rains = null; // the same thing where there is a card to do it properly (rain.js)
 
+  /* The roofs round there, from above, so that it is dry under them. */
+  const roofsBy = (place, x, z) => { place.look({ x, y: 2, z }); rains.look(renderer, place.stands, { x, z }); };
   function syncWeather(now) {
     const proximity = stormNear();
     if (rains) {
       const snow = sky2.snow;
+      if (town && !inside && (sky2.rain || sky2.wet) && rains.left(camera.position)) roofsBy(town, camera.position.x, camera.position.z);
       rains.update({ rain: inside ? 0 : sky2.rain, wet: inside ? 0 : sky2.wet, snow, now, wind: 1 + proximity * 2, still: reducedMotion() });
       return;
     }
@@ -4904,7 +4907,7 @@ ${lit}`;
   function syncRaid(dt) {
     if (!raiders?.on) return;
     raiders.step(dt, { her: me(), cat: pens?.pens.cat.find((o) => o.out)?.b ?? null, dog: pens?.pens.dog.find((o) => o.out)?.b ?? null, find: penned });
-    town?.strays.visit(raiders.guests, dt, (g) => [...yardToTown(g.x, g.z), g.yaw + LOT.yaw]);
+    town?.strays?.visit(raiders.guests, dt, (g) => [...yardToTown(g.x, g.z), g.yaw + LOT.yaw]);
   }
 
   /* The real ones, when they have come (pens.js); until then, and where they never
@@ -5731,7 +5734,7 @@ ${lit}`;
   let leaning = 0; // m: how much further she would have been but for it
   function cowsAbout(x, z) {
     if (leaning > 2.6) return [];
-    const all = town.strays.near(x, z);
+    const all = town.strays?.near(x, z) ?? [];
     return leaning > 0.9 ? all.map((o) => ({ ...o, r: o.r * 0.4 })) : all;
   }
 
@@ -5740,7 +5743,7 @@ ${lit}`;
     if (town && !inside) {
       town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, townMovers(toX, toZ), CLIMBS);
       const [want, got] = [Math.hypot(toX - fromX, toZ - fromZ), Math.hypot(out.x - fromX, out.z - fromZ)];
-      const by = town.strays.near(out.x, out.z, 1.6).length;
+      const by = town.strays?.near(out.x, out.z, 1.6).length;
       if (!by) leaning = 0; else if (got < want * 0.3) leaning += want - got;
       return;
     }
@@ -6849,6 +6852,7 @@ ${lit}`;
      sensible on each is for two thumbs only. */
   const ROAD_TOP = { highway: CAR_TOP, main: 11, street: 9, lane: 6.5, yard: 4.5 };
   const wheels = {};
+  let nobodyAbout = false; // khoniFolkOut
   const wheelHere = () => (wheels[town ? 'town' : 'country'] ??= buildWheel(town
     ? [...town.streets.edges.map((e) => ({ id: e.id, samples: e.samples, half: e.half, top: ROAD_TOP[e.cls] })), herDrive()]
     : ROUTES.map((r) => ({ id: r.id, samples: r.samples, half: ROAD_WIDTH / 2, top: THROUGH.has(r.id) ? CAR_TOP : 8 })), { half: CAR_SOLID.hx, turn: CAR_TURN }));
@@ -6930,10 +6934,10 @@ ${lit}`;
        is down, it goes no faster than it could stop from before the nearest
        person in its way. They are getting out of the way as well, so it is
        seldom felt as more than a lift of the foot. */
-    if (onShow && around() && Math.abs(carSpeed) > 0.05) {
+    if (onShow && around() && !nobodyAbout && Math.abs(carSpeed) > 0.05) {
       const back = carSpeed < 0;
       const from = [carAt.x, carAt.z, carHeading + (back ? Math.PI : 0), CAR_SOLID.hz, CAR_SOLID.hx];
-      const room = Math.min(around().people.ahead(...from), town?.strays.ahead(...from) ?? Infinity);
+      const room = Math.min(around().people.ahead(...from), town?.strays?.ahead(...from) ?? Infinity);
       // And, however long a frame has taken, not past them within it.
       const safe = Math.min(Math.sqrt(2 * CAR_BRAKE * 0.8 * Math.max(0, room - 0.4)), Math.max(0, room - 0.15) / Math.max(dt, 0.016));
       if (safe < 1.2 && Math.abs(throttle) > 0.3) hemmed = { at: performance.now(), back };
@@ -8863,12 +8867,15 @@ ${lit}`;
     return khoni;
   }
 
-  /* The map in the corner, and what the streets are called at their corners: when
+  /* The map in the corner, what the streets are called at their corners, and the cows
+     and dogs in them: when
      both the town and what it takes have come (outthere.js). */
   function signpost() {
     if (!khoni || !outThere || khoni.plates) return;
     khoni.plates = outThere.buildPlates({ streets: khoni.streets, solids: khoni.solids, walks: khoni.walks, doors: [...khoni.homes.map((h) => h.gate), ...khoni.centre.shops.map((s) => s.door), ...khoni.centre.places.map((p) => p.door)], anisotropy: textureAnisotropy() });
     khoni.scene.add(khoni.plates.mesh);
+    khoni.letOut(outThere.buildStrays);
+    if (town) khoni.strays.arrive();
     if (canvas.parentElement) {
       townMap = outThere.buildTownMap({
         host: canvas.parentElement, streets: khoni.streets, labels: outThere.mapLabels(khoni.streets, [...khoni.centre.landmarks, ...khoni.homes.filter((h) => h.who).map((h) => ({ label: NEIGHBOURS[h.who].name[0], x: h.house.x, z: h.house.z, when: () => Object.keys(NEIGHBOURS).some((k) => NEIGHBOURS[k].home === h.who && bridge.neighbours.memory(k)) })), { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
@@ -8902,7 +8909,7 @@ ${lit}`;
        again is sent there again. */
     if (to !== activeScene) activeScene.traverse((o) => o.geometry?.dispose());
     for (const o of [hemi, sun, sun.target, daylight?.probe, daylight?.wide, daylight?.wide.target, sky, heavens.group, rainMesh, rains?.group, farmer, carObject, everybody?.group]) if (o) to.add(o);
-    if (rains) { if (place) rains.look(renderer, place.stands, place.bounds); else rains.open(); }
+    if (rains) { if (place) roofsBy(place, x, z); else rains.open(); }
     // The mountains are one lot of mountains, wherever they are looked at from.
     if (khoni) { to.add(khoni.beyond.mesh); khoni.beyond.face(place ? KHONI_NORTH : FARM_NORTHWARD); }
     if (to !== activeScene) (place ? lawn : khoni?.turf)?.rest();
@@ -9162,7 +9169,7 @@ ${lit}`;
   function settleIn(place) {
     place.people.arrive();
     place.traffic.arrive();
-    place.strays.arrive();
+    place.strays?.arrive();
     lastTownAt = 0;
     /* Whoever is waiting for something from last time is still waiting,
        unless it is somewhere that is not there any more. */
@@ -9766,7 +9773,7 @@ ${lit}`;
   function townLook(cam) {
     town.people.look(cam);
     town.traffic.look(cam);
-    town.strays.look(cam);
+    town.strays?.look(cam);
     storesFor(cam);
     syncLamps(cam);
   }
@@ -9995,7 +10002,7 @@ ${lit}`;
     lendAHand(dt);
     town.traffic.update(dt, now);
     now.cars = townCars();
-    town.strays.update(dt, now);
+    town.strays?.update(dt, now);
   }
   /* And in Farm City; or not, while she is in one of its shops. */
   function syncCitizens(now) {
@@ -10542,7 +10549,7 @@ ${lit}`;
       for (let t = 0; t < seconds; t += dt) townLife(dt);
       return khoniBuilt().people.state();
     },
-    khoniFolkOut: (out, beasts = true) => { for (const top of [...khoniBuilt().people.meshes, ...(beasts ? khoniBuilt().strays.meshes : [])]) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
+    khoniFolkOut: (out, beasts = true) => { nobodyAbout = out && beasts; for (const top of [...khoniBuilt().people.meshes, ...(beasts ? khoniBuilt().strays.meshes : [])]) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
     /* And of Farm City, the same. */
     citizens: async () => { if (!(await outAndAbout)) return null; return { ...citizens.people.report(), walks: citizens.walks.report(), who: citizens.people.state(), lost: citizens.walks.lost.map((l) => ({ ...l, edge: undefined })) }; },
     citizensOut: async (out) => { if (await outAndAbout) for (const top of citizens.people.meshes) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
@@ -10598,7 +10605,7 @@ ${lit}`;
     cloudRow: (at) => Array.from(daylight.clouds.row(at)),
     /** What stands that many degrees to the right of north. */
     hillsSeen: (deg) => { const a = deg * THREE.MathUtils.DEG2RAD; const d = KHONI_NORTH.clone().multiplyScalar(Math.cos(a)).addScaledVector(KHONI_EAST, Math.sin(a)); return khoniBuilt().mountains.seen(renderer, d.x, d.z); },
-    roofAt: (x, z) => rains?.roof(renderer, x, z) ?? null,
+    roofAt: (x, z) => { if (town && rains?.left({ x, z })) roofsBy(town, x, z); return rains?.roof(renderer, x, z) ?? null; },
     cloudState: () => daylight?.clouds.state() ?? null,
     khoniHomes: () => JSON.parse(JSON.stringify(khoniBuilt().homes)),
     /* Number 7: where it is, how its gates stand, and a point of its own
@@ -11591,7 +11598,7 @@ ${lit}`;
     lawn?.again();
     khoni?.mountains?.again();
     herStock?.again();
-    if (town) rains?.look(renderer, town.stands, town.bounds);
+    if (town && rains) roofsBy(town, camera.position.x, camera.position.z);
   });
 
   let lastInteriorDraw = 0;

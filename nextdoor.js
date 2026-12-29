@@ -1,16 +1,12 @@
 /* nextdoor.js — the four houses round number 7, which are always the same
  * people's.
  *
- * Who lives where was drawn by hand, and all four houses were standing there
- * already (layPlots in khonihomes.js): across the street a soldier and his
+ * Who lives where was drawn by hand: across the street a soldier and his
  * family; beside them somebody who is never without a table and a bottle; next
- * door on the left somebody who mends cars; and on the right, over the side
- * street, an old lady by herself. What is theirs about a place is what is in
- * the yard, so that is what is made here, thing by thing, where any other house
- * in the town throws dice for it.
- *
- * The one next door looked the other way, to the street behind. He has his yard
- * on St. Nino Street, where the cars are, and the house stands behind that.
+ * door on the left somebody who mends cars; and on the right, a little way off, an
+ * old lady by herself. What is theirs about a place is what is in the yard, so
+ * that is what is made here, thing by thing, where any other house in the town
+ * throws dice for it.
  *
  * Who they are, what they say and what they want is people's business
  * (neighbours.js) and not in here. The names are made up.
@@ -20,9 +16,6 @@ import { LONG, LOT, lotToTown } from './plot.js';
 import { cottage, dice, frontFence, oda, railFence, standing, tree, twoStorey, vines } from './khonihomes.js';
 import { dropAt, fitOut, gasPipe, tube, washing } from './fittings.js';
 import { madeOf } from './surfaces.js';
-
-/** Whose house stands on which plot. */
-export const WHOSE = { 74: 'merab', 75: 'shalva', 63: 'gela', 5: 'zhuzhuna' };
 
 const OLD = '#8b8f8c';
 const RUBBER = '#26272a';
@@ -40,27 +33,29 @@ madeOf('wood', '#7a5636', '#9a7148');
 /* Where they are                                                        */
 /* -------------------------------------------------------------------- */
 
-/* The yard next door: its middle on number 7's own plan, how much of it there
-   is, and round it from the front left corner. The street behind takes a slice
-   off the back. */
-const NEXT = { x: -22.6, z: 4.8, w: 19, d: 17.6 };
+/* The number of each, its middle on number 7's own plan, how large it is, and which
+   way it looks. And behind the four of them on this side of the street, where the
+   next one is eighty metres off, what they grow. */
+const HERE = [
+  { id: 74, who: 'merab', at: [0.4, 28.5], w: 13.5, d: 13.2, turn: Math.PI },
+  { id: 75, who: 'shalva', at: [-12.95, 30.73], w: 12, d: 18, turn: Math.PI },
+  { id: 63, who: 'gela', at: [-22.6, 4.8], w: 19, d: 17.6, turn: 0 },
+  { id: 5, who: 'zhuzhuna', at: [26.2, 4.6], w: 13.5, d: 18, turn: 0 },
+];
+const BEHIND = [
+  { id: 90, grows: 'hazel', at: [0, -29.4], w: 26, d: 30 },
+  { id: 91, grows: 'maize', at: [-22.6, -21], w: 18.6, d: 33 },
+  { id: 92, grows: 'orchard', at: [26.2, -20.5], w: 17, d: 31 },
+  { id: 93, grows: 'hay', at: [-3, -57], w: 32, d: 22 },
+];
 /* And where whoever has something against number 7 would look in over the fence. */
 const NOSY = (([x, z]) => ({ x, z, yaw: LOT.yaw - 1.45, stand: { x, z } }))(lotToTown(14.15, 2.2));
 const ROUND = [[-10, 8.8], [-10, 1.2], [-5.4, -4.6], [-2.4, -8.8], [9, -8.8]];
 
-/** The four of them, picked out of everybody's plots, and the one next door
-    turned round. Nobody else has moved. */
-export function settle(plots) {
-  const at = plots.findIndex((p) => WHOSE[p.id] === 'gela');
-  // Whoever shared a fence with him has it to themselves now.
-  if (plots[at + 1]?.shares && plots[at + 1].id === plots[at].id + 1) plots[at + 1].shares = null;
-  const [x, z] = lotToTown(NEXT.x, NEXT.z);
-  // And his gate is on her street, as the soldier's over the road is.
-  const { street } = plots.find((p) => WHOSE[p.id] === 'merab');
-  plots[at] = { ...plots[at], x, z, w: NEXT.w, d: NEXT.d, yaw: LOT.yaw, street, shares: null, moved: true };
-  for (const p of plots) if (WHOSE[p.id]) p.who = WHOSE[p.id];
-  return plots;
-}
+const placed = ({ at, turn = 0, ...more }) => { const [x, z] = lotToTown(...at); return { ...more, x, z, yaw: LOT.yaw + turn, street: 'NIN-Y', cls: 'street', shares: null }; };
+/** The four of them, and what is behind; everybody else's is laid out round those. */
+export const neighbours = () => HERE.map(placed);
+export const behind = () => BEHIND.map(placed);
 
 /* And at number 7 itself, for whoever of them has come over: in at the narrow
    gate, up the drive, under the grapes and out among the beds; and at the end of
@@ -183,7 +178,7 @@ function known(blocks, plot, pen, o, { house, built, top, doorX, foot, out, sx, 
   const [dx, dz] = pen.world(doorX, foot + 0.35);
   const [kx, kz] = more.shut ? pen.world(gate[0] - 0.62, gate[1] + 0.2) : [dx, dz]; const [ix, iz] = house.world(door, built.wallFront + 0.5);
   return {
-    id: plot.id, who: plot.who, moved: plot.moved, kind: o.kind, x: plot.x, z: plot.z, yaw: plot.yaw, w: plot.w, d: plot.d, street: plot.street,
+    id: plot.id, who: plot.who, kind: o.kind, x: plot.x, z: plot.z, yaw: plot.yaw, w: plot.w, d: plot.d, street: plot.street,
     house: { x: house.x, z: house.z, w: o.w, d: o.d, yaw: plot.yaw, h: top },
     gate: { x: gx, z: gz }, // Through a door on the ground they can be seen to go; up a flight of steps they are not.
     door: { x: dx, z: dz, deep: o.kind === 'cottage' ? out + 0.8 : 0 }, bench: null,

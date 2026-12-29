@@ -45,10 +45,12 @@ function lieOf({ from, step, n, at }) {
     where the last of it lies down, `thick` how many handfuls to a square metre
     `near` her. Ground that is not level says so in `lie`: `at(x, z)` is how high
     it is drawn, asked at `n` by `n` places `step` apart. `covers` is what else
-    there is that nothing grows through, whatever its colour. */
-export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie = null, look, surfaces, sprigs = 256, lean = 4, map = 1024, far = 26, near = 6, thick = 34 }) {
-  const wide = bounds.maxX - bounds.minX + EDGE * 2;
-  const deep = bounds.maxZ - bounds.minZ + EDGE * 2;
+    there is that nothing grows through, whatever its colour. `around` is for a
+    place too large for one picture: that much of it each way from her, drawn again
+    when she has got near the edge of that; and `ground` is then asked for each time. */
+export function buildTurf({ renderer, bounds, around = 0, ground, solids, covers = [], lie = null, look, surfaces, sprigs = 256, lean = 4, map = 1024, far = 26, near = 6, thick = 34 }) {
+  const wide = around ? around * 2 : bounds.maxX - bounds.minX + EDGE * 2;
+  const deep = around ? wide : bounds.maxZ - bounds.minZ + EDGE * 2;
   const mid = [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2];
   const kept = new THREE.WebGLRenderTarget(map, Math.round((map * deep) / wide), { depthBuffer: true, generateMipmaps: false });
   kept.texture.name = 'turf-map';
@@ -58,8 +60,8 @@ export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie =
   /* ---------------------------------------------------------------- */
 
   const above = new THREE.OrthographicCamera(-wide / 2, wide / 2, deep / 2, -deep / 2, 0, 10);
-  above.position.set(mid[0], 5, mid[1]);
   above.up.set(0, 0, -1);
+  above.position.set(mid[0], 5, mid[1]);
   above.lookAt(mid[0], 0, mid[1]);
   const flat = new THREE.Scene();
   const colour = new THREE.ShaderMaterial({
@@ -75,9 +77,11 @@ export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie =
     vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: 'void main() { gl_FragColor = vec4( 0.0 ); }', side: THREE.DoubleSide, toneMapped: false,
   });
-  for (const m of [...ground, ...covers]) {
-    const copy = new THREE.Mesh(m.geometry, ground.includes(m) ? colour : shut);
-    copy.frustumCulled = false;
+  const copies = new THREE.Group();
+  flat.add(copies);
+  const layGround = () => { copies.clear(); const all = typeof ground === 'function' ? ground() : ground; for (const m of [...all, ...covers]) {
+    const copy = new THREE.Mesh(m.geometry, all.includes(m) ? colour : shut);
+    copy.frustumCulled = !!around;
     m.updateWorldMatrix(true, false);
     copy.matrixAutoUpdate = false;
     copy.matrix.copy(m.matrixWorld);
@@ -86,8 +90,9 @@ export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie =
     let was = 0;
     copy.onBeforeRender = () => { was = m.geometry.drawRange.count; m.geometry.setDrawRange(0, Infinity); };
     copy.onAfterRender = () => m.geometry.setDrawRange(0, was);
-    flat.add(copy);
-  }
+    copies.add(copy);
+  } };
+  if (!around) layGround();
   /* Everything that stands on it, from above: once a bit larger, where the grass
      is let grow, and once as it is, where there is none. */
   const plan = (list, more) => {
@@ -120,7 +125,11 @@ export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie =
   let planned = -1;
 
   const old = new THREE.Color();
-  function survey() {
+  function survey(eye = null) {
+    if (around) {
+      if (eye) { mid[0] = eye.x; mid[1] = eye.z; above.position.set(eye.x, 5, eye.z); uniforms.turfAt.value.set(mid[0] - wide / 2, mid[1] + deep / 2, 1 / wide, -1 / deep); }
+      layGround();
+    }
     // Her own yard is put up after the town is: see khoniBuilt in scene.js.
     if (planned !== solids.length + bare.length) {
       planned = solids.length + bare.length;
@@ -279,12 +288,13 @@ export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie =
   const m4 = new THREE.Matrix4();
   const box = new THREE.Box3();
   let surveyed = null;
+  const offMid = (p) => Math.max(Math.abs(p.x - mid[0]), Math.abs(p.z - mid[1]));
   /** Which squares to draw, and how much of each: before each picture. */
   function sort(camera, season, her = null) {
-    if (season !== surveyed || solids.length + bare.length !== planned) { surveyed = season; survey(); }
     camera.updateMatrixWorld();
     seen.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const eye = uniforms.turfEye.value.setFromMatrixPosition(camera.matrixWorld);
+    if (season !== surveyed || solids.length + bare.length !== planned || (around && offMid(eye) > around - far - 6)) { surveyed = season; survey(eye); }
     if (her) uniforms.turfHer.value.set(her.x, 0, her.z);
     let n = 0;
     const [ci, cj] = [Math.floor(eye.x / SQUARE), Math.floor(eye.z / SQUARE)];
@@ -318,6 +328,7 @@ export function buildTurf({ renderer, bounds, ground, solids, covers = [], lie =
     /** What the picture says of a place: its colour, and how high grass is let
         grow there, from none (0) through mown (a half) to by a wall (1). */
     at(x, z) {
+      if (around && offMid({ x, z }) > around - 2) survey({ x, z });
       const dot = new Uint8Array(4);
       const u = uniforms.turfAt.value;
       renderer.readRenderTargetPixels(kept, Math.floor((x - u.x) * u.z * kept.width), Math.floor((z - u.y) * u.w * kept.height), 1, 1, dot);

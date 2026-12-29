@@ -206,10 +206,12 @@ export function buildRain({ drops, splashes, roofs }, { wet, light, lamps, air }
   screen.add(quad);
   const flatOn = new THREE.Camera();
 
-  const PAST = 20; // metres: there are houses beyond the last street
-  /** Looks at `thing` from above. `bounds`: from the first of its streets to the last. */
-  function look(renderer, thing, bounds) {
-    const [minX, maxX, minZ, maxZ] = [bounds.minX - PAST, bounds.maxX + PAST, bounds.minZ - PAST, bounds.maxZ + PAST];
+  const ROUND = 130; // metres each way
+  let mid = null;
+  /** Looks at `thing` from above: at as much of it as there is round `at`. */
+  function look(renderer, thing, at) {
+    mid = { x: at.x, z: at.z };
+    const [minX, maxX, minZ, maxZ] = [at.x - ROUND, at.x + ROUND, at.z - ROUND, at.z + ROUND];
     const [w, d] = [maxX - minX, maxZ - minZ];
     kept ??= new THREE.WebGLRenderTarget(roofs, Math.round((roofs * d) / w), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     shared(kept.texture);
@@ -254,7 +256,9 @@ export function buildRain({ drops, splashes, roofs }, { wet, light, lamps, air }
   return {
     group, look,
     /** No roofs here that anybody knows of. */
-    open() { wet.roofAt.value.set(1e6, 1e6, 1, 1); },
+    open() { mid = null; wet.roofAt.value.set(1e6, 1e6, 1, 1); },
+    /** Has somebody there come far from the middle of what was looked at? */
+    left: (at) => !!mid && Math.hypot(at.x - mid.x, at.z - mid.z) > 50,
     /** Before each picture. `still` for somebody who has asked for less moving about. */
     update({ rain, wet: how, snow, now, wind = 1, still = false }) {
       const t = (now / 1000) % 3600;

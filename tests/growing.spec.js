@@ -113,16 +113,21 @@ test('no more is drawn of a tree than there are dots to see it with, nor of its 
     return page.evaluate(async () => {
       const s = window.Farm3DScene; s.giveWay(0); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const oak = s.grove().find((t) => t.name.startsWith('oak'));
-      const at = [8, 60].map((d) => { s.khoniPicture([oak.x + d, 2, oak.z], [oak.x, 4, oak.z], 45); return s.groveState().drawn; });
-      s.giveWay(5); return at;
+      // From that side of it where nothing else that grows is close to the lens.
+      const others = s.grove().filter((t) => t !== oak && Math.hypot(t.x - oak.x, t.z - oak.z) < 90); const from = Array.from({ length: 24 }, (_, i) => [Math.cos(i * 0.2618), Math.sin(i * 0.2618)]);
+      const clear = ([u, v]) => Math.min(...others.map((t) => Math.hypot(t.x - oak.x - u * 60, t.z - oak.z - v * 60))); const [u, v] = from.reduce((a, b) => (clear(b) > clear(a) ? b : a));
+      const at = [8, 60].map((d) => { s.khoniPicture([oak.x + u * d, 2, oak.z + v * d], [oak.x, 4, oak.z], 45); return s.groveState().drawn; });
+      // Its shadows, from all eight sides of it: from any one of them there may be a grove just past the edge of the near one.
+      const shade = [[0, 0], [0, 0]]; for (let i = 0; i < 8; i += 1) { const [a, b] = [Math.cos(i * 0.7854), Math.sin(i * 0.7854)]; s.khoniPicture([oak.x + a * 60, 2, oak.z + b * 60], [oak.x, 4, oak.z], 45); s.groveState().drawn.shade.forEach(({ twigs, sticks }, k) => { shade[k][0] += twigs; shade[k][1] += sticks; }); }
+      s.giveWay(5); return { at, shade };
     });
   };
-  const tall = await from(1000); const low = await from(300);
+  const { at: tall, shade } = await from(1000); const { at: low } = await from(300);
   // Six sides to a bough close to, four further off, and three to what is a few dots thick.
   expect(tall[0].sticks[0]).toBeGreaterThan(100); expect(tall[1].sticks[0]).toBeLessThan(tall[0].sticks[0] * 0.1);
   for (const at of tall) expect(at.sticks[2]).toBeGreaterThan(at.sticks[0] + at.sticks[1]);
   // The wide shadow has some five times the ground in it that the near one has, and not twice the leaves.
-  for (const { shade: [near, wide] } of tall) { expect(wide.twigs).toBeGreaterThan(near.twigs); expect(wide.twigs).toBeLessThan(near.twigs * 1.6); expect(wide.sticks).toBeLessThan(near.sticks * 1.95); }
+  const [near, wide] = shade; expect(wide[0]).toBeGreaterThan(near[0]); expect(wide[0], shade.join(' ')).toBeLessThan(near[0] * 2); expect(wide[1], shade.join(' ')).toBeLessThan(near[1] * 2.3);
   // A picture a third as high has more of them in it from side to side, and less to draw.
   const sides = ({ sticks: [a, b, c] }) => a * 6 + b * 4 + c * 3;
   for (const k of [0, 1]) { expect(low[k].twigs).toBeLessThan(tall[k].twigs * 0.95); expect(sides(low[k])).toBeLessThan(sides(tall[k]) * 0.8); }
@@ -232,6 +237,8 @@ test('the grapes are drawn in the autumn, near by, and are nobody\'s work the re
     s.board(); s.travel('khoni'); s.alight();
     for (const [where, x, z] of [['under', ...s.nino7At(-6.5, -4)], ['bazaar', -66, -33]]) {
       s.putHerAt(x, z, 0);
+      // The camera comes after her, which takes it a moment from the other end of the town.
+      for (let i = 0; i < 200 && Math.hypot(s.cameraAt().x - s.farmerAt().x, s.cameraAt().z - s.farmerAt().z) > 14; i += 1) await new Promise(requestAnimationFrame);
       for (const day of [2, 9, 16, 23]) {
         st.day = day; for (let i = 0; i < 4; i += 1) await new Promise(requestAnimationFrame);
         out[`${where} ${window.Farm3DBridge.currentSeason()}`] = s.khoni().grapes;

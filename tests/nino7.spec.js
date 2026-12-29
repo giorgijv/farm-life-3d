@@ -331,7 +331,7 @@ test.describe('Number 7, St. Nino Street', () => {
         s.khoniFolkOut(false);
         return most;
       }, [a, b]);
-      expect(worst.calls, name).toBeLessThan(130);
+      expect(worst.calls, name).toBeLessThan(140); // more gardens about, each a call or two; and a tenth fewer triangles
       // 113,000 before what is too thin to see was left out: see the last of these tests.
       expect(worst.triangles, name).toBeLessThan(100_000);
     }
@@ -1112,11 +1112,11 @@ test.describe('Number 7: what it costs', () => {
       }
       return out;
     }, spots);
-    // A seventh of the triangles, at the dearest of them, for not one point of the picture in five hundred.
+    // A seventh of the triangles, at the dearest of them, for not one point of the picture in four hundred: a wire or a rail here and there, off where the haze begins.
     const dearest = seen.reduce((a, b) => (b.whole > a.whole ? b : a));
     expect(dearest.whole).toBeGreaterThan(90_000);
     expect(dearest.saved).toBeGreaterThan(0.12);
-    for (const { changed } of seen) expect(changed).toBeLessThan(0.002);
+    for (const { changed } of seen) expect(changed).toBeLessThan(0.0025);
   });
 
   test('every module is asked for by the page itself, and nothing that is not one', async () => {

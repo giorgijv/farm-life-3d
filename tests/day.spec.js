@@ -223,7 +223,7 @@ test.describe('A day in town: what is open', () => {
     const about = async (tab, day) => {
       await load(tab, makeSave({ day, hurricanesSeen: 9 }));
       await at(tab, 18.5);
-      await tab.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); window.Farm3DScene.alight(); window.Farm3DScene.putHerAt(-58, -33); });
+      await tab.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('khoni'); window.Farm3DScene.alight(); window.Farm3DScene.putHerAt(-149.5, -85.1); });
       return tab.evaluate(() => window.Farm3DScene.khoniPeopleRun(0.05).filter((p) => p.do === 'walk').length);
     };
     const summer = await about(page, 9);
@@ -270,15 +270,20 @@ test.describe('A day in town: the night on the farm', () => {
       await page.evaluate(() => render());
       await expect(bed, `at ${hour}`).toBeVisible({ visible: there });
     }
-    // Not from the other end of the valley.
+    // Not at the wheel, at the other end of the town.
     await at(page, 21);
-    await page.evaluate(() => { const m = window.Farm3DScene.market(); render(); window.Farm3DScene.putFarmerAt(m.x, m.z); });
+    await page.evaluate(() => { const s = window.Farm3DScene; const { stop } = s.khoniCentre(); render(); s.board(); s.putCarAt(stop.x, stop.z, 0); });
     await frames(page);
     await bed.click();
     await expect(page.locator('#toast')).toHaveText(/sleeps at home/);
     // And nobody can put Khoni's own clock on.
     await page.evaluate(() => { state.clock = 'khoni'; render(); });
     await expect(bed).toBeHidden();
+    // But on foot there is a way home from there, in at the door and up to the bed.
+    await page.evaluate(() => { state.clock = 'quick'; render(); window.Farm3DScene.alight(); });
+    await bed.click();
+    expect(await page.evaluate(() => { const s = window.Farm3DScene; const far = s.going().on; s.walkOn(100, 1 / 30); return far; })).toBe(true);
+    await expect(page.locator('#toast')).toHaveText(/Good morning! It is \d\d:\d\d, day 2/);
   });
 
   test('she gets up in the morning, and the farm is as much older as she slept', async ({ page }) => {

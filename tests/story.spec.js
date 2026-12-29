@@ -63,7 +63,7 @@ test.describe('The arrival', () => {
     await expect(letter(page)).toBeHidden();
     // Then it stays on the screen, with how far it is, and the map marks it.
     await expect(note(page)).toContainText('St. Nino Street, 7');
-    await expect(page.locator('#storyFar')).toHaveText(/^3[01]0 m/);
+    await expect(page.locator('#storyFar')).toHaveText(/^[78]\d0 m/);
     const marks = await page.evaluate(() => { const s = window.Farm3DScene; return { marks: s.townMap().marks, wicket: s.nino7().wicket }; });
     expect(marks.marks.length).toBe(1);
     expect(Math.hypot(marks.marks[0].x - marks.wicket.x, marks.marks[0].z - marks.wicket.z)).toBeLessThan(0.1);
@@ -71,14 +71,14 @@ test.describe('The arrival', () => {
     await expect(page.locator('#onboardingBanner')).toBeHidden();
     // Nearer is less far.
     await page.evaluate(() => { const s = window.Farm3DScene, g = s.khoniPlaces().find((p) => p.home && Math.hypot(p.x, p.z) < 60); s.putHerAt(g.x, g.z); });
-    await expect(page.locator('#storyFar')).toHaveText(/^1\d0 m/);
+    await expect(page.locator('#storyFar')).toHaveText(/^3\d0 m/);
   });
 
   test('anybody can be asked the way, says it by the streets there are, and asks for nothing', async ({ page }) => {
     await load(page, { story: { at: 'way', first: true } });
     await expect.poll(async () => (await now(page)).way?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(300);
     const way = (await now(page)).way;
-    expect(way.length).toBeLessThan(420);
+    expect(way.length).toBeLessThan(950);
     expect(way.turns.map((t) => t.name).filter(Boolean)).toEqual(['kakabadze', 'senaki', 'martvili', 'main', 'nino']);
     expect(way.said).toMatch(/main road.*St\. Nino Street is on the right/);
     const heard = await page.evaluate(async () => {
@@ -174,7 +174,7 @@ test.describe('The arrival', () => {
     await outside(page, 6);
     await page.reload();
     await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
-    await expect.poll(async () => (await now(page)).far, { timeout: 30_000 }).toMatch(/3\d0 m/);
+    await expect.poll(async () => (await now(page)).far, { timeout: 30_000 }).toMatch(/[78]\d0 m/);
     await expect(letter(page)).toBeHidden(); // it has been read
     await post(page).click();
     await expect(letter(page)).toBeVisible();

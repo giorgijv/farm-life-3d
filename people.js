@@ -523,11 +523,23 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     return false;
   }
 
+  /* Of the paths and the doors of the town, those round about her: found anew when she has
+     gone some way, for it is far bigger than what there are people in. */
+  const round = { x: Infinity, z: Infinity, nodes: [], doors: [] };
+  function aboutHer() {
+    if (Math.hypot(round.x - her.x, round.z - her.z) > 10) {
+      const by = (far) => (n) => Math.hypot(n.x - her.x, n.z - her.z) < far;
+      Object.assign(round, { x: her.x, z: her.z, nodes: walks.nodes.filter(by(FAR + 4)), doors: walks.doors.filter((k) => k.deep < 3 && by(70)(k.node)) });
+    }
+    return round;
+  }
+
   /* Somewhere out of her sight for a person to set out from, about `far`
      from (x, z): a door, a gate or a turn of the street. */
   function hiding(x, z, least, most) {
-    for (let k = 0; k < 14; k += 1) {
-      const n = roll.pick(walks.nodes);
+    const { nodes } = aboutHer();
+    for (let k = 0; k < 14 && nodes.length; k += 1) {
+      const n = roll.pick(nodes);
       const d = Math.hypot(n.x - x, n.z - z);
       if (!n.on || n.theirs || d < least || d > most || !likely(n)) continue;
       if (Math.hypot(n.x - her.x, n.z - her.z) > FAR - 6 || seen(n.x, n.z)) continue;
@@ -675,8 +687,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     let start = null;
     let out = 0;
     let deep = 0;
-    if (!filling && roll.chance(0.45)) {
-      const d = roll.pick(walks.doors.filter((k) => k.deep < 3));
+    if (!filling && aboutHer().doors.length && roll.chance(0.45)) {
+      const d = roll.pick(aboutHer().doors);
       const r = Math.hypot(d.node.x - her.x, d.node.z - her.z);
       if (d.node.on && r > 5 && r < 60) { start = d.node; out = d.yaw || 1e-6; deep = d.deep; }
     }

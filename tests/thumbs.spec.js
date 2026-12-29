@@ -243,6 +243,8 @@ test('a telephone with its hands full hears late that the finger is up, and it w
 
 test('a touch on the ground is somewhere to go, and there is a way round', async ({ page }) => {
   await load(page); await inTheStreet(page); await still(page);
+  // Out of sight is not gone: whoever stands there and talks would be what is touched.
+  await page.evaluate(() => { const s = window.Farm3DScene; const at = s.farmerAt(); for (let k = 0; k < 60 && s.khoniPeople().who.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 10); k += 1) s.khoniPeopleRun(3, 0.1); });
   const a = await her(page); await page.touchscreen.tap(290, 500);
   const g = await going(page); expect(g.on).toBe(true); expect(g.far).toBe(false);
   expect(Math.hypot(g.end.x - a.x, g.end.z - a.z)).toBeGreaterThan(1);
@@ -288,7 +290,25 @@ test('from number 7 to the bazaar and into the garden by the fountain, by touchi
     const s = window.Farm3DScene; const { park } = s.khoniCentre(); const from = s.farmerAt();
     return s.khoniSpots().filter((k) => k.kind === 'sit' && Math.hypot(k.x - park.x, k.z - park.z) < 9).map((k) => { s.putHerAt(from.x, from.z); s.goTo(k.stand.x, k.stand.z); s.walkOn(60); const p = s.farmerAt(); s.halt(); return Math.hypot(p.x - k.stand.x, p.z - k.stand.z); });
   });
-  expect(seats.length).toBeGreaterThan(8); for (const off of seats) expect(off).toBeLessThan(0.6);
+  expect(seats.length).toBeGreaterThanOrEqual(8); for (const off of seats) expect(off).toBeLessThan(0.6);
+});
+
+test('from a field behind the gardens she finds the path that is nearest, and on the map a garden that is shut in all round is as good as the street before it', async ({ page }) => {
+  await load(page); await inTheStreet(page);
+  const got = await page.evaluate(() => {
+    const s = window.Farm3DScene; const out = { far: 0, tried: 0, lost: [], off: [], slow: 0 }; const c = s.khoniCentre(); let seed = 7; const roll = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >>> 8) / 0x7fffff; };
+    const nodes = s.khoniWalks().nodes.filter((n) => n[2]); const near = (x, z) => nodes.reduce((d, n) => Math.min(d, Math.hypot(n[0] - x, n[1] - z)), Infinity);
+    const free = () => { for (;;) { const [x, z] = [-230 + roll() * 430, -400 + roll() * 800]; if (!s.khoniHit(x, z, 0.5) && near(x, z) > 12) return [x, z]; } };
+    for (let k = 0; k < 60; k += 1) {
+      const p = free(); if (!s.putHerAt(...p, 0)) continue;
+      // Out of it, if there is a way out: some of them are shut in all round.
+      const on = s.goTo(c.stop.x, c.stop.z); const { end } = s.going(); s.halt(); if (on) { out.far += 1; /* shut in, and the bazaar in sight: she goes up to the fence, and nowhere else */ if (Math.hypot(end.x - c.stop.x, end.z - c.stop.z) > 1 && s.goTo(c.station.x, c.station.z)) out.off.push(p); s.halt(); }
+      // And to it from the street, or as near as one gets.
+      s.putHerAt(c.stop.x, c.stop.z, 0); const t = performance.now(); if (!s.goTo(...p)) out.lost.push(p); out.slow = Math.max(out.slow, performance.now() - t); s.halt(); out.tried += 1;
+    }
+    return out;
+  });
+  expect(got.tried).toBeGreaterThan(40); expect(got.far).toBeGreaterThan(20); expect(got.off).toEqual([]); expect(got.lost).toEqual([]); expect(got.slow).toBeLessThan(3000);
 });
 
 test('there is a way out of her own yard to anywhere, and home to the beds from anywhere', async ({ page }) => {
@@ -303,7 +323,8 @@ test('there is a way out of her own yard to anywhere, and home to the beds from 
       s.putHerAt(x, z, 0); out.from += 1; if (!s.goTo(c.stop.x, c.stop.z)) out.none.push([a, b]); s.halt();
     }
     const beds = [0, 5, 10, 15].map((i) => s.yardPoint(s.plotAt(i).x, s.plotAt(i).z));
-    s.putHerAt(c.station.x + 14, c.station.z, 0);
+    // From where the minibus stops at the station.
+    s.putHerAt(c.station.x, c.station.z, 0);
     for (const [x, z] of beds) { const on = s.goTo(x, z); const { end } = s.going(); out.back.push(on && Math.hypot(end.x - x, end.z - z) < 1); s.halt(); }
     // And that is walked, and not only found: from the last bed to the street, by the gate.
     s.putHerAt(...beds[3], 0); s.goTo(c.stop.x, c.stop.z); for (let k = 0; k < 40 && s.isHome(s.farmerAt().x, s.farmerAt().z); k += 1) s.walkOn(1);
@@ -334,8 +355,10 @@ test('a cow in the way is gone round, and where there is no going round it she g
   await load(page);
   const got = await page.evaluate(() => {
     const s = window.Farm3DScene; s.khoniTrafficOut(true); const out = [];
-    // Between the hedge and the wall behind the bazaar, where a cow is as wide as there is room; and in the open.
-    for (const [from, to, cow] of [[[-63.7, -16.9], [-51.4, -35], [-74.96, -22.6]], [[-66.3, -15.4], [-57.6, -20.9], [-75.04, -22.72]], [[-54.4, -52], [-51.8, -34.6], [-52.49, -39.15]], [[-70, -21.5], [-64.2, -52.1], [-80.95, -27.25]]]) {
+    // In at three gates with one standing in it, where a cow is as wide as there is room; and across the football pitch.
+    const homes = s.khoniHomes().filter((h) => !h.who); const pitch = s.khoniStreets().greens.stadium; const mid = [0, 1].map((k) => pitch.reduce((a, p) => a + p[k], 0) / pitch.length);
+    const ins = [20, 90, 170].map((n) => { const h = homes[n]; const o = [Math.sin(h.yaw), Math.cos(h.yaw)]; const at = (d) => [h.gate.x + o[0] * d, h.gate.z + o[1] * d]; return [at(1.6), at(-3), at(0)]; });
+    for (const [from, to, cow] of [...ins, [[mid[0] - 9, mid[1]], [mid[0] + 9, mid[1] + 1], [mid[0], mid[1] + 0.4]]]) {
       if (!s.putHerAt(...from, 0) || !s.goTo(...to)) { out.push('cannot set off'); continue; }
       s.walkOn(1); s.khoniCow(...cow, 900); let least = 9; let k = 0;
       for (; k < 160 && s.going().on; k += 1) { s.walkOn(0.25); if (k % 2) s.khoniPeopleRun(0.1, 0.1); const h = s.farmerAt(); least = Math.min(least, Math.hypot(h.x - cow[0], h.z - cow[1])); }

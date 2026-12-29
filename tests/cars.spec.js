@@ -91,7 +91,7 @@ test('they come when the town is up, hers among them, and she can still get into
     // Up to it, and in, and a little way along.
     s.putHerAt(car.x + 1.6, car.z); out.board = s.board(); await window.pictures(2);
     // In the middle of town, where there are some on the move.
-    s.alight(); s.putHerAt(-33, -5); s.khoniPeopleRun(15); await window.pictures(3); const c = s.khoniTraffic(); out.busy = [c.coaches.drawn, c.shown.near + c.shown.far, c.cars.length];
+    s.alight(); s.putHerAt(-85.1, -12.9); s.khoniPeopleRun(15); await window.pictures(3); const c = s.khoniTraffic(); out.busy = [c.coaches.drawn, c.shown.near + c.shown.far, c.cars.length];
     s.putHerAt(car.x + 1.6, car.z); s.board(); await window.pictures(2);
     const from = [s.car().x, s.car().z]; for (let i = 0; i < 25; i += 1) { s.drive(0, -1); await window.pictures(1); } s.drive(0, 0);
     out.went = Math.hypot(s.car().x - from[0], s.car().z - from[1]);

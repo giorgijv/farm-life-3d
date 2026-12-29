@@ -1,27 +1,29 @@
 /* khonisites.js — where Khoni's public buildings stand.
  *
  * The map this town is traced from shows streets and green areas and does not
- * say what stands where, so every one of these places was chosen by eye. What
- * they are is Khoni's: it has a cathedral of St. George beside the central
- * park, a town hall, a theatre, a museum of its own history, a bazaar. Where
- * and what like is this game's.
+ * say what stands where. The open street map says some of it: that St. George's is
+ * on the other side of the street from the park, by itself; and that something as
+ * large as a town hall stands across the main road from it (© OpenStreetMap
+ * contributors). The rest was chosen by eye. What they are is Khoni's; what like
+ * is this game's.
  *
- * `x, z` is the middle of the building, `w` along its front and `d` back from
- * it, and `yaw` the way its front looks (0 is +z). They are here, by
+ * `px` is the middle of the building on that map, `w` along its front and `d`
+ * back from it, and `yaw` the way its front looks (0 is +z). They are here, by
  * themselves, because two things have to agree on them: whatever builds them
  * and whatever must not build there.
  */
-import { STAND, stand } from './khonimap.js';
+import { STAND, stand, toWorld } from './khonimap.js';
 
+const site = (px, w, d, yaw) => { const [x, z] = toWorld(px); return { x, z, w, d, yaw }; };
 export const SITES = {
-  church: { x: -41, z: -83.5, w: 9, d: 13, yaw: 2.985 }, // its door to the west, as they are
-  theatre: { x: -26.3, z: -59.9, w: 12, d: 8, yaw: -0.262 },
-  museum: { x: -46.1, z: -70.8, w: 9, d: 6.4, yaw: 1.309 },
-  townhall: { x: -88.6, z: -52.2, w: 14, d: 10, yaw: 2.54 },
-  market: { x: -91, z: -32.5, w: 14, d: 8.6, yaw: 1.178 },
-  flatsA: { x: -13, z: -15.5, w: 22, d: 8, yaw: 0 },
-  flatsB: { x: 12, z: -15.5, w: 22, d: 8, yaw: 0 },
-  guesthouse: { x: 79.5, z: 140, w: 12, d: 9, yaw: 2.225 },
+  church: site([302, 573], 9, 13, 2.985), // its door to the west, as they are
+  theatre: site([384.8, 663.8], 12, 8, -0.199),
+  museum: site([246.9, 616.1], 9, 6.4, -1.941),
+  townhall: site([72.2, 634.8], 14, 10, 2.513),
+  market: site([128, 776], 14, 8.6, 1.42),
+  flatsA: site([500.1, 925.4], 22, 8, 0.027),
+  flatsB: site([575.2, 926.8], 22, 8, -0.09),
+  guesthouse: site([1009.3, 1719.2], 12, 9, 2.19),
 };
 
 /* What is sold in the open: at the four tables in the covered hall, and out of the four
@@ -39,14 +41,16 @@ export const OUTDOORS = {
   's-flowers': { name: 'Mzia’s Flowers', sign: 'flowers', who: ['Mzia', 'მზია'], sort: 'bebia', seed: 9 },
 };
 
-/* The stretch of the main road that is shops on both sides, from the park to
-   the bend past the turning, by the names of its pieces. No house has its
-   gate on it. */
-export const HIGH_STREET = ['J0-WS', 'WS-C', 'C-LP1', 'LP1-D', 'D-LP2', 'LP2-G1', 'G1-V0', 'V0-G'];
+/* The stretch of the main road that is shops on both sides, from the corner of the
+   park down past the bazaar, by the names of its pieces. No house has its gate on
+   it. */
+export const HIGH_STREET = ['WS-C', 'C-LP1', 'LP1-D', 'D-LP2', 'LP2-G1'];
 
 /* The bazaar and the minibus stand: the ground inside the little loop and the
-   strip between it and the street behind. */
-export const BAZAAR = [[-74, -50], [-63, -44], [-51, -31], [-55, -23], [-70, -22], [-76, -30]];
+   strip between it and the street behind, on the map. The tables are in the middle
+   of the loop. */
+export const BAZAAR = [[118, 726], [168, 733], [206, 716], [262, 772], [262, 800], [236, 824], [176, 812], [94, 806], [92, 780], [108, 748]].map(toWorld);
+export const STALLS_AT = toWorld([213, 772]);
 
 /* The bus station (station.js), which is in the corner the map has its pin in:
    by (u, v), along P. Kakabadze Street from the crossing and back from it. The

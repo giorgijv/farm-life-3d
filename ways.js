@@ -79,17 +79,21 @@ export function buildWays({ area, blocked, cell = 0.2 }) {
 
   /** The corners of the way from `a` to `b`, `b` the last of them. If there is no
       standing at `b`, as near to it as there is; if there is no getting there,
-      as near as there is of that. Null where there is no way at all. */
+      as near as there is of that. Null where there is no way at all.
+
+      `b` can be a question too, asked of every place in turn, nearest first: is this
+      one? Then it is to the first that is, or null. */
   function find(a, b, also = null) {
+    const asked = typeof b === 'function';
     const open = also ? (i) => free(i) && !also(X(i), Z(i)) : free;
     const start = nearest(a.x, a.z, open, 1.6);
     if (start < 0) return null;
-    const there = at(b.x, b.z);
+    const there = asked ? -1 : at(b.x, b.z);
     const exact = there >= 0 && open(there);
-    const goal = exact ? there : nearest(b.x, b.z, open, 2.4);
-    if (goal < 0) return null;
-    const [gx, gz] = [X(goal), Z(goal)];
-    const guess = (i) => { const [dx, dz] = [Math.abs(X(i) - gx), Math.abs(Z(i) - gz)]; return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz); };
+    let goal = asked || exact ? there : nearest(b.x, b.z, open, 2.4);
+    if (goal < 0 && !asked) return null;
+    const [gx, gz] = asked ? [0, 0] : [X(goal), Z(goal)];
+    const guess = asked ? () => 0 : (i) => { const [dx, dz] = [Math.abs(X(i) - gx), Math.abs(Z(i) - gz)]; return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz); };
     for (const i of touched) { cost[i] = Infinity; from[i] = -1; }
     touched = [start];
     cost[start] = 0;
@@ -98,6 +102,7 @@ export function buildWays({ area, blocked, cell = 0.2 }) {
     while (heap.length && !got) {
       const [f, i] = take(heap);
       if (f > cost[i] + guess(i) + 1e-4) continue; // a longer way to somewhere since reached
+      if (asked && b(X(i), Z(i))) goal = i;
       if (i === goal) { got = true; break; }
       const [ci, ck] = [i % nx, Math.floor(i / nx)];
       for (const [di, dk, l] of STEPS) {
@@ -106,7 +111,7 @@ export function buildWays({ area, blocked, cell = 0.2 }) {
         const n = nk * nx + ni;
         if (!open(n)) continue;
         const c = cost[i] + l * cell * (known[n] < 2 ? TIGHT : 1);
-        if (c >= cost[n] - 1e-6) continue;
+        if (c >= cost[n] - 1e-4) continue; // what is kept is only so exact, and a way no better must not be looked into again
         // Not between two things that touch at the corner.
         if (di && dk && (!open(ck * nx + ni) || !open(nk * nx + ci))) continue;
         if (cost[n] === Infinity) touched.push(n);
@@ -116,6 +121,7 @@ export function buildWays({ area, blocked, cell = 0.2 }) {
         put(heap, [c + g, n]);
       }
     }
+    if (asked && !got) return null;
     const end = got ? goal : near;
     const cells = [];
     for (let i = end; i >= 0; i = from[i]) cells.push({ x: X(i), z: Z(i) });

@@ -10,9 +10,11 @@ import { dice } from './khonihomes.js';
 import { COUNTERS, LOOKS, lasts } from './counters.js';
 
 const WOMEN = ('Lamara Natela Tsitsino Venera Dodo Leila Meri Mzeo Endzela Ia Iamze Inga Irine Khatuna Ketino Lali Lela Liana Luiza Maia Maka Medea Natia Nanuli Nona Nora Rusudan Salome Sopio Tatia Tea Teona Tina Tinatin Tsira '
-  + 'Tsisana Vardo Zeinab Zina Gulnara Guliko Gulisa Eka Elza Dali Bela Asmat Barbare Eliso Esma Fati Izolda Julieta Klara Lida Lika Lola Mariam Marine Marika Nato Nineli Ofelia Pikria Raisa Rita Roza Tebrone Vera Veriko Zaira Aniko Babutsa Domna').split(' ');
+  + 'Tsisana Vardo Zeinab Zina Gulnara Guliko Gulisa Eka Elza Dali Bela Asmat Barbare Eliso Esma Fati Izolda Julieta Klara Lida Lika Lola Mariam Marine Marika Nato Nineli Ofelia Pikria Raisa Rita Roza Tebrone Vera Veriko Zaira Aniko Babutsa Domna '
+  + 'Marina Naira Nazibrola Natali Nelly Lili Lolita Ludmila Ekaterine Eter Elisabed Engeli Eva Maro Margo Marta Mimoza Mtvarisa Mzisadar Mzekala Tamila Tamta Tekle Teo Tsaro Tsitsi Tsaguli Tutula Turpa Shushana Sidonia Suliko Sveta Pati Pelagia Ksenia Kesaria Keto Khatia Khvaramze Khanum Kira Anastasia Anna Aza Agrafina Babilina Darina Despine Diana Dina Dodona Donara Feride Fotine Gvantsa Gulnazi Ineza Isolda Ivlita Jana Jujuna Laura Lea Lina Lucia Magda Olia Rimma Sulamita Varvara Violeta Zhana Zoia Zizi').split(' ');
 const MEN = ('Akaki Aleko Amiran Anzor Archil Avtandil Bachana Beso Bichiko Demur Emzar Givi Gocha Guram Ilia Irakli Jumber Kakha Karlo Kote Lado Lasha Levan Luka Malkhaz Mamuka Mikheil Murman Nugzar Otar Paata Ramaz Revaz Roin Rostom Sandro '
-  + 'Shota Tamaz Tariel Temur Tengiz Ushangi Valiko Vaso Vazha Zaza Zakaria Zaal Vakho Valeri Vano Tedo Spiridon Simon Severian Sergo Robinzon Raul Platon Parmen Nestor Nika Misha Luarsab Kalistrate Jondo Iason Gerasime Geno Gaioz Elguja Ambrosi').split(' ');
+  + 'Shota Tamaz Tariel Temur Tengiz Ushangi Valiko Vaso Vazha Zaza Zakaria Zaal Vakho Valeri Vano Tedo Spiridon Simon Severian Sergo Robinzon Raul Platon Parmen Nestor Nika Misha Luarsab Kalistrate Jondo Iason Gerasime Geno Gaioz Elguja Ambrosi '
+  + 'Abel Albert Alika Aleksi Alfred Amberki Anton Antimoz Apolon Aslan Bakar Bakuri Boria Bidzina Besarion Chabuki Chichiko Datuna Dimitri Domenti Dursun Edisher Eduard Elizbar Emil Erasti Erekle Ermile Evgeni Filipe Galaktion Germane Goderdzi Grigol Gurgen Ioseb Ipolite Isidore Ivane Ivliane Jaba Jimsher Joni Julieri Kapiton Karaman Khariton Khvicha Kirile Koba Konstantine Kukuri Kuji Lavrenti Leri Leonti Loti Lukaia Maksime Manuchar Mate Mindia Mirian Murad Nikoloz Noe Onise Papuna Pantelei Petre Porfile Pridon Rati Samson Serapion Silovan Soso Tite Trifon Tsotne Ucha Varlam Viktor Vissarion Vladimer Zviad').split(' ');
 
 /* -------------------------------------------------------------------- */
 /* Who lives together                                                    */
@@ -39,6 +41,10 @@ export const FAMILIES = [
   { id: 'sisters', opens: ['bebia'], with: [['bebia', 'bebia', 'easy']], old: 2 },
   { id: 'grown', opens: ['papa'], with: [['girl', 'child', 'desk'], ['woman', 'works', 'end']], old: 1 },
   { id: 'busy', opens: ['woman', 'works'], with: [['girl', 'child', 'end']], old: 0 },
+  { id: 'brothers', opens: ['papa'], with: [['papa', 'papa', 'easy']], old: 2 },
+  { id: 'father', opens: ['man', 'works'], with: [['boy', 'child', 'desk']], old: 0 },
+  { id: 'cooks', opens: ['man', 'home'], with: [['woman', 'works', 'easy']], old: 0 },
+  { id: 'under', opens: ['papa'], with: [['woman', 'works', 'end'], ['man', 'works', 'easy']], old: 1 },
 ];
 
 /* -------------------------------------------------------------------- */
@@ -247,7 +253,7 @@ export function settle(doors) {
   [...doors].sort(([a], [b]) => (a < b ? -1 : 1)).forEach(([id, { kind, x, z }], k) => {
     const roll = dice(k * 31 + 977); for (let i = 0; i < 3; i += 1) roll(); const flat = kind === 'flat';
     // Round and round, so that there are as many of one as of another, and not two of a kind side by side.
-    let family = FAMILIES[(k * 7 + Math.floor(k / FAMILIES.length) * 3) % FAMILIES.length];
+    let family = FAMILIES[(k * 5 + Math.floor(k / FAMILIES.length) * 3) % FAMILIES.length];
     let names = family.opens[0] === 'bebia' || family.opens[0] === 'woman' ? women : men; if (!names.length) { names = names === women ? men : women; family = FAMILIES[names === men ? 1 : 0]; }
     const who = names.splice(Math.floor(roll() * names.length), 1)[0]; const old = ['bebia', 'papa'].includes(family.opens[0]);
     // Whatever there are the fewest of till now, of what they can make in a house like that; of as few, the next in turn. And not what is made next door.

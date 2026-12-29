@@ -46,7 +46,9 @@ middle of the road pixels it sat on, and the result scored against the image:
 One map pixel is 0.18 units, so the town is 194 x 346 units with 2,760 units of
 road. That was put down here as roughly a third of life size, by eye; measured
 against the open street map it is a fifth (docs/STREETS_PLAN.md). About half a
-minute end to end by car, and a minute and a half on foot.
+minute end to end by car, and a minute and a half on foot. *(Since version 122 it
+is half of life: 501 x 896 units with 7,700 units of road, and a minute and a
+quarter by car.)*
 
 ## How it fits the game
 

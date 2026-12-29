@@ -16,7 +16,7 @@ const INK = {
   land: '#e9e4d3', street: '#ffffff', edge: '#c9c1ab', main: '#f4c95d', mainEdge: '#c9982f',
   green: '#a9d48f', building: '#cdbfa5', her: '#d8433b', car: '#2f6fd0', text: '#4a4232', place: '#8a3f2a',
 };
-const PX = 5; // canvas pixels to a unit of the town
+const PX = 2.4; // canvas pixels to a unit of the town
 
 /** What goes on the map: every street, the longest first, with all the places it
     could be written at, `at`: along itself, the way it runs there, from the middle of its

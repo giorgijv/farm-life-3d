@@ -31,9 +31,12 @@
  * lays the farm out in.
  */
 import { GROUND, flight } from './legs.js';
+import { toWorld } from './khonimap.js';
 
-/** Where it is, on the town's map, and which way it looks. */
-export const LOT = { x: 32.6, z: 113.1, w: 26, d: 28, yaw: 1.307 };
+/** Where it is, on the town's map, and which way it looks: a hundred metres down
+    St. Nino Street from the main road, in life, on the right. */
+const [X, Z] = toWorld([781.5, 1609.1]);
+export const LOT = { x: X, z: Z, w: 26, d: 28, yaw: 1.307 };
 
 const HW = LOT.w / 2;
 const HD = LOT.d / 2;

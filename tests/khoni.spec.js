@@ -112,16 +112,16 @@ test.describe('Khoni: the map', () => {
     const s = await page.evaluate(() => window.Farm3DScene.khoniStreets());
     const streets = s.edges.filter((e) => !e.beyond);
 
-    // 1080 by 1930 pixels of map, at 0.18 of a unit each.
-    expect(s.core.maxX - s.core.minX).toBeCloseTo(194.4, 1);
-    expect(s.core.maxZ - s.core.minZ).toBeCloseTo(347.4, 1);
+    // 1080 by 1930 pixels of map, at 0.928 of a metre each (docs/STREETS_PLAN.md), and half of that.
+    expect(s.core.maxX - s.core.minX).toBeCloseTo(501.1, 1);
+    expect(s.core.maxZ - s.core.minZ).toBeCloseTo(895.5, 1);
     // And on the side the bus station is on, a piece of the second one (station.spec.js).
     expect(s.bounds).toEqual({ ...s.core, minX: s.west.minX });
-    expect(s.core.minX - s.bounds.minX).toBeCloseTo(45, 0);
+    expect(s.core.minX - s.bounds.minX).toBeCloseTo(116, 0);
     const length = (cls) => streets.filter((e) => !e.west && (!cls || e.cls === cls)).reduce((a, e) => a + e.length, 0);
-    expect(length()).toBeGreaterThan(2650);
-    expect(length()).toBeLessThan(2850);
-    expect(length('main')).toBeGreaterThan(250);
+    expect(length()).toBeGreaterThan(6900);
+    expect(length()).toBeLessThan(7300);
+    expect(length('main')).toBeGreaterThan(650);
 
     const names = await page.evaluate(() => {
       const t = window.Farm3DScene;
@@ -630,13 +630,13 @@ const pixels = (page, from, at) => page.evaluate(async ([p, t]) => {
 }, [from, at]);
 
 test.describe('Khoni: the houses', () => {
-  test('a hundred and more homes, each on its own street, none in the road or in another', async ({ page }) => {
+  test('two hundred and more homes, each on its own street, none in the road or in another', async ({ page }) => {
     await load(page);
     const { homes, streets } = await page.evaluate(() => ({
       homes: window.Farm3DScene.khoniHomes(), streets: window.Farm3DScene.khoniStreets(),
     }));
-    expect(homes.length).toBeGreaterThan(100);
-    expect(homes.length).toBeLessThan(150);
+    expect(homes.length).toBeGreaterThan(220);
+    expect(homes.length).toBeLessThan(300);
     const kinds = homes.reduce((n, h) => ({ ...n, [h.kind]: (n[h.kind] ?? 0) + 1 }), {});
     for (const k of ['oda', 'twoStorey', 'cottage']) expect(kinds[k], k).toBeGreaterThan(15);
 
@@ -751,7 +751,7 @@ test.describe('Khoni: the houses', () => {
       look[season] = await p.evaluate(() => window.Farm3DScene.khoniLook());
       // Straight down on a yard, which is mostly grass.
       const h = await p.evaluate(() => {
-        const far = (q) => Math.hypot(q.x - 60.8, q.z + 80.9);
+        const far = (q) => Math.hypot(q.x - 156.7, q.z + 208.5);
         return window.Farm3DScene.khoniHomes().reduce((a, b) => (far(b) < far(a) ? b : a));
       });
       look[season].ground = (await pixels(p, [h.x, 26, h.z + 10], [h.x, 0, h.z])).low;
@@ -797,16 +797,15 @@ test.describe('Khoni: the camera', () => {
     await page.setViewportSize({ width: 560, height: 420 });
     await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 125); });
     await load(page);
-    await page.evaluate(() => window.Farm3DScene.travel('khoni'));
-    await frames(page, 6);
+    // On the football pitch, where there is nothing for a camera to keep out of.
+    await page.evaluate(() => { const s = window.Farm3DScene; s.travel('khoni'); const p = s.khoniStreets().greens.stadium; s.putHerAt(...[0, 1].map((k) => p.reduce((a, q) => a + q[k], 0) / p.length), 0); });
+    await frames(page, 24);
     const behind = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       const from = s.cameraAt();
       const her = s.farmerAt();
-      // Eight paces up the open road she comes in by.
-      const [x, z] = Array.from({ length: 24 }, (_, k) => (k * Math.PI) / 12)
-        .map((a) => [her.x + Math.sin(a) * 8, her.z + Math.cos(a) * 8])
-        .find(([a, b]) => s.khoniOnRoad(a, b, -0.5) && s.putHerAt(a, b));
+      // Eight paces on from there.
+      const [x, z] = [her.x + 5, her.z - 6.2]; s.putHerAt(x, z);
       const t0 = performance.now();
       while (performance.now() - t0 < 1000) await new Promise((r) => requestAnimationFrame(r));
       const to = s.cameraAt();
@@ -884,7 +883,7 @@ test.describe('Khoni: the centre', () => {
         if (s.khoniHit(door.x, door.z)) return true;
         const seen = new Set(['0,0']);
         const next = [[0, 0]];
-        while (next.length && seen.size < 6000) {
+        while (next.length && seen.size < 30000) {
           const [i, j] = next.shift();
           const [x, z] = [door.x + i * 0.4, door.z + j * 0.4];
           if (s.khoniOnRoad(x, z)) return false;
@@ -1009,7 +1008,7 @@ test.describe('Khoni: the people', () => {
   });
 
   test('by day the bazaar is busy, and in the small hours hardly anyone is about', async ({ page }) => {
-    const noon = await among(page, [-58, -33]);
+    const noon = await among(page, [-149.5, -85.1]);
     expect(noon.length).toBeGreaterThan(40);
     const doing = (k) => noon.filter((p) => p.do === k).length;
     expect(doing('walk')).toBeGreaterThan(12);
@@ -1017,19 +1016,21 @@ test.describe('Khoni: the people', () => {
     expect(new Set(noon.map((p) => p.sort)).size).toBeGreaterThan(4);
 
     const late = await page.context().newPage();
-    const night = await among(late, [-58, -33], { hour: 2.5 });
+    const night = await among(late, [-149.5, -85.1], { hour: 2.5 });
     expect(night.length).toBeLessThan(10);
     expect(night.filter((p) => p.do === 'sell' || p.do === 'talk')).toEqual([]);
   });
 
   test('they are where they should be: on the seats, behind the stalls, and off the main road', async ({ page }) => {
-    await among(page, [-58, -33]);
+    await among(page, [-149.5, -85.1]);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const out = { sat: 0, sold: 0, wrong: [], walked: 0, road: 0, inside: [], leapt: 0 };
       const spots = new Map(s.khoniSpots().map((k) => [k.id, k]));
-      const last = new Map();
-      for (let t = 0; t < 45; t += 0.1) {
+      const last = new Map(); const green = s.khoniStreets().greens.park; const mid = [0, 1].map((i) => green.reduce((a, q) => a + q[i], 0) / green.length);
+      for (let t = 0; t < 50; t += 0.1) {
+        // By the stalls, and then in the park, which is somewhere else: beside the fountain.
+        if (t > 25 && !out.park) { out.park = [[9, 0], [0, 9], [-9, 0], [0, -9]].some(([u, v]) => s.putHerAt(mid[0] + u, mid[1] + v)); s.khoniPeopleRun(20); last.clear(); }
         for (const p of s.khoniPeopleRun(0.099)) {
           const at = spots.get(p.spot);
           const off = at ? Math.hypot(at.x - p.x, at.z - p.z) : 0;
@@ -1053,7 +1054,8 @@ test.describe('Khoni: the people', () => {
       }
       return out;
     });
-    expect(r.sat).toBeGreaterThan(500);
+    expect(r.park).toBe(true);
+    expect(r.sat).toBeGreaterThan(1000);
     expect(r.sold).toBeGreaterThan(1000);
     expect(r.wrong).toEqual([]);
     expect(r.inside).toEqual([]);
@@ -1063,7 +1065,7 @@ test.describe('Khoni: the people', () => {
   });
 
   test('between a car and a wall, nobody is put into the wall', async ({ page }) => {
-    await among(page, [-58, -33]);
+    await among(page, [-181, -115]);
     /* Her own car, stood where somebody is walking by a wall, a fence or a parked
        car, so that there is not room for them in between. */
     const r = await page.evaluate(() => {
@@ -1092,10 +1094,10 @@ test.describe('Khoni: the people', () => {
   });
 
   test('nobody comes from nowhere, or goes nowhere, in front of her', async ({ page }) => {
-    await among(page, [-33, -5], { run: 5 });
+    await among(page, [-85.1, -12.9], { run: 5 });
     const total = { moves: 0, doors: 0 };
     // The high street, the bazaar and the park, each with a long view.
-    for (const [x, z] of [[-33, -5], [-50, -26], [-66, -75]]) {
+    for (const [x, z] of [[-85.1, -12.9], [-128.2, -65.7], [-170.1, -193.3]]) {
       await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(a, b), [x, z]);
       await frames(page, 4);
       const [before, after] = await page.evaluate(() => {
@@ -1114,7 +1116,7 @@ test.describe('Khoni: the people', () => {
   });
 
   test('they turn to look at her, some say hello, and they let her by', async ({ page }) => {
-    await among(page, [-58, -33]);
+    await among(page, [-149.5, -85.1]);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const out = { looked: 0, angles: 0, asked: 0, hello: 0, least: 9, pushed: 0 };
@@ -1154,7 +1156,7 @@ test.describe('Khoni: the people', () => {
   });
 
   test('driven at flat out, they get out of the way, and the car stops short of them', async ({ page }) => {
-    await among(page, [-58, -33]);
+    await among(page, [-149.5, -85.1]);
     /* From eight units off, at somebody standing in the open. Then the same
        at somebody on a bench, who will not be getting up in time. */
     const drives = await page.evaluate(async () => {
@@ -1218,10 +1220,10 @@ test.describe('Khoni: the people', () => {
   });
 
   test('however many there are, they are three draws', async ({ page }) => {
-    await among(page, [-58, -33]);
+    await among(page, [-149.5, -85.1]);
     const costs = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      const here = [[-50, 3, -26], [-60, 1, -36]];
+      const here = [[-140, 3, -78], [-150, 1, -88]];
       const all = s.drawCostFrom(...here);
       const had = s.khoniPeople().who.length;
       s.khoniFolkOut(true, false);
@@ -1292,7 +1294,7 @@ const observe = (page, seconds, dt = 0.05) => page.evaluate(([limit, step]) => {
 
 test.describe('Khoni: the traffic', () => {
   test('it keeps right, at a town\'s pace, and nothing touches anything', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11 });
+    await among(page, [-80, -14], { hour: 11 }); // on the pavement: in the road, half of them wait for her
     const r = await observe(page, 40);
     expect(r.cars / r.steps).toBeGreaterThan(6);
     // Most of them, most of the time, getting somewhere.
@@ -1313,7 +1315,7 @@ test.describe('Khoni: the traffic', () => {
   test('nobody goes into a junction that is not theirs, in ten minutes of it', async ({ page }) => {
     /* Two of them in one junction at once came of this about once in ten runs
        of the test above. One that goes in unasked is a good deal commoner. */
-    await among(page, [-33, -5], { hour: 11 });
+    await among(page, [-85.1, -12.9], { hour: 11 });
     const [cars, uninvited] = await page.evaluate(() => {
       const s = window.Farm3DScene;
       for (let k = 0; k < 6; k += 1) s.khoniPeopleRun(100, 0.1);
@@ -1325,9 +1327,9 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('no car comes from nowhere, or goes nowhere, in front of her', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11, run: 5 });
+    await among(page, [-85.1, -12.9], { hour: 11, run: 5 });
     let moves = 0;
-    for (const [x, z] of [[-33, -5], [-50, -26], [-66, -75], [-22, 30]]) {
+    for (const [x, z] of [[-85.1, -12.9], [-128.2, -65.7], [-170.1, -193.3], [-55.4, 78.1]]) {
       await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(a, b), [x, z]);
       await frames(page, 4);
       const [before, after] = await page.evaluate(() => {
@@ -1344,7 +1346,7 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('one stops for her, waits, and goes on when she is out of the way', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11 });
+    await among(page, [-85.1, -12.9], { hour: 11 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       /* Out in front of the first that is coming along the main road with
@@ -1392,7 +1394,7 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('her own car is stopped behind, gone round, and never driven through', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11, run: 2 });
+    await among(page, [-85.1, -12.9], { hour: 11, run: 2 });
     const r = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       /* Left standing in the right-hand lane of the main road, in a long
@@ -1437,14 +1439,14 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('a car left in somebody\'s way is walked round, not stood against', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11, run: 4 });
+    await among(page, [-85.1, -12.9], { hour: 11, run: 4 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const out = { met: 0, stood: 0 };
       s.board();
       // It is at the edge of town, and with her in it so is she: nobody is about in a street she is not near.
       let here = false;
-      for (let k = 0; k < 400 && !here; k += 1) here = s.putCarAt(-33 + (3 + k * 0.06) * Math.cos(k), -5 + (3 + k * 0.06) * Math.sin(k), 0);
+      for (let k = 0; k < 400 && !here; k += 1) here = s.putCarAt(-85.1 + (3 + k * 0.06) * Math.cos(k), -12.9 + (3 + k * 0.06) * Math.sin(k), 0);
       out.here = here;
       for (let k = 0; k < 60 && out.met < 10; k += 1) {
         const walking = s.khoniPeople().who.filter((q) => q.do === 'walk' && q.speed > 0.9 && !q.fright);
@@ -1477,7 +1479,7 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('nor can she drive through one, but she can always back away', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11, run: 2 });
+    await among(page, [-85.1, -12.9], { hour: 11, run: 2 });
     const r = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       const frame = () => new Promise((q) => requestAnimationFrame(q));
@@ -1536,7 +1538,7 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('nor through one in a single bound, when the page has stalled for a moment', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11, run: 2 });
+    await among(page, [-85.1, -12.9], { hour: 11, run: 2 });
     const r = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       const frame = () => new Promise((q) => requestAnimationFrame(q));
@@ -1572,14 +1574,14 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('the minibus comes in, waits at its stop by the bazaar, and leaves town', async ({ page }) => {
-    await among(page, [-46, -30], { hour: 11, run: 1 });
+    await among(page, [-118.6, -77.3], { hour: 11, run: 1 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const id = s.khoniBus();
       const { stops } = s.khoniTraffic();
       const seen = { id, start: null, stood: 0, gone: false };
-      // A minute and a half, as a rule; and more behind a cow.
-      for (let t = 0; t < 240; t += 0.5) {
+      // Three minutes, as a rule; and more behind a cow.
+      for (let t = 0; t < 420; t += 0.5) {
         s.khoniPeopleRun(0.49, 0.07);
         const b = s.khoniTraffic().cars.find((c) => c.id === id);
         if (!b) { seen.gone = true; break; }
@@ -1590,7 +1592,7 @@ test.describe('Khoni: the traffic', () => {
       return seen;
     });
     expect(r.id).not.toBeNull();
-    // In from outside the town, which is 190 or so from end to end.
+    // In from outside the town.
     expect(Math.hypot(r.start[0] + 46, r.start[1] + 30)).toBeGreaterThan(100);
     expect(r.stood).toBeGreaterThan(5);
     expect(r.stood).toBeLessThan(20);
@@ -1602,7 +1604,7 @@ test.describe('Khoni: the traffic', () => {
      been traffic in it: one car at a line with a junction beyond it in its
      pocket, that the one in its way needed. */
   test('a junction is given back by whoever is clear of it, though their way comes round to it again', async ({ page }) => {
-    await among(page, [-46, -30], { hour: 11, run: 1 });
+    await among(page, [-118.6, -77.3], { hour: 11, run: 1 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const seen = { streets: [], late: 0 };
@@ -1626,7 +1628,7 @@ test.describe('Khoni: the traffic', () => {
   /* Two vans came nose to nose at the mouth of a lane too narrow for both, and
      stood there for good, with the main road behind them. */
   test('in the narrow lanes nobody meets anybody, and no street is cut off by that', async ({ page }) => {
-    await among(page, [-46, -30], { hour: 11, run: 1 });
+    await among(page, [-118.6, -77.3], { hour: 11, run: 1 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const met = s.khoniMeetings(60);
@@ -1650,7 +1652,7 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('nobody waits at a junction with another one in its pocket, and nobody is there all day', async ({ page }) => {
-    await among(page, [-46, -30], { hour: 11, run: 1 });
+    await among(page, [-118.6, -77.3], { hour: 11, run: 1 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const seen = { waits: 0, kept: 0, longest: 0 };
@@ -1676,7 +1678,7 @@ test.describe('Khoni: the traffic', () => {
      top of a dog: each asked after cows and its own kind and not the other. */
   test('nothing comes into the town on top of what is there already', async ({ page }) => {
     test.slow();
-    await among(page, [-33, -5], { hour: 11 });
+    await among(page, [-85.1, -12.9], { hour: 11 });
     const r = await observe(page, 120, 0.07);
     expect(r.born).toBeGreaterThan(100);
     expect(r.onTop).toEqual([]);
@@ -1705,7 +1707,7 @@ test.describe('Khoni: the traffic', () => {
     const about = {};
     for (const [name, hour] of [['midday', 12], ['night', 3]]) {
       const p = await page.context().newPage();
-      await among(p, [-33, -5], { hour, run: 25 });
+      await among(p, [-85.1, -12.9], { hour, run: 25 });
       about[name] = await p.evaluate(() => {
         const k = window.Farm3DScene.khoniTraffic();
         return { n: k.cars.filter((c) => !c.bus).length, lit: k.cars.filter((c) => c.lights > 0.5).length, all: k.cars.length };
@@ -1721,7 +1723,7 @@ test.describe('Khoni: the traffic', () => {
   /* One stood in front of a minibus, on its own way on underneath it, for as
      long as anybody watched. */
   test('a dog that a car is standing waiting for gets up and lets it by', async ({ page }) => {
-    await among(page, [-46, -30], { hour: 11, run: 10 });
+    await among(page, [-118.6, -77.3], { hour: 11, run: 10 });
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const cars = s.khoniTraffic().cars.map((c) => ({ x: c.x, z: c.z, heading: c.yaw, speed: 0, long: c.long, wide: c.wide }));
@@ -1741,7 +1743,7 @@ test.describe('Khoni: the traffic', () => {
   });
 
   test('cows and dogs are loose in it, and it waits for a cow', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11 });
+    await among(page, [-85.1, -12.9], { hour: 11 });
     const { herd, r } = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const herd = s.khoniStrays().map((b) => b.kind);
@@ -1809,9 +1811,9 @@ test.describe('Khoni: the traffic', () => {
 
   test('with all of it about, the busiest corners still cost what a phone can pay', async ({ page }) => {
     test.slow(); // forty-eight pictures of a crossroads, and GitHub's machine takes a second to each
-    await among(page, [-66, -86], { hour: 12 });
+    await among(page, [-170.1, -221.7], { hour: 12 });
     const drawn = { near: 0, far: 0 };
-    for (const [x, z] of [[-66, -86], [-22, 30], [-70, -50], [-33, -5]]) {
+    for (const [x, z] of [[-170.1, -221.7], [-55.4, 78.1], [-180.4, -128.4], [-85.1, -12.9]]) {
       await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(a, b), [x, z]);
       await frames(page, 2);
       const worst = await page.evaluate(([a, b]) => {
@@ -1921,7 +1923,7 @@ test.describe('Khoni: on a phone', () => {
   });
 
   test('she stands on the street, with a shade at her feet like anybody else', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 12 });
+    await among(page, [-85.1, -12.9], { hour: 12 });
     // Clear of the tarmac, which is six centimetres up from the ground it is laid on.
     const feet = await page.evaluate(() => window.Farm3DScene.farmerFeet());
     expect(feet).toBeGreaterThan(0.055);
@@ -1947,7 +1949,7 @@ test.describe('Khoni: on a phone', () => {
 
 test.describe('Khoni: living there', () => {
   test('somebody she speaks to stops, turns to her, answers, and then goes on', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 15 });
+    await among(page, [-85.1, -12.9], { hour: 15 });
     /* Read and pressed in the one instant: somebody walking does not wait to
        be spoken to, and on a slow machine is gone by the next. */
     let met = null;
@@ -2004,7 +2006,7 @@ test.describe('Khoni: living there', () => {
   });
 
   test('whoever the button names stays in reach a moment longer than their feet do', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 15 });
+    await among(page, [-85.1, -12.9], { hour: 15 });
     const r = await page.evaluate(async () => {
       const s = window.Farm3DScene;
       const person = () => s.khoniLife().target?.person ?? null;
@@ -2033,7 +2035,7 @@ test.describe('Khoni: living there', () => {
   });
 
   test('before long somebody asks for something, and it can be taken on or left', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 15, inventory: { wheat: 40, corn: 40, carrot: 40, pumpkin: 40, milk: 0, egg: 0, wool: 0 } });
+    await among(page, [-85.1, -12.9], { hour: 15, inventory: { wheat: 40, corn: 40, carrot: 40, pumpkin: 40, milk: 0, egg: 0, wool: 0 } });
     const met = [];
     const ask = async () => {
       for (let k = 0; k < 8; k += 1) {
@@ -2054,7 +2056,7 @@ test.describe('Khoni: living there', () => {
     await frames(page);
     await expect(page.locator('#actionPrompt')).toHaveText(/^👍 Yes/);
     // Walked away from, it is not hers.
-    await page.evaluate(() => window.Farm3DScene.putHerAt(-33, -5));
+    await page.evaluate(() => window.Farm3DScene.putHerAt(-85.1, -12.9));
     expect((await life(page)).offer).toBeNull();
     expect((await readSave(page)).errand).toBeNull();
 
@@ -2084,8 +2086,8 @@ test.describe('Khoni: living there', () => {
   });
 
   test('what was asked for is waited for at the gate, handed over, and paid for once', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11, coins: 500, inventory: { wheat: 0, corn: 0, carrot: 3, pumpkin: 0, milk: 0, egg: 0, wool: 0 } });
-    const { place, taken } = await errandTo(page, { kind: 'fetch', good: 'carrot', qty: 5 }, [-33, -5]);
+    await among(page, [-85.1, -12.9], { hour: 11, coins: 500, inventory: { wheat: 0, corn: 0, carrot: 3, pumpkin: 0, milk: 0, egg: 0, wool: 0 } });
+    const { place, taken } = await errandTo(page, { kind: 'fetch', good: 'carrot', qty: 5 }, [-85.1, -12.9]);
     expect(taken).toBe(true);
     // The town is told of it as it is on the way in: here, by coming in again.
     const stand = async () => {
@@ -2141,9 +2143,9 @@ test.describe('Khoni: living there', () => {
   });
 
   test('something to be taken across town is carried there in her arms', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 11 });
+    await among(page, [-85.1, -12.9], { hour: 11 });
     expect((await life(page)).parcel).toBe(false);
-    const { place } = await errandTo(page, { kind: 'carry', thing: 'a jar of tkemali', emoji: '🫙' }, [-33, -5]);
+    const { place } = await errandTo(page, { kind: 'carry', thing: 'a jar of tkemali', emoji: '🫙' }, [-85.1, -12.9]);
     await frames(page, 3);
     expect(await life(page)).toMatchObject({ parcel: true, clip: 'hold' });
     await expect(page.locator('#errandNote')).toContainText('🫙 → Natela');
@@ -2202,7 +2204,7 @@ test.describe('Khoni: living there', () => {
     // With every award won already, or some of what comes in is prizes.
     const awards = [...fs.readFileSync('script.js', 'utf8').matchAll(/^    id: '(\w+)', emoji/gm)].map((m) => m[1]);
     expect(awards.length).toBeGreaterThan(12); // all of them, however many that is by now
-    await among(page, [-33, -5], { hour: 12, inventory: goods, coins: 0, unlockedAchievements: awards });
+    await among(page, [-85.1, -12.9], { hour: 12, inventory: goods, coins: 0, unlockedAchievements: awards });
     const pays = await page.evaluate((all) => {
       const b = window.Farm3DBridge;
       const st = b.getState();
@@ -2255,7 +2257,7 @@ test.describe('Khoni: living there', () => {
   });
 
   test('she can sit on a bench, keeps her place, and gets up when she is asked to move', async ({ page }) => {
-    await among(page, [-33, -5], { hour: 15 });
+    await among(page, [-85.1, -12.9], { hour: 15 });
     const tried = [];
     const upToOne = () => page.evaluate((not) => {
       const s = window.Farm3DScene;
@@ -2312,7 +2314,7 @@ test.describe('Khoni: living there', () => {
   });
 
   for (const kept of [null, 'nose']) test(`the minibus comes when it is waved for, waits for her, and takes her home${kept ? ', where the car has been in the garage all along' : ''}`, async ({ page }) => {
-    await among(page, [-46, -30], { hour: 2, run: 1 });
+    await among(page, [-118.6, -77.3], { hour: 2, run: 1 });
     await page.evaluate((k) => { state.garaged = k; }, kept);
     // Two in the morning, when none would be running.
     await page.evaluate(() => {
@@ -2338,7 +2340,7 @@ test.describe('Khoni: living there', () => {
       return { t, on, still: s.khoniLife().target?.what, stopped: now()?.stopped };
     });
     expect(bus).not.toBeNull();
-    expect(bus.t).toBeLessThan(60);
+    expect(bus.t).toBeLessThan(45);
     expect(bus.on).toBe(true);
     expect(bus.stopped).toBeGreaterThan(12);
     expect(bus.still).toBe('ride');
@@ -2360,7 +2362,7 @@ test.describe('Khoni: living there', () => {
 
   test('on a phone, what is said fits in the picture, and the errand goes beside the map', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
-    await among(page, [-33, -5], { hour: 15 });
+    await among(page, [-85.1, -12.9], { hour: 15 });
     const met = [];
     for (let k = 0; k < 4; k += 1) {
       met.push(await upTo(page, ['talk', 'sit', 'gate', 'walk', 'wait'], met));
@@ -2384,7 +2386,7 @@ test.describe('Khoni: living there', () => {
       expect(box.said[2]).toBeLessThanOrEqual(box.scene[2]);
       expect(box.said[3]).toBeLessThanOrEqual(box.scene[3]);
     }
-    await errandTo(page, { kind: 'carry', thing: 'a jar of tkemali', emoji: '🫙' }, [-33, -5]);
+    await errandTo(page, { kind: 'carry', thing: 'a jar of tkemali', emoji: '🫙' }, [-85.1, -12.9]);
     await frames(page, 3);
     const drop = await page.locator('.errand-drop').boundingBox();
     expect(drop.width).toBeGreaterThanOrEqual(44);

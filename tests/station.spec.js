@@ -33,12 +33,12 @@ async function atStation(page, { from = null, run = 1, ...save } = {}) {
 }
 
 test.describe('The bus station: the ground', () => {
-  test('is where the pin is on the map, off the street the map says it is off, and nobody’s house has moved for it', async ({ page }) => {
+  test('is where the pin is on the map, off the street the map says it is off, and nobody lives in it', async ({ page }) => {
     await load(page);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
       const streets = s.khoniStreets();
-      return { streets: { ...streets, edges: streets.edges.filter((e) => !e.beyond) }, pin: s.khoniPlaceName(-114.3, -121.6), homes: s.khoniHomes(), station: s.khoniCentre().station, places: s.khoniCentre().places.map((p) => p.id), said: s.khoniPlaces().map((p) => p.where), past: [[-120, -120], [-120, -40], [-99, 100], [90, 170], [-141, -151]].map((p) => s.khoniPast(...p)) };
+      return { streets: { ...streets, edges: streets.edges.filter((e) => !e.beyond) }, pin: s.khoniPlaceName(-294.6, -313.5), homes: s.khoniHomes(), station: s.khoniCentre().station, places: s.khoniCentre().places.map((p) => p.id), said: s.khoniPlaces().map((p) => p.where), past: [[-309.3, -309.3], [-309.3, -103.1], [-255.2, 257.8], [232.0, 438.2], [-363.5, -389.2]].map((p) => s.khoniPast(...p)) };
     });
     // The point of the pin, on the second map laid over the first.
     expect(r.pin).toEqual({ id: 'station', ka: 'ავტოსადგური', en: 'Bus station' });
@@ -52,14 +52,10 @@ test.describe('The bus station: the ground', () => {
     expect(r.past[1]).toBeGreaterThan(20);
     expect(r.past[2]).toBeGreaterThan(1);
     expect(r.past.slice(3)).toEqual([0, 0]);
-    /* Every house but one stands where it did, by a sum over all of them that
-       was taken before there was a station; and Gela's, next door to number 7,
-       which has been turned round since to open on her street. */
-    const old = r.homes.filter((h) => h.id < 1000);
-    expect(old.length).toBe(116);
-    expect(old.filter((k) => k.moved).map((k) => k.who)).toEqual(['gela']);
-    expect(old.filter((k) => !k.moved).reduce((a, k) => a + Math.round(k.x * 100) * (k.id + 1) + Math.round(k.z * 100) * (k.id + 7), 0)).toBe(16203868);
-    expect(r.homes.length - old.length).toBeGreaterThan(4);
+    // There are people living on the streets round it, and nobody in the yard of it.
+    const off = (h) => Math.hypot(h.x - r.station.x, h.z - r.station.z);
+    expect(r.homes.filter((h) => off(h) < 120).length).toBeGreaterThan(4);
+    expect(r.homes.filter((h) => off(h) < 18).map((h) => h.id)).toEqual([]);
   });
 
   test('she can walk from the street to the platform, the ticket office and every kiosk, and not out of town', async ({ page }) => {

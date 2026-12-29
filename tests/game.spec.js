@@ -2948,7 +2948,7 @@ test.describe('the sky over Khoni', () => {
       const s = window.Farm3DScene;
       const m = s.sky().moon;
       const img = new Image();
-      img.src = s.khoniPicture([48, 60, 124], [48 + m[0], 60 + m[1], 124 + m[2]], 3);
+      img.src = s.khoniPicture([123.7, 60, 319.6], [123.7 + m[0], 60 + m[1], 319.6 + m[2]], 3);
       await img.decode();
       const c = document.createElement('canvas');
       [c.width, c.height] = [img.width, img.height];

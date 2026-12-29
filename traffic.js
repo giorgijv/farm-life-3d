@@ -202,12 +202,12 @@ export function parkCars({ streets, solids, views, homes, centre, besides = [] }
   for (const e of streets.edges) {
     // On the pavement of the wide road, on the grass of the others: a narrow
     // pavement would leave people nowhere to walk.
-    if (e.beyond || e.yard || e.cls === 'lane' || e.cls === 'highway' || (e.pave && e.cls !== 'main')) continue;
+    if (e.beyond || e.yard || e.id === 'LP1-LP2' || e.cls === 'lane' || e.cls === 'highway' || (e.pave && e.cls !== 'main')) continue;
     for (const side of [1, -1]) {
-      for (let i = 4; i < e.samples.length - 4; i += 1) {
+      for (let i = 3; i < e.samples.length - 3; i += 1) {
         const q = e.samples[i];
         if (q.s < 9 || q.s > e.length - 9) continue;
-        if (roll() > (e.cls === 'main' ? 0.2 : 0.13)) continue;
+        if (roll() > (e.cls === 'main' ? 0.17 : 0.09)) continue;
         const kind = roll.from(Object.entries(KINDS).map(([k, v]) => [k, v.parked]));
         const k = KINDS[kind];
         const o = e.half + (e.cls === 'main' ? 0.35 : k.wide + 0.08);
@@ -223,7 +223,7 @@ export function parkCars({ streets, solids, views, homes, centre, besides = [] }
         out.push({ kind, x, z, yaw, paint: roll.pick(PAINT[kind]) });
         solids.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
         if (k.high > 1.5) views.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
-        i += 3;
+        i += 2;
       }
     }
   }
@@ -545,11 +545,13 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     }
     /* The line at the next junction, unless it is its turn. */
     let s = c.way[0].length - c.s - k.long;
+    let line = Infinity; // how far off it is, if it may not go over it
     for (let i = 1; i < c.way.length && s < far; i += 1) {
       const t = c.way[i];
       if (t.turn && s > -0.6) {
         const line1 = Math.max(0, s);
         if (line1 < (c.v * c.v) / (2 * EASY) + 5 && !mayGo(c, t)) {
+          line = line1;
           if (line1 < room - GAP) { room = line1 + GAP; first = first ?? { of: 'junction' }; c.why = 'junction'; }
           break;
         }
@@ -660,8 +662,8 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     const ease = clamp(c.wantOff - c.off, -dt * Math.max(0.9, c.v * 0.6), dt * Math.max(0.9, c.v * 0.6));
     c.off += ease;
     if (c.claim && !c.wantOff && Math.abs(c.off) < 0.3) c.claim = null;
-    // To let it start: it swings out as it moves off.
-    if (c.wantOff && Math.abs(c.off) < Math.abs(c.wantOff) * 0.8 && c.v < 0.5) c.v = Math.max(c.v, 0.5);
+    // To let it start: it swings out as it moves off. But not over a line that it is waiting at.
+    if (c.wantOff && line > 0.3 && Math.abs(c.off) < Math.abs(c.wantOff) * 0.8 && c.v < 0.5) c.v = Math.max(c.v, 0.5);
 
     /* Its speed is its own, not that of the line it is off to one side of:
        round the outside of a bend it has further to go. */
@@ -780,6 +782,21 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   let from = 'bazaar'; // where she waved
   let sent = 0;
   const calling = (place) => cars.find((c) => c.bus && !c.gone && c.stop && (!place || c.stop.at.place === place || c.then.some((s) => s.at.place === place))) ?? null;
+  /** Where on its way it is when she waves: round some corner, a minute's drive short of
+      her at the most, and where she does not see it come out of nothing. */
+  function onItsWay(way, call) {
+    let left = call.s;
+    for (let i = way.indexOf(call.lane); i >= 0; i -= 1) {
+      const l = way[i];
+      if (i < way.indexOf(call.lane)) left += l.length;
+      if (!l.edge) continue;
+      for (let s = Math.min(left - 70, l.length - KINDS.van.long - 5); s > 4; s -= 6) {
+        const p = spot(l, s, {});
+        if (!seen(p.x, p.z) && room(p.x, p.z)) return { way: way.slice(i), s };
+      }
+    }
+    return null;
+  }
   /** `by`: past the station, or not; one and then the other if nobody says. */
   function sendBus(by = null) {
     if (!routes.length) return null;
@@ -788,14 +805,15 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     const near = routes.filter((r) => r.call === stops[0]);
     const past = byStation.length && (wanted ? wanted === 'station' : sent % 2 === 1);
     const { way, calls: at } = roll.pick(past ? byStation : hailed > clock && near.length ? near : routes);
+    const short = hailed > clock ? onItsWay(way, at[0]) : null;
     const l = way[0];
     // Not on top of whatever is on that road already.
     let s0 = l.length * 0.45;
     while (s0 > 4 && cars.some((c) => c.way[0] === l && Math.abs(c.s - s0) < 7)) s0 -= 4;
-    if (s0 <= 4) return null;
+    if (!short && s0 <= 4) return null;
     sent += 1;
     const [stop, ...then] = at.map((call) => ({ at: call, wait: call.place === 'station' ? roll.range(12, 18) : roll.range(7, 11), t: 0 }));
-    return put(l, s0, 'van', { paint: '#e8d35a', bus: true, way: [...way], stop, then });
+    return put((short?.way ?? way)[0], short?.s ?? s0, 'van', { paint: '#e8d35a', bus: true, way: [...short?.way ?? way], stop, then });
   }
 
   /* ---- Coming and going -------------------------------------------------- */
@@ -815,8 +833,11 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
   /** Is there nothing where a car is to be put down? A cow counts. */
   const room = (x, z) => !(cars.some((c) => Math.hypot(c.x - x, c.z - z) < 8) || people.close(x, z, 3) || town.strays?.close(x, z, 5) || (hers && Math.hypot(hers.x - x, hers.z - z) < 9));
   function another(filling) {
-    for (let k = 0; k < 10; k += 1) {
-      const l = roll.from(lanes.filter((q) => !q.dead).map((q) => [q, q.beyond ? (q.dir < 0 ? 40 : 0) : q.length * { highway: 2.4, main: 2.6, street: 0.8, lane: 0.12, yard: 0 }[q.cls]]));
+    // Of the lanes there are some of about her: the town is far longer than she sees.
+    const about = lanes.filter((q) => { if (q.dead) return false; const m = spot(q, q.length / 2, {}); return Math.hypot(m.x - her.x, m.z - her.z) < REACH + 40 + q.length / 2; });
+    if (!about.length) return null;
+    for (let k = 0; k < 16; k += 1) {
+      const l = roll.from(about.map((q) => [q, q.beyond ? (q.dir < 0 ? 40 : 0) : q.length * { highway: 2.4, main: 2.6, street: 0.8, lane: 0.12, yard: 0 }[q.cls]]));
       if (l.cls === 'lane' && met(null, l)) continue;
       const s = l.beyond ? l.length * roll.range(0.1, 0.6) : roll.range(1.5, Math.max(1.6, l.length - 4));
       const p = spot(l, s, {});

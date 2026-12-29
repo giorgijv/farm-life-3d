@@ -24,8 +24,9 @@ import { Blocks } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { buildLook } from './townlook.js';
 import { PARS as AIR_PARS } from './daylight.js';
-import { layPlots, buildPlot, plantGaps } from './khonihomes.js';
-import { buildNextDoor, settle, VISITS } from './nextdoor.js';
+import { buildYards } from './yards.js';
+import { layPlots, buildGarden, buildPlot, plantGaps } from './khonihomes.js';
+import { behind, buildNextDoor, neighbours, VISITS } from './nextdoor.js';
 import { NEIGHBOURS } from './neighbours.js';
 import { buildNino7 } from './nino7.js';
 import { LOT } from './plot.js';
@@ -34,7 +35,6 @@ import { BAZAAR, SITES, YARD } from './khonisites.js';
 import { layWalks } from './walks.js';
 import { buildPeople } from './people.js';
 import { parkCars, buildTraffic } from './traffic.js';
-import { buildStrays } from './strays.js';
 import { buildGrove } from './trees.js';
 import { buildTurf } from './turf.js';
 import { lampOf, windowLamp } from './lamps.js';
@@ -399,7 +399,7 @@ function layStreets(blocks, streets) {
       const q = s[i + 1];
       blocks.snow = shed;
       blocks.flat('ground', off(p, e.half), off(p, -e.half), off(q, -e.half), off(q, e.half), y, INK[e.cls], 1, [[p.s, e.half], [p.s, -e.half], [q.s, -e.half], [q.s, e.half]]);
-      if (e.cls === 'street' || e.cls === 'lane') {
+      if ((e.cls === 'street' || e.cls === 'lane') && e.id !== 'LP1-LP2') { // the one round the bazaar runs over the bazaar's own paving
         // The worn edge where tarmac gives way to grass.
         const w = e.half + (e.cls === 'lane' ? 0.35 : 0.55);
         blocks.snow = 0.8;
@@ -723,7 +723,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
 
   /* The grass. Its colour is repainted when the season turns, so it is a mesh
      of its own rather than part of the blocks. */
-  const STEP = 6;
+  const STEP = 8;
   const PAD = Math.ceil((far + 10) / STEP) * STEP;
   /* The side the bus station is on reaches further out: in whole squares, so that
      the rest of the grass is where it was. */
@@ -772,7 +772,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length;
     const cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
     blocks.snow = 0.9;
-    blocks.fan('ground', [cx, cz], poly, LAY.green, name === 'garden' ? INK.greenDeep : INK.green);
+    blocks.fan('ground', [cx, cz], poly, LAY.green, name === 'churchyard' ? INK.greenDeep : INK.green);
   }
 
   /* A place on a road out of town: `along` units in from where it leaves, and
@@ -820,14 +820,17 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
 
   /* The shops along the main road, then the plots along the other streets,
      clear of the shops and the signs, and what grows between them all. */
-  const lots = layShops(streets.before);
-  /* And clear of hers: number 7, St. Nino Street. */
-  const spoken = [...lots, LOT];
-  const plots = settle(layPlots(streets, boards, spoken));
-  // Four of them are somebody's in particular: those round number 7.
-  const homes = plots.map((plot) => (plot.who ? buildNextDoor : buildPlot)(blocks, solids, views, plot));
+  const lots = layShops(streets);
+  /* And clear of hers: number 7, St. Nino Street; and of the four round that, which
+     are somebody's in particular. */
+  const [round7, back7] = [neighbours(), behind()];
+  const spoken = [...lots, LOT, ...round7, ...back7];
+  const plots = layPlots(streets, boards, spoken);
+  const yards = buildYards(blocks, solids, views);
+  const homes = [...round7.map((plot) => buildNextDoor(blocks, solids, views, plot)), ...plots.map((plot) => yards.put(plot, buildPlot))];
   const nextDoor = homes.filter((h) => h.who);
-  const planted = plantGaps(blocks, solids, views, streets, homes, plots.before, boards, spoken);
+  for (const garden of [...back7, ...plots.gardens]) yards.put(garden, buildGarden);
+  const planted = plantGaps(yards.put, streets, [...plots, ...plots.gardens], boards, spoken);
 
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
   scene.add(nino7.swing);
@@ -840,22 +843,24 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   });
   const lights = air?.lamps ? air.lamps.plan([...centre.lamps.map(lampOf), ...centre.shops.map((s) => windowLamp(s.window))]) : null;
   if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
-  const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: nextDoor.flatMap((h) => h.cars) });
+  const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: [...centre.vans, ...nextDoor.flatMap((h) => h.cars)] });
   // Laid last, since what is in the way is everything above.
   const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD }, visits: { nino7: VISITS } });
   const inThem = { coming: null, now: null, at: 0 }; // the kiosks
-  const stands = blocks.build(townLook.materials, (mesh, layer) => {
+  const shown = (mesh, layer) => {
     mesh.receiveShadow = true;
     mesh.castShadow = layer === 'solid';
     mesh.customDepthMaterial = townLook.shade;
-  });
+  };
+  const stands = blocks.build(townLook.materials, shown);
+  yards.open(stands, townLook.materials, shown);
   scene.add(stands);
 
   if (wares) scene.add(wares.group);
-  if (grove) scene.add(grove.build());
+  if (grove) scene.add(grove.build(far));
   const turf = plants && buildTurf({
-    look: townLook, surfaces: townLook.surfaces, bounds, solids: solids.all, ...plants, ...plants.turf,
-    ground: [...scene.children.filter((m) => m.name === 'grass'), ...blocks.meshes.filter((m) => m.userData.layer === 'ground')],
+    look: townLook, surfaces: townLook.surfaces, bounds, around: 80, solids: solids.all, ...plants, ...plants.turf,
+    ground: () => [...scene.children.filter((m) => m.name === 'grass'), ...blocks.meshes.filter((m) => m.userData.layer === 'ground')],
   });
   if (turf) {
     const hall = SITES.market; // which has a floor, and is open at the front
@@ -921,6 +926,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const her = new THREE.Vector3(1e6, 0, 1e6); // where she stands, if she is on foot
   let ripe = season === 'autumn'; // and there are grapes on the vines
   function look(from, thin, camera = null) {
+    yards.look(from, far);
     if (camera) { grove?.sort(camera, far); turf?.sort(camera, paintedFor, her); wares?.sort(camera, paintedFor); }
     blocks.cull(from, far + 2, { near: far * 0.48, ripe: ripe ? far * 0.48 : 0 }, thin);
     beyond.at(from);
@@ -940,7 +946,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     if (inside(streets.greens.park, x, z)) return { id: 'park', ...PARK_NAME };
     if (inside(YARD, x, z)) return { id: 'station', ...STATION_NAME };
     const n = streets.nearest(x, z, 9);
-    if (!n || n.distance > n.edge.half + n.edge.pave + 1.5 || !n.edge.name) return null;
+    if (!n || n.distance > n.edge.half + n.edge.pave + 2.4 || !n.edge.name) return null;
     return { id: n.edge.name, ...streetName(n.edge.name) };
   }
 
@@ -1032,6 +1038,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       solids: solids.count,
       meshes: blocks.meshes.length,
       grapes: blocks.meshes.reduce((n, m) => n + (m.userData.layer === 'ripe' && m.visible ? m.geometry.drawRange.count / 3 : 0), 0), // drawn just now
+      yards: yards.state(),
       triangles: blocks.triangles() + grassGeo.index.count / 3,
       ground: grassGeo.index.count / 3,
       bytes: blocks.bytes(),
@@ -1041,7 +1048,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   town.people = buildPeople({ town, uniforms: townLook.uniforms, hours, residents: NEIGHBOURS, visits: { nino7: VISITS } });
   if (lights) town.people.realLamps();
   town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
-  town.strays = buildStrays({ town, uniforms: townLook.uniforms });
-  scene.add(...town.people.meshes, ...town.traffic.meshes, ...town.strays.meshes);
+  scene.add(...town.people.meshes, ...town.traffic.meshes);
+  /** What strays about in it comes a little after it (strays.js, by outthere.js). */
+  town.strays = null;
+  town.letOut = (buildStrays) => { town.strays = buildStrays({ town, uniforms: townLook.uniforms }); scene.add(...town.strays.meshes); };
   return town;
 }

@@ -32,6 +32,8 @@ async function inTheStreet(page, { hour = 18, ...save } = {}) {
   await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('khoni'); s.alight(); s.putHerAt(...s.nino7At(-4, 17)); });
   await itIs(page, { hour });
 }
+/** Somewhere else about number 7, and whoever sees it with her: what is not looked at goes otherwise. */
+const standAt = (page, u, v) => page.evaluate(async (to) => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(...to)); const at = s.farmerAt(); for (let i = 0; i < 300; i += 1) { await new Promise((r) => requestAnimationFrame(r)); const now = s.khoniView().to; if (i > 5 && Math.hypot(now.x - at.x, now.z - at.z) < 0.5) break; } }, [u, v]);
 /** Another day, or another hour of it, and time for everybody to have got to where they are then. */
 const itIs = (page, { hour, day = null }) => page.evaluate(([h, d]) => {
   const st = window.Farm3DBridge.getState();
@@ -444,17 +446,15 @@ test.describe('Shalva, and his table', () => {
       const { lot } = s.nino7(); const [a, b] = [p.x - lot.x, p.z - lot.z];
       return [a * Math.cos(lot.yaw) - b * Math.sin(lot.yaw), a * Math.sin(lot.yaw) + b * Math.cos(lot.yaw)].map((v) => Math.round(v * 10) / 10);
     }, [day, hour]);
-    expect(await where(9, 10)).toBeNull(); // the day after, he is still thinking about it
+    await standAt(page, -2, -9); expect(await where(9, 10)).toBeNull(); // the day after, he is still thinking about it
     expect(await where(10, 10)).toEqual([-8.1, 15.3]);
     await expect.poll(async () => (await state(page)).tales.shalva.called).toBe(10); // and it is said, once
     expect(await toldOf(page, 'It is Shalva, and he has something behind his back')).toBe(1);
     expect(await where(11, 10)).toBeNull();
-    // Nobody comes out of a house while somebody is watching its door, and she has stood in front of it since the ninth.
-    expect(await where(12, 10)).toBeNull();
+    // Nobody comes out of a house while somebody is watching its door.
+    await standAt(page, -4, 17); expect(await where(12, 10)).toBeNull();
     expect((await state(page)).tales.shalva.called).toBe(10); // so there is nobody to be told of either
-    await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(...s.nino7At(-2, -9)); });
-    await frames(page, 6);
-    expect(await where(12, 10)).toEqual([-8.1, 15.3]);
+    await standAt(page, -2, -9); expect(await where(12, 10)).toEqual([-8.1, 15.3]);
     const says = await talk(page, 'shalva');
     expect(says.text).toContain('Have you got two glasses?');
     await answer(page, 'busy');

@@ -199,6 +199,9 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
   const verge = walks.nodes.filter((n) => n.on && n.edge && !n.edge.pave && n.edge.cls !== 'highway' && !streets.onRoad(n.x, n.z, 0.3));
   const anywhere = walks.nodes.filter((n) => n.on && (n.edge || n.open));
 
+  /** Of the one and of the other, what there is from so near to so far of a place. */
+  const about = (kind, { x, z }, near, far) => (kind === 'cow' ? verge : anywhere).filter((n) => { const d = Math.hypot(n.x - x, n.z - z); return d >= near && d <= far; });
+
   /** Is there no car there, nor just coming? */
   const room = (x, z) => !cars.some((c) => Math.hypot(c.x - x, c.z - z) < c.long + 5);
   function made(kind, x, z) {
@@ -210,11 +213,10 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     };
   }
   function add(kind, filling) {
-    const from = kind === 'cow' ? verge : anywhere;
-    for (let k = 0; k < 14; k += 1) {
+    const from = about(kind, her, 7, 72);
+    for (let k = 0; k < 14 && from.length; k += 1) {
       const n = pick(from);
-      const d = Math.hypot(n.x - her.x, n.z - her.z);
-      if (d > 72 || d < 7 || (!filling && people.seen(n.x, n.z))) continue;
+      if (!filling && people.seen(n.x, n.z)) continue;
       if (!room(n.x, n.z)) continue;
       const b = made(kind, n.x, n.z);
       list.push(b);
@@ -224,11 +226,9 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
   }
 
   function wander(b) {
-    const from = b.kind === 'cow' ? verge : anywhere;
-    for (let k = 0; k < 8; k += 1) {
+    const from = about(b.kind, b, 6, b.kind === 'cow' ? 26 : 45);
+    for (let k = 0; k < 8 && from.length; k += 1) {
       const n = pick(from);
-      const d = Math.hypot(n.x - b.x, n.z - b.z);
-      if (d < 6 || d > (b.kind === 'cow' ? 26 : 45)) continue;
       const a = walks.start(b.x, b.z);
       const way = a && walks.way(a, n);
       if (!way || way.length < 2) continue;

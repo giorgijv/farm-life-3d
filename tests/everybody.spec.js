@@ -60,10 +60,10 @@ test('somebody lives in every one of them, no two called the same, and next door
     const again = await import('./households.js?again'); again.settle([...doors].reverse()); const said = [];
     for (const h of all) { hh.listed(h); const c = COUNTERS[h.id]; for (const hour of [9, 14, 20]) { window.itIs = hour; for (const l of c.has(window.Farm3DBridge.counter.now())) said.push(l.name, l.tells); } said.push(c.who, c.says, c.thanks, ...Object.values(LOOKS[h.id]).flatMap((k) => [k.name, ...k.says]), hh.nobodyIn(h.id, { hour: 23 }), hh.greets(h)(9, {})); }
     const count = (of) => all.reduce((n, h) => ({ ...n, [of(h)]: (n[of(h)] ?? 0) + 1 }), {}); const near = all.flatMap((a, i) => all.slice(i + 1).filter((b) => a.make === b.make && Math.hypot(a.x - b.x, a.z - b.z) < 25).map((b) => `${a.id} ${b.id}`));
-    return { n: all.length, names: new Set(all.map((h) => h.who)).size, makes: count((h) => h.make), families: count((h) => h.family.id), flats: all.filter((h) => h.kind === 'flat').length, near, same: JSON.stringify(all) === JSON.stringify(doors.map(([id]) => again.houseOf(id))), odd: said.filter((t) => typeof t !== 'string' || t.length < 2 || /[{}|]|undefined|NaN|null/.test(t)), known: all.filter((h) => ['Merab', 'Nestan', 'Tsiala', 'Tako', 'Vato', 'Zhuzhuna', 'Gela', 'Shalva'].includes(h.who)).length };
+    return { doors: s.khoniHomes().length - 4 + 6 - all.length /* the four neighbours have their own; and the flats */, n: all.length, names: new Set(all.map((h) => h.who)).size - all.length, makes: count((h) => h.make), families: count((h) => h.family.id), flats: all.filter((h) => h.kind === 'flat').length, near, same: JSON.stringify(all) === JSON.stringify(doors.map(([id]) => again.houseOf(id))), odd: said.filter((t) => typeof t !== 'string' || t.length < 2 || /[{}|]|undefined|NaN|null/.test(t)), known: all.filter((h) => ['Merab', 'Nestan', 'Tsiala', 'Tako', 'Vato', 'Zhuzhuna', 'Gela', 'Shalva'].includes(h.who)).length };
   });
-  expect(r).toMatchObject({ n: 125, names: 125, flats: 6, near: [], same: true, odd: [], known: 0 });
-  expect(Object.keys(r.makes)).toHaveLength(20); expect(Object.keys(r.families)).toHaveLength(10); for (const n of [...Object.values(r.makes), ...Object.values(r.families)]) expect(n).toBeGreaterThanOrEqual(4); expect(Math.max(...Object.values(r.makes))).toBeLessThan(10);
+  expect(r.n).toBeGreaterThan(230); expect(r).toMatchObject({ doors: 0, names: 0, flats: 6, near: [], same: true, odd: [], known: 0 });
+  expect(Object.keys(r.makes)).toHaveLength(20); expect(Object.keys(r.families)).toHaveLength(14); for (const n of [...Object.values(r.makes), ...Object.values(r.families)]) expect(n).toBeGreaterThanOrEqual(4); expect(Math.max(...Object.values(r.makes))).toBeLessThan(19);
 });
 
 test('there is a way on foot from the gate to every one of the doors, and there it is that one and no other', async ({ page }) => {
@@ -77,7 +77,7 @@ test('there is a way on foot from the gate to every one of the doors, and there 
       const before = talk.filter((k) => { const [x, z] = [k.x - d.x, k.z - d.z]; const o = x * d.out.x + z * d.out.z; return o > -0.3 && o < 2 && Math.abs(x * d.out.z - z * d.out.x) < 0.8; }).map((k) => k.id);
       if (!put || off > 0.3 || before.length) out.push([d.id, put, +off.toFixed(2), before]);
     }
-    const labels = []; for (const d of s.homeDoors().filter((_, i) => i % 9 === 4 || i > 118)) { s.putHerAt(d.outside.x, d.outside.z, Math.atan2(-d.out.x, -d.out.z)); await window.pictures(3); labels.push([prompt.textContent, `🚪 Knock at ${window.houseOf(d.id).who}’s`]); }
+    const labels = []; for (const d of s.homeDoors().filter((_, i, all) => i % 18 === 4 || i >= all.length - 6)) { s.putHerAt(d.outside.x, d.outside.z, Math.atan2(-d.out.x, -d.out.z)); await window.pictures(3); labels.push([prompt.textContent, `🚪 Knock at ${window.houseOf(d.id).who}’s`]); }
     return { out, far, labels };
   });
   expect(r.out).toEqual([]); expect(r.far).toBeGreaterThan(4); expect(r.labels.length).toBeGreaterThan(15); for (const [is, was] of r.labels) expect(is).toBe(was);
@@ -93,7 +93,7 @@ test('each of the rooms is as big as its house allows, nothing in it is in anyth
       const cell = 0.1; const nx = Math.floor((walk.maxX - walk.minX) / cell); const nz = Math.floor((walk.maxZ - walk.minZ) / cell); const at = (i, j) => [walk.minX + (i + 0.5) * cell, walk.minZ + (j + 0.5) * cell]; const free = []; for (let j = 0; j < nz; j += 1) for (let i = 0; i < nx; i += 1) free.push(!hit(...at(i, j)));
       const first = Math.min(nz - 1, Math.floor((r.door.inside.z - walk.minZ) / cell)) * nx + Math.floor((r.door.inside.x - walk.minX) / cell); const seen = new Set([first]); const todo = [first];
       while (todo.length) { const k = todo.pop(); const [i, j] = [k % nx, Math.floor(k / nx)]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [p, q] = [i + a, j + b]; const n = q * nx + p; if (p >= 0 && p < nx && q >= 0 && q < nz && free[n] && !seen.has(n)) { seen.add(n); todo.push(n); } } }
-      const zone = r.counterZone; let served = 0; let lost = 0; free.forEach((f, k) => { const [x, z] = at(k % nx, Math.floor(k / nx)); if (seen.has(k) && x > zone.minX && x < zone.maxX && z > zone.minZ && z < zone.maxZ) served += 1; if (f && !seen.has(k) && z > r.keeper.z) lost += 1; });
+      const zone = r.counterZone; let served = 0; let lost = 0; free.forEach((f, k) => { const [x, z] = at(k % nx, Math.floor(k / nx)); if (seen.has(k) && x > zone.minX && x < zone.maxX && z > zone.minZ && z < zone.maxZ) served += 1; if (f && !seen.has(k) && z > r.keeper.z + 0.36) lost += 1; }); // from the back of the table on: what is behind that is theirs
       const near = room.looks.map((l) => Math.min(...[...seen].map((k) => { const [x, z] = at(k % nx, Math.floor(k / nx)); return Math.hypot(x - l.stand.x, z - l.stand.z); })));
       // The furniture by its plan: what stands on the floor is not in what else does. A chair is pushed in at a table and at a desk.
       const own = solids.boxes.filter((b) => !['chair', 'stool'].includes(b.id)); const into = own.flatMap((a, i) => own.slice(i + 1).filter((b) => Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.03 && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.03).map((b) => `${a.id} in ${b.id}`));
@@ -102,8 +102,8 @@ test('each of the rooms is as big as its house allows, nothing in it is in anyth
     }
     return out;
   });
-  expect(rooms).toHaveLength(125);
-  for (const r of rooms) { expect(r, r.id).toMatchObject({ free: true, into: [], sticks: [], looks: true, wide: true, corner: true, cooks: true, sleeps: true }); expect(r.lost, r.id).toBeLessThan(25); expect(r.served, r.id).toBeGreaterThan(0.4); expect(r.floor, r.id).toBeGreaterThan(5); expect(r.triangles, r.id).toBeLessThan(16_000); expect(r.n, r.id).toBeGreaterThanOrEqual(8); }
+  expect(rooms.length).toBeGreaterThan(230);
+  for (const r of rooms) { expect(r, r.id).toMatchObject({ free: true, into: [], sticks: [], looks: true, wide: true, corner: true, cooks: true, sleeps: true }); expect(r.lost, r.id).toBeLessThan(16); expect(r.served, r.id).toBeGreaterThan(0.4); expect(r.floor, r.id).toBeGreaterThan(5); expect(r.triangles, r.id).toBeLessThan(16_000); expect(r.n, r.id).toBeGreaterThanOrEqual(8); }
 });
 
 test('one knocks, and not before eight; and nobody opens who is at work, or on a bench until one, unless it rains', async ({ page }) => {
@@ -154,7 +154,9 @@ test('of all the rooms that one has been in the last four are left standing, and
   await inTheStreet(page, { level: 'medium' });
   const r = await page.evaluate(async () => {
     const s = window.Farm3DScene; window.itIs = 18.5; const ids = window.the((h) => h.kind === 'oda').slice(0, 6).flatMap((h, k) => [h.id, ['k-bread', 'k-books', 'k-flowers', 'k-shoes', 'k-sweets', 'k-wine'][k]]); const took = []; const kept = [];
-    for (const id of ids) { if (id.startsWith('k-')) { const { outside } = s.shopDoors().find((d) => d.id === id); s.putHerAt(outside.x, outside.z); if (!s.enter(id)) return id; await window.pictures(3); } else await window.knock(id); s.leave(); await new Promise((r) => setTimeout(r, 380)); await window.pictures(2); const { geometries, textures } = s.drawCost(); took.push([geometries, textures]); kept.push(s.roomsStanding()); }
+    // Past all of them first: what stands about there comes with the first look at it, and stays.
+    for (let n = 0; n < 2; n += 1) for (const id of ids) { const { outside } = [...s.homeDoors(), ...s.shopDoors()].find((d) => d.id === id); s.putHerAt(outside.x, outside.z); await window.pictures(3); }
+    for (const id of ids) { if (id.startsWith('k-')) { const { outside } = s.shopDoors().find((d) => d.id === id); s.putHerAt(outside.x, outside.z); if (!s.enter(id)) return id; await window.pictures(3); } else await window.knock(id); s.leave(); await new Promise((r) => setTimeout(r, 380)); await window.pictures(2); const { geometries, textures } = s.drawCost(); took.push([geometries - s.khoni().yards.sent, textures]); kept.push(s.roomsStanding()); }
     const back = await window.knock(ids[0]); return { ids, took, last: kept.at(-1), most: Math.max(...kept.map((k) => k.length)), back: back.in, bodies: s.khoniPeople().bodies };
   });
   expect(r.most).toBe(4); expect(r.last).toEqual(r.ids.slice(-4)); expect(r.back).toBe(r.ids[0]);

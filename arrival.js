@@ -68,7 +68,7 @@ const MINUTES = ['A minute', 'Two minutes', 'Three minutes', 'Four minutes', 'Fi
 /** The same in words, as somebody would say it. `sights` are the places anybody
     would know, [{ x, z, words }]: the first it goes past, a little way on, is said. */
 export function directions(way, sights = []) {
-  const walk = `${MINUTES[Math.max(0, Math.min(4, Math.round(way.length / 200)))]} on foot.`;
+  const walk = `${MINUTES[Math.max(0, Math.min(4, Math.round(way.length / 250)))]} on foot.`;
   const named = way.turns.filter((t) => t.name);
   const last = named[named.length - 1];
   if (!last || named.length < 2 && way.length < 45) return 'It’s just there: the iron gate, with the grapes behind it.';

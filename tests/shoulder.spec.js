@@ -140,14 +140,14 @@ test('it comes down when she walks, and stays where it is put', async ({ page })
   const first = await held();
   expect(first.on).toBe(false);
   expect(first.away).toBeGreaterThan(9); // the whole garden, to begin with
-  await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(-33, -5, 0.5); s.drive(0, -1); });
+  await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(-85.1, -12.9, 0.5); s.drive(0, -1); });
   await expect.poll(async () => (await held()).on, { timeout: 40_000 }).toBe(true);
   await page.evaluate(() => window.Farm3DScene.drive(0, 0));
   await expect.poll(async () => { const h = await held(); return h.want.away === 4.2 && h.near > 0.95 && h.focus[1] > 0; }, { timeout: 60_000 }).toBe(true);
   // A little further off and higher among her own beds.
   await page.evaluate(() => window.Farm3DScene.putHerAt(...window.Farm3DScene.nino7At(-5.3, -8.8), 0));
   await expect.poll(async () => (await held()).want.away, { timeout: 20_000 }).toBe(5.6);
-  await page.evaluate(() => window.Farm3DScene.putHerAt(-33, -5, 0.5));
+  await page.evaluate(() => window.Farm3DScene.putHerAt(-85.1, -12.9, 0.5));
   await expect.poll(async () => (await held()).want.away, { timeout: 20_000 }).toBe(4.2);
   // Pinched back, or wheeled: it is left there, and she walks on.
   await page.locator('#farmCanvas').evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -195,7 +195,7 @@ for (const [name, width, height] of SIZES) {
     await page.locator('#seedBar .seed-btn').first().click();
     await expect(page.locator('#seedBar .seed-btn').first()).toHaveClass(/selected/);
     // Out of the garden there are none.
-    await page.evaluate(() => window.Farm3DScene.putHerAt(-33, -5, 0));
+    await page.evaluate(() => window.Farm3DScene.putHerAt(-85.1, -12.9, 0));
     await expect(page.locator('#seedBar')).toBeHidden({ timeout: 20_000 });
     // It is kept, and Escape gives the page back.
     await page.reload(); await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });

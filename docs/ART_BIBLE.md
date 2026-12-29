@@ -9672,6 +9672,44 @@ On a tread she is within two centimetres of what is drawn, at number 7 before th
 
 **What it cost.** Nothing: the map in the corner is not in the first picture any more and comes a moment after it, so what is loaded before that is 2,600 bytes less than it was.
 
+## 128. As far apart as it is
+
+*Step 2 of docs/STREETS_PLAN.md.* There was a street right behind the farm, and in life there is not. The trace of the map was good and the size of it was not: a fifth of life, with houses, people and cars at the whole of it. It is a half now, in every direction, and one number in `khonimap.js` says so (`MAP.life`).
+
+**Checked against something it was not made from.** The church, the football pitch, the park, the bus station and the corner of St. Nino Street have their degrees north and east in the open street map. Between any two of them that are over 300 m apart it is from 0.45 to 0.51 of as far in the game (`tests/distances.spec.js`).
+
+| | In life | It was | It is |
+| --- | --- | --- | --- |
+| From the back fence of number 7 to the street behind | | 11 | 80 |
+| From its gate to the main road | 97 m | 19 | 49 |
+| From the platform of the bus station to its gate | 1,630 m | 315 | 837 |
+| From the stalls of the bazaar to its gate | 1,180 m | 230 | 557 |
+| Streets, all told | 15.4 km | 3.0 | 7.7 |
+| Houses | | 123 | 260 |
+
+**What is round number 7.** A hazel grove behind it, and a hay meadow behind that; maize behind Gela's, an orchard behind Zhuzhuna's. The four neighbours stand as they were drawn and all of them on St. Nino Street: Shalva and Merab over the road, Gela to the left with a gap, Zhuzhuna to the right.
+
+**What is in the middle of a block.** In Khoni a block is not full of houses. They stand along its streets, each with a deep garden, and behind the gardens there is a field. So a plot is up to thirty metres deep now, behind one in two of them there is a garden of its own, of hazels, maize, vines, fruit or hay, and what is still empty after that has tea, a patch of something, or a tree by itself.
+
+**Where things are.** St. George's is where the map has it, with a yard round it and a path to the street, and north of it is the ground that is a stadium in life: a pitch, two goals, a rail, and three steps of concrete to sit on. The bazaar has its own square on the main road, with a road round behind it, as on the map, and those who sell there have come in vans.
+
+**It is only drawn where somebody is.** That was the dear part. A house is three thousand triangles, and 260 of them with all of their gardens came to 1.3 million, 127 MB, where a phone had 26. But nobody sees more than a few dozen at once. So where everything stands, every wall and gate, is known from the start for all of the town (`yards.js` builds each place once as a plan, with nobody drawing); and what it looks like is built a square of 48 m at a time, by the same hand throwing the same dice, before it can be seen through the haze, and thrown away again behind her.
+
+| | It was | All at once | It is |
+| --- | --- | --- | --- |
+| Kept for the plain picture | 18.5 MB | 59.8 MB | 17.8 MB |
+| Kept for the high one | 48.7 MB | 127 MB | 39.5 MB |
+
+The grass and the rain had the same thing to learn. Which ground is grass was one picture of all of the town from above, and now it is one of 80 m each way from her, taken again when she comes near the edge of it; and what there is a roof over, 130 m each way. And the trees have room set aside for as many as can be seen from anywhere, not for as many as there are.
+
+**Whoever comes from somewhere.** A car, a cow, a dog and somebody on their way out of a door were each put down at any place in the town, and if that was too far from her there was another throw, ten or fourteen of them. That did in a town that was all within sight. In this one there were 5 cars at the bazaar for the 11 that there should be, and no cows. They are chosen from what is round about her now, and there are as many as there were. And a minibus that is waved for does not set out from the edge of town any more, which took a minute and more: it comes round the next corner but one, where she did not see it.
+
+**Going somewhere by herself.** A touch on the map sent her there from wherever she stood within 9 m of a path, and there was nowhere that she was not. Now two thirds of the open ground is further from one than that. So she looks for the nearest path across the ground (`going.js`), and what she is sent to that is shut in all round, a garden behind a garden, is as good as the path that is nearest to it. Looking that far laid bare an old mistake: what a way costs is kept in half as many digits as it is reckoned in, and beyond 32 m the difference passed for a shorter way, so that the same places were looked into again and again, twice as often with every step. Nothing had ever been looked for that far off.
+
+**Who lives there.** 259 doors open, where it was 125, and there were 147 names: from the tail of the list on everybody was called *undefined*, which the test that no two are called the same found before anybody else could. There are 307 now, and four more sorts of household, in which it is a man who opens, so that the names of both last.
+
+**What came to light because there is more of it.** A car that waits at a junction and has somebody on foot before it swings out round them, and to get it going it had a push: that carried it over the line it was waiting at, and once its nose is over that nobody asks any more. It was seen once in a day and a night of the old town, and in three runs of fourteen of this one; now it is not pushed over a line, and in 160 minutes of 4,800 cars nobody went out of turn. The shops along the main road had got plots by the dice, and the baker one that is narrower than the oven is long: each has the size now that its room was drawn for. And between the kiosks of the bus station and the platform there was not one point of the net that people walk by, which has meshes of 2.4 m, so whoever wanted a paper went through a bench.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -218,7 +218,8 @@ test('rain falls on what is out in it, and not under a roof', async ({ page }) =
     const [x, z] = s.nino7At(0, 0);
     const road = Array.from({ length: 2000 }, (_, i) => [x + Math.cos(i * 2.4) * i * 0.03, z + Math.sin(i * 2.4) * i * 0.03])
       .find(([a, b]) => [0, 1, 2, 3].every((k) => s.khoniOnRoad(a + Math.cos(k * 1.571) * 1.5, b + Math.sin(k * 1.571) * 1.5, 0)));
-    const homes = s.khoniHomes().map((h) => s.roofAt(h.house.x, h.house.z));
+    // One in seven, all over the town: it is looked at from above anew for whatever is out of the last picture of it.
+    const homes = s.khoniHomes().filter((_, i) => i % 7 === 0).map((h) => s.roofAt(h.house.x, h.house.z));
     const down = () => window.bright([road[0], 6, road[1] + 0.01], [road[0], 0, road[1]], 20);
     const out = { homes, street: s.roofAt(...road) };
     const dull = { cover: 1, grey: 1, mist: 0 };

@@ -191,7 +191,7 @@ for (const [name, level, some] of [['', 'simple', 2], [', with every hair on the
   await page.addInitScript((l) => localStorage.setItem('farmLife3dGraphics', l), level);
   await load(page, { hour: 12 }, { dots: level === 'simple' ? 1 : 0.4 });
   const { out: seen, no, took } = await page.evaluate(async (some) => {
-    const s = window.Farm3DScene; s.khoniTrafficOut(true); s.putHerAt(-60, -25); s.khoniPeopleRun(5); await window.pictures(3);
+    const s = window.Farm3DScene; s.khoniTrafficOut(true); s.putHerAt(-154.7, -64.4); s.khoniPeopleRun(5); await window.pictures(3);
     if (some === 1) while (s.khoniPeople().bodies === null) await window.pictures(1); // the finer figures, which come later
     const canvas = document.querySelector('canvas'); const w = canvas.width; const h = canvas.height; const out = [];
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); const x = c.getContext('2d', { willReadFrequently: true });
@@ -208,7 +208,7 @@ for (const [name, level, some] of [['', 'simple', 2], [', with every hair on the
     const moved = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     const atRest = async () => { let was = s.cameraAt(); let since = performance.now(); for (let k = 0; k < 60 && performance.now() - since < 700; k += 1) { await window.pictures(1); const now = s.cameraAt(); if (moved(was, now) > 0.01) { was = now; since = performance.now(); } } return s.cameraAt(); };
     // Grown people: a child is seen over, and stays.
-    const standing = s.khoniPeople().who.filter((q) => q.speed < 0.05 && q.height > 0.85).sort((a, b) => Math.hypot(a.x + 60, a.z + 25) - Math.hypot(b.x + 60, b.z + 25)).slice(0, 25);
+    const here = s.farmerAt(); const standing = s.khoniPeople().who.filter((q) => q.speed < 0.05 && q.height > 0.85).sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z)).slice(0, 25);
     const no = {}; const not = (why) => { no[why] = (no[why] ?? 0) + 1; }; // and why not the others
     const began = performance.now(); const late = () => performance.now() - began > 120_000;
     for (const back of [2.6, 0.9]) for (const p of standing) {

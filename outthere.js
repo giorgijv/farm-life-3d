@@ -3,7 +3,8 @@
  * machine that can draw them the cars with a shape to them, who is in those, and
  * what is in her pens; what comes for the crops and the animals, and a hurricane, neither of
  * which is there in the first minute; and what there is to hear, which is nothing before
- * somebody has touched something. And the map in the corner, and the names of the streets.
+ * somebody has touched something. And the map in the corner, the names of the streets, and the
+ * cows and dogs that are loose in them.
  *
  * It is a good third of a million letters of the game, so scene.js sends for it all
  * in one go, when that picture is up. A door that is not there yet cannot be opened,
@@ -24,6 +25,7 @@ export { buildPens } from './pens.js';
 export { buildCrows, buildRaiders } from './raiders.js';
 export { buildTownMap, mapLabels } from './townmap.js';
 export { buildPlates } from './plates.js';
+export { buildStrays } from './strays.js';
 export { buildGale } from './gale.js';
 export { reply, speak } from './sayings.js';
 export { buildSounds, footOn } from './sounds.js';

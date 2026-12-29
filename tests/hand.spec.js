@@ -49,7 +49,7 @@ test('nothing played with is out of reach, too small, over anything else or more
       const s = window.Farm3DScene; const now = window.Farm3DBridge.getState();
       now.story = what === 'way' ? { at: 'way', first: true, picked: 0, earned: 0 } : { at: 'told' };
       if (what === 'street') s.putHerAt(...s.nino7At(0, 17), 0);
-      if (what === 'way') { const c = s.khoniCentre().station; s.putHerAt(c.x + 14, c.z, 0); }
+      if (what === 'way') { const c = s.khoniCentre().station; s.putHerAt(c.x - 14, c.z, 0); }
     }, state);
     await expect(page.locator(state === 'bed' ? '#seedHand' : state === 'way' ? '#storyNote' : '.street-name')).toBeVisible({ timeout: 15_000 });
     if (state === 'bed') await expect(page.locator('#actionPrompt')).toHaveText('Harvest');
@@ -121,7 +121,7 @@ test('the seed is in her hand by the beds, and the rest of them are behind it', 
 
 test('all the rest is behind one button, in the same corner; and it answers the finger', async ({ page }) => {
   await load(page, { story: { at: 'way', first: true, picked: 0, earned: 0 } });
-  await page.evaluate(() => { const s = window.Farm3DScene; const c = s.khoniCentre().station; s.putHerAt(c.x + 14, c.z, 0); });
+  await page.evaluate(() => { const s = window.Farm3DScene; const c = s.khoniCentre().station; s.putHerAt(c.x - 14, c.z, 0); });
   const menu = page.locator('#menuBtn'); const more = (what) => page.locator(`.menu-more[data-more="${what}"]`);
   await menu.tap(); expect(await page.evaluate(() => window.felt)).toEqual([8]);
   for (const what of ['map', 'help', 'sound', 'letter', 'page']) await expect(more(what)).toBeVisible();
@@ -143,7 +143,7 @@ test('all the rest is behind one button, in the same corner; and it answers the 
 
 test('the slip is a way there from far off, and by it only something to read', async ({ page }) => {
   await load(page, { story: { at: 'way', first: true, picked: 0, earned: 0 } });
-  await page.evaluate(() => { const s = window.Farm3DScene; const c = s.khoniCentre().station; s.putHerAt(c.x + 14, c.z, 0); });
+  await page.evaluate(() => { const s = window.Farm3DScene; const c = s.khoniCentre().station; s.putHerAt(c.x - 14, c.z, 0); });
   const note = page.locator('#storyNote'); await expect(note).toBeVisible(); await expect(note).not.toHaveClass(/here/);
   await page.locator('#storyGo').tap(); await expect.poll(() => page.evaluate(() => window.Farm3DScene.going().on)).toBe(true);
   await page.evaluate(() => { const s = window.Farm3DScene; s.halt(); const { mark } = s.arrival(); s.putHerAt(mark.x + 1.2, mark.z, 0); });

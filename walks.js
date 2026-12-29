@@ -182,7 +182,7 @@ export function layWalks({ streets, solids, homes, centre, visits = {} }) {
   for (const poly of lawns) {
     const xs = poly.map((p) => p[0]);
     const zs = poly.map((p) => p[1]);
-    const S = 1.7;
+    const S = poly === centre.yard ? 1.2 : 2.4; // between the kiosks and the platform it is as wide as that, and aslant
     const grid = new Map();
     for (let i = 0, x = Math.min(...xs); x <= Math.max(...xs); x += S, i += 1) {
       for (let j = 0, z = Math.min(...zs); z <= Math.max(...zs); z += S, j += 1) {
@@ -197,7 +197,7 @@ export function layWalks({ streets, solids, homes, centre, visits = {} }) {
     }
     // And out to the pavement, wherever there is nothing in between.
     for (const n of grid.values()) {
-      for (const m of near(n.x, n.z, 2.7, (k) => k.edge)) if (clear(n, m)) link(n, m);
+      for (const m of near(n.x, n.z, 3.6, (k) => k.edge)) if (clear(n, m)) link(n, m);
     }
   }
 

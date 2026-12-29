@@ -103,22 +103,22 @@ test('from number 7 to the bazaar and back, with a hand that is out by as much a
       let sd = 11 + run * 17; const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
       const F = [0]; for (let i = 1; i < pts.length; i += 1) F.push(F[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const L = F[F.length - 1];
       const P = (s) => { let i = 1; while (i < pts.length - 1 && F[i] < s) i += 1; const l = F[i] - F[i - 1]; const f = Math.min(1, Math.max(0, (s - F[i - 1]) / l)); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, (pts[i][0] - pts[i - 1][0]) / l, (pts[i][1] - pts[i - 1][1]) / l]; };
-      let s = 3; const [x, z, dx, dz] = P(s); const h = Math.atan2(dx, dz); S.putCarAt(x - Math.cos(h) * 0.6, z + Math.sin(h) * 0.6, h); const seen = []; let steer = 0; let slip = 0; let off = 0; let used = 0; let steps = 0;
-      const took = S.driveAhead(90, () => {
+      let s = 3; const [x, z, dx, dz] = P(s); const h = Math.atan2(dx, dz); S.putCarAt(x - Math.cos(h) * 0.6, z + Math.sin(h) * 0.6, h); S.khoniTrafficOut(false); /* or it stands nose to nose with whoever was behind it */ let stood = 0; const seen = []; let steer = 0; let slip = 0; let off = 0; let used = 0; let steps = 0;
+      const took = S.driveAhead(240, () => {
         const c2 = S.car(); for (let k = s; k < Math.min(L, s + 5); k += 0.25) { const p = P(k); const q = P(s); if (Math.hypot(p[0] - c2.x, p[1] - c2.z) < Math.hypot(q[0] - c2.x, q[1] - c2.z)) s = k; }
         if (s > L - 4 || Math.hypot(P(s)[0] - c2.x, P(s)[1] - c2.z) > 14) return false;
-        steps += 1; if (S.wheelsOff()) off += 1;
+        steps += 1; if (S.wheelsOff()) off += 1; if (Math.abs(c2.speed) < 0.3) stood += 1 / 30;
         slip = (slip + (rnd() - 0.5) * 0.05) * 0.985; const m = P(Math.min(L, s + 4.5 + c2.speed * 0.5)); const o = S.khoniOnRoad(m[0] - m[3] * 0.9, m[1] + m[2] * 0.9, -0.9) ? 0.9 : 0.2; // on its own side, where there is room for two
         seen.push(-wrap(Math.atan2(m[0] - m[3] * o - c2.x, m[1] + m[2] * o - c2.z) - c2.heading)); const saw = seen[Math.max(0, seen.length - 9)] + slip;
         const aim = Math.abs(saw) > 0.4 ? Math.sign(saw) * Math.min(1, 0.55 + Math.abs(saw) * 0.5) : Math.abs(saw) > 0.2 ? saw * 0.8 : 0; steer += Math.max(-0.12, Math.min(0.12, aim - steer)); if (Math.abs(steer) > 0.05) used += 1;
         S.handDrive({ steer, pedal: 1 }); return true;
       });
-      trips.push({ left: Math.round(L - s), off: off / 30, took, used: used / steps, L });
+      trips.push({ left: Math.round(L - s), off: off / 30, took: took - stood, stood, used: used / steps, L });
     }
     return trips;
   });
   expect(trips).toHaveLength(4);
-  for (const t of trips) { expect(t.left).toBeLessThan(5); expect(t.off).toBeLessThan(1); expect(t.took).toBeLessThan(75); expect(t.L).toBeGreaterThan(200); }
+  for (const t of trips) { expect(t.left).toBeLessThan(5); expect(t.off).toBeLessThan(t.stood > 3 ? 9 : 1); /* off the road is where one goes round whoever one has waited for */ expect(t.took).toBeLessThan(75); expect(t.stood).toBeLessThan(75); /* a cow takes as long as it takes */ expect(t.L).toBeGreaterThan(200); }
   expect(trips.reduce((a, t) => a + t.used, 0) / 4).toBeLessThan(0.5); // most of the way it is left alone
   expect(trips.filter((t) => t.off === 0).length).toBeGreaterThan(2); // somebody may have had to be gone round
 });
@@ -239,4 +239,17 @@ test('it lifts its foot for what is in front of it, and the stick and the keys a
   });
   expect(got.thumbs.hit).toBe(0); expect(got.stick.hit).toBeGreaterThan(3); // a wall is a wall, for a stick
   await page.evaluate(() => window.Farm3DScene.alight());
+});
+
+test('her car will not be driven at a cow, however hard the pedal is down; and where everybody has been sent away it does not brake for them either', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate(() => {
+    const s = window.Farm3DScene; s.khoniTrafficOut(true); s.board();
+    const e = s.khoniStreets().edges.filter((q) => q.name === 'main').sort((p, q) => q.length - p.length)[0]; const k = Math.floor(e.pts.length / 2); const [mid, on] = [e.pts[k - 1], e.pts[k]].map(([x, z]) => ({ x, z })); const yaw = Math.atan2(on.x - mid.x, on.z - mid.z);
+    const own = e.half / 2; const at = (d) => [mid.x + Math.sin(yaw) * d - Math.cos(yaw) * own, mid.z + Math.cos(yaw) * d + Math.sin(yaw) * own]; // on its own side
+    const drive = () => { s.putCarAt(...at(0), yaw); s.khoniCow(...at(16), 60); let near = 99; s.driveAhead(5, () => { s.handDrive({ steer: 0, pedal: 1 }); const cow = s.khoniStrays().find((b) => b.kind === 'cow'); const c = s.car(); near = Math.min(near, Math.hypot(cow.x - c.x, cow.z - c.z)); }); s.handDrive({ steer: 0, pedal: 0 }); const c = s.car(); return { near, went: Math.hypot(c.x - mid.x, c.z - mid.z), speed: c.speed }; };
+    s.khoniFolkOut(false); const about = drive(); s.khoniFolkOut(true); const alone = drive(); return { about, alone };
+  });
+  expect(got.about.near).toBeGreaterThan(1.8); expect(got.about.went).toBeLessThan(15); expect(got.about.speed).toBeLessThan(0.3);
+  expect(got.alone.went).toBeGreaterThan(20); // straight over where it stands
 });
