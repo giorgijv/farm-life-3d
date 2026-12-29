@@ -9710,6 +9710,8 @@ The grass and the rain had the same thing to learn. Which ground is grass was on
 
 **What came to light because there is more of it.** A car that waits at a junction and has somebody on foot before it swings out round them, and to get it going it had a push: that carried it over the line it was waiting at, and once its nose is over that nobody asks any more. It was seen once in a day and a night of the old town, and in three runs of fourteen of this one; now it is not pushed over a line, and in 160 minutes of 4,800 cars nobody went out of turn. The shops along the main road had got plots by the dice, and the baker one that is narrower than the oven is long: each has the size now that its room was drawn for. And between the kiosks of the bus station and the platform there was not one point of the net that people walk by, which has meshes of 2.4 m, so whoever wanted a paper went through a bench.
 
+**And the dark end of it.** Which lamps reach which square of five metres is written down in a table (§76), and that table was 128 squares by 128. The town is 184 long now. What did not fit was left out without a word, so the southern third of Khoni, number 7 in it, had lamps that shone and lit nothing. It went out like that (v122): the tests looked at one lamp, and it was in the north. It was seen in a picture of a petrol station at night, and put right the same day (v123). The table is 144 by 208 now and says so when that is too little, and a test stands under the lamps at all four ends of the town, and under hers.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -111,7 +111,7 @@ test('each square of the town knows the lamps that light it best', async ({ page
     for (let i = -6; i <= 6; i += 1) list.push(lampOf({ x: i * 15, z: 4, y: 5.2, r: 6.2 }), lampOf({ x: 4, z: i * 21 + 9, y: 4.5, r: 4.8, side: true }));
     list.push(windowLamp({ x: 10, z: 8, yaw: 0, wide: 3, goes: 0.2 }));
     const plan = lamps.plan(list);
-    const WIDE = Math.sqrt(plan.cells.length / 4);
+    const WIDE = plan.wide;
     const listed = (x, z) => {
       const [i, j] = [Math.floor((x - plan.at[0]) / 5), Math.floor((z - plan.at[1]) / 5)];
       if (i < 0 || j < 0 || i >= plan.squares[0] || j >= plan.squares[1]) return [];
@@ -167,6 +167,11 @@ test('after dark a lamp lights what is under it, and whoever is under it is in t
     out.clear = await down(...spot);
     await window.at(12, dry);
     out.noon = s.lampState().on;
+    // And so do those at every end of the town, and hers.
+    const plain = lamps.filter((l) => !l.globe && !l.home && s.khoniOnRoad(l.x, l.z, -0.5)); const home = s.nino7At(0, 17);
+    const ends = [(l) => l.x, (l) => -l.x, (l) => l.z, (l) => -l.z, (l) => Math.hypot(l.x - home[0], l.z - home[1])].map((by) => plain.reduce((a, l) => (by(l) < by(a) ? l : a)));
+    out.ends = [];
+    for (const l of ends) { s.putHerAt(l.x + 6, l.z + 6, 0); await window.at(23, dry); out.ends.push([await down(l.x, l.z), l.x, l.z]); }
     return out;
   });
   expect(got.state.on[0]).toBe(1);
@@ -176,6 +181,8 @@ test('after dark a lamp lights what is under it, and whoever is under it is in t
   expect(got.under).toBeGreaterThan(Math.min(...got.off) * 1.5);
   expect(got.put).toBe(true);
   expect(got.shaded).toBeLessThan(got.clear * 0.8);
+  expect(got.state.need[0]).toBeLessThanOrEqual(got.state.wide[0]); expect(got.state.need[1]).toBeLessThanOrEqual(got.state.wide[1]);
+  for (const [lit, x, z] of got.ends) expect(lit, `${x},${z}`).toBeGreaterThan(Math.min(...got.off) * 1.5);
 });
 
 test('there are clouds, as many as there are said to be, and mountains to the north', async ({ page }) => {

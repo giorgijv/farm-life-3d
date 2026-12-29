@@ -179,7 +179,7 @@ export function buildLamps({ each = 4, folk = 6, beams = 2 } = {}) {
      over to all of them at once; but one picture can have another's in it. So
      there are only ever these two, as big as the biggest place needs. */
   const list = shared(new THREE.DataTexture(new Float32Array(MOST * 3 * 4), MOST, 3, THREE.RGBAFormat, THREE.FloatType));
-  const grid = shared(new THREE.DataTexture(new Float32Array(WIDE * WIDE * 4), WIDE, WIDE, THREE.RGBAFormat, THREE.FloatType));
+  const grid = shared(new THREE.DataTexture(new Float32Array(WIDE * LONG * 4), WIDE, LONG, THREE.RGBAFormat, THREE.FloatType));
   uniforms.lampGrid.value = grid;
   uniforms.lampList.value = list;
 
@@ -189,8 +189,10 @@ export function buildLamps({ each = 4, folk = 6, beams = 2 } = {}) {
     const all = lamps.slice(0, MOST);
     const min = [Infinity, Infinity]; const max = [-Infinity, -Infinity];
     for (const l of all) for (const [i, v] of [l.x, l.z].entries()) { min[i] = Math.min(min[i], v - l.reach); max[i] = Math.max(max[i], v + l.reach); }
-    const [w, h] = [0, 1].map((i) => Math.min(WIDE, Math.ceil((max[i] - min[i]) / CELL) || 1));
-    const cells = new Float32Array(WIDE * WIDE * 4);
+    const need = [0, 1].map((i) => Math.ceil((max[i] - min[i]) / CELL) || 1);
+    if (need[0] > WIDE || need[1] > LONG) console.warn(`lamps: ${need} squares are more than ${WIDE},${LONG}: the far end is dark`);
+    const [w, h] = [Math.min(WIDE, need[0]), Math.min(LONG, need[1])];
+    const cells = new Float32Array(WIDE * LONG * 4);
     let [full, most] = [0, 0];
     for (let j = 0; j < h; j += 1) {
       for (let i = 0; i < w; i += 1) {
@@ -217,7 +219,7 @@ export function buildLamps({ each = 4, folk = 6, beams = 2 } = {}) {
       rows.set([...l.hue.map((v) => v * l.bright), l.kind === LAMP.window ? 2 + l.goes : l.kind], (MOST + k) * 4);
       if (l.way) rows.set([l.way[0], l.down ?? -0.25, l.way[1], 0], (MOST * 2 + k) * 4);
     });
-    return { cells, rows, at: min, count: all.length, squares: [w, h], full, most };
+    return { cells, rows, at: min, count: all.length, squares: [w, h], wide: WIDE, need, full, most };
   }
 
   let using = null;
@@ -254,10 +256,10 @@ export function buildLamps({ each = 4, folk = 6, beams = 2 } = {}) {
     });
   }
 
-  return { uniforms, plan, use, set, spec: { each, folk, beams }, state: () => ({ on: uniforms.lampOn.value.toArray(), lamps: using?.count ?? 0, full: using?.full ?? 0, most: using?.most ?? 0, squares: using?.squares ?? [0, 0] }) };
+  return { uniforms, plan, use, set, spec: { each, folk, beams }, state: () => ({ on: uniforms.lampOn.value.toArray(), lamps: using?.count ?? 0, full: using?.full ?? 0, most: using?.most ?? 0, squares: using?.squares ?? [0, 0], need: using?.need ?? [0, 0], wide: [WIDE, LONG] }) };
 }
 const MOST = 512;
-const WIDE = 128;
+const [WIDE, LONG] = [144, 208]; // squares: 720 metres by 1,040
 
 /** What a lamp of each sort is, by where it is and what it hangs from. */
 export function lampOf({ x, z, y, r = 5, globe = false, side = false, home = false }) {
