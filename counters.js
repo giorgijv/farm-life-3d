@@ -416,6 +416,29 @@ export const COUNTERS = {
     ],
   },
 
+  /* ---- And in Farm City, at either end of what there is of it: offices.js ---- */
+
+  hall: {
+    who: 'Venera', says: ({ hour }) => (hour < 12 ? 'Number one, please. That is you. There is nobody else.' : 'If it is about the geese, it is already being dealt with.'),
+    paint: '#24384c', stripe: '#46627c', thanks: 'Stamped. Twice, to be on the safe side.',
+    has: ({ beds = 8, called = '' }) => [
+      { id: 'insure', emoji: '🌪️', name: 'The beds, against the next storm', price: beds * 2, does: { insure: 1 }, tells: 'Whatever it flattens is still flat. But the seed that was in it is paid for, to the last coin. It is good until there has been one.' },
+      { id: 'form', emoji: '📋', name: 'A form, for the farmers’ fund', price: 10, does: { form: 1 }, tells: 'Eleven pages. They answer in three days, one way or the other.' },
+      { id: 'bench', emoji: '🪑', name: 'A bench on the square', price: 450, does: { bench: 1 }, tells: `With “${called || 'From a farmer'}” on the back of it. Everybody sits on it, and reads it: from then on whatever you sell is worth a twentieth more, wherever you sell it. For good. Of what costs three nobody notices it.` },
+      { id: 'roof', emoji: '🔭', name: 'Up to the clock, and out on the roof', price: 4, does: { roof: 1 }, tells: 'All the way round, as far as the mountains. There is a table up there that says what one is looking at.' },
+    ],
+  },
+  police: {
+    who: 'Tristan', says: ({ hour }) => (hour < 6 || hour >= 21 ? 'Nobody sleeps here either. Sit down.' : 'Quiet, today. Do not say it out loud.'),
+    paint: '#22364f', stripe: '#3c5878', thanks: 'It is in the book.',
+    has: ({ major }) => [
+      { id: 'patrol', emoji: '🚓', name: 'A look in at the farm, three nights', price: 40, does: { patrol: 3 }, tells: 'They drive past number 7 with the light on, today and for two days more. No wolf stays for that.' },
+      { id: 'coat', emoji: '👮', name: 'An old uniform, for a scarecrow', price: 35, does: { coat: 7 }, tells: 'With the cap. For a week no crow touches your beds. After that they have been told.' },
+      ...(major ? [] : [{ id: 'major', emoji: '🐕‍🦺', name: 'Major, who is retired', price: 90, does: { major: 1 }, tells: 'A dog, and the only one they have. Eleven years on the force, and nobody has ever got past him. He is looking for something quieter.' }]),
+      { id: 'coffee', emoji: '☕', name: 'What comes out of the machine', price: 5, does: { quick: { by: 0.1, hours: 4 } }, tells: 'It says coffee on it. You are a little quicker on your feet for four hours, if only to get away from it.' },
+    ],
+  },
+
   /* ---- For whoever is only passing through: khoniway.js ---- */
 
   'k-station': {
@@ -554,6 +577,38 @@ export const LOOKS = {
     posters: {
       name: 'What is on',
       says: ({ day }) => [[day, 'This evening, at seven'], [day + 1, 'Tomorrow'], [day + 2, 'The day after']].map(([d, when]) => { const { name, of } = playOf(d); return `${when}: “${name}”. ${of}`; }),
+    },
+  },
+  hall: {
+    model: {
+      name: 'Farm City, one day',
+      says: ['High Street is on it, and the square, and this house. So is a fountain, which there is not; and a bed of wheat with a tractor in it, which somebody has added.', 'It was made for the hundredth birthday of the city. That was to be in the spring. It has been put off until the fountain is there.'],
+    },
+    mayors: {
+      name: 'All five of them',
+      says: ['“1911 – 1924. He had the clock put up. He was never on time in his life.”', '“1924 – 1948. Nobody remembers anything against him.”', '“1948 – 1949. He was for longer lunches.” It does not say what became of that.', '“1949 – 1983. She had the street lit, the drains laid and the geese forbidden.”', '“1983 –.” There is room for four figures more. He is said to come in on Thursdays.'],
+    },
+    clock: {
+      name: 'The works of the clock',
+      says: ['Everything that the hands outside do comes from in here: the weights go down, and every swing lets one tooth by. It takes two seconds and a half there and back, because it is a metre and a half long. It would take that long on any other day, too.', 'It is wound on Mondays. Once it was wound on a Tuesday, and people still speak of that week.'],
+    },
+    plate: {
+      name: 'What one is looking at',
+      says: ['“SOUTH: High Street’s other end, the market, and the farms. NORTH: the mountains. They were there before the City Hall. EAST: where it comes up. WEST: where the rain comes from.”', 'Next to the arrow for the market somebody has scratched: “home”.'],
+    },
+  },
+  police: {
+    board: {
+      name: 'Who is being looked for',
+      says: ['“WANTED: a crow. Answers to Peter, and to Paul, and to anybody with bread. Seen on a line, on a fence, and in the act. REWARD: corn.”', '“LOST: one lamb, white. Follows anybody.” And under it, in another hand: “Has been found. Followed me.”', '“HAVE YOU got a bell on your bicycle? We have.”', '“STORM: animals in, washing in, you as well.”'],
+    },
+    cell: {
+      name: 'The one in the cell',
+      says: ['A cat. It is there of its own free will, and the door has been open since the lock was oiled. In the large book it is entered every evening, under “one, orange, sleeping”.', 'On the wall there is something in cross-stitch, that one of the guests made. He was in for nine days, and had a gift for it.'],
+    },
+    cup: {
+      name: 'The cup',
+      says: ['“THE ROPE. City Hall against Police. 1987.” And every year since then, on a little plate of its own: “City Hall”. They have left the cup here because they have no room left for it over there.'],
     },
   },
   'k-townhall': {

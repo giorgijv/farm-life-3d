@@ -63,7 +63,7 @@ other sort; and what is done there for a living can be bought there, and is of s
 | Kiosks | water, a paper | a little fed; what will be dear tomorrow |
 | Guest house | a room for the night | sleep in town, and a good breakfast |
 | Flats, houses | whatever that household makes: honey, cheese, churchkhela, a jar of tkemali, socks out of wool, a chair, a mend, a song | small things, cheaper than in a shop, and one of each a day |
-| Farm City | the same as their sort above; the City Hall has the papers for the two houses in the country; the police have whatever was lost | |
+| Farm City | the same as their sort above; the City Hall insures the beds, and lets one up on its roof; the police keep wolves and crows off (it was to have been papers and lost property: see 7) | |
 
 **What it costs** is reckoned against what a bed earns in a day, not made up: a loaf is a bunch
 of carrots, boots are a good day, a stall of one's own is a good week.
@@ -121,7 +121,12 @@ Each is finished, tested and put up before the next is begun.
    that are made, and never the same one next door. Each room is laid out by itself and walked through before anybody
    sees it; a test does it again for all 125, and goes from the gate to every one of their doors on foot. Found on the
    way: rooms that stayed on the graphics card for ever, and old ladies with their skirts inside out.*
-7. **Farm City's two.** The City Hall and the police station.
+7. ✓ **Farm City's two.** The City Hall and the police station.
+   *Done: up their own steps and in. The works of the tower clock behind glass, and a stair up to the roof, from which
+   one sees as far as the mountains. The beds insured against the next storm; a form that is answered on the third day;
+   a bench with the farm's name on it, and everything worth a twentieth more. A patrol that keeps the wolf off for three
+   nights, a scarecrow in uniform, and Major, who is retired. Found on the way: a front door that nobody had ever seen,
+   a dog that was never hungry again, and an edge in the evening light of every street.*
 8. **Phones, what it costs, and every door.** All of them gone in at and out of again, by a test, and
    something bought behind each; the size of a thumb; what is held in memory; how long a room takes to be there.
 

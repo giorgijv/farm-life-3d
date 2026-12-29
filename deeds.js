@@ -33,6 +33,13 @@
  *   had      { day, of }: what they have had of the neighbours' today, by its name
  *   cup      the day that Zhuzhuna last looked into theirs
  *   kids     the morning that Tako and Vato will see to the animals
+ *   insured  the day that the beds were written down at the City Hall, until there is a storm
+ *   claim    what the seed was worth that it had, until it has been paid for
+ *   form     the day that one was handed in; and forms, how many have been answered
+ *   bench    the day that there was one on the square
+ *   patrol   the last day that the police drive past
+ *   coat     and the last that a scarecrow in one of theirs is any use
+ *   major    the day that he came
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -59,6 +66,8 @@ const LEAVES = 20; // the bank does not take the last of anybody's money
 const CANDLES = 3; // of each sort, that are burning for one person
 const AWAY = 5 / 3; // what Kutaisi pays, of what one gets at the gate; and out of a crate the driver takes his tenth
 const BY_CRATE = 1.5;
+const FORM = 3; // days, that they take over one
+const SEEN_COMING = 3; // and as many before a storm nobody can be insured against it any more
 const LONGEST = 22; // letters: there is no more room for them on the board
 
 const LETTERS = [
@@ -70,6 +79,13 @@ const LETTERS = [
   'The neighbour here has a cow that looks at one just as ours did, and I go past there on purpose.',
 ];
 
+/* What comes of a form, one after another: how much, and what of seed. */
+const ANSWERS = [
+  { coins: 60, says: 'Your request has been granted, in part. They do not say which part.' },
+  { seeds: ['carrot', 6], says: 'They regret. They have, however, found six beds’ worth of carrot seed in the cupboard with your name in it.' },
+  { coins: 90, says: 'This is about the request of the year before last. It has been granted.' },
+];
+
 /** What a farm may be called: anything that can be written on a board, and one line of it. */
 export const nameOf = (v) => (typeof v === 'string' ? [...v.replace(/[^\p{L}\p{M}\p{N} .,’'&!-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, LONGEST).join('').trim() : '');
 const whole = (v, most = 1e6) => (Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0);
@@ -78,7 +94,7 @@ export function clean(kept) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const out = {};
   const put = (name, v) => { if (v) out[name] = v; };
-  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids']) put(name, whole(k[name]));
+  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids', 'insured', 'claim', 'form', 'forms', 'bench', 'patrol', 'coat', 'major']) put(name, whole(k[name]));
   put('cases', whole(k.cases, 2 ** CASES.length - 1)); put('plays', whole(k.plays, 2 ** PLAYS.length - 1)); put('name', nameOf(k.name));
   if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
@@ -107,6 +123,7 @@ export function buildDeeds(farm) {
      its place is looked through first. */
   let known = null;
   let toBed = false; // at the guest house, and on the way up to it
+  let upstairs = false; // at the City Hall, and the rope is off
   const kept = () => { const s = farm.state(); if (s.kept !== known) { known = clean(s.kept); s.kept = known; } return known; };
   const day = () => farm.state().day;
   const theBank = () => (kept().bank ??= { in: 0 });
@@ -251,6 +268,34 @@ export function buildDeeds(farm) {
         return 'The room on the right. There is a second blanket in the wardrobe. There is always a second blanket.';
       },
     },
+    /** What is in the ground, written down at the City Hall: good until a storm has had it. */
+    insure: {
+      idle: () => (kept().insured ? 'They are in the book already, every one of them.' : farm.nextStorm() - day() <= SEEN_COMING ? 'It has been on the radio. We also have a radio.' : ''),
+      now: () => { kept().insured = day(); return 'She writes down every bed, and what you say is in it, and does not believe a word.'; },
+    },
+    form: {
+      idle: () => (kept().form ? 'There is one of yours with them already. It is lying on top.' : ''),
+      now: () => { kept().form = day(); return 'You have filled in page seven twice. That happens to everybody.'; },
+    },
+    bench: {
+      idle: () => (kept().bench ? 'You have one, and there is somebody sitting on it.' : ''),
+      now: () => { kept().bench = day(); return 'It is out there already. They had one over, and the plate is quickly done.'; },
+    },
+    /** Up the stairs, once there has been time to read what she says to it. */
+    roof: { idle: () => (upstairs ? 'The rope is off already. After you.' : ''), now: () => { upstairs = true; setTimeout(() => { upstairs = false; farm.aloft(); }, 2200); return 'She unhooks the rope. “Hold on to the rail, and do not touch the hands. It is people’s time.”'; } },
+    patrol: {
+      idle: (days) => ((kept().patrol ?? 0) >= day() + days - 1 ? 'They have been told. They have written it on the back of the hand.' : ''),
+      now: (days) => { kept().patrol = day() + days - 1; },
+    },
+    coat: {
+      idle: (days) => ((kept().coat ?? 0) >= day() + days / 2 ? 'The one that you have is still respected.' : ''),
+      now: (days) => { kept().coat = day() + days - 1; return 'It is out by your beds before you are. He salutes it.'; },
+    },
+    /** One dog, and there is only the one. */
+    major: {
+      idle: () => (kept().major ? 'He is with you already.' : farm.state().pasture ? '' : 'He asks where he would be sleeping. There is no place for him in your long house yet.'),
+      now: () => { kept().major = day(); farm.dog(); return 'He gets up, looks at the sergeant, and goes and sits down beside you. That is all there is to it.'; },
+    },
     /** Another way of having it: `cut` is which. */
     cut: {
       idle: (cut) => ((kept().hair?.cut ?? 0) === cut ? 'That is how you have it.' : ''),
@@ -334,7 +379,7 @@ export function buildDeeds(farm) {
     const k = kept(); const b = k.bank ?? {};
     return {
       farmer: farm.state().farmer === 'male' ? 'male' : 'female', hair: { cut: 0, colour: 0, beard: 0, ...k.hair }, lick: atIt().worth,
-      bank: { in: b.in ?? 0, owes: b.owes ?? 0, days: b.owes ? Math.max(0, b.by - day()) : 0 }, wrote: k.wrote ?? 0, called: k.name ?? '',
+      bank: { in: b.in ?? 0, owes: b.owes ?? 0, days: b.owes ? Math.max(0, b.by - day()) : 0 }, wrote: k.wrote ?? 0, called: k.name ?? '', major: k.major ?? 0, beds: farm.state().unlockedPlots,
       hive: k.hive ?? 0, honey: farm.state().bag.honey ?? 0, along: elsewhere(farm.brought(), AWAY), arms: elsewhere(farm.inArms(), BY_CRATE),
     };
   }
@@ -382,6 +427,12 @@ export function buildDeeds(farm) {
       give('tangerine', SENDS[what]);
       if (what === 'big') farm.seeds('greens', 4);
       queue.push(`✉️ From the sea: “${LETTERS[n % LETTERS.length]}” There ${what === 'big' ? 'are five tangerines in with it, and 🥬 seed for four beds' : what === 'card' ? 'is a tangerine in with it' : 'are three tangerines in with it'}.`);
+    }
+    if (k.claim) { const { claim } = k; delete k.claim; earned(claim); queue.push(`🏛️ From the City Hall: ${claim}💰, for the seed that the storm had. Venera has counted the beds herself, from the roof.`); }
+    if (k.form && today >= k.form + FORM) {
+      const { coins, seeds, says } = ANSWERS[(k.forms ?? 0) % ANSWERS.length]; delete k.form; k.forms = (k.forms ?? 0) + 1;
+      if (coins) earned(coins); if (seeds) farm.seeds(...seeds);
+      queue.push(`📋 From the farmers’ fund: “${says}” ${coins ? `${coins}💰 are in with it.` : 'It is in with it.'}`);
     }
     if (k.boots && nights && k.boots.until < today && k.boots.until >= today - nights) queue.push('🥾 Your boots have let the water in. Vakhtang, on the main road, can do something about that.');
     const out = (k.roses ?? []).filter((d) => { for (let n = 0; n < Math.min(nights, IN_FLOWER); n += 1) { const age = today - n - d; if (age >= IN_FLOWER && age % IN_FLOWER === 0) return true; } return false; }).length;

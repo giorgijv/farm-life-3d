@@ -308,10 +308,14 @@ window, from dusk on as they come up.
 
 High Street ends at the **City Hall**: a stone building on a podium, six
 columns under a pediment with the town's wheat-sheaf in it, and a clock
-tower whose hands show the farm's own time of day. Across the street is the
+tower whose hands show the farm's own time of day. One can go in: the works
+of the clock are there behind glass, the beds can be insured against the next
+storm, and for four coins one gets up on the roof. Across the street is the
 civic square, with a fountain, benches, flower beds and the town's flag.
 On the old square's north-west corner is the red-brick **Police Station**,
-with its blue lamp over the door and two police cars on its forecourt.
+with its blue lamp over the door and two police cars on its forecourt. It
+never shuts; there a patrol can be had against the wolf, a uniform for a
+scarecrow, and once a dog.
 
 **There is somebody in it.** They come out of the shops and go into them, sit
 at the tables outside the café and on the benches by the fountain, sell from a
@@ -819,6 +823,7 @@ offline once loaded.
 - `athome.js` — the four neighbours at home, and who opens; `homekit.js` is what people have in their houses
 - `households.js` — who lives in all the other houses, what they make and what they tell; `everybody.js` lays out and
   furnishes their rooms
+- `offices.js` — the City Hall and the Police Station inside, and `scarecrow.js` what comes of the uniform
 - `khonitown.js` — the four that belong to the town: church, museum, theatre and town hall;
   `evening.js` is an evening at the play
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,
@@ -939,7 +944,7 @@ the north pavement stays passable past every table and that nothing she
 walks under is lower than her head, that she can walk up to every shop's
 door from the street, that the tools are sold inside Hardware &
 Feed and not in the square, that the City Hall and the Police Station stand
-on level ground and cannot be walked into, that the City Hall's clock hands
+on level ground and cannot be walked through, that the City Hall's clock hands
 show the farm's time, that it closes the east end of High Street and faces
 its square and is the tallest thing in town, that the Police Station faces
 the old square with its lamp over the door and both cars on its forecourt,
@@ -1118,6 +1123,16 @@ looked at is gone up to with a touch and has something to be read, the ticket an
 candles, an evening at the theatre by either clock and slipping out of it, that both of them on the
 stage are in the picture of any phone, and so is she beside a list; and what the farm is called, on
 its board.
+
+`tests/everybody.spec.js` covers all the other houses and the flats: that somebody lives in each and
+no two are called the same, that every room is walked through to its corners and every door is got to
+on foot, who is in at what hour, and what is made there.
+
+`tests/offices.spec.js` covers Farm City's City Hall and Police Station: the way up to both doors, and
+that one sees them; everything there is to be looked at or bought in there, and what comes of it, the
+storm that is paid for, the form, the bench, the patrol, the scarecrow and the dog; and the roof, that
+one gets to every side of it and over none, that the camera goes round the tower, and that the evening
+lies on its floor without an edge.
 
 `tests/deeds.spec.js` covers what comes of having something done there: that each cut and colour
 is to be seen on whoever is playing, and the boots; that a rose by the path grows and is in

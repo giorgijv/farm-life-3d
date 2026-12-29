@@ -5519,8 +5519,8 @@ test.describe('what the scene costs to draw', () => {
         }
         return most;
       });
-      /* Measured at 297 and 79,300, and that is one view of the forty, with
-         every animal there is behind every wall there is. The next is 263. */
+      /* Measured at 158 and 86,600, and that is one view of the forty, with
+         somebody in it who happens to walk by: 1,045 of them are theirs. */
       expect(worst.calls, season).toBeLessThanOrEqual(CALL_CEILING + 15);
       expect(worst.triangles, season).toBeLessThanOrEqual(90_000);
       // And the grass is there, near and far.
@@ -6216,6 +6216,8 @@ test.describe('walls she cannot walk through', () => {
           const a = boxes[i];
           const b = boxes[j];
           if (a.id === b.id) continue;
+          // The steps up to a door are in the way of a car and not in hers: she goes up them.
+          if (a.id === 'stair' || b.id === 'stair') continue;
           if (dressing(a) || dressing(b)) continue;
           if (a.minX - m < b.maxX + m && a.maxX + m > b.minX - m
             && a.minZ - m < b.maxZ + m && a.maxZ + m > b.minZ - m) pairs.push(`${a.id} and ${b.id}`);
@@ -9283,7 +9285,7 @@ test.describe('Farm City: the City Hall and the Police Station', () => {
   };
   const civic = (page) => page.evaluate(() => window.Farm3DScene.civic());
 
-  test('both stand on level ground, and neither can be walked into', async ({ page }) => {
+  test('both stand on level ground, and neither can be walked through', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);
     const r = await page.evaluate(async () => {
@@ -9658,8 +9660,8 @@ test.describe('Farm City: inside the shops', () => {
     test.slow();
     await load(page, makeSave());
     await ready(page);
-    // The shops that open so far; the rest are still painted doors.
-    expect(await page.evaluate(() => window.Farm3DScene.shopDoors().map((d) => d.id))).toEqual(SHOPS);
+    // And the two that are not shops, which have a file of their own (offices.spec.js).
+    expect(await page.evaluate(() => window.Farm3DScene.shopDoors().map((d) => d.id))).toEqual([...SHOPS, 'hall', 'police']);
     const prompt = page.locator('#actionPrompt');
     for (const id of SHOPS) {
       const d = await standOutside(page, id);

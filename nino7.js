@@ -878,7 +878,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   /* And the narrow one's, for somebody who has not got the key. */
   const bolt = solids.box(wx, wz, wicket.x1 - wicket.x0, 0.12, LOT.yaw, 1.8, 'wicket');
   bolt.x = 1e6;
-  const long = { how: null, on: null, table: null }; const called = { now: '/', on: null, boards: null }; const hive = { on: false, is: null };
+  const long = { how: null, on: null, table: null }; const called = { now: '/', on: null, boards: null }; const hive = { on: false, is: null }; const coat = { on: false, is: null };
   const near7 = (p, x, z, r) => p && Math.hypot(p.x - x, p.z - z) < r;
 
   /** As the rest of the town knows a home (buildPlot in khonihomes.js). */
@@ -964,6 +964,12 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
       if (there && !hive.on) { hive.on = true; import('./hive.js').then((m) => { hive.is = m.buildHive({ materials, solids }); swing.add(hive.is.group); }); }
       hive.is?.update(there, now, dt);
     },
+    /** And one of straw by the beds, in a uniform, for as long as the crows believe it (scarecrow.js). */
+    dress(there, now, dt) {
+      if (there && !coat.on) { coat.on = true; import('./scarecrow.js').then((m) => { coat.is = m.buildScarecrow({ materials }); swing.add(coat.is.group); }); }
+      coat.is?.update(there, now, dt);
+    },
+    coat: () => coat.is?.state() ?? null,
     hive: () => hive.is?.state() ?? null,
     table: () => long.table?.is() ?? null,
     /** The long table under the grapes: null, 'bare' or 'laid' (feast.js, which is

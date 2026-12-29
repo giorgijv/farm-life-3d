@@ -79,7 +79,9 @@ void main() {
   vec2 uv = ( floor( gl_FragCoord.xy ) * 2.0 + 0.5 ) * dot1;
   vec3 p = spot( uv );
   float z = - p.z;
-  float lightThere = airLight( uv, z );
+  /* Its root, for there are 256 steps to write it down in, and where it is dark the first
+     of them, from none at all to a little, is an edge that one sees. */
+  float lightThere = sqrt( airLight( uv, z ) );
   if ( z > 70.0 ) { gl_FragColor = vec4( 1.0, packDepthToRG( clamp( z / lens.w, 0.0, 0.9999 ) ), lightThere ); return; }
   // Which way it faces, from whichever neighbours are on the same thing.
   vec3 l = p - spot( uv - vec2( dot1.x, 0.0 ) ); vec3 r = spot( uv + vec2( dot1.x, 0.0 ) ) - p;
@@ -132,9 +134,9 @@ void main() {
   for ( float y = -1.5; y < 2.0; y ++ ) for ( float x = -1.5; x < 2.0; x ++ ) {
     vec4 s = texture2D( from, vUv + ( vec2( x, y ) + 0.5 ) * dot1 );
     float w = max( 0.0, 1.0 - abs( unpackRGToDepth( s.yz ) - z ) / ( z * 0.05 + 0.0002 ) ) + 0.0001;
-    sum += s.xw * w; k += w;
+    s.w *= s.w; sum += s.xw * w; k += w;
   }
-  gl_FragColor = vec4( sum.x / k, here.yz, sum.y / k );
+  gl_FragColor = vec4( sum.x / k, here.yz, sqrt( sum.y / k ) );
 }`;
 
 /* Light, let out again after it was squeezed (daylight.js). Now and then a dot of it is no
@@ -288,7 +290,7 @@ void main() {
       vec4 s = texture2D( corners, at + vec2( x, y ) * dotC );
       float w = ( x > 0.5 ? f.x : 1.0 - f.x ) * ( y > 0.5 ? f.y : 1.0 - f.y ) + 0.01;
       w *= 1.0 / ( 0.002 + abs( unpackRGToDepth( s.yz ) - z ) / z );
-      sum += s.xw * w; k += w;
+      s.w *= s.w; sum += s.xw * w; k += w;
     }
     float seen = sum.x / k;
     // It is the sky's light it keeps out, and not much of the sun's.

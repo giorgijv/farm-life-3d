@@ -22,8 +22,9 @@
  * fountain in the middle, benches round it, flower beds at its corners and
  * the town's flag on a pole.
  *
- * Seen from outside, never entered: the doors are painted, the buildings
- * solid.
+ * The doors are painted, and what is behind them is in offices.js. But the
+ * way up to them is there to be walked: up the steps, between two of the
+ * columns, and there one is (`rise` says how high that is).
  *
  * Draw calls are the constraint, and the lesson the stable's first build
  * (forty-seven of them) taught is applied from the start. Everything static
@@ -525,10 +526,13 @@ const DRAW = {
 
 /* Where each piece goes while a building is being assembled, by material. */
 function bucket() {
-  return { stone: [], brick: [], atlas: [] };
+  return { stone: [], brick: [], atlas: [], fine: [] };
 }
 
 const at = (g, x, y, z) => g.translate(x, y, z);
+/* What is too small to be seen from the farm goes into a bucket of its own, and is
+   drawn only for those who are near. */
+const small = (B) => ({ atlas: B.fine });
 
 function stoneBox(B, w, h, d, x, y, z, tile = STONE_TILE) {
   B.stone.push(at(tiledBox(w, h, d, tile), x, y, z));
@@ -568,6 +572,8 @@ export const HALL = {
   tower: { size: 2.8, top: 12.6, clockY: 11.0, clockR: 0.98 },
 };
 
+const PLATE = { x: -3.6, z: 3.32 }; // on the roof, and of brass
+
 function buildHall(A) {
   const B = bucket();
   const H = HALL;
@@ -585,6 +591,19 @@ function buildHall(A) {
     const hgt = P - (P / H.steps.count) * i;
     const deep = H.steps.tread * (i + 1);
     stoneBox(B, H.steps.width, hgt, deep, 0, hgt / 2, podFront + deep / 2);
+  }
+
+  /* A cheek of stone down either side of the steps, and a balustrade round what
+     is left of the podium: whoever is up there is not to walk off the edge. */
+  for (const s of [-1, 1]) {
+    const run = H.steps.tread * H.steps.count;
+    stoneBox(B, 0.34, P + 0.14, run - 0.1, s * (H.steps.width / 2 + 0.17), (P + 0.14) / 2, podFront + run / 2 - 0.05);
+    stoneBox(B, 0.42, 0.08, run - 0.02, s * (H.steps.width / 2 + 0.17), P + 0.18, podFront + run / 2 - 0.05);
+    const from = H.steps.width / 2; const to = half + 0.3; const deep = podFront - front;
+    for (const [w, x, z, yaw] of [[to - from, s * (from + to) / 2, podFront - 0.1, 0], [deep - 0.1, s * (to - 0.1), front + deep / 2, Math.PI / 2]]) {
+      B.atlas.push(placed(labelledBox(w, 0.5, 0.14, { front: A.uv.balustrade, back: A.uv.balustrade }, A.swatch.stone), x, P + 0.25, z, yaw));
+      B.stone.push(placed(tiledBox(w + 0.06, 0.08, 0.22, STONE_TILE), x, P + 0.54, z, yaw));
+    }
   }
 
   // The block: a rusticated ground floor, smooth ashlar above, a string
@@ -631,12 +650,19 @@ function buildHall(A) {
       stoneWindow(F, A, x, wy1, 1.0, 1.75, false);
     }
     // Behind the columns: the great door, and windows over and beside it.
-    picture(F, A, 'hallDoor', 1.9, 3.0, 0, P + 1.5, 0.02);
+    // It stands out from the stone, which is thicker down here than it is above.
+    swatchBox(F, A, 'woodDark', 1.9, 3.0, 0.03, 0, P + 1.5, 0.045);
+    swatchBox(F, A, 'glass', 1.7, 0.52, 0.02, 0, P + 2.68, 0.058); for (let i = -2; i <= 2; i += 1) swatchBox(small(F), A, 'gold', 0.025, 0.56, 0.02, i * 0.34, P + 2.68, 0.066);
+    for (const s of [-1, 1]) {
+      swatchBox(F, A, 'wood', 0.86, 2.3, 0.05, s * 0.445, P + 1.18, 0.07);
+      for (const [y, h] of [[0.42, 0.56], [1.13, 0.6], [1.86, 0.62]]) { swatchBox(small(F), A, 'woodDark', 0.62, h, 0.02, s * 0.445, P + y, 0.09); swatchBox(small(F), A, 'wood', 0.52, h - 0.1, 0.03, s * 0.445, P + y, 0.093); }
+      F.fine.push(at(paint(new THREE.IcosahedronGeometry(0.045, 1), A.swatch.gold), s * 0.09, P + 1.02, 0.13));
+    }
     stoneBox(F, 2.3, 0.3, 0.16, 0, P + 3.15, 0.08);
     for (const s of [-1, 1]) stoneBox(F, 0.2, 3.0, 0.14, s * 1.05, P + 1.5, 0.07);
     for (const x of [-2.5, 2.5]) stoneWindow(F, A, x, wy0, 0.95, 1.9, true);
     for (const x of [-2.5, 0, 2.5]) stoneWindow(F, A, x, wy1, 0.95, 1.75, false);
-    picture(F, A, 'notice', 0.55, 0.7, -3.6, P + 1.35, 0.02, 'woodDark');
+    picture(F, A, 'notice', 0.55, 0.7, -3.6, P + 1.35, 0.05, 'woodDark');
   });
   merge(B, frontWins, 0, front, 0);
   const sideWins = facade((F) => {
@@ -723,6 +749,28 @@ function buildHall(A) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     stoneBox(B, 0.3, shaft, 0.3, sx * (T.size / 2 - 0.05), tBase + shaft / 2, tz + sz * (T.size / 2 - 0.05));
   }
+  /* A door in the foot of it, out on to the roof: whoever has paid at the counter
+     may come up. An iron rail stands on the balustrade for them, which was put there
+     to be looked at from below, and on the south side of it a table of brass says what
+     everything is that one sees from there. */
+  const up = top + 0.37; // the roof
+  {
+    const F = bucket();
+    picture(F, A, 'hallDoor', 0.95, 1.95, 0, up + 0.975, 0.02);
+    stoneBox(F, 1.35, 0.2, 0.2, 0, up + 2.05, 0.06);
+    for (const s of [-1, 1]) stoneBox(F, 0.18, 1.95, 0.16, s * 0.58, up + 0.975, 0.05);
+    for (const key of Object.keys(B)) for (const g of F[key]) B[key].push(placed(g, 0, 0, tz + T.size / 2, 0));
+    const [rx, rz] = [half + 0.1, front + 0.1];
+    for (const s of [-1, 1]) {
+      swatchBox(small(B), A, 'iron', rx * 2, 0.05, 0.05, 0, top + 1.36, s * rz);
+      swatchBox(small(B), A, 'iron', 0.05, 0.05, rz * 2, s * rx, top + 1.36, 0);
+      for (let i = 0; i <= 6; i += 1) swatchBox(small(B), A, 'iron', 0.04, 0.3, 0.04, -rx + (i * rx) / 3, top + 1.22, s * rz);
+      for (let i = 1; i < 4; i += 1) swatchBox(small(B), A, 'iron', 0.04, 0.3, 0.04, s * rx, top + 1.22, -rz + (i * rz) / 2);
+    }
+    stoneBox(B, 0.5, 0.86, 0.26, PLATE.x, up + 0.43, PLATE.z);
+    const brass = paint(new THREE.BoxGeometry(0.78, 0.03, 0.44), A.swatch.gold); brass.rotateX(-0.42);
+    B.fine.push(at(brass, PLATE.x, up + 0.95, PLATE.z));
+  }
   // Dials on the front and the west face, each in a square stone frame.
   const dials = [
     { x: 0, z: tz + T.size / 2 + 0.1, yaw: 0 },
@@ -766,7 +814,25 @@ function buildHall(A) {
   const total = vaneY + 0.98;
   return {
     B, dials, podFront: podFront + H.steps.tread * H.steps.count, top: total,
-    footprint: { minX: -half - 0.3, maxX: half + 0.3, minZ: -H.depth / 2 - 0.3, maxZ: podFront },
+    // The block; and what is round the porch, which is open to anybody who comes up to it.
+    footprint: { minX: -half - 0.3, maxX: half + 0.3, minZ: -H.depth / 2 - 0.3, maxZ: front + 0.08 },
+    edges: [-1, 1].flatMap((s) => {
+      const [a, b, run] = [H.steps.width / 2, half + 0.3, H.steps.tread * H.steps.count];
+      const side = (x0, x1, z0, z1) => ({ minX: Math.min(s * x0, s * x1), maxX: Math.max(s * x0, s * x1), minZ: z0, maxZ: z1 });
+      return [side(a, b, podFront - 0.2, podFront), side(b - 0.2, b, front, podFront), side(a, a + 0.34, podFront - 0.1, podFront + run)];
+    }),
+    columns: Array.from({ length: H.portico.columns }, (_, i) => ({ x: -H.portico.span / 2 + (i * H.portico.span) / (H.portico.columns - 1), z: pz })),
+    porch: podFront,
+    /* What there is of a roof to be on: as high as it is, what one cannot walk through
+       up there, where one comes out, the door, and where the table is read from. */
+    roof: {
+      high: up, from: { x: PLATE.x, z: PLATE.z - 0.85 }, door: { x: 0, z: tz + T.size / 2 }, plate: { x: PLATE.x, z: PLATE.z - 0.6 }, table: { x: PLATE.x, z: PLATE.z },
+      boxes: [
+        ...[-1, 1].flatMap((s) => [{ minX: s < 0 ? -half - 2 : half, maxX: s < 0 ? -half : half + 2, minZ: -front - 2, maxZ: front + 2 }, { minX: -half - 2, maxX: half + 2, minZ: s < 0 ? -front - 2 : front, maxZ: s < 0 ? -front : front + 2 }]),
+        { minX: -T.size / 2 - 0.1, maxX: T.size / 2 + 0.1, minZ: tz - T.size / 2 - 0.1, maxZ: tz + T.size / 2 + 0.1 },
+        { minX: PLATE.x - 0.39, maxX: PLATE.x + 0.39, minZ: PLATE.z - 0.22, maxZ: front },
+      ],
+    },
     steps: { minX: -H.steps.width / 2, maxX: H.steps.width / 2, minZ: podFront, maxZ: podFront + H.steps.tread * H.steps.count },
     door: { x: 0, z: front },
   };
@@ -826,6 +892,12 @@ function buildPolice(A) {
   // Two steps up to it.
   stoneBox(F, 2.0, 0.25, 1.2, dx, 0.125, 0.6);
   stoneBox(F, 1.8, 0.5, 0.6, dx, 0.25, 0.3);
+  // And a rail up either side of them.
+  for (const s of [-1, 1]) {
+    for (const [z, y] of [[0.12, 0.5], [1.12, 0]]) swatchBox(small(F), A, 'iron', 0.05, 0.85, 0.05, dx + s * 1.02, y + 0.425, z);
+    const rail = paint(new THREE.BoxGeometry(0.06, 0.05, Math.hypot(1.0, 0.5)), A.swatch.iron); rail.rotateX(Math.atan2(0.5, 1.0));
+    F.fine.push(at(rail, dx + s * 1.02, 1.1, 0.62));
+  }
   // The blue lamp: on its own bracket above the canopy, four lettered panes
   // in an iron frame under a little pyramid roof.
   const lampY = 3.55;
@@ -890,6 +962,7 @@ function buildPolice(A) {
   return {
     B, bollards,
     footprint: { minX: -half - 0.1, maxX: half + 0.1, minZ: -front - 0.1, maxZ: front + 0.1 },
+    edges: [-1, 1].map((s) => ({ minX: dx + s * 1.02 - 0.04, maxX: dx + s * 1.02 + 0.04, minZ: front, maxZ: front + 1.2 })),
     steps: { minX: dx - 1.0, maxX: dx + 1.0, minZ: front, maxZ: front + 1.2 },
     bays: [-2.3, 0.15].map((x) => ({ x, z: front + 2.6 })),
     lamp: { x: dx, y: lampY, z: front + lampZ },
@@ -1031,12 +1104,17 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
   const H = buildHall(A);
   for (const key of Object.keys(all)) for (const g of H.B[key]) all[key].push(placed(g, hall.x, 0, hall.z, hall.yaw));
   solids.push(worldBox(hall.x, hall.z, hall.yaw, H.footprint, 'city-hall', H.top));
-  solids.push(worldBox(hall.x, hall.z, hall.yaw, H.steps, 'city-hall', HALL.podium));
+  for (const e of H.edges) solids.push(worldBox(hall.x, hall.z, hall.yaw, e, 'city-hall', HALL.podium + 0.6));
+  /* And the way up to either door, which is in the way of everything but her feet:
+     nobody drives up it, and nothing grows on it. */
+  const { footprint, steps } = H;
+  solids.push(worldBox(hall.x, hall.z, hall.yaw, { ...footprint, minZ: footprint.maxZ, maxZ: steps.maxZ }, 'stair', HALL.podium));
 
   const P = buildPolice(A);
   for (const key of Object.keys(all)) for (const g of P.B[key]) all[key].push(placed(g, police.x, 0, police.z, police.yaw));
   solids.push(worldBox(police.x, police.z, police.yaw, P.footprint, 'police-station', P.top));
-  solids.push(worldBox(police.x, police.z, police.yaw, P.steps, 'police-station', 0.5));
+  for (const e of P.edges) solids.push(worldBox(police.x, police.z, police.yaw, e, 'police-station', 1.2));
+  solids.push(worldBox(police.x, police.z, police.yaw, P.steps, 'stair', 0.5));
   for (const b of P.bollards) {
     solids.push(worldBox(police.x, police.z, police.yaw,
       { minX: b.x - 0.13, maxX: b.x + 0.13, minZ: b.z - 0.13, maxZ: b.z + 0.13 }, 'bollard', 0.8));
@@ -1055,6 +1133,10 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
      diagonals. The posts list is where round solids go. */
   const posts = [{ id: 'plaza-fountain', x: f.x, z: f.z, r: PLAZA_FOUNTAIN_R + 0.12, height: 0.8 }];
   solids.push({ id: 'plaza-fountain', minX: f.x - 1.0, maxX: f.x + 1.0, minZ: f.z - 1.0, maxZ: f.z + 1.0, minY: 0, maxY: 3.3 });
+  for (const c of H.columns) {
+    const q = worldBox(hall.x, hall.z, hall.yaw, { minX: c.x, maxX: c.x, minZ: c.z, maxZ: c.z }, '', 0);
+    posts.push({ id: 'city-hall-column', x: q.minX, z: q.minZ, r: 0.3, height: HALL.podium + HALL.portico.column });
+  }
   for (const b of Q.benches) {
     solids.push(worldBox(b.x, b.z, b.yaw, { minX: -0.4, maxX: 0.4, minZ: -0.25, maxZ: 0.25 }, 'bench', 0.95));
   }
@@ -1077,7 +1159,7 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
     emissive: 0xffffff, emissiveMap: tex(A.glow), emissiveIntensity: 0.5,
   });
   const meshes = {};
-  for (const [key, mat] of [['stone', stoneMat], ['brick', brickMat], ['atlas', atlasMat]]) {
+  for (const [key, mat] of [['stone', stoneMat], ['brick', brickMat], ['atlas', atlasMat], ['fine', atlasMat]]) {
     const mesh = new THREE.Mesh(mergeGeometries(all[key], false), mat);
     for (const g of all[key]) g.dispose();
     mesh.name = `civic-${key}`;
@@ -1141,6 +1223,31 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
   flag.name = 'civic-flag';
   group.add(flag);
 
+  /* A plate on the back of the bench that is nearest to the street, once somebody has
+     paid for it: what is on it is what their farm is called. */
+  let plate = null; let says = '';
+  function called(text) {
+    if (text === says) return;
+    says = report.plaza.plate = text;
+    if (!plate) {
+      const { x, z, yaw } = [...Q.benches].sort((a, b) => a.z - b.z)[0];
+      const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 96;
+      const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy;
+      // On both sides of it: one sits against the one, and walks up to the other.
+      plate = new THREE.Group(); plate.name = 'civic-bench-plate';
+      const made = new THREE.MeshStandardMaterial({ name: 'civic-plate', map, roughness: 0.4, metalness: 0.25 });
+      for (const [off, turn] of [[-0.172, 0], [-0.228, Math.PI]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.18), made); m.position.set(0, 0.76, off); m.rotation.y = turn; plate.add(m); }
+      plate.position.set(x, 0, z); plate.rotation.y = yaw; plate.userData = { canvas, map };
+      group.add(plate);
+    }
+    plate.visible = !!text;
+    const { canvas, map } = plate.userData; const g = canvas.getContext('2d');
+    g.fillStyle = '#b8923a'; g.fillRect(0, 0, 512, 96); g.strokeStyle = '#6d5317'; g.lineWidth = 5; g.strokeRect(8, 8, 496, 80);
+    g.fillStyle = '#6d5317'; for (const x of [22, 490]) { g.beginPath(); g.arc(x, 48, 5, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#2c2008'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, text, 46, 420, 'Georgia, serif'); g.fillText(text, 256, 51);
+    map.needsUpdate = true;
+  }
+
   let shown = null;
   function update(hour, t) {
     /* Hands turn clockwise seen from the front, which about the dial's +z
@@ -1176,14 +1283,50 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
   }
   update(0, 0);
 
+  /* How high up one is on the way to either of the doors. It slopes, as a stair at
+     number 7 does: nobody is to be lifted by a step at a time. */
+  const from = (b, x, z) => { const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)]; const [dx, dz] = [x - b.x, z - b.z]; return [dx * c - dz * s, dx * s + dz * c]; };
+  const up = ({ steps: q, porch = 0 }, high, x, z) => {
+    if (z > q.maxZ || z < q.minZ - porch) return 0;
+    return x < q.minX || x > q.maxX ? (z < q.minZ ? high : 0) : high * Math.min(1, (q.maxZ - z) / (q.maxZ - q.minZ - (porch ? 0 : 0.4)));
+  };
+  function rise(x, z) {
+    const [hx, hz] = from(hall, x, z);
+    if (Math.abs(hx) < H.footprint.maxX && hz > H.footprint.maxZ - 0.3) return up({ steps: H.steps, porch: H.porch - H.footprint.maxZ + 0.3 }, HALL.podium, hx, hz);
+    const [px, pz] = from(police, x, z);
+    return px > P.steps.minX && px < P.steps.maxX && pz > P.steps.minZ - 0.2 ? up({ steps: P.steps }, 0.5, px, Math.max(pz, P.steps.minZ)) : 0;
+  }
+
+  const onRoof = ({ x, z }) => { const q = worldBox(hall.x, hall.z, hall.yaw, { minX: x, maxX: x, minZ: z, maxZ: z }, '', 0); return { x: q.minX, z: q.minZ }; };
+  const { high, boxes, ...spots } = H.roof;
+  const roof = { high, solids: { boxes: boxes.map((b) => worldBox(hall.x, hall.z, hall.yaw, b, 'roof', 1.4)), posts: [] }, ...Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, onRoof(p)])) };
+
+  /* The tower stands in the middle of it, and whoever goes round that has it between
+     herself and the camera before long. How far that has to come round to see her
+     again: `flat` away from her and `yaw` round, the least that will do. */
+  const tower = roof.solids.boxes.find((b) => b.maxX - b.minX < 4 && Math.abs(b.maxZ - b.minZ - 3) < 1);
+  const hides = (x, z, flat, yaw) => {
+    for (let d = 0.3; d <= flat; d += 0.2) {
+      const [a, b] = [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d]; const m = Math.min(0.45, d * 0.35);
+      if (a > tower.minX - m && a < tower.maxX + m && b > tower.minZ - m && b < tower.maxZ + m) return true;
+    }
+    return false;
+  };
+  roof.round = (x, z, flat, yaw) => {
+    for (let k = 0; k <= 18; k += 1) for (const s of [1, -1]) if (!hides(x, z, flat, yaw + s * k * 0.175)) return s * k * 0.175;
+    return 0;
+  };
+
   const report = {
     hall: {
+      up: HALL.podium, wide: 0.95, half: HALL.width / 2, deep: HALL.depth, along: 0,
       x: hall.x, z: hall.z, faceX: Math.sin(hall.yaw), faceZ: Math.cos(hall.yaw),
       top: H.top, dials: H.dials.length, columns: HALL.portico.columns,
       door: { x: hall.x + Math.sin(hall.yaw) * (H.door.z), z: hall.z + Math.cos(hall.yaw) * H.door.z },
       steps: worldBox(hall.x, hall.z, hall.yaw, H.steps, 'steps', 0),
     },
     police: {
+      up: 0.5, wide: 0.75, half: POLICE.width / 2, deep: POLICE.depth, along: P.door.x,
       x: police.x, z: police.z, faceX: Math.sin(police.yaw), faceZ: Math.cos(police.yaw),
       top: P.top,
       door: (() => {
@@ -1203,12 +1346,12 @@ export function buildCivic({ hall, police, plaza, anisotropy = 1 }) {
         return { x: police.x + b.x * c + b.z * s, z: police.z - b.x * s + b.z * c };
       }),
     },
-    plaza: { ...plaza, benches: Q.benches.length, beds: Q.beds.length },
+    plaza: { ...plaza, benches: Q.benches.length, beds: Q.beds.length, plate: '' },
     atlas: { width: A.width, height: A.height },
     triangles: Object.values(meshes).reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0),
   };
   return {
-    object: group, solids, posts, benches: Q.benches, report, update, clock: () => shown,
-    materials: { atlas: atlasMat }, detail: [furniture],
+    object: group, solids, posts, benches: Q.benches, report, update, rise, roof, called, clock: () => shown,
+    materials: { atlas: atlasMat }, detail: [furniture, meshes.fine],
   };
 }

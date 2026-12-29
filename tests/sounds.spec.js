@@ -208,7 +208,10 @@ test('she hears her own engine while she is in the car, and the street from wher
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene; const o = {}; s.putHerAt(...s.nino7At(-6.8, 17.5)); await window.after(600); o.before = s.heard().own; o.cars = [];
     for (let i = 0; i < 12; i += 1) { await window.after(120); const [h, at, list] = [s.heard(), s.farmerAt(), s.khoniTraffic().cars]; o.cars.push({ heard: h.cars.map((c) => c.d), really: list.map((c) => Math.hypot(c.x - at.x, c.z - at.z)).filter((d) => d < 55).sort((a, b) => a - b) }); }
-    s.board(); await window.after(500); o.idle = s.heard().own; s.drive(0, 1); await window.after(1200); o.going = s.heard().own; s.drive(0, 0); await window.after(2500); s.alight(); await window.after(400); o.after = s.heard().own; return o;
+    s.board(); await window.after(500); o.idle = s.heard().own; s.drive(0, 1);
+    // By what it has got to and not by the clock: a machine that draws five pictures a second gets there later.
+    for (let i = 0; i < 40 && !(o.going?.rpm > 1200); i += 1) { await window.after(200); o.going = s.heard().own; }
+    s.drive(0, 0); await window.after(2500); s.alight(); for (let i = 0; i < 20 && (o.after = s.heard().own); i += 1) await window.after(200); return o;
   });
   expect(got.before).toBeNull(); expect(got.after).toBeNull(); expect(got.idle.rpm).toBeLessThan(1000); expect(got.going.rpm).toBeGreaterThan(1200);
   const heard = got.cars.filter((c) => c.really.length); expect(heard.length).toBeGreaterThan(0);

@@ -85,6 +85,7 @@ const OPENING = {
   cafe: { from: 8, to: 23 },
   restaurant: { from: 11, to: 24 },
   pharmacy: { from: 8, to: 22 },
+  hall: { from: 8, to: 18 }, // and the police never shut
   // Khoni's main road: khonirooms.js. The baker is up before anybody, and gone by the evening.
   'k-bread': { from: 6, to: 20 },
   'k-khachapuri': { from: 9, to: 23 },
@@ -1076,7 +1077,7 @@ function animalProgress(animal, def) {
 }
 
 function goodPrice(key) {
-  const base = GOODS[key].sellPrice * (1 + 0.10 * upgradeLevel('contacts'));
+  const base = GOODS[key].sellPrice * (1 + 0.10 * upgradeLevel('contacts')) * (state.kept.bench ? 1.05 : 1);
   return Math.max(1, Math.round(base * difficulty().price));
 }
 
@@ -1146,7 +1147,7 @@ function migrateSave(parsed) {
       .map((a) => ({
         id: Number.isFinite(a.id) ? a.id : 0,
         state: a.state === 'producing' ? 'producing' : 'hungry',
-        feedAt: Number.isFinite(a.feedAt) ? a.feedAt : null,
+        feedAt: Number.isFinite(a.feedAt) ? Math.min(a.feedAt, nowSec()) : null,
         starvesAt: Number.isFinite(a.starvesAt) ? a.starvesAt : null,
         starvingWarned: Boolean(a.starvingWarned),
         // Dogs only: how long the last kill keeps them on duty.
@@ -4539,11 +4540,9 @@ function playRaidFx({ attacker, defender, targetEl }) {
 }
 
 function resolveWolfRaid() {
-  // A fence that somebody has seen to, while it holds (tales.js).
-  if (state.tales.merab?.fence >= state.day && herdSize() > 0) {
-    showToast('🔨 A wolf tried the fence. Merab’s boards held.');
-    return;
-  }
+  // A fence that somebody has seen to, while it holds (tales.js); or a car that drives past (deeds.js).
+  const held = herdSize() > 0 && (state.tales.merab?.fence >= state.day ? '🔨 A wolf tried the fence. Merab’s boards held.' : state.kept.patrol >= state.day && '🚓 A wolf got as far as the gate, and a police car came by. It has remembered something that it had to do.');
+  if (held) { showToast(held); return; }
   const guarded = isOnDuty('dog');
   // Full cover always turns the wolf away; partial cover does so in
   // proportion, which is what makes a bigger herd need more dogs.
@@ -4584,6 +4583,7 @@ function resolveWolfRaid() {
 }
 
 function resolvePestRaid() {
+  if (state.kept.coat >= state.day && guardedCount('cat') > 0) { showToast('👮 The crows have had a look at the one in uniform, and have gone next door.'); return; }
   const guarded = isOnDuty('cat');
   if (Math.random() < guardCoverage('cat')) {
     if (guarded) {
@@ -5441,7 +5441,7 @@ function carryOut(home, deed = {}) {
   if (deed.give?.compost) { state.compost += deed.give.compost; SFX.buy(); showToast(`${COMPOST.emoji} ${deed.give.compost} of compost, for the next ${deed.give.compost} beds.`); }
   if (deed.give?.dog && state.pasture) {
     // It comes having eaten.
-    state.dogs.push({ id: state.nextAnimalId++, state: 'producing', feedAt: Date.now(), starvesAt: null, starvingWarned: false, shiftHours: null });
+    aDog();
     SFX.buy();
     showToast('🐕 A dog, and it is yours. It has eaten, and it is on watch.');
   }
@@ -5459,6 +5459,8 @@ function carryOut(home, deed = {}) {
   if (deed.pick) helping = { by: home, since: Date.now(), row: 0, got: {} };
   if (helping) nextRow();
 }
+
+const aDog = () => state.dogs.push({ id: state.nextAnimalId++, state: 'producing', feedAt: nowSec(), starvesAt: null, starvingWarned: false, shiftHours: null });
 
 /* One of the three pieces, got from whoever had it: it is Gela's story it is for. */
 function handOver(piece) {
@@ -5686,7 +5688,7 @@ function deedsReady() {
       along: (key) => broughtTo(atList.by).find((g) => g.key === key)?.qty ?? 0, partWith,
       brought: () => broughtTo(atList.by), inArms: () => goodsAt('arms'), gate: goodPrice, bazaar: bazaarPrice, listOf, eat, whyNot, doIt, tale: carryOut,
       dark: inTheDark, save: saveState, pass: passTheTime, sleep: passTheNight, bedtime: canSleep, clock: clockText,
-      backByBus: () => window.Farm3DScene?.backByBus(), wakeThere: () => window.Farm3DScene?.wakeThere(),
+      backByBus: () => window.Farm3DScene?.backByBus(), wakeThere: () => window.Farm3DScene?.wakeThere(), aloft: () => window.Farm3DScene?.goAloft(), dog: aDog,
       real: () => state.clock === 'khoni', evening: eveningOut, takes: animalProduceTime, seeds: (key, n) => { state.seedBag[key] = Math.min(SEED_BAG_HOLDS, seedBought(key) + n); },
     });
     Object.assign(DOES, deeds.DOES);
@@ -6588,6 +6590,8 @@ function updateHurricane() {
 
 function resolveHurricane() {
   const flattened = state.plots.filter((p) => p.crop).length;
+  if (state.kept.insured) state.kept.claim = state.plots.reduce((sum, { crop }) => sum + (CROPS[crop]?.seedCost ?? 0), 0);
+  delete state.kept.insured;
   state.plots = state.plots.map(() => emptyPlot());
 
   // Stores go the same way as the field unless there is a loft over them.

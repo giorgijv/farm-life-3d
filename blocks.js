@@ -86,6 +86,9 @@ export const KIND = {
 const CUT = STUFF_NAMES.map((name) => ({ size: SHEETS[STUFF[name].sheet], along: STUFF[name].along ?? 'grain' }));
 const TARMAC = STUFF_NAMES.indexOf('asphalt');
 
+/* What is too thin to be drawn, a metre off: a line of a picture 512 high. */
+const THIN = (2 * Math.tan((48 / 2) * (Math.PI / 180))) / 512;
+
 class Part {
   constructor(grained) {
     this.n = 0; // triangles
@@ -333,8 +336,10 @@ export class Blocks {
       And in the squares that are left, the faces too thin to see from here:
       `fine` is how thin that is a metre off. A window's sill eighty metres
       away is less than a line of the screen high. It costs what a wall does,
-      and all that is seen of it is that it comes and goes as one walks. */
-  cull(from, range, ranges = {}, fine = 0) {
+      and all that is seen of it is that it comes and goes as one walks. On the
+      plainest picture a little sooner: the bars of a fence forty metres off,
+      for six triangles in a hundred. */
+  cull(from, range, ranges = {}, fine = this.grained ? THIN : THIN * 1.28) {
     for (const m of this.meshes) {
       const d = m.geometry.boundingBox.distanceToPoint(from);
       m.visible = d < (ranges[m.userData.layer] ?? range);

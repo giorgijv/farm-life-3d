@@ -142,7 +142,7 @@ export async function buildCounter(bridge) {
     if (done && line.write !== undefined) { written = linesNow(bridge.counter.now()).find((l) => l.id === id)?.write ?? ''; const field = list.querySelector('input'); if (field) field.value = written; } // as it is in her book now
     /* What is sat over takes its time, and that is not spent in front of a list. But
        there is time to read what they said first (sitAWhile in script.js). */
-    if (done && ['sit', 'seat', 'journey', 'night'].some((k) => line.does[k])) setTimeout(shut, 2200);
+    if (done && ['sit', 'seat', 'journey', 'night', 'roof'].some((k) => line.does[k])) setTimeout(shut, 2200);
     // What it was wanted for is there to be read.
     if (done && at?.card) { show(where); return; }
     if (at) draw();

@@ -80,14 +80,17 @@ const stopClock = (page, hour) => page.evaluate((h) => {
 
 test.describe('A day in town: what is open', () => {
   test('a shop is locked until it opens and once it has shut, and says when that is', async ({ page }) => {
-    // Into all six, building each room: 25 seconds here, over a minute on CI.
+    // Into all seven, building each room: 25 seconds here, over a minute on CI.
     test.slow();
     await load(page);
     await outOfTown(page);
     const opening = await page.evaluate(() => window.Farm3DBridge.opening);
+    await page.evaluate(() => window.Farm3DScene.officesReady());
     const doors = await page.evaluate(() => window.Farm3DScene.shopDoors());
-    expect(doors.length).toBe(6);
-    for (const { id, outside } of doors) {
+    // The six shops, and the City Hall. The police never shut.
+    expect(doors.map((d) => d.id).filter((id) => !opening[id])).toEqual(['police']);
+    expect(doors.length).toBe(8);
+    for (const { id, outside } of doors.filter((d) => opening[d.id])) {
       const { from, to } = opening[id];
       const goIn = async (hour) => {
         await at(page, hour);

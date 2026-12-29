@@ -2719,6 +2719,7 @@ ${shader.fragmentShader.replace(
      the room's own furniture and walls are the only things there are, and
      the street outside is as far away as the farm. See enterShop. */
   let inside = null;
+  let onRoof = null; // or of the City Hall's, and that is all of it there is to walk about on
   /* The town she has driven to, or null while she is anywhere on this map.
      It is the same kind of thing as `inside`, one size up: a place with a
      scene, a ground and solids of its own. While it is set, `at` and `carAt`
@@ -5483,7 +5484,8 @@ ${lit}`;
   /** And on one of the house's stairs, or the steps down into its cellar: how far
       up that is, there. It slopes, so it is not eased as well. */
   function raised({ x, z } = at) {
-    if (!town || inCar) return 0;
+    if (inCar) return 0;
+    if (!town) return inside ? 0 : onRoof?.high ?? civicBuilt?.rise(x, z) ?? 0;
     return inside ? inside.height?.(x, z) ?? 0 : town.nino7.rise(x, z);
   }
   function stepUp(dt) {
@@ -5662,13 +5664,14 @@ ${lit}`;
      assumption that makes the queue safe). But the user-visible promise is
      that she does not walk through walls, and a promise that lapses whenever
      she is on an errand is not one. */
+  const whatStops = () => (inside ?? onRoof ?? SOLIDS).solids ?? SOLIDS;
   function keepOutOfSolids(x, z, out, fromX = x, fromZ = z) {
     out.x = x;
     out.z = z;
-    const solids = inside ? inside.solids : SOLIDS;
+    const solids = whatStops();
 
     for (const b of solids.boxes) {
-      if (b.id === HER_CAR) continue; // where it stands, not where it stood
+      if (b.id === HER_CAR || b.id === CLIMBS) continue; // where it stands, not where it stood
       const minX = b.minX - BODY_RADIUS;
       const maxX = b.maxX + BODY_RADIUS;
       const minZ = b.minZ - BODY_RADIUS;
@@ -5764,7 +5767,7 @@ ${lit}`;
      the country was drawn with it, square on: driven anywhere, it could be
      walked straight through, and there was something in the way beside the
      gate that nobody could see. */
-  const carStands = () => !inside && !inCar && !!carObject;
+  const carStands = () => !inside && !onRoof && !inCar && !!carObject;
   const midCar = { x: 0, z: 0 };
   function insideCar(x, z) {
     if (!carStands()) return false;
@@ -5801,9 +5804,9 @@ ${lit}`;
      resolving a movement into it. */
   function insideSolid(x, z) {
     if (insideCar(x, z)) return true;
-    const solids = inside ? inside.solids : SOLIDS;
+    const solids = whatStops();
     for (const b of solids.boxes) {
-      if (b.id === HER_CAR) continue;
+      if (b.id === HER_CAR || b.id === CLIMBS) continue;
       if (x > b.minX - BODY_RADIUS && x < b.maxX + BODY_RADIUS
         && z > b.minZ - BODY_RADIUS && z < b.maxZ + BODY_RADIUS) return true;
     }
@@ -6434,6 +6437,10 @@ ${lit}`;
       if (inside.sells && counterZone) out.push({ is: 'counter', x: inside.keeper.x, z: inside.keeper.z, low: 0.5, high: 1.8, wide: 0.6, stand: { x: (counterZone.minX + counterZone.maxX) / 2 * 0.5 + counter.x * 0.5, z: (counterZone.minZ + counterZone.maxZ) / 2 * 0.5 + counter.z * 0.5 }, fits: (t) => t.type === 'counter' });
       return out;
     }
+    if (onRoof) {
+      const { high, table, plate, door: d } = onRoof;
+      return [{ is: 'look', id: 'plate', ...table, low: high + 0.5, high: high + 1.1, wide: 0.5, stand: plate, fits: (t) => t.look === 'plate' }, { is: 'leave', ...d, low: high, high: high + 2, wide: 0.6, stand: { x: d.x, z: d.z + 0.9 }, fits: (t) => t.type === 'leave' }];
+    }
     if (atHome()) {
       for (let i = 0; i < bridge.PLOT_COUNT; i += 1) {
         const intent = bridge.plotIntent(i);
@@ -6497,7 +6504,7 @@ ${lit}`;
     const { clientWidth: w, clientHeight: h } = renderer.domElement;
     const way = touchTmp.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize().clone();
     if (inside?.house) return inside.under(camera.position, way);
-    const floor = town || inside ? (inside ? 0 : GROUND) : groundAt(at.x, at.z);
+    const floor = town || inside ? (inside ? 0 : GROUND) : groundAt(at.x, at.z) + raised();
     const down = way.y < -0.004 ? (floor - camera.position.y) / way.y : Infinity;
     const end = camera.position.clone().addScaledVector(way, Math.min(down, 70));
     const share = town ? town.view(camera.position, end) : 1;
@@ -6577,7 +6584,7 @@ ${lit}`;
   scene.add(goal);
   const shown = { since: -1e9, stays: false };
   function showGoal(x, z, stays) {
-    goal.position.set(x, (inside ? 0 : town ? GROUND + raised({ x, z }) : groundAt(x, z)) + 0.05, z);
+    goal.position.set(x, (inside ? 0 : (town ? GROUND : groundAt(x, z)) + raised({ x, z })) + 0.05, z);
     shown.since = performance.now();
     shown.stays = stays;
   }
@@ -7563,6 +7570,11 @@ ${lit}`;
       return best;
     }
 
+    if (onRoof) {
+      const far = (p) => Math.hypot(p.x - at.x, p.z - at.z);
+      if (far(onRoof.plate) < 0.8) return { type: 'look', id: 'hall', name: 'City Hall', look: 'plate', label: '🔎 Read what it says', spot: onRoof.plate, distance: 0 };
+      return far(onRoof.door) < 1.6 ? { type: 'leave', id: 'hall', label: '🚪 Down again', distance: 0 } : null;
+    }
     if (privy.on) return privy.done ? { type: 'privy', act: 'out', distance: 0 } : null;
     let best = null;
     const who = town ? me() : at;
@@ -7593,10 +7605,11 @@ ${lit}`;
     }
 
     /* A shop's door, from the pavement in front of it. */
-    for (const id of Object.keys(ENTERABLE)) {
+    for (const id of doorsHere()) {
       const door = doorOf(id);
       if (!door) continue;
       const d = Math.hypot(door.outside.x - at.x, door.outside.z - at.z);
+      if (d < 14 && ENTERABLE[id].office && !offices) officesReady();
       if (d <= DOOR_REACH && (!best || d < best.distance)) {
         best = { type: 'enter', id, name: door.name, distance: d };
       }
@@ -8040,6 +8053,14 @@ ${lit}`;
     camera.position.copy(controls.target).add(chaseTmp);
   }
 
+  /* Up on the City Hall it goes round the tower with her. */
+  function swingRoundTower(dt) {
+    if (draggingCamera || performance.now() - lastDragAt < LOOK_ASIDE_MS) return;
+    chaseTmp.copy(camera.position).sub(controls.target);
+    const by = onRoof.round(at.x, at.z, Math.hypot(chaseTmp.x, chaseTmp.z), cameraYaw());
+    if (by) camera.position.copy(controls.target).add(chaseTmp.applyAxisAngle(swingAxis, reducedMotion() ? by : by * (1 - Math.exp(-3.2 * dt))));
+  }
+
   /* And wherever she stands with her back to something, once she stands. */
   const roomy = { turn: 0, asked: 0 };
   function swingToRoom(dt) {
@@ -8122,7 +8143,13 @@ ${lit}`;
         })),
       }),
     },
+    // And the two that are not shops: civic.js says where their doors are, and offices.js what is behind them.
+    hall: { office: 'City Hall' },
+    police: { office: 'Police Station' },
   };
+  let offices = null;
+  let officesComing = null;
+  const officesReady = () => (officesComing ??= import('./offices.js').then((m) => (offices = m), () => (officesComing = null)));
 
   /* How near the door she has to be for it to be offered: the reach she has
      for anything, and the step from the mat to the threshold. */
@@ -8150,6 +8177,13 @@ ${lit}`;
   function doorOf(id) {
     if (doorCache.has(id)) return doorCache.get(id);
     if (KHONI_NAMES[id] || id.startsWith('h-')) return khoniDoorOf(id);
+    if (ENTERABLE[id].office) {
+      const r = civicBuilt?.report[id];
+      if (!r) return null;
+      const [{ x, z }, out] = [r.door, { x: r.faceX, z: r.faceZ }];
+      doorCache.set(id, { name: ENTERABLE[id].office, x, z, outside: { x: x + out.x * 0.7, z: z + out.z * 0.7 }, out, half: r.wide / 2 });
+      return doorCache.get(id);
+    }
     const f = shopFrame(id);
     if (!f) return null;
     const door = {
@@ -8191,7 +8225,7 @@ ${lit}`;
       return [`h-${p.id}${i}`, { kind: 'flat', x: p.x + along * c, z: p.z - along * s, yaw: p.yaw, w: 8, d: p.d, face: p.d / 2, deep: 5.1, door: { x, z }, knock: { x, z } }];
     })),
   ])) ?? new Map();
-  const doorsHere = () => (town ? [...Object.keys(KHONI_NAMES), ...otherHomes().keys()] : Object.keys(ENTERABLE));
+  const doorsHere = () => (town ? [...Object.keys(KHONI_NAMES), ...otherHomes().keys()] : onRoof ? [] : Object.keys(ENTERABLE));
   const isDoor = (id) => (town ? !!KHONI_NAMES[id] || otherHomes().has(id) : !!ENTERABLE[id]);
   function khoniDoorOf(id) {
     const shop = shopInKhoni(id);
@@ -8233,6 +8267,7 @@ ${lit}`;
   function roomSpec(id) {
     if (KHONI_NAMES[id] || id.startsWith('h-')) return khoniRooms && shopInKhoni(id) ? khoniRooms.roomSpecOf(id, doorOf(id).name, shopInKhoni(id), { town: khoni, home: LOT }) : null;
     const def = ENTERABLE[id];
+    if (def.office) return offices && civicBuilt ? offices.officeOf(id, def.office, civicBuilt.report[id]) : null;
     const f = shopFrame(id);
     const block = blockOf(def.block);
     if (!f || !block) return null;
@@ -8576,8 +8611,9 @@ ${lit}`;
       return false;
     }
     /* Not here yet: in as soon as it is, unless they have gone on in the meantime. */
-    if (town && !khoniRooms) {
-      roomsReady().then((m) => { const d = doorOf(id); if (m && town && !inside && Math.hypot(d.outside.x - at.x, d.outside.z - at.z) < DOOR_REACH + 0.5) enterShop(id); });
+    const coming = town ? !khoniRooms && roomsReady : ENTERABLE[id].office && !offices && officesReady;
+    if (coming) {
+      coming().then((m) => { const d = isDoor(id) && doorOf(id); if (m && d && !inside && Math.hypot(d.outside.x - at.x, d.outside.z - at.z) < DOOR_REACH + 0.5) enterShop(id); });
       return true;
     }
     const n = town && doorOf(id).home ? asItIs() : null; const out = n && khoniRooms.nobodyIn(id, n);
@@ -8619,10 +8655,30 @@ ${lit}`;
       const d = doorOf(room.report.id); outOfDoor(d.outside, d.out);
       return true;
     }
+    toStreet(room.door);
+    return true;
+  }
+  /* The roof of the City Hall, for whoever has paid to be up there (deeds.js): out of the
+     little door in the foot of the tower, and a few steps on, to where one sees furthest. */
+  function goAloft() {
+    if (!inside || town || !civicBuilt) return false;
+    inside = null;
+    onRoof = civicBuilt.roof;
+    toStreet({ outside: onRoof.from, out: { x: 0, z: 1 } }, -1);
+    return true;
+  }
+  function comeDownAgain() {
+    onRoof = null;
+    toStreet(doorOf('hall'));
+    return true;
+  }
+
+  function toStreet({ outside, out }, side = 1) {
+    going.stop();
     scene.add(farmer, goal);
-    at.x = room.door.outside.x;
-    at.z = room.door.outside.z;
-    facing = Math.atan2(room.door.out.x, room.door.out.z);
+    at.x = outside.x;
+    at.z = outside.z;
+    facing = Math.atan2(out.x, out.z);
     setActiveScene(scene);
     /* The street's camera as it was — its height and its distance — but
        turned to stand on the street side of this shop's door, looking at
@@ -8640,13 +8696,12 @@ ${lit}`;
     const back = (outsideView ?? new THREE.Vector3(0, 9, 11)).clone();
     back.multiplyScalar(Math.min(1, 7.5 / back.length()));
     const across = Math.hypot(back.x, back.z);
-    controls.target.set(at.x, 1.1, at.z);
-    camera.position.set(at.x + room.door.out.x * across, 1.1 + back.y, at.z + room.door.out.z * across);
+    controls.target.set(at.x, 1.1 + raised(), at.z);
+    camera.position.copy(controls.target).add(chaseTmp.set(out.x * across * side, back.y, out.z * across * side));
     controls.enabled = true;
     controls.update();
     leftAt = performance.now();
     fadeThrough();
-    return true;
   }
 
   /* When she last came out of a door, so that walking on does not take her
@@ -8674,6 +8729,7 @@ ${lit}`;
       return;
     }
     if (performance.now() - leftAt < 600) return;
+    if (onRoof && Math.abs(at.x - onRoof.door.x) < 0.4 && at.z - onRoof.door.z < 0.55 && at.z > onRoof.door.z && stickWant.z < -0.8) comeDownAgain();
     for (const id of doorsHere()) {
       const door = doorOf(id);
       if (!door) continue;
@@ -8958,6 +9014,7 @@ ${lit}`;
      the camera behind it. `place` is the town, or null for the farm. */
   function travelTo(place, { x, z, heading }) {
     if (inside?.house) leaveHouse();
+    onRoof = null;
     town?.people.rise();
     seat = null;
     privy.stop();
@@ -9043,6 +9100,7 @@ ${lit}`;
   /* Out of whatever they are in, wherever they are: a new farm can be begun, and
      the arrival asked for, from anywhere there is. */
   function putDownTools() {
+    onRoof = null;
     if (inside?.house) leaveHouse(); else if (inside) leaveShop();
     if (inCar) { inCar = false; carSpeed = 0; }
     dropWork();
@@ -9204,7 +9262,7 @@ ${lit}`;
       })),
       boxes: SOLIDS.boxes.filter((b) => b.id !== HER_CAR), posts: SOLIDS.posts, stalls: COUNTRY.stalls, lamps: lampsOut,
       seats: [...seatsOut, ...COUNTRY.things.filter((t) => t.id === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw, seats: 2 }))],
-      doors: Object.keys(ENTERABLE).map((id) => ({ id, d: doorOf(id) })).filter(({ d }) => d).map(({ id, d }) => ({ id, ...d.outside, yaw: Math.atan2(d.out.x, d.out.z) })),
+      doors: Object.keys(ENTERABLE).filter((id) => !ENTERABLE[id].office).map((id) => ({ id, d: doorOf(id) })).filter(({ d }) => d).map(({ id, d }) => ({ id, ...d.outside, yaw: Math.atan2(d.out.x, d.out.z) })),
       houses: [
         ...COUNTRY.houses.map((h, i) => ({ id: `house-${i}`, x: h.x, z: h.z, yaw: h.yaw, often: Math.abs(h.x) < 14 && h.z < -20 ? 2.5 : 0.6 })),
         { id: 'city-hall', ...CIVIC.hall, often: 2.5 }, { id: 'police', x: CIVIC.police.x + 2.6, z: CIVIC.police.z, yaw: CIVIC.police.yaw, often: 2.5 },
@@ -9781,6 +9839,7 @@ ${lit}`;
     if (t.type === 'car') return over3(carAt.x, carAt.z, 1.45);
     if (inside?.house) return null;
     if (t.type === 'enter' && t.id in NO7.doors) { const d = town.nino7.doors.find((k) => k.id === t.id); return over3(d.at.x, d.at.z, d.up + (d.up ? 2.1 : 1.7)); }
+    if (onRoof) return null;
     if (t.type === 'leave') return { x: inside.door.outside.x, y: 2.1, z: inside.door.outside.z };
     if (t.type === 'enter') { const d = doorOf(t.id); return d && over3(d.x, d.z, 2.1); }
     if (t.type !== 'town') return null;
@@ -10050,8 +10109,8 @@ ${lit}`;
     town.people.update(dt, now);
     town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());
     const table = bridge.neighbours.table(); town.nino7.lay(table); town.people.offer('nino7.front0', !!table);
-    const { roses, name, stall, hive } = bridge.kept();
-    town.nino7.plant(roses, now.day); town.nino7.keep(!!hive, now, dt); town.nino7.call(name, stall ? theirStall() : null);
+    const { roses, name, stall, hive, coat } = bridge.kept();
+    town.nino7.plant(roses, now.day); town.nino7.keep(!!hive, now, dt); town.nino7.dress(coat >= now.day, now, dt); town.nino7.call(name, stall ? theirStall() : null);
     lendAHand(dt);
     town.traffic.update(dt, now);
     now.cars = townCars();
@@ -10667,6 +10726,7 @@ ${lit}`;
     /** How whoever plays is done up: the real figure, and the wooden one that does for it. */
     herLooks: () => ({ figure: figure && { cut: figure.as.wear, hair: figure.as.inks[1], beard: figure.as.beard ?? 0, boots: figure.as.boots }, doll: (() => { const out = {}; body?.object.traverse(({ material: m }) => { if (m?.name?.startsWith('farmer-')) out[m.name] = m.color.getHexString(); }); return out; })() }),
     nino7Hive: () => town?.nino7.hive() ?? null,
+    nino7Coat: () => town?.nino7.coat() ?? null,
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
     inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
     khoniCentre: () => {
@@ -10878,8 +10938,11 @@ ${lit}`;
     roomsStanding: () => [...interiors.keys()],
     /** Khoni's rooms have come. */
     roomsReady: () => roomsReady().then((m) => !!m),
+    officesReady: () => officesReady().then((m) => !!m),
     enter: (id) => (id in NO7.doors ? enterHouse(id) : enterShop(id)),
-    leave: (id) => (inside?.house ? leaveHouse(id) : leaveShop()),
+    leave: (id) => (inside?.house ? leaveHouse(id) : onRoof ? comeDownAgain() : leaveShop()),
+    goAloft,
+    aloft: () => onRoof && { high: raised(), ...onRoof },
     /** Into her bed and out of it, if it is there that she is going to sleep. */
     abed: (on) => {
       const far = (b) => Math.hypot(b.x - at.x, b.z - at.z);
@@ -11678,7 +11741,7 @@ ${lit}`;
     advanceFarmer(dt);
     advanceCar(dt);
     // The town clock keeps the farm's time, and the flag moves.
-    civicBuilt?.update(bridge.daySkyState().hour, now / 1000);
+    if (civicBuilt) { civicBuilt.update(bridge.daySkyState().hour, now / 1000); const k = bridge.kept?.(); civicBuilt.called(k?.bench ? k.name || 'From a farmer' : ''); }
     syncTownNight(now);
     syncTownDetail();
     if (!town && !inside) syncWild(camera);
@@ -11780,8 +11843,8 @@ ${lit}`;
        the duration, and calling update on a disabled control is a no-op that
        still costs a matrix. */
     armFull();
-    const armDt = town && lastArmAt ? Math.min(0.25, (now - lastArmAt) / 1000) : 1;
-    lastArmAt = town ? now : 0;
+    const armDt = (town || onRoof) && lastArmAt ? Math.min(0.25, (now - lastArmAt) / 1000) : 1;
+    lastArmAt = town || onRoof ? now : 0;
     if (bridge.story?.due()) offTheBus(now);
     if (inCar) followCar(); // which drives controls.update() itself
     else if (inside) {
@@ -11794,6 +11857,7 @@ ${lit}`;
     } else if (!atTheDoor(now)) {
       followFarmer();
       if (town) { swingRound(armDt); swingBehind(armDt); swingToSeat(armDt); swingToRoom(armDt); comeDown(armDt); }
+      if (onRoof) swingRoundTower(armDt);
       controls.update();
     }
     if (town && !inside && !door.is && !door.since) armToView(armDt);

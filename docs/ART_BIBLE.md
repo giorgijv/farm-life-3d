@@ -9588,6 +9588,42 @@ And one that is only the tests': a worker takes over when the one before it has 
 
 **What it costs.** Between 7,700 and 11,100 triangles a room, against the thirty-five thousand that one may have. All of it together is two files, which are not fetched before somebody is at a door.
 
+## 124. The two that are not shops
+
+*Step 7 of the houses:* Farm City's City Hall and its Police Station. Both have stood there since the town did, as fronts; now they are gone in at, up their own steps.
+
+**The City Hall** is one high room, with a floor of slate and marble. In the middle of the left side the works of the clock in the tower stand behind glass, and go: the pendulum is a metre and a half long and swings as long as one of that length has to, about two and a half seconds there and back, and the wheel moves on by a tooth when it lets it. Beside that a spiral stair with a rope across it. A model of the town under glass, five mayors on the wall, and at the counter Venera, who gives out numbers to nobody. **The Police Station** is a low room with a desk, a gate and one cell. The cell is open, and a cat has it. Tristan never shuts.
+
+**What there is to be had** does something that no shop does.
+
+| | | |
+|---|---|---|
+| City Hall | the beds, against the next storm | what it flattens is still flat, but the seed is paid for to the last coin; not in the last three days, when it has been on the radio |
+| | a form for the farmers' fund | answered on the third morning: money, or six beds of seed and regrets, in turn |
+| | a bench on the square | with the farm's name on it, and whatever is sold is worth a twentieth more, for good |
+| | up to the clock, and out on the roof | all the way round, and a table of brass that says what one is looking at |
+| Police | a look in at the farm, three nights | no wolf stays for a car with its light on |
+| | an old uniform | a scarecrow has it on, by the beds, and for a week no crow comes; on the eighth day it is gone |
+| | Major, who is retired | a dog, once |
+| | what comes out of the machine | a little quicker on one's feet, for four hours |
+
+The plan had other things for them: papers for the two houses in the country, and lost property. The houses are bought where they stand, and lost property has gone to the bus station, where it was funnier.
+
+**The roof** is the first place in the game that is high up. One comes out of a door in the foot of the tower, there is a rail all round, and the country goes on as far as the mountains. For that there had to be a roof: the building had been hollow on top since it was made, for nobody could see it.
+
+**What was wrong, and who found it.**
+
+- *The City Hall had a door that nobody had ever seen.* It was painted on the wall five millimetres behind the stone, and so was the notice board. Found by going up to it. It stands out of the wall now, with a frame, and a test shoots a ray at both.
+- *There were no steps to be walked on.* Whoever went up to it went into the plinth to her knees. Now either flight carries her, and there are rails beside it.
+- *Merab's dog was never hungry again.* What he had eaten was written down in thousandths of a second where everything else is in seconds, and that would have lasted him until about the year fifty-nine thousand. Dogs are all made in one place now, and one out of an older save is put right as it is read.
+- *There was an edge in the evening.* On the dark floor of the roof one saw a ragged line with stripes in it, as if a shadow stopped there. It was not a shadow: it was the light that is in the air itself (§76), which is written down in 256 steps, and the first of them, from none at all to a little, is one that one sees where it is dark. Its root is written down now, and the first step is two hundred and fifty times smaller. It was so in every street, morning and evening, on whatever lay in the shade.
+- *On the roof she was behind the tower.* The camera of the country does not turn by itself. Up there it goes round the tower with her, by the least that will do.
+- *Up there nothing answered to a touch*, for a finger on the floor of it was taken for one on the ground, seven and a half metres further down. Found by the test that taps on the table.
+
+**What it costs.** 16,900 triangles in the City Hall and 6,400 at the police's, against the thirty-five thousand that a room may have. Both are in a file that is fetched before one of the two doors, and the scarecrow in one that is fetched when there is one.
+
+Outside there was no room for it. The farm at its fullest may cost 90,000 triangles from wherever one looks, and before any of this it was at 89,841: two flights of steps, two doors and a railing made it 91,687. The limit has stayed where it was. Panels, rails and door knobs are drawn only for those who are within forty metres of them, as the benches in the square are; and what is too thin to be seen from where one stands, a gutter or a window sill sixty metres away, is left out in the country as it has been in Khoni since it was built. Nobody had thought of the country then, where it takes off 4,600. It is 86,563 now, with one passer-by more in it than there was before. Six pictures from before and after were laid side by side: there is nothing to be seen of it.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

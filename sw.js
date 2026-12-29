@@ -8,7 +8,7 @@
  * with it; the activate step clears every older cache.
  */
 
-const CACHE_VERSION = 'farm-life-3d-v117'; // and in index.html, which says it as well
+const CACHE_VERSION = 'farm-life-3d-v118'; // and in index.html, which says it as well
 
 // Relative so the worker works both at a domain root and under a project
 // path such as /farm-game/ on GitHub Pages.
@@ -79,6 +79,8 @@ const SHELL = [
   './evening.js',
   './nameplate.js',
   './hive.js',
+  './offices.js',
+  './scarecrow.js',
   './kiosks.js',
   './roomkit.js',
   './deeds.js',

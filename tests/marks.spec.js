@@ -103,7 +103,8 @@ test('an arrow points at anything else: an animal, a bench, somebody, the car', 
         s.khoniStandBehind(...p, a + Math.PI); await window.pictures(5);
         // Until the picture holds still: on a slow machine it swings a good way between one and the next.
         for (let k = 0, was = null; k < 60; k += 1) { const { point } = window.marked(); if (was && point && Math.hypot(point[0] - was[0], point[1] - was[1]) < 1) break; was = point; await window.pictures(2); }
-        const it = s.touchable().find((q) => q.is === is && q.id === t.id); const m = window.marked(); if (!it?.ahead || !m.point) continue;
+        // Of the two places on a bench it is the one that she would sit down on.
+        const which = is === 'seat' ? s.reachable()?.spot?.id : t.id; const it = s.touchable().find((q) => q.is === is && q.id === which); const m = window.marked(); if (!it?.ahead || !m.point) continue;
         return { off: m.point[0] - it.x, above: it.y - m.point[1], corners: m.bed.length };
       }
       return null;
