@@ -25,7 +25,7 @@ import { madeOf } from './surfaces.js';
 import { buildLook } from './townlook.js';
 import { PARS as AIR_PARS } from './daylight.js';
 import { buildYards } from './yards.js';
-import { layPlots, buildGarden, buildPlot, plantGaps } from './khonihomes.js';
+import { layPlots, buildGarden, buildPlot, gutters, plantGaps } from './khonihomes.js';
 import { behind, buildNextDoor, neighbours, VISITS } from './nextdoor.js';
 import { NEIGHBOURS } from './neighbours.js';
 import { buildNino7 } from './nino7.js';
@@ -60,12 +60,13 @@ const INK = {
   pave: '#cbc5b7',
   kerb: '#e0dbcd',
   verge: '#93a05c',
+  grit: '#a39a86',
   green: '#7cb255',
   greenDeep: '#66a24d',
 };
 
 madeOf('asphalt', INK.highway, INK.main, INK.street, Object.values(INK.mend), Object.values(INK.worn));
-madeOf('gravel', INK.lane);
+madeOf('gravel', INK.lane, INK.grit);
 madeOf('grass', INK.verge, INK.green, INK.greenDeep);
 madeOf('paving', INK.pave);
 madeOf('concrete', INK.kerb);
@@ -400,14 +401,15 @@ function layStreets(blocks, streets) {
       blocks.snow = shed;
       blocks.flat('ground', off(p, e.half), off(p, -e.half), off(q, -e.half), off(q, e.half), y, INK[e.cls], 1, [[p.s, e.half], [p.s, -e.half], [q.s, -e.half], [q.s, e.half]]);
       if ((e.cls === 'street' || e.cls === 'lane') && e.id !== 'LP1-LP2') { // the one round the bazaar runs over the bazaar's own paving
-        // The worn edge where tarmac gives way to grass.
-        const w = e.half + (e.cls === 'lane' ? 0.35 : 0.55);
+        // The worn edge where tarmac gives way to grit and that to grass; a lane is of grit as it is.
+        const w = e.half + (e.cls === 'lane' ? 0.35 : 0.3);
+        const side0 = e.cls === 'lane' ? INK.verge : INK.grit;
         blocks.snow = 0.8;
-        blocks.flat('ground', off(p, w), off(p, -w), off(q, -w), off(q, w), LAY.verge, INK.verge);
+        blocks.flat('ground', off(p, w), off(p, -w), off(q, -w), off(q, w), LAY.verge, side0);
         if (blocks.grained) for (const side of [1, -1]) {
           // Neither of them stops at a line.
           const edge = (a, b, h, hex) => blocks.flat('ground', off(p, side * a), off(q, side * a), off(q, side * b), off(p, side * b), h, hex, 1, [[p.s, side * a], [q.s, side * a], [q.s, side * b], [p.s, side * b]], [0, 0, 1, 1]);
-          edge(w, w + 0.5, LAY.verge, INK.verge);
+          edge(w, w + 0.5, LAY.verge, side0);
           blocks.snow = shed;
           if (!e.pave) edge(e.half, e.half + 0.4, y, INK[e.cls]);
           blocks.snow = 0.8;
@@ -841,6 +843,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     blocks, solids, views, streets, yards, shops: lots, homes: gates, scene, uniforms: townLook.uniforms, anisotropy,
     lamps: [...nino7.lamps, ...nextDoor.flatMap((h) => h.lamps)],
   });
+  // The gutter, round all that; and over it before every gate, hers too.
+  const wide = (list, w) => list.map(({ x, z }) => ({ x, z, wide: w }));
+  const gutter = gutters(blocks, streets, solids, [...wide(homes.map((h) => h.gate), 1.8), ...wide(solids.all.filter((q) => q.id === 'gates'), 3.5), ...nino7.doorsteps.map((g, i) => ({ ...g, wide: i ? 1.8 : 3.8 }))]);
   const lights = air?.lamps ? air.lamps.plan([...centre.lamps.map(lampOf), ...centre.shops.map((s) => windowLamp(s.window))]) : null;
   if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
   const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: [...centre.vans, ...nextDoor.flatMap((h) => h.cars)] });
@@ -985,6 +990,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     past: (a, b) => clearOfCars(town.traffic?.near(a.x, a.z, 8) ?? [], a, b),
     post: (a, b, wide) => postBefore(solids, a, b, wide) || postBefore(views, a, b, wide),
     over: (a) => overhead(views, a),
+    /** As near as it comes to her it may be in the post of a gate: then a little nearer. */
+    outOf(a, b, share) {
+      for (let k = share; k > share * 0.5; k -= share * 0.05) { const s = solids.hit(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, 0.07); if (!s || s.h < a.y + (b.y - a.y) * k - 0.1) return k; }
+      return share;
+    },
     /** How far in under the bazaar's roof: 0 is out of doors, 1 is where the day does not reach. */
     roofed(x, z) {
       const { x: mx, z: mz, w, d, yaw } = SITES.market; const [dx, dz, c, s] = [x - mx, z - mz, Math.cos(yaw), Math.sin(yaw)];
@@ -1034,7 +1044,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
       pavement: laid.pavement,
       homes: homes.length,
       ...planted,
-      gateBenches: homes.filter((h) => h.bench).length,
+      gateBenches: homes.filter((h) => h.bench).length, gutter,
       ...centre.report,
       solids: solids.count,
       meshes: blocks.meshes.length,

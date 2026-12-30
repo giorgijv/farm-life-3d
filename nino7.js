@@ -959,19 +959,20 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
         which is not fetched before there is anything to be written). */
     async call(name = '', stall = null) {
       const now = `${name}/${stall ? 1 : ''}`; if (now === called.now) return; called.now = now;
-      const { buildBoards } = await (called.on ??= import('./nameplate.js'));
+      const { buildBoards } = await (called.on ??= import('./nameplate.js').catch(() => (called.on = called.now = null))) ?? {};
+      if (!buildBoards) return; // a line that dropped: asked for again, the next time
       if (!called.boards) { called.boards = buildBoards({ materials }); swing.add(called.boards.group); }
       if (now === called.now) called.boards.say(name, stall);
     },
     called: () => called.boards?.state() ?? null,
     /** The bees by the plum tree, once there are any (hive.js). */
     keep(there, now, dt) {
-      if (there && !hive.on) { hive.on = true; import('./hive.js').then((m) => { hive.is = m.buildHive({ materials, solids }); swing.add(hive.is.group); }); }
+      if (there && !hive.on) { hive.on = true; import('./hive.js').then((m) => { hive.is = m.buildHive({ materials, solids }); swing.add(hive.is.group); }, () => { setTimeout(() => { hive.on = false; }, 9000); }); }
       hive.is?.update(there, now, dt);
     },
     /** And one of straw by the beds, in a uniform, for as long as the crows believe it (scarecrow.js). */
     dress(there, now, dt) {
-      if (there && !coat.on) { coat.on = true; import('./scarecrow.js').then((m) => { coat.is = m.buildScarecrow({ materials }); swing.add(coat.is.group); }); }
+      if (there && !coat.on) { coat.on = true; import('./scarecrow.js').then((m) => { coat.is = m.buildScarecrow({ materials }); swing.add(coat.is.group); }, () => { setTimeout(() => { coat.on = false; }, 9000); }); }
       coat.is?.update(there, now, dt);
     },
     coat: () => coat.is?.state() ?? null,
@@ -983,7 +984,8 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
       if (how === long.how) return;
       long.how = how;
       if (!how && !long.table) return;
-      const { buildTable } = await (long.on ??= import('./feast.js'));
+      const { buildTable } = await (long.on ??= import('./feast.js').catch(() => (long.on = long.how = null))) ?? {};
+      if (!buildTable) return;
       if (!long.table) { long.table = buildTable({ materials, solids }); swing.add(long.table.group); }
       long.table.set(long.how); // which may be something else by now
     },

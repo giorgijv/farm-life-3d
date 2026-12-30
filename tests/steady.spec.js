@@ -53,12 +53,12 @@ async function street(page, { day = 10, hour = 12 } = {}) {
     s.khoniTrafficOut(true); s.khoniPeopleOut(true); // the street alone: whoever is in it is meant to move
     /* Pictures from [u, height, v] at [u, height, v] of the plan of number 7, all in the one
        moment, so that nobody in them has moved: `n` of them, each `step` further on. */
-    window.along = ({ from, at, step = 0, n = 1, main = false }) => window.held(() => {
+    window.along = ({ from, at, step = 0, n = 1, main = false, town = false, wide = lens }) => window.held(() => {
       let [a, b] = [from, at];
       if (main) { const d = s.shopDoors(); const [p, q] = ['k-books', 'k-pharmacy'].map((id) => d.find((k) => k.id === id).outside); a = [p.x + 5, 1.75, p.z]; b = [q.x + 5, 1.75 - Math.hypot(q.x - p.x, q.z - p.z) * Math.tan(0.258), q.z]; } // out on the road
-      else [a, b] = [from, at].map(([u, y, v]) => { const [x1, z1] = s.nino7At(u, v); return [x1, y, z1]; });
+      else if (!town) [a, b] = [from, at].map(([u, y, v]) => { const [x1, z1] = s.nino7At(u, v); return [x1, y, z1]; });
       const l = Math.hypot(b[0] - a[0], b[2] - a[2]); const d = [(b[0] - a[0]) / l, (b[2] - a[2]) / l];
-      const urls = []; for (let i = 0; i < n; i += 1) { const m = i * step; urls.push(s.khoniPicture([a[0] + d[0] * m, a[1], a[2] + d[1] * m], [b[0] + d[0] * m, b[1], b[2] + d[1] * m], lens)); }
+      const urls = []; for (let i = 0; i < n; i += 1) { const m = i * step; urls.push(s.khoniPicture([a[0] + d[0] * m, a[1], a[2] + d[1] * m], [b[0] + d[0] * m, b[1], b[2] + d[1] * m], wide)); }
       return Promise.all(urls.map(async (url) => {
         const im = await createImageBitmap(await (await fetch(url)).blob()); const c = new OffscreenCanvas(im.width, im.height).getContext('2d'); c.drawImage(im, 0, 0);
         const { data } = c.getImageData(0, 0, im.width, im.height); const light = new Float32Array(im.width * im.height);
@@ -107,17 +107,42 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page?.close());
 
 test('the asphalt does not glitter as she walks along it, at noon or with the sun low', async () => {
-  /* What blinks: the part of the road with nothing else in it, two to four metres on. At the
+  /* What blinks: the part of the road with nothing else in it, to the right of the gutter and the grit, two to four metres on. At the
      foot of the picture a stone is bigger than a dot, and far off there is grass along the edge. */
-  const look = { blink: [0, 0.4, 0.45, 0.675], by: 0.03, lone: [0, 0.43, 1, 0.85] };
-  // Before anything was done about it: 0.34 and 4.4 in a hundred at noon, 0.64 and 5.3 in the evening.
-  const [atNoon, atSix] = [{ blinks: 0.25, lonely: 3.4 }, { blinks: 0.36, lonely: 3.9 }];
+  const look = { blink: [0.7, 0.43, 1, 0.675], by: 0.03, lone: [0.7, 0.43, 1, 0.85] };
+  // With the stones as sharp as they come: 0.07 and 2.1 in a hundred at noon, 2.1 and 5.0 in the evening. As it is: 0.01 and 1.0, 0.36 and 2.2.
+  const [atNoon, atSix] = [{ blinks: 0.05, lonely: 1.6 }, { blinks: 0.8, lonely: 3.4 }];
   await weather(page, 12); const noon = await walked(page, look, atNoon);
   await weather(page, 18); const low = await walked(page, look, atSix);
   console.log(JSON.stringify({ noon, low }));
   expect(noon.size).toBe(300);
   expect(noon.blinks).toBeLessThan(atNoon.blinks); expect(noon.lonely).toBeLessThan(atNoon.lonely);
   expect(low.blinks).toBeLessThan(atSix.blinks); expect(low.lonely).toBeLessThan(atSix.lonely);
+  expect(wrong).toEqual([]);
+});
+
+/* What gathers in corners is worked out with a scatter that is smoothed away after; and was
+   not, on a road that goes away from the eye, where each row of dots is a metre further off
+   than the last: it lay there in stripes, eight dots apart, that went along with her. */
+test('and there are no stripes across it further on', async () => {
+  await weather(page, 11);
+  const r = await page.evaluate(async () => {
+    const s = window.Farm3DScene; const out = [];
+    for (const e of s.khoniStreets().edges.filter((q) => q.cls === 'street' && !q.beyond && q.length > 45).slice(0, 12)) {
+      const k = e.pts.findIndex(([x, z]) => Math.hypot(x - e.pts[0][0], z - e.pts[0][1]) > 6); const [a, b] = [e.pts[k], e.pts[k + 3]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      const far = e.pts.find(([x, z]) => Math.hypot(x - a[0], z - a[1]) > 26 && (x - a[0]) * d[0] + (z - a[1]) * d[1] > 0); if (!far || Math.abs((far[0] - a[0]) * d[1] - (far[1] - a[1]) * d[0]) > 1) continue; // one that is straight
+      const [{ w, h, light }] = await window.along({ town: true, from: [a[0], 1.7, a[1]], at: [a[0] + d[0] * 8, 1.0, a[1] + d[1] * 8], wide: 58 });
+      /* The middle of the road from nine to twenty metres on, row by row; and how uneven that is
+         from one row to the next few. */
+      const rows = []; for (let y = Math.floor(h * 0.525); y < h * 0.62; y += 1) { let sum = 0; for (let x = Math.floor(w * 0.47); x < w * 0.53; x += 1) sum += light[y * w + x] / (Math.ceil(w * 0.53) - Math.floor(w * 0.47)); rows.push(sum); }
+      const off = rows.map((v, i) => v - rows.slice(Math.max(0, i - 4), i + 5).reduce((n, q) => n + q, 0) / rows.slice(Math.max(0, i - 4), i + 5).length).slice(4, -4);
+      out.push([e.id, +(100 * Math.sqrt(off.reduce((n, q) => n + q * q, 0) / off.length)).toFixed(2)]); if (out.length > 4) break;
+    }
+    return out;
+  });
+  console.log(JSON.stringify(r));
+  expect(r.length).toBeGreaterThan(2);
+  const each = r.map(([, v]) => v).sort((a, b) => a - b); expect(each[Math.floor(each.length / 2)], JSON.stringify(r)).toBeLessThan(1); // shade may lie on one of them
   expect(wrong).toEqual([]);
 });
 

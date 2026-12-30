@@ -93,9 +93,10 @@ async function settled(page, v) {
   }, { timeout: 90_000 }).toBe(String(v));
   await browser.detach();
 }
-/** What is only sent for when it is wanted, and by then through the worker. */
+/** What is only sent for when it is wanted, and by then through the worker. Of which one was
+    just stopped (above), with what it was asked for in its hands: so once more, as the game does. */
 const LATE = ['counter.js', 'counters.js', 'feast.js', 'deeds.js', 'raiders.js', 'gale.js', 'roomkit.js'];
-const late = (page) => page.evaluate((all) => Promise.all(all.map((f) => import(`./${f}`))).then(() => {}), LATE);
+const late = (page) => page.evaluate((all) => Promise.all(all.map((f) => import(`./${f}`).catch(() => new Promise((r) => { setTimeout(r, 1000); }).then(() => import(`./${f}`))))).then(() => {}), LATE);
 const whole = (v) => ({ of: [v], many: true });
 
 test1('the page and its worker say the same version', async ({ request }) => {

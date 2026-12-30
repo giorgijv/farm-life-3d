@@ -371,8 +371,8 @@ test('wherever she stands she is to be seen, at home and in the town', async ({ 
   expect(inYard.tris).toBeGreaterThan(150_000);
   expect(inYard.stood).toBeGreaterThan(200);
   expect(inTown.stood).toBeGreaterThan(500);
-  // 26 of 2,464: as many as before the house was made larger, and all but one of them from the same places. There are four places fewer to stand in.
-  expect(inYard.lost.length / inYard.looks, JSON.stringify(inYard.lost.slice(0, 6))).toBeLessThan(0.0108);
+  // 27 of 2,424, and all but two of them from the same places as ever. By the back fence somebody has a garden now, with a tree in it.
+  expect(inYard.lost.length / inYard.looks, JSON.stringify(inYard.lost.slice(0, 6))).toBeLessThan(0.0114);
   expect(inTown.lost.length / inTown.looks, JSON.stringify(inTown.lost.slice(0, 6))).toBeLessThan(0.006);
   // And on her way, when it has not come round yet and a post may go by.
   await home7(11, 1);

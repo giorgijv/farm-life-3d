@@ -18,7 +18,7 @@ import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { pane } from './behind.js';
 import { door, dropAt, fitOut, gasPipe, ridged, washing } from './fittings.js';
-import { KEPT, CORNER, HIGH_STREET, BAZAAR, STATION, YARD as BUSES, corners, overlap } from './khonisites.js';
+import { SITES, KEPT, CORNER, HIGH_STREET, BAZAAR, GROUND, STATION, YARD as BUSES, corners, overlap } from './khonisites.js';
 
 /** Numbers from 0 to 1, the same ones every time for the same seed. */
 export function dice(seed) {
@@ -50,14 +50,17 @@ export function dice(seed) {
 const ROUNDS = [
   { widths: [21, 18.5, 16, 14], depths: [30, 26, 22, 18], step: 2.4 },
   { widths: [14, 12, 10.8], depths: [22, 17, 13.2], step: 1.6 },
+  // In a corner or a bend, a small house; and where not even that goes, somebody's beans.
+  { widths: [12.4, 10.8, 9.7], depths: [14, 12.6, 11.7], step: 1 },
+  { widths: [15, 10, 7, 4.8, 3.6], depths: [9, 6.4, 4.6, 3.2, 2.3], step: 0.8, grows: ['beds', 'orchard', 'hazel', 'beds', 'maize'] },
 ];
-/* Not on every one of them does somebody live: of two there are, one is a garden
-   that belongs to a house somewhere else. Fewer of those where the roads are busy. */
-const LIVED = { main: 0.75, highway: 0.6, street: 0.42, lane: 0.36 };
+/* On one in every few of them nobody lives: a garden that belongs to a house
+   somewhere else. Fewer of those where the roads are busy. */
+const LIVED = { main: 0.85, highway: 0.75, street: 0.7, lane: 0.6 };
 const GROWS = ['hazel', 'maize', 'orchard', 'hazel', 'hay', 'maize', 'vines', 'orchard'];
 /* From the edge of the road, or of its pavement, to the fence: room for a
    person to walk by and a bench to stand. */
-const VERGE = 1.15;
+const VERGE = 1.45; // and for the gutter
 const FIRST = 100; // the numbers before that are the neighbours' (nextdoor.js)
 
 /* A road sign, and a clear view of it from a little way down the road. */
@@ -146,7 +149,12 @@ function alongStreets(streets, signs, shops) {
   const highStreet = new Set(HIGH_STREET);
   const order = { main: 0, street: 1, lane: 2, highway: 3 };
   const lined = edges.filter((e) => !e.beyond && !e.yard && !highStreet.has(e.id)).sort((a, b) => order[a.cls] - order[b.cls]);
-  for (const { widths, depths, step } of ROUNDS) for (const e of lined) {
+  for (const { widths, depths, step, grows } of ROUNDS) for (const e of lined) {
+    /* Nor does anybody dig over what lies between a house of everybody's and its street:
+       two blocks of flats had beans before their only door, with a fence round them. */
+    if (grows && e === lined[0]) for (const s of Object.values(SITES)) if (!s.to) { const v = s.d / 2 + 4.5; const strip = { x: s.x + Math.sin(s.yaw) * v, z: s.z + Math.cos(s.yaw) * v, w: s.w, d: 9, yaw: s.yaw }; taken.put({ c: corners(strip), x: strip.x, z: strip.z, r: Math.hypot(s.w, 9) / 2 }); }
+    // Nor before the two gates of the old cemetery.
+    if (grows && e === lined[0]) for (const [[a, b], [c, d]] of [GROUND.way.slice(0, 2), GROUND.way.slice(-2)]) { const l = Math.hypot(c - a, d - b) + 1.6; const way = { x: (a + c) / 2, z: (b + d) / 2, w: 2.6, d: l, yaw: Math.atan2(c - a, d - b) }; taken.put({ c: corners(way), x: way.x, z: way.z, r: l / 2 + 1.4 }); }
     const at = (s) => {
       const f = Math.max(0, Math.min(1, s / e.length)) * (e.samples.length - 1);
       const i = Math.min(e.samples.length - 2, Math.floor(f));
@@ -158,7 +166,7 @@ function alongStreets(streets, signs, shops) {
       let s = 0;
       let last = null;
       const roll = dice(plots.length * 31 + (side > 0 ? 7 : 3) + Math.round(e.length * 10));
-      while (s < e.length - 6) {
+      while (s < e.length - (grows ? 3 : 6)) {
         let placed = null;
         for (let wi = Math.floor(roll() * 2.6); wi < widths.length && !placed; wi += 1) {
           const w = widths[wi];
@@ -188,7 +196,7 @@ function alongStreets(streets, signs, shops) {
         }
         if (!placed) { s += step; last = null; continue; }
         placed.id = FIRST + plots.length;
-        if (!roll.chance(e.pave ? 0.8 : LIVED[e.cls])) placed.grows = roll.pick(GROWS);
+        if (grows || !roll.chance(LIVED[e.cls])) placed.grows = roll.pick(grows ?? GROWS);
         /* Next door to the last one, near enough to share a fence with it:
            which side that is depends on which side of the road they are. */
         placed.shares = last ? (side > 0 ? 'r' : 'l') : null;
@@ -221,15 +229,17 @@ export const EVERGREEN = ['#4b7a45', '#3f6b43', '#55834a'];
 const YARD = ['#86b45a', '#8fb761', '#7dac54', '#93b369'];
 const BARK = ['#7d6146', '#6d5640', '#8b7156'];
 const CLAY = ['#c26646', '#8f5a48', '#b0533f']; // of the roofs, the ones that are tiled
+const PALE = ['#d29c7e', '#cb9173', '#c98a6b', '#d6a58a']; // brick again, as it is after sixty summers
+const SLATE = ['#8f9390', '#a3a9ae', '#9a9b96', '#b9bcb8', '#8f9390', '#94604c'];
 madeOf('plaster', PLASTER);
 madeOf('boards', TIMBER);
-madeOf('sheet', ROOF);
+madeOf('sheet', ROOF, SLATE);
 madeOf('tile', CLAY);
 madeOf('painted', TRIM, DOOR);
 madeOf('rubble', STONE);
-madeOf('brick', BRICK);
+madeOf('brick', BRICK, PALE);
 madeOf('iron', GATE, '#8b8f8c', '#d8b548');
-madeOf('leaf', LEAF, EVERGREEN, '#5f9147', '#6b9c4c', '#578843');
+madeOf('leaf', '#74343c', LEAF, EVERGREEN, '#5f9147', '#6b9c4c', '#578843');
 madeOf('bark', BARK, '#8f7a5e');
 madeOf('grass', YARD);
 madeOf('concrete', '#b7b0a2', '#c1bbae', '#bdb7aa', '#c9c2b2', '#d8d2c4', '#b9b3a6');
@@ -450,6 +460,77 @@ export function cottage(pen, near, solids, roll, o) {
   return { out: 0.2, sx, top: h + rise, built };
 }
 
+/* What Khoni is built of more than of anything. The lower floor is rendered and has
+   small windows; the upper one is of brick, with white stones up its corners and tall
+   windows all in a row; the roof is four low slopes of slate with one chimney in the
+   middle. The best door is upstairs, and a stair with white balusters goes up along the
+   front to it. Or the same in white from top to bottom. */
+export function brick(pen, near, solids, roll, o) {
+  const { w, d } = o;
+  const [h0, h1, walk] = [2.3, 2.8, 1.3];
+  const white = o.white ?? roll.chance(0.36);
+  const wall = white ? '#f5f1e6' : roll.pick(PALE);
+  const lower = white ? wall : roll.pick(['#b7b0a2', '#c1bbae', '#e6d3ae', '#d8d2c4']);
+  const trim = white ? roll.pick(['#ffffff', '#dfeaea']) : roll.pick(['#f7f3e8', '#ffffff', '#dfeaea']);
+  const s = o.side ?? roll.pick([-1, 1]);
+  const [bodyD, eaves] = [d - walk, h0 + h1];
+  const body = { w, d: bodyD, x: 0, z: -walk / 2 };
+  const [wallFront, foot] = [d / 2 - walk, d / 2 - walk / 2];
+  pen.box(0, 0, body.z, w, h0, bodyD, lower, 't');
+  pen.box(0, h0, body.z, w, h1, bodyD, wall, 'tB');
+  for (const [y, h, out] of [[h0 - 0.05, 0.14, 0.12], [eaves - 0.16, 0.16, 0.2]]) pen.box(0, y, body.z, w + out, h, bodyD + out, trim, h > 0.15 ? 't' : '');
+  /* Up to the door: a landing at one end, and from there down along the wall. */
+  const [top, N, run] = [1.9, 11, 0.27];
+  const x0 = s * (w / 2 - top);
+  pen.box(s * (w / 2 - top / 2), 0, foot, top, h0, walk, lower, 'k');
+  for (let i = 0; i < N; i += 1) pen.box(x0 - s * run * (i + 0.5), 0, foot, run, (h0 * (N - i - 0.5)) / N, walk, '#c1bbae', 'k');
+  const end = x0 - s * run * N;
+  const rail = d / 2 - 0.06;
+  // The hand rail: along the landing, round its end, and down.
+  pen.box(s * (w / 2 - top / 2), h0 + 0.82, rail, top, 0.1, 0.14, trim, '').box(s * (w / 2 - 0.06), h0 + 0.82, foot, 0.14, 0.1, walk, trim, 'k');
+  const slope = [[x0, h0 + 0.92], [end, 1.05], [end, 0.92], [x0, h0 + 0.79]];
+  for (const [z, way] of [[rail + 0.06, 1], [rail - 0.06, -1]]) { const q = slope.map(([x, y]) => [x, y, z]); if (way * s > 0) q.reverse(); pen.quad(...q, trim); }
+  { const q = [[x0, h0 + 0.92, rail - 0.06], [x0, h0 + 0.92, rail + 0.06], [end, 1.05, rail + 0.06], [end, 1.05, rail - 0.06]]; if (s < 0) q.reverse(); pen.quad(...q, trim); }
+  pen.box(end, 0, rail, 0.18, 1.15, 0.18, trim).box(x0, h0, rail, 0.16, 0.98, 0.16, trim);
+  const turned = (x, y, z, h) => near.drum(x, y, z, 0.05, 0.035, h, trim, 5, false);
+  for (let i = 0; i < 7; i += 1) turned(s * (w / 2 - 0.16 - i * 0.26), h0, rail, 0.84);
+  for (let i = 1; i < 4; i += 1) turned(s * (w / 2 - 0.06), h0, rail - i * 0.3, 0.84);
+  for (let i = 0; i < N; i += 1) { const y = (h0 * (N - i - 0.5)) / N; turned(x0 - s * run * (i + 0.5), y, rail, h0 + 0.8 - ((h0 - 0.13) * (i + 0.5)) / N - y); }
+  if (roll.chance(0.6)) {
+    // A little roof over the landing, on two iron posts.
+    for (const x of [w / 2 - 0.1, w / 2 - top + 0.1]) pen.box(s * x, h0 + 0.9, rail, 0.06, 1.55, 0.06, trim, 'tB');
+    pen.box(s * (w / 2 - top / 2 + 0.06), h0 + 2.42, foot + 0.12, top + 0.3, 0.07, walk + 0.2, roll.pick(SLATE), '');
+  }
+  doorway(pen, body, 'f', s * (w / 2 - 0.95), h0, 1.0, 2.05, trim, roll.pick(DOOR));
+  // And the one that is used, below, on the other side.
+  const door = -s * (w / 2 - 1.15);
+  doorway(pen, body, 'f', door, 0.04, 0.95, 1.95, trim, roll.pick(DOOR));
+  pen.box((end - s * 0.1 - s * w / 2) / 2, 0, foot, w / 2 + s * end - 0.1, 0.07, walk, '#bdb7aa', 'kB');
+  const tall = { bar: 0.09, sill: 0.7, over: 1 };
+  const row = (side, from, to, y, wide, h, most, more) => { const n = Math.max(1, Math.min(most, Math.floor((to - from) / (wide + 0.5)))); for (let i = 0; i < n; i += 1) glazing(pen, body, side, from + ((to - from) * (i + 0.5)) / n, y, wide, h, trim, roll, 2, more); };
+  const [a, b] = [-w / 2 + 0.25, w / 2 - top].map((v) => v * s).sort((p, q) => p - q);
+  row('f', a, b, h0 + 0.62, 0.94, 1.62, 5, tall);
+  { const [p, q] = [end - s * 0.4, door + s * 0.8]; if (Math.abs(p - q) > 1.1 && (p - q) * s > 0) glazing(pen, body, 'f', (p + q) / 2, 0.95, 0.8, 0.8, trim, roll); }
+  for (const side of ['l', 'r']) { row(side, -bodyD / 2 + 0.3, bodyD / 2 - 0.3, h0 + 0.62, 0.94, 1.62, 3, tall); row(side, -bodyD / 2 + 0.5, bodyD / 2 - 0.5, 0.95, 0.8, 0.8, 2); }
+  row('k', -w / 2 + 0.4, w / 2 - 0.4, h0 + 0.62, 0.94, 1.62, 3, tall); row('k', -w / 2 + 0.6, w / 2 - 0.6, 0.95, 0.8, 0.8, 2);
+  if (!white) {
+    const wallPen = near.from(0, body.z);
+    for (let k = 0; k < 6; k += 1) for (const c of [-1, 1]) for (const side of ['f', 'k', 'l', 'r']) {
+      const across = side === 'f' || side === 'k';
+      const wide = (k % 2 === 0) === across ? 0.46 : 0.26;
+      wallPen.panel(side, w, bodyD, c * ((across ? w : bodyD) / 2 - wide / 2), h0 + 0.12 + k * 0.42, wide, 0.36, 0.025, trim);
+    }
+  }
+  const [rw, rd, rise] = [w + 0.95, bodyD + 0.95, roll.range(1.1, 1.45)];
+  const roof = o.roof ?? roll.pick(SLATE);
+  const ridge = Math.max(0.5, w - bodyD);
+  pen.roof(0, eaves, body.z, rw, rd, rise, ridge, roof);
+  if (pen.blocks.grained) ridged(near, 0, eaves, body.z, rw, rd, rise, ridge, roof);
+  chimney(pen, roll.range(-0.3, 0.3), body.z, eaves + rise - 0.15, 0.6, '#e7dccb');
+  const built = { eaves, w, d, body, half: rw / 2, front: body.z + rd / 2, back: body.z - rd / 2, wallFront, wallBack: -d / 2, foot: 0.1, meter: door + s * 0.85 };
+  return { out: 0.2, sx: door, door, top: eaves + rise, built };
+}
+
 /* -------------------------------------------------------------------- */
 /* What grows                                                            */
 /* -------------------------------------------------------------------- */
@@ -465,17 +546,26 @@ export function standing(solids, views, x, z, r, type, h) {
   if (CROWN[type]) views.post(x, z, CROWN[type][0] * h, h, 'crown').y0 = CROWN[type][1] * h;
 }
 
-const KINDS_GROWN = new Set(['cypress', 'palm', 'pine', 'magnolia', 'poplar']);
+const KINDS_GROWN = new Set(['cypress', 'palm', 'pine', 'magnolia', 'poplar', 'hazel']);
+/* What stands in a yard in Khoni: what it is grown as, how tall, how much room it
+   wants, and what is its own about it. The trunks are painted white in spring. */
+const YARD_TREES = {
+  walnut: ['round', 4.8, 6.6, 1.5, { sprig: 'walnut' }], persimmon: ['fruit', 3.3, 4.4, 0.95, { sprig: 'broad' }],
+  plum: ['fruit', 2.9, 3.8, 0.95, { tone: [1.12, 0.34, 0.74], leaf: '#74343c' }], apple: ['fruit', 2.9, 3.9, 0.95, {}],
+  fig: ['round', 2.8, 3.6, 1.1, { sprig: 'vine' }], hazel: ['hazel', 2.6, 3.3, 1.1, {}], magnolia: ['magnolia', 3.6, 5, 0.95, {}],
+  cypress: ['cypress', 4.5, 6.8, 0.95, {}], palm: ['palm', 3.8, 5.6, 0.95, {}],
+};
 /** A tree, on the pen's own spot. Returns how thick its trunk is. Where there
     is a grove (trees.js) that has the growing of it, and this is only for a
     machine that could not draw one. */
-export function tree(pen, kind, h, seed) {
+export function tree(pen, kind, h, seed, { leaf: hex = null, ...own } = {}) {
   const r = dice(seed + 1);
   if (pen.blocks.grove) {
-    pen.blocks.grove.plant(kind === 'fruit' || KINDS_GROWN.has(kind) ? kind : 'round', pen.world(0, 0), { h, yaw: pen.yaw, seed });
+    pen.blocks.grove.plant(kind === 'fruit' || KINDS_GROWN.has(kind) ? kind : 'round', pen.world(0, 0), { h, yaw: pen.yaw, seed, ...own });
     return { cypress: 0.16, palm: 0.2, pine: 0.2, magnolia: 0.19, poplar: 0.2, fruit: 0.15 }[kind] ?? 0.24;
   }
   const bark = r.pick(BARK);
+  if (own.lime) pen.of(1).drum(0, 0, 0, 0.19, 0.17, Math.min(1, h * 0.28), '#f2ede0', 6, false);
   if (kind === 'cypress') {
     const g = r.pick(EVERGREEN);
     pen.of(1).drum(0, 0, 0, 0.13, 0.1, h * 0.14, bark, 5, false);
@@ -523,7 +613,7 @@ export function tree(pen, kind, h, seed) {
   const small = kind === 'fruit';
   const v = r();
   const k = small ? KIND.fruit(v) : KIND.leaf(v);
-  const g = r.pick(LEAF);
+  const g = hex ?? r.pick(LEAF);
   const trunk = small ? 0.11 : 0.2;
   pen.of(1).drum(0, 0, 0, trunk, trunk * 0.7, h * 0.46, bark, 5, false);
   const spread = h * (small ? 0.27 : 0.3);
@@ -630,35 +720,124 @@ export function railFence(pen, solids, xa, za, xb, zb, colour) {
   solids.wall(...pen.world(xa, za), ...pen.world(xb, zb), 0.12, 1.15);
 }
 
-/* The fence on the street, which is the one people see: pickets, sheet metal,
-   or a low wall with a railing on it. */
+/* The fence on the street, which is the one people see. There are no two alike in
+   Khoni, but they are of a few sorts: river stones with a cap of cement, white
+   wrought iron on a low wall, concrete panels with moss on them, sheet metal,
+   pickets, and a low wall with a plain railing. */
+const FENCES = {
+  picket: { h: 1.25, every: 2.2, post: [0.11, 1.33] },
+  sheet: { h: 1.55, every: 2.2, post: [0.11, 1.63] },
+  wall: { h: 1.25, every: 2.2, post: [0.3, 1.33, '#c9c2b2'], base: [0.5, 0.18, '#c9c2b2'] },
+  iron: { h: 1.4, every: 2.6, post: [0.28, 1.52, '#e7dccb'], base: [0.42, 0.2, '#e7dccb'] },
+  stone: { h: 1.02, every: 0, base: [0.95, 0.34] },
+  panel: { h: 1.5, every: 2.4, post: [0.16, 1.62, '#c1bbae'] },
+};
 export function frontFence(pen, near, solids, xa, xb, z, style, colour) {
   const l = xb - xa;
   if (l < 0.3) return;
-  const n = Math.max(1, Math.round(l / 2.2));
-  const h = style === 'sheet' ? 1.55 : 1.25;
-  for (let i = 0; i <= n; i += 1) pen.box(xa + (l * i) / n, 0, z, style === 'wall' ? 0.3 : 0.11, h + 0.08, style === 'wall' ? 0.3 : 0.11, style === 'wall' ? '#c9c2b2' : colour);
-  if (style === 'sheet') {
-    pen.box((xa + xb) / 2, 0.12, z, l, h - 0.12, 0.05, colour);
+  const { h, every, post, base } = FENCES[style];
+  const mid = (xa + xb) / 2;
+  const both = (x, y, w, tall, off, hex) => { near.panel('f', 0, z * 2, x, y, w, tall, off, hex); near.panel('k', 0, -z * 2, -x, y, w, tall, off, hex); };
+  const n = every && Math.max(1, Math.round(l / every));
+  if (post) for (let i = 0; i <= n; i += 1) {
+    pen.box(xa + (l * i) / n, 0, z, post[0], post[1], post[0], post[2] ?? colour);
+    if (style === 'iron') pen.box(xa + (l * i) / n, post[1], z, 0.36, 0.06, 0.36, '#c9c2b2', '');
+  }
+  if (base) pen.box(mid, 0, z, l, base[0], base[1], base[2] ?? colour);
+  if (style === 'stone') pen.box(mid, 0.95, z, l + 0.04, 0.07, 0.44, '#c9c2b2', '');
+  else if (style === 'panel') {
+    pen.box(mid, 0.04, z, l, h - 0.04, 0.07, colour);
+    for (const y of [0.5, 0.98]) both(mid, y, l, 0.035, 0.037, '#8a8f92');
+  } else if (style === 'sheet') {
+    pen.box(mid, 0.12, z, l, h - 0.12, 0.05, colour);
     const m = Math.round(l / 0.5);
-    for (let i = 1; i < m; i += 1) {
-      const x = xa + (l * i) / m;
-      near.tone(0.86).panel('f', 0, z * 2, x, 0.14, 0.07, h - 0.16, 0.035, colour).tone(1);
-    }
+    near.tone(0.86);
+    for (let i = 1; i < m; i += 1) near.panel('f', 0, z * 2, xa + (l * i) / m, 0.14, 0.07, h - 0.16, 0.035, colour);
+    near.tone(1);
   } else {
-    const base = style === 'wall' ? 0.5 : 0;
-    if (base) pen.box((xa + xb) / 2, 0, z, l, base, 0.18, '#c9c2b2');
-    pen.box((xa + xb) / 2, base + 0.12, z, l, 0.07, 0.05, colour);
-    pen.box((xa + xb) / 2, h - 0.16, z, l, 0.07, 0.05, colour);
-    const m = Math.round(l / (style === 'wall' ? 0.3 : 0.24));
-    const pw = style === 'wall' ? 0.05 : 0.13;
-    for (let i = 1; i < m; i += 1) {
-      const x = xa + (l * i) / m;
-      near.panel('f', 0, z * 2, x, base + 0.02, pw, h - base, 0.03, colour);
-      near.panel('k', 0, -z * 2, -x, base + 0.02, pw, h - base, 0.03, colour);
-    }
+    const foot = base?.[0] ?? 0;
+    const thin = style === 'iron' ? 0.035 : 0.07;
+    for (const y of [foot + (thin < 0.05 ? 0.07 : 0.12), h - 0.16]) pen.box(mid, y, z, l, thin, thin < 0.05 ? thin : 0.05, colour);
+    const m = Math.round(l / { iron: 0.22, wall: 0.3, picket: 0.24 }[style]);
+    const pw = { iron: 0.024, wall: 0.05, picket: 0.13 }[style];
+    for (let i = 1; i < m; i += 1) both(xa + (l * i) / m, foot + 0.02, pw, h - foot, 0.03, colour);
+    if (style === 'iron') for (let i = 0; i < n; i += 1) scroll(near, xa + (l * (i + 0.5)) / n, foot + (h - foot) * 0.5, z, 0.2, colour);
   }
   solids.wall(...pen.world(xa, z), ...pen.world(xb, z), 0.16, h);
+}
+
+/* A ring of iron with a smaller one on either side of it, to be seen from both. */
+function scroll(near, x, y, z, r, hex) {
+  for (const [dx, k] of [[0, 1], [-1.62, 0.6], [1.62, 0.6]]) for (let i = 0; i < 8; i += 1) {
+    const at = (a, q) => [x + dx * r + Math.cos((a * Math.PI) / 4) * q * k, y + Math.sin((a * Math.PI) / 4) * q * k];
+    const [a, b, c, d] = [at(i, r), at(i + 1, r), at(i + 1, r - 0.03 / k), at(i, r - 0.03 / k)];
+    near.quad([...b, z + 0.034], [...a, z + 0.034], [...d, z + 0.034], [...c, z + 0.034], hex).quad([...a, z - 0.034], [...b, z - 0.034], [...c, z - 0.034], [...d, z - 0.034], hex);
+  }
+}
+
+/* One leaf of a gate, from its post at `xa` to where it meets the other: sheet with a
+   diamond on it; or bars to see through, over a foot of sheet, and rising to the middle. */
+function leaf(pen, near, xa, xb, z, open, colour) {
+  const [mid, w] = [(xa + xb) / 2, Math.abs(xb - xa)];
+  if (!open) {
+    pen.box(mid, 0.12, z, w, 1.6, 0.07, colour);
+    for (const f of ['f', 'k']) pen.tone(1.25).panel(f, 0, f === 'f' ? z * 2 : -z * 2, f === 'f' ? mid : -mid, 0.62, 0.5, 0.5, 0.045, colour).tone(1);
+    return;
+  }
+  const top = (x) => 1.5 + 0.34 * Math.sin((Math.abs(x - xa) / w) * (Math.PI / 2));
+  for (const x of [xa, xb]) pen.box(x + Math.sign(mid - x) * 0.025, 0.1, z, 0.05, top(x) - 0.1, 0.05, colour);
+  pen.box(mid, 0.14, z, w, 0.5, 0.03, colour).box(mid, 1.36, z, w, 0.04, 0.04, colour, '');
+  for (let i = 0; i < 3; i += 1) {
+    const [p, q] = [i, i + 1].map((k) => Math.min(xa, xb) + (w * k) / 3);
+    for (const f of [1, -1]) { const face = [[p, top(p) - 0.05], [q, top(q) - 0.05], [q, top(q)], [p, top(p)]].map(([x, y]) => [x, y, z + f * 0.02]); if (f < 0) face.reverse(); pen.quad(...face, colour); }
+  }
+  const m = Math.round(w / 0.17);
+  for (let i = 1; i < m; i += 1) { const x = xa + ((xb - xa) * i) / m; near.panel('f', 0, z * 2, x, 0.62, 0.026, top(x) - 0.64, 0.012, colour).panel('k', 0, -z * 2, -x, 0.62, 0.026, top(x) - 0.64, 0.012, colour); }
+  scroll(near, mid, 1.0, z, 0.17, colour);
+}
+
+/* Along a street without a pavement there is an open gutter of concrete in the grass,
+   with a slab across it before every gate. `gates` are { x, z, wide }. */
+const GUTTER = 0.73; // from the edge of the road to the middle of it
+export function gutters(blocks, streets, solids, gates) {
+  const ditch = streets.edges.filter((e) => (e.cls === 'street' || e.cls === 'lane') && !e.pave && !e.beyond && !e.yard && e.id !== 'LP1-LP2');
+  const at = (p, q, f) => ({ x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f, nx: p.nx + (q.nx - p.nx) * f, nz: p.nz + (q.nz - p.nz) * f });
+  const off = (p, d) => [p.x + p.nx * d, p.z + p.nz * d];
+  let metres = 0;
+  blocks.snow = 0.7;
+  for (const e of ditch) for (const side of [1, -1]) {
+    const clear = (p) => {
+      const [x, z] = off(p, side * (e.half + GUTTER));
+      const o = streets.nearest(x, z, 9, (r) => r === e);
+      return (!o || o.distance > o.edge.half + o.edge.pave + 0.5) && !solids.hit(x, z, 0.17);
+    };
+    const strip = (p, q, a, b, y, hex) => blocks.flat('ground', off(p, side * (e.half + a)), off(q, side * (e.half + a)), off(q, side * (e.half + b)), off(p, side * (e.half + b)), y, hex);
+    for (let i = 0; i < e.samples.length - 1; i += 1) {
+      const [p, q] = [e.samples[i], e.samples[i + 1]];
+      const cuts = [0, 0.25, 0.5, 0.75, 1].map((f) => at(p, q, f));
+      const free = cuts.map(clear);
+      for (let a = 0; a < 4; a += 1) {
+        let b = a;
+        while (b < 4 && free[b] && free[b + 1]) b += 1;
+        if (b === a) continue;
+        strip(cuts[a], cuts[b], GUTTER - 0.17, GUTTER + 0.17, 0.052, '#b7b0a2');
+        strip(cuts[a], cuts[b], GUTTER - 0.1, GUTTER + 0.1, 0.06, '#5b5950');
+        metres += Math.hypot(cuts[b].x - cuts[a].x, cuts[b].z - cuts[a].z);
+        a = b;
+      }
+    }
+  }
+  let slabs = 0;
+  for (const g of gates) {
+    const n = streets.nearest(g.x, g.z, 7);
+    if (!n || !ditch.includes(n.edge)) continue;
+    const l = Math.hypot(g.x - n.x, g.z - n.z) || 1;
+    const [ox, oz] = [(g.x - n.x) / l, (g.z - n.z) / l];
+    const d = n.edge.half + GUTTER;
+    blocks.at(n.x + ox * d, n.z + oz * d, Math.atan2(ox, oz)).on('solid').box(0, 0, 0, g.wide, 0.075, 0.56, '#c1bbae');
+    slabs += 1;
+  }
+  return { metres: Math.round(metres), slabs };
 }
 
 export function buildPlot(blocks, solids, views, plot) {
@@ -678,16 +857,16 @@ export function buildPlot(blocks, solids, views, plot) {
 
   /* The house. As wide as the plot can carry with a way round it, its front
      back from the street by a yard's depth. */
-  const kind = roll.pick(d < 14 || w < 11.5 ? ['oda', 'cottage', 'cottage', 'twoStorey'] : ['oda', 'oda', 'twoStorey', 'twoStorey', 'cottage']);
-  const hwid = Math.min(w - 3.4, roll.range(...{ oda: [7.2, 9.4], twoStorey: [7.4, 9.6], cottage: [6.2, 7.6] }[kind]));
-  const hdep = Math.min(d - 6.4, roll.range(...{ oda: [6.2, 7.2], twoStorey: [6.2, 7.4], cottage: [5.4, 6.4] }[kind]));
-  const stairs = { oda: 1.8, twoStorey: 2.7, cottage: 0.3 }[kind];
+  const kind = roll.pick(d < 13 || w < 10.7 ? ['cottage'] : d < 14.5 || w < 11.8 ? ['oda', 'cottage', 'cottage', 'twoStorey'] : ['brick', 'oda', 'brick', 'twoStorey', 'brick', 'brick', 'cottage']);
+  const hwid = Math.min(w - 3.4, roll.range(...{ oda: [7.2, 9.4], twoStorey: [7.4, 9.6], cottage: [6.2, 7.6], brick: [8.4, 10.4] }[kind]));
+  const hdep = Math.min(d - 6.4, roll.range(...{ oda: [6.2, 7.2], twoStorey: [6.2, 7.4], cottage: [5.4, 6.4], brick: [7.8, 8.8] }[kind]));
+  const stairs = { oda: 1.8, twoStorey: 2.7, cottage: 0.3, brick: 0.3 }[kind];
   const front = hd - Math.min(Math.max(stairs + 1.6, d * 0.3), d - hdep - 1.2);
   const hz = front - hdep / 2;
   const hx = roll.range(-1, 1) * (hw - hwid / 2 - 1.3);
   const house = pen.from(hx, hz).tone(roll.range(0.95, 1.05));
   const nearHouse = near.from(hx, hz);
-  const built = { oda, twoStorey, cottage }[kind](house, nearHouse, solids, roll, { w: hwid, d: hdep });
+  const built = { oda, twoStorey, cottage, brick }[kind](house, nearHouse, solids, roll, { w: hwid, d: hdep });
   solids.box(...house.world(0, 0), hwid, hdep, plot.yaw, built.top, 'house');
   views.box(...house.world(0, 0), hwid + 1, hdep + 0.9, plot.yaw, built.top, 'house').y0 = built.built.eaves - 0.1;
   const doorX = hx + built.sx;
@@ -701,36 +880,36 @@ export function buildPlot(blocks, solids, views, plot) {
   const gx = Math.max(-hw + 1.6, Math.min(hw - 1.6, doorX));
   const footZ = hz + hdep / 2 + built.out;
   blocks.snow = 0.6;
-  const path = [[gx - 0.55, hd + 0.5], [gx + 0.55, hd + 0.5], [doorX + 0.55, footZ], [doorX - 0.55, footZ]].map(([a, b]) => pen.world(a, b));
+  const path = [[gx - 0.55, hd + VERGE - 0.45], [gx + 0.55, hd + VERGE - 0.45], [doorX + 0.55, footZ], [doorX - 0.55, footZ]].map(([a, b]) => pen.world(a, b));
   blocks.flat('ground', ...path, 0.024, '#c9bfa8');
   blocks.frayed('ground', path, 0.024, '#c9bfa8', 0.18);
   const colour = roll.pick(GATE);
-  const style = roll.pick(['picket', 'picket', 'wall', 'wall', 'sheet']);
-  const fence = style === 'picket' ? roll.pick(['#f2ede0', '#b98f63', '#9cb8a6', '#a8764c']) : colour;
+  const style = roll.pick(['stone', 'iron', 'sheet', 'picket', 'stone', 'wall', 'panel', 'iron']);
+  const fence = { picket: ['#f2ede0', '#b98f63', '#9cb8a6', '#a8764c'], stone: STONE, panel: ['#b7b0a2', '#b9b3a6'], iron: ['#f2ede0', '#f2ede0', '#c0c4c4'] }[style];
+  const pale = style === 'iron' ? fence[0] : colour;
+  const rail = fence ? roll.pick(fence) : roll.pick([colour, colour]);
+  const through = style !== 'sheet' && style !== 'picket' && roll.chance(0.7); // a gate of bars
   /* A second gate, for a car, shut: two painted leaves with a diamond each. */
   const carGate = plot.cls !== 'lane' && w > 12.5 && roll.chance(0.6) ? (gx > 0 ? -hw + 1.9 : hw - 1.9) : null;
   const runs = [[-hw, gx - GATE_W / 2], [gx + GATE_W / 2, hw]];
   for (const [a, b] of runs) {
     if (carGate !== null && carGate > a && carGate < b) {
-      frontFence(pen, near, solids, a, carGate - 1.45, hd, style, fence);
-      frontFence(pen, near, solids, carGate + 1.45, b, hd, style, fence);
+      frontFence(pen, near, solids, a, carGate - 1.45, hd, style, rail);
+      frontFence(pen, near, solids, carGate + 1.45, b, hd, style, rail);
       for (const s of [-1, 1]) {
-        pen.box(carGate + s * 0.71, 0.12, hd, 1.38, 1.6, 0.07, colour);
-        for (const f of ['f', 'k']) {
-          const u = (f === 'f' ? 1 : -1) * (carGate + s * 0.71);
-          pen.tone(1.25).panel(f, 0, f === 'f' ? hd * 2 : -hd * 2, u, 0.62, 0.5, 0.5, 0.045, colour).tone(1);
-        }
+        leaf(pen, near, carGate + s * 1.4, carGate + s * 0.02, hd, through, pale);
         pen.box(carGate + s * 1.5, 0, hd, 0.22, 1.95, 0.22, '#c9c2b2');
       }
       solids.wall(...pen.world(carGate - 1.5, hd), ...pen.world(carGate + 1.5, hd), 0.2, 1.7, 'gates');
-    } else frontFence(pen, near, solids, a, b, hd, style, fence);
+    } else frontFence(pen, near, solids, a, b, hd, style, rail);
   }
   for (const s of [-1, 1]) {
-    pen.box(gx + s * (GATE_W / 2 + 0.05), 0, hd, 0.2, 1.75, 0.2, style === 'wall' ? '#c9c2b2' : fence);
+    pen.box(gx + s * (GATE_W / 2 + 0.05), 0, hd, 0.2, 1.75, 0.2, style === 'picket' || style === 'sheet' ? rail : '#c9c2b2');
     solids.post(...pen.world(gx + s * (GATE_W / 2 + 0.05), hd), 0.14, 1.75);
   }
   // Its one leaf, standing open into the yard.
-  pen.box(gx - GATE_W / 2 + 0.06, 0.1, hd - 0.72, 0.06, 1.35, 1.3, colour);
+  if (through) { const turned = [pen, near].map((p) => p.from(gx - GATE_W / 2 + 0.06, hd, Math.PI / 2)); leaf(...turned, 0.05, 1.35, 0, true, pale); }
+  else pen.box(gx - GATE_W / 2 + 0.06, 0.1, hd - 0.72, 0.06, 1.35, 1.3, colour);
 
   /* The gas, which came to these towns after the streets did, and so runs along
      the front of them in a yellow pipe at the height of a fence, and steps up
@@ -840,13 +1019,24 @@ export function buildPlot(blocks, solids, views, plot) {
       }
     }
   }
-  const trees = Math.round(roll.range(0.55, 1) * Math.sqrt(w * d) * 0.42);
+  // Roses by the door, a bush on either side of it or on one.
+  const roses = roll.pick(['rosered', 'rosepink', 'rosewhite', 'rosered']);
+  for (const s of [-1, 1]) {
+    const [x, z, seed] = [doorX + s * 1.2, footZ + 0.5, plot.id * 3 + s];
+    if (!roll.chance(0.6) || Math.abs(x) > hw - 0.7 || z > hd - 0.8) continue;
+    if (blocks.grove) blocks.grove.plant('rose', pen.world(x, z), { h: roll.range(0.95, 1.3), yaw: seed, seed, sprig: roses });
+    else thrown(roll, 1);
+    solids.post(...pen.world(x, z), 0.24, 1, 'bush');
+    used.push([x - 0.5, z - 0.5, x + 0.5, z + 0.5]);
+  }
+  const limed = roll.chance(0.7);
+  const trees = Math.round(roll.range(0.6, 1) * Math.sqrt(w * d) * 0.46);
   for (let i = 0; i < trees; i += 1) {
-    const type = roll.pick(['round', 'fruit', 'fruit', 'fruit', 'round', 'magnolia', 'cypress', 'palm']);
-    const h = roll.range(...{ round: [4.6, 6.4], fruit: [2.9, 3.9], magnolia: [3.6, 5], cypress: [4.5, 6.8], palm: [3.8, 5.6] }[type]);
-    const at = spot(type === 'round' ? 1.5 : 0.95);
+    const [type, low, high, room, own] = YARD_TREES[roll.pick(['walnut', 'persimmon', 'plum', 'apple', 'persimmon', 'fig', 'hazel', 'magnolia', 'cypress', 'palm', 'walnut', 'apple'])];
+    const h = roll.range(low, high);
+    const at = spot(room);
     if (!at) continue;
-    const r = tree(pen.from(...at, roll() * 6), type, h, plot.id * 13 + i);
+    const r = tree(pen.from(...at, roll() * 6), type, h, plot.id * 13 + i, { ...own, lime: limed && (type === 'round' || type === 'fruit') });
     standing(solids, views, ...pen.world(...at), r, type, h);
   }
 
@@ -869,9 +1059,9 @@ export function buildPlot(blocks, solids, views, plot) {
   return {
     id: plot.id, kind, x: plot.x, z: plot.z, yaw: plot.yaw, w, d, street: plot.street,
     house: { x: house.x, z: house.z, w: hwid, d: hdep, yaw: plot.yaw, h: built.top },
-    gate: { x: outX, z: outZ }, door: { x: inX, z: inZ }, bench,
+    gate: { x: outX, z: outZ }, door: { x: inX, z: inZ }, bench, fence: style,
     // For whoever knocks (everybody.js): the house alone, how far in it goes, its own front door, and where one stands.
-    room: { kind, x: house.x, z: house.z, yaw: plot.yaw, w: hwid, d: hdep, face: built.built.wallFront, deep: built.built.wallFront - built.built.wallBack, door: (([x, z]) => ({ x, z }))(house.world(built.door ?? built.sx, built.built.wallFront + 0.5)), knock: { x: inX, z: inZ } },
+    room: { kind: kind === 'brick' ? 'twoStorey' : kind, x: house.x, z: house.z, yaw: plot.yaw, w: hwid, d: hdep, face: built.built.wallFront, deep: built.built.wallFront - built.built.wallBack, door: (([x, z]) => ({ x, z }))(house.world(built.door ?? built.sx, built.built.wallFront + 0.5)), knock: { x: inX, z: inZ } },
     ...(blocks.grained && { drop: (() => { const [x, y, z] = dropAt(built.built, gx > hx ? 1 : -1); const [a, b] = house.world(x, z); return [a, y, b]; })() }),
   };
 }
@@ -901,7 +1091,8 @@ export function buildGarden(blocks, solids, views, plot) {
     if (kind === 'maize') pen.of(KIND.leaf(own())).box(x, 0, z, 2.4, h * 0.8, 0.3, LEAF[2], 'B').of(1);
     else pen.of(KIND.leaf(own())).ball(x, h * 0.55, z, h * 0.42, h * 0.45, h * 0.42, own.pick(LEAF), 0.2, seed).of(1);
   };
-  const [x0, x1, z0, z1] = [-hw + 1.4, hw - 1.4, -hd + 1.4, hd - 1.4];
+  const m = d < 5 ? 0.55 : d < 10 ? 0.8 : 1.4;
+  const [x0, x1, z0, z1] = [-hw + m, hw - m, -hd + m, hd - m];
   const each = (dx, dz, f) => {
     const [nx, nz] = [Math.max(1, Math.floor((x1 - x0) / dx)), Math.max(1, Math.floor((z1 - z0) / dz))];
     for (let i = 0; i < nx; i += 1) for (let j = 0; j < nz; j += 1) f(x0 + ((x1 - x0) * (i + 0.5)) / nx, z0 + ((z1 - z0) * (j + 0.5)) / nz, plot.id * 31 + i * 17 + j);
@@ -915,6 +1106,13 @@ export function buildGarden(blocks, solids, views, plot) {
     patch(x0, back, x1, z1, '#8c6a48', 0.25);
     for (let z = back + 0.6; z < z1 - 0.3; z += 1.15) for (let x = x0 + 1.3, n = 0; x < x1 - 0.6; x += 2.55, n += 1) grow('maize', x, z, roll.range(1.35, 1.75), Math.floor(roll() * 1e4), pen.yaw);
     if (back - z0 > 6) for (let i = 0; i < 2; i += 1) { const [x, z] = [roll.range(x0 + 1, x1 - 1), roll.range(z0 + 1, back - 3)]; const at = pen.world(x, z); const h = roll.range(5, 7.4); standing(solids, views, ...at, tree(blocks.at(...at, roll() * 6).on('solid'), 'round', h, plot.id * 5 + i), 'round', h); }
+  } else if (grows === 'beds') {
+    // Beans, cabbages, onions: dug in rows, and a young tree at the end of them.
+    for (let z = z0 + 0.4; z < z1; z += 0.95) {
+      patch(x0, z - 0.28, x1, z + 0.28, '#8c6a48', 0.12);
+      const [h, seed] = [roll.range(0.3, 0.5), Math.floor(roll() * 1e4)];
+      for (let x = x0 + 1.4, n = 0; x < x1 - 0.8; x += 2.8, n += 1) grow('greens', x, z, h, seed + n, pen.yaw);
+    }
   } else if (grows === 'vines') {
     // Over frames, as grapes are grown here.
     const [deep, h] = [Math.min(z1 - z0, 11), 1.95];

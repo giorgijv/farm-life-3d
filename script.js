@@ -3962,8 +3962,8 @@ window.Farm3DBridge = {
   /* Over a counter: what there is to know for the list, whether a line of it would
      be for nothing, buying it, and the list itself. */
   counter: {
-    now: () => atCounterNow(), whyNot, buy: buyOver, ready: counterReady, open: () => counterOpen(),
-    show: (at) => counterReady().then((c) => { atList = at; c.show(at); armBack(); }),
+    now: () => atCounterNow(), whyNot, buy: buyOver, ready: () => counterReady().catch(() => {}), open: () => counterOpen(),
+    show: (at) => counterReady().then((c) => { atList = at; c.show(at); armBack(); }, () => showToast('📶 The list did not come. Once more, please.')),
     shut: () => counter?.shut(),
     spot: () => counter?.spot(), // where one stands for it, if that is not the counter
     saw: (place, look) => { if (look === 'chonguri') window.Farm3DScene?.cry(look); const n = deeds.saw(place, look); if (n) { saveState(); checkAchievements(); } return n; },
@@ -5699,7 +5699,7 @@ let counter = null;
 let counterComing = null;
 let atList = {}; // what it was opened for: `by` is that the car is
 function counterReady() {
-  counterComing ??= Promise.all([import('./counter.js').then((m) => m.buildCounter(window.Farm3DBridge)), deedsReady()]).then(([c]) => { counter = c; return c; });
+  counterComing ??= Promise.all([import('./counter.js').then((m) => m.buildCounter(window.Farm3DBridge)), deedsReady()]).then(([c]) => { counter = c; return c; }, (err) => { counterComing = null; throw err; }); // and is asked for again, at the next one
   return counterComing;
 }
 /* And with it what goes on after one has left the shop. That comes by itself where

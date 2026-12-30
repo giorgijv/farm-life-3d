@@ -162,7 +162,8 @@ test('after dark a lamp lights what is under it, and whoever is under it is in t
     out.put = s.putHerAt(...hers, 0);
     await window.at(23, dry);
     out.shaded = await down(...spot);
-    s.putHerAt(lamp.x - ux * 6, lamp.z - uz * 6, 0);
+    // Out of the way, on whichever side there is room.
+    out.gone = [[-6, 0], [-3, 6], [-3, -6], [9, 0], [0, 7], [0, -7]].some(([a, b]) => s.putHerAt(lamp.x + ux * a - uz * b, lamp.z + uz * a + ux * b, 0));
     await window.at(23, dry);
     out.clear = await down(...spot);
     await window.at(12, dry);
@@ -179,7 +180,7 @@ test('after dark a lamp lights what is under it, and whoever is under it is in t
   expect(got.noon[3]).toBe(0); // nothing to add up by day
   expect(got.off.length).toBeGreaterThan(0);
   expect(got.under).toBeGreaterThan(Math.min(...got.off) * 1.5);
-  expect(got.put).toBe(true);
+  expect(got.put).toBe(true); expect(got.gone).toBe(true);
   expect(got.shaded).toBeLessThan(got.clear * 0.8);
   expect(got.state.need[0]).toBeLessThanOrEqual(got.state.wide[0]); expect(got.state.need[1]).toBeLessThanOrEqual(got.state.wide[1]);
   for (const [lit, x, z] of got.ends) expect(lit, `${x},${z}`).toBeGreaterThan(Math.min(...got.off) * 1.5);

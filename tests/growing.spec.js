@@ -88,6 +88,12 @@ test('a tree is where it was for a machine that cannot draw one, and as much in 
   expect(rich.grove.twigs / rich.grove.forms).toBeGreaterThan(100);
   const kinds = new Set(rich.standing.map((t) => t.name.split(':')[0]));
   for (const k of ['round', 'fruit', 'cypress', 'poplar', 'pine', 'magnolia', 'palm', 'oak', 'greatpalm', 'hazel', 'vines', 'hedge', 'tea', 'persimmon', 'pomegranate', 'fig', 'rose', 'standard', 'climber']) expect([...kinds]).toContain(k);
+  // And in the yards the trunks are whitewashed, at more houses than not; but nobody paints a palm.
+  const houses = await page.evaluate(() => window.Farm3DScene.khoniHomes().filter((h) => !h.who).map((h) => h.house));
+  const own = rich.standing.filter((t) => /^(round|fruit)/.test(t.name) && houses.some((h) => Math.hypot(h.x - t.x, h.z - t.z) < 10)); const limed = own.filter((t) => t.limed).length / own.length;
+  console.log(JSON.stringify({ own: own.length, limed }));
+  expect(own.length).toBeGreaterThan(100); expect(limed).toBeGreaterThan(0.5); expect(limed).toBeLessThan(0.9);
+  expect(rich.standing.filter((t) => t.limed && !/^(round|fruit)/.test(t.name))).toEqual([]);
 });
 
 test('all of a tree is there close to, and less and less of it going off', async ({ page }) => {
@@ -124,7 +130,7 @@ test('no more is drawn of a tree than there are dots to see it with, nor of its 
   };
   const { at: tall, shade } = await from(1000); const { at: low } = await from(300);
   // Six sides to a bough close to, four further off, and three to what is a few dots thick.
-  expect(tall[0].sticks[0]).toBeGreaterThan(100); expect(tall[1].sticks[0]).toBeLessThan(tall[0].sticks[0] * 0.1);
+  expect(tall[0].sticks[0]).toBeGreaterThan(100); expect(tall[1].sticks[0]).toBeLessThan(tall[0].sticks[0] * 0.2); // gardens all round it, so there is always something near
   for (const at of tall) expect(at.sticks[2]).toBeGreaterThan(at.sticks[0] + at.sticks[1]);
   // The wide shadow has some five times the ground in it that the near one has, and not twice the leaves.
   const [near, wide] = shade; expect(wide[0]).toBeGreaterThan(near[0]); expect(wide[0], shade.join(' ')).toBeLessThan(near[0] * 2); expect(wide[1], shade.join(' ')).toBeLessThan(near[1] * 2.3);

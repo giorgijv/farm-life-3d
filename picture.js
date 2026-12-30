@@ -127,13 +127,20 @@ uniform sampler2D from;
 uniform vec2 dot1;
 varying vec2 vUv;
 #include <packing>
+float nearness( vec2 at ) { return 1.0 / max( unpackRGToDepth( texture2D( from, at ).yz ), 0.0002 ); }
+float least( float a, float b ) { return abs( a ) < abs( b ) ? a : b; }
 void main() {
   vec4 here = texture2D( from, vUv );
-  float z = unpackRGToDepth( here.yz );
+  /* What is on the same thing counts. On a road seen from low down the next row of dots is a
+     metre further off, and all the same it is the same road: so not how far off it is, but
+     whether it is where the ground would be there. One over the depth goes evenly along
+     anything flat. Without that the scatter stays in the road, as stripes eight dots apart. */
+  float z = nearness( vUv );
+  vec2 lean = vec2( least( nearness( vUv + vec2( dot1.x, 0.0 ) ) - z, z - nearness( vUv - vec2( dot1.x, 0.0 ) ) ), least( nearness( vUv + vec2( 0.0, dot1.y ) ) - z, z - nearness( vUv - vec2( 0.0, dot1.y ) ) ) );
   vec2 sum = vec2( 0.0 ); float k = 0.0;
   for ( float y = -1.5; y < 2.0; y ++ ) for ( float x = -1.5; x < 2.0; x ++ ) {
-    vec4 s = texture2D( from, vUv + ( vec2( x, y ) + 0.5 ) * dot1 );
-    float w = max( 0.0, 1.0 - abs( unpackRGToDepth( s.yz ) - z ) / ( z * 0.05 + 0.0002 ) ) + 0.0001;
+    vec2 off = vec2( x, y ) + 0.5; vec4 s = texture2D( from, vUv + off * dot1 );
+    float w = max( 0.0, 1.0 - abs( 1.0 / max( unpackRGToDepth( s.yz ), 0.0002 ) - z - dot( lean, off ) ) / ( z * 0.05 ) ) + 0.0001;
     s.w *= s.w; sum += s.xw * w; k += w;
   }
   gl_FragColor = vec4( sum.x / k, here.yz, sqrt( sum.y / k ) );

@@ -209,6 +209,8 @@ test.describe('Number 7, St. Nino Street', () => {
   test('the narrow gate opens for somebody on foot and shuts behind them; the wide one is not for them', async ({ page }) => {
     test.slow(); // half a minute of it on CI, and more if she has to be waited for
     await atNumberSeven(page, -6.7, 18.5);
+    // Nobody going by just then, whom she would have to let pass: it is about the gate.
+    await page.evaluate(() => { const s = window.Farm3DScene; s.khoniTrafficOut(true); s.khoniFolkOut(true); });
     expect(await open(page, 'narrow')).toBe(0);
     const [[ax, az], [bx, bz], [cx, cz]] = await plan(page, [-6.7, 13.6], [-6.7, 10.8], [-4, 8.4]);
     const [[mx, mz]] = await plan(page, [-4, 10.5]); // round the foot of the stair

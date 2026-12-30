@@ -630,15 +630,17 @@ const pixels = (page, from, at) => page.evaluate(async ([p, t]) => {
 }, [from, at]);
 
 test.describe('Khoni: the houses', () => {
-  test('two hundred and more homes, each on its own street, none in the road or in another', async ({ page }) => {
+  test('three hundred and more homes, each on its own street, none in the road or in another', async ({ page }) => {
     await load(page);
     const { homes, streets } = await page.evaluate(() => ({
       homes: window.Farm3DScene.khoniHomes(), streets: window.Farm3DScene.khoniStreets(),
     }));
-    expect(homes.length).toBeGreaterThan(220);
-    expect(homes.length).toBeLessThan(300);
+    expect(homes.length).toBeGreaterThan(320);
+    expect(homes.length).toBeLessThan(400);
     const kinds = homes.reduce((n, h) => ({ ...n, [h.kind]: (n[h.kind] ?? 0) + 1 }), {});
     for (const k of ['oda', 'twoStorey', 'cottage']) expect(kinds[k], k).toBeGreaterThan(15);
+    // And most of all the one that there is most of in Khoni: brick over render, or white.
+    expect(kinds.brick).toBeGreaterThan(homes.length * 0.4);
 
     // The gate gives on to the street the house is on.
     const far = homes.filter((h) => {
@@ -664,6 +666,51 @@ test.describe('Khoni: the houses', () => {
 
     const onRoad = await page.evaluate((list) => list.filter((c) => c.some(([x, z]) => window.Farm3DScene.khoniOnRoad(x, z))).length, shapes);
     expect(onRoad).toBe(0);
+  });
+
+  test('hardly a stretch of an ordinary street has nothing on it, and there is a gutter along it, with a slab before each gate', async ({ page }) => {
+    await load(page);
+    const got = await page.evaluate(async () => {
+      const [map, sites, { layPlots }, { LOT }, next, { layShops }] = await Promise.all(['khonimap', 'khonisites', 'khonihomes', 'plot', 'nextdoor', 'khonicentre'].map((name) => import(`/${name}.js`)));
+      const st = map.buildStreets(); const kept = [...Object.values(st.greens), sites.BAZAAR, sites.YARD.poly ?? sites.YARD]; const taken = [...layShops(st), ...[...sites.KEPT, sites.CORNER].map((k) => ({ ...k, w: k.w + 12, d: k.d + 12 })), LOT, ...next.neighbours(), ...next.behind()]; const plots = layPlots(st, [], taken); taken.push(...plots, ...plots.gardens);
+      const on = (x, z) => taken.some((p) => { const [a, b] = [x - p.x, z - p.z]; return Math.abs(a * Math.cos(p.yaw) - b * Math.sin(p.yaw)) < p.w / 2 + 0.3 && Math.abs(a * Math.sin(p.yaw) + b * Math.cos(p.yaw)) < p.d / 2 + 0.3; });
+      const inside = (poly, x, z) => poly.reduce((y, [ax, az], i) => { const [bx, bz] = poly[(i + poly.length - 1) % poly.length]; return (az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !y : y; }, false);
+      const [all, bare, at] = [{ street: 0, lane: 0 }, { street: 0, lane: 0 }, {}];
+      for (const e of st.edges) if (e.cls in all && !e.beyond && !e.yard && e.id !== 'LP1-LP2' && !sites.HIGH_STREET.includes(e.id)) for (let i = 1, run = { 1: 0, [-1]: 0 }; i < e.samples.length; i += 1) {
+        const [p, q] = [e.samples[i - 1], e.samples[i]]; const l = Math.hypot(q.x - p.x, q.z - p.z);
+        for (const side of [1, -1]) {
+          const off = side * (e.half + e.pave + 3); const [x, z] = [(p.x + q.x) / 2 + p.nx * off, (p.z + q.z) / 2 + p.nz * off];
+          // Not where another road comes in, and not along a park or the bazaar.
+          const other = st.nearest(x, z, 12, (r) => r === e);
+          if ((other && other.distance - other.edge.half - other.edge.pave < 5) || kept.some((poly) => inside(poly, x, z))) { run[side] = 0; continue; }
+          all[e.cls] += l; if (on(x, z)) { run[side] = 0; continue; }
+          bare[e.cls] += l; run[side] += l; if (run[side] > 9) at[`${e.id} ${side} ${Math.round(p.s)}`] = Math.round(run[side]);
+        }
+      }
+      const s = window.Farm3DScene; const ditch = new Set(st.edges.filter((e) => (e.cls === 'street' || e.cls === 'lane') && !e.pave && !e.beyond && !e.yard).map((e) => e.id));
+      return { all, bare, at, gutter: s.khoni().gutter, gates: s.khoniHomes().filter((h) => ditch.has(h.street)).length };
+    });
+    expect(got.all.street + got.all.lane).toBeGreaterThan(5000);
+    expect((got.bare.street + got.bare.lane) / (got.all.street + got.all.lane), JSON.stringify(got)).toBeLessThan(0.06);
+    expect(got.gutter.metres, JSON.stringify(got)).toBeGreaterThan((got.all.street + got.all.lane) * 0.5);
+    expect(got.gutter.slabs).toBeGreaterThan(got.gates * 1.15); // and before the wide ones
+  });
+
+  test('the fences are of six sorts, all of them often; and there is grit along the tarmac', async ({ page }) => {
+    await load(page);
+    const got = await page.evaluate(() => {
+      const s = window.Farm3DScene; s.travel('khoni'); const homes = s.khoniHomes().filter((h) => !h.who); const count = (list) => list.reduce((n, k) => ({ ...n, [k]: (n[k] ?? 0) + 1 }), {});
+      // What lies a hand's breadth past the edge of the tarmac, along every street without a pavement.
+      const edge = s.khoniStreets().edges.filter((e) => e.cls === 'street' && !e.pave && !e.beyond && e.length > 20).slice(0, 14).flatMap((e) => e.pts.slice(3, -3).filter((_, i) => i % 6 === 0).map(([x, z], i, all) => {
+        const [a, b] = [all[Math.max(0, i - 1)], all[Math.min(all.length - 1, i + 1)]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return s.groundUnder(x + ((b[1] - a[1]) / l) * (e.half + 0.15), z - ((b[0] - a[0]) / l) * (e.half + 0.15));
+      }));
+      return { fences: count(homes.map((h) => h.fence)), homes: homes.length, edge: count(edge) };
+    });
+    expect(Object.keys(got.fences).sort(), JSON.stringify(got)).toEqual(['iron', 'panel', 'picket', 'sheet', 'stone', 'wall']);
+    for (const [k, n] of Object.entries(got.fences)) { expect(n, k).toBeGreaterThan(got.homes * 0.06); expect(n, k).toBeLessThan(got.homes * 0.4); }
+    expect(Object.keys(got.edge).filter((k) => k !== 'asphalt' && k !== 'gravel' && k !== 'concrete'), JSON.stringify(got.edge)).toEqual([]);
+    expect(got.edge.gravel).toBeGreaterThan(20);
   });
 
   test('every gate can be walked through, as far as the door', async ({ page }) => {
@@ -1069,7 +1116,7 @@ test.describe('Khoni: the people', () => {
   });
 
   test('between a car and a wall, nobody is put into the wall', async ({ page }) => {
-    await among(page, [-181, -115]);
+    await among(page, [-194.4, -121]);
     /* Her own car, stood where somebody is walking by a wall, a fence or a parked
        car, so that there is not room for them in between. */
     const r = await page.evaluate(() => {
@@ -1206,7 +1253,7 @@ test.describe('Khoni: the people', () => {
               const [dx, dz] = [q.x - c.x, q.z - c.z];
               const u = Math.abs(dx * Math.sin(c.heading) + dz * Math.cos(c.heading)) - 1.28;
               const v = Math.abs(dx * Math.cos(c.heading) - dz * Math.sin(c.heading)) - 0.75;
-              run.least = Math.min(run.least, Math.max(u, v));
+              if (Math.max(u, v) < run.least) { run.least = Math.max(u, v); run.at = { is: q.id === p.id, do: q.do, seated: q.seated, rising: q.rising, fright: q.fright, on: [dx, dz].map((k) => +k.toFixed(2)), speed: +c.speed.toFixed(2), n }; }
               if (q.id === p.id) run.fright = Math.max(run.fright, q.fright);
             }
           }
@@ -1939,18 +1986,16 @@ test.describe('Khoni: on a phone', () => {
       const [people, cars] = [window.Farm3DScene.khoniPeople(), window.Farm3DScene.khoniTraffic()];
       return [people.drawn, people.patches - people.drawn, cars.shades - cars.shown.near - cars.shown.far];
     });
-    await frames(page, 2); // hers is laid down as the picture is drawn, and there may not have been one since
-    const [others, hers, herCar] = await shades();
-    expect(others).toBeGreaterThan(2);
-    expect([hers, herCar]).toEqual([1, 1]);
+    // Hers is laid down as the picture is drawn, and there may not have been one since.
+    await expect.poll(async () => (await shades()).slice(1)).toEqual([1, 1]);
+    expect((await shades())[0]).toBeGreaterThan(2);
     // Behind the wheel there are no feet to have one.
     await page.evaluate(() => {
       const [s, c] = [window.Farm3DScene, window.Farm3DScene.car()];
       s.putHerAt(c.x + Math.cos(c.heading) * 1.7, c.z - Math.sin(c.heading) * 1.7);
       s.board();
     });
-    await frames(page, 2);
-    expect((await shades()).slice(1)).toEqual([0, 1]);
+    await expect.poll(async () => (await shades()).slice(1)).toEqual([0, 1]);
   });
 });
 
@@ -1960,7 +2005,7 @@ test.describe('Khoni: living there', () => {
     /* Read and pressed in the one instant: somebody walking does not wait to
        be spoken to, and on a slow machine is gone by the next. */
     let met = null;
-    for (let k = 0; k < 5 && !met; k += 1) {
+    for (let k = 0; k < 12 && !met; k += 1) {
       expect(await upTo(page, ['walk'])).not.toBeNull();
       met = await page.evaluate(async () => {
         const s = window.Farm3DScene;
@@ -2113,6 +2158,9 @@ test.describe('Khoni: living there', () => {
     await page.evaluate(() => window.Farm3DBridge.load.take());
     let there = await stand();
     expect(there.who).toMatchObject({ do: 'meet', sort: 'bebia', name: 'Natela' });
+    // Every time, and there when she comes: they said so.
+    expect(await page.evaluate(([x, z]) => { const s = window.Farm3DScene; let n = 0; for (let k = 0; k < 14; k += 1) { s.travel('farm'); s.travel('khoni'); for (let a = 0; a < 6.2; a += 0.4) if (s.putHerAt(x + Math.sin(a) * 7, z + Math.cos(a) * 7)) break; s.khoniPeopleRun(3); if (s.khoniLife().waiting !== null) n += 1; } return n; }, [place.x, place.z])).toBe(14);
+    there = await stand();
     expect(Math.hypot(there.who.x - place.x, there.who.z - place.z)).toBeLessThan(1.5);
     expect(there.who.onRoad).toBe(false);
     // Three of five is not five.

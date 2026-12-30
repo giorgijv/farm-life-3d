@@ -9863,6 +9863,42 @@ another middle.
 - **The number is on what it is on.** The 7 hung in the air before the narrow gate and stayed there when that opened. It
   is part of the left half of the wide gate now, and goes with it.
 
+## 136. The streets as they are
+
+Asked for: go on with houses, yards and gardens along the streets, and see in the street pictures how they look there.
+
+- **What was wrong was counted before anything was drawn.** Both sides of every ordinary street, walked along in the plan:
+  a house on 29 % of it, a garden with nobody living there on 29 %, and on 42 % nothing. Nobody had seen that, for from any one spot
+  there was always something behind the emptiness. It came of a smallest size: nothing narrower than 10.8 metres or shallower than 13.2 was ever
+  laid, so every bend, corner and short lane stayed grass. Now there are rounds for small plots and for strips down to 3.6 by 2.3 metres, and
+  under 6 % is left. The town has some 350 homes instead of 247.
+- **The commonest house was the one that was missing.** Two floors, render below and small red bricks above, white stones up the
+  corners, a row of tall windows, a low roof of grey slate with a chimney in the middle, the stair outside. One sees it
+  again and again in the street pictures. What had been built instead, all from descriptions, was what a book says is typical.
+- **What makes a street look like a certain place is at its edge.** Between the tarmac and the fence there was a smooth green
+  stripe, and one did not know what was wrong. There it is grit, then an open gutter of concrete with a slab before
+  every gate, then grass, then a fence; a pole; a yellow gas pipe that steps over the gate. The gutter is ten kilometres, both sides
+  counted, of two flat strips, a pale one and in it a dark one: nobody can tell that it has no depth. It breaks off before anything solid.
+- **No two fences alike, out of six sorts**: river stones with a cap of cement, white iron on a low wall, sheet, pickets,
+  concrete panels, a wall with a rail. A sort is a line in a table (`FENCES` in `khonihomes.js`); its gate goes with it.
+- **Whitewash is not a thing but a height.** The trunks of the fruit trees are painted white as high as a brush goes, whatever the size
+  of the tree. So it is not drawn on: the material of the wood is told that this one is limed, in a number that a colour
+  never has (red + 2), and paints it white up to a metre over the ground.
+- **The stripes on the road further off were the smoothing that did not smooth.** The dark that gathers in corners is worked out with a
+  scatter, which is spread over sixteen dots after, of those on the same thing. The same thing was: nearly as far away. On a road
+  seen from eye level the next row of dots is a metre further off, so nothing counted as the same and the scatter stayed, as
+  bands eight dots apart that came along as one walked. Now what is asked is whether a dot is where the ground would be
+  there: one over the depth goes evenly along anything flat, so its slope on both sides says where to expect it. Unevenness from row to
+  row: 2.2 to 2.7 in a hundred before, 0.8 after; `steady.spec.js` measures it on five streets.
+- **Room for the park** was made by moving the long comments of `scene.js` to `docs/SCENE_NOTES.md`, word for word, with a line and a number left where each
+  of them was. They are sent to every telephone, and 71 KB of them were stories. The code is the same: compared with the comments taken out of both.
+- **What fills every gap also fills those that are there for a reason.** Beans had been planted before the only door of two blocks of flats, and
+  a fence stood across the gate of the old cemetery. Such places are now spoken for before the small rounds begin. And with a gate every
+  few steps the camera came to stand inside gate posts; it now goes nearer until it is out of them.
+- **Two that were older.** Whoever had said that they would wait for her at the gate was not there about one time in ten, for up to 45 seconds: when the
+  people were made fewer by a tenth, they were counted among those of whom there may be fewer. And if the line dropped while the list of a shop was on its way,
+  that shop had no list until the game was loaded again.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

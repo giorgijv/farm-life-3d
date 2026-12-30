@@ -87,7 +87,8 @@ test('houses and gardens are there before she can see them, and gone when she is
   for (const [id, missing] of got.out) expect(missing, id).toEqual([]);
   expect(got.places).toBeGreaterThan(1000);
   // Never the whole town, however far she has gone.
-  for (const [id, , drawn, mb] of got.out) { expect(drawn, id).toBeLessThan(got.squares * 0.4); expect(mb, id).toBeLessThan(26); }
+  // (Twenty-five million bytes of it at the most until the houses were of brick and the fences of bars; and with those, 33.)
+  for (const [id, , drawn, mb] of got.out) { expect(drawn, id).toBeLessThan(got.squares * 0.4); expect(mb, id).toBeLessThan(36); }
 });
 
 test('there is a way round the whole town for her, and grass and dry roofs wherever she gets to', async ({ page }) => {

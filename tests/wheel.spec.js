@@ -136,9 +136,10 @@ test('whoever is in the way of her car is not in it for ever: somebody on foot, 
   await load(page, { empty: false });
   const got = await page.evaluate(() => {
     const S = window.Farm3DScene; const { town, put, herd } = window; const folk = window.folk.find((l) => l.length === S.khoniPeople().who.length); const out = {};
-    const [go, come] = [1, -1].map((dir) => window.lanes().filter((l) => l.edge?.id === 'NIN-Y').find((l) => { const [p, q] = l.pts; return Math.sign(q.z - p.z) === -dir; })); // hers is towards the main road, and that is north
+    let [go, come] = [1, -1].map((dir) => window.lanes().filter((l) => l.edge?.id === 'NIN-Y').find((l) => { const [p, q] = l.pts; return Math.sign(q.z - p.z) === -dir; }));
     const at = (l, s) => { let i = 1; while (i < l.pts.length - 1 && l.pts[i].s < s) i += 1; const [p, q] = [l.pts[i - 1], l.pts[i]]; const f = (s - p.s) / (q.s - p.s); return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f, yaw: Math.atan2(q.x - p.x, q.z - p.z) }; };
-    const parked = S.khoniTraffic().parkedAt.find((p) => go.pts.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.4) && Math.cos(p.yaw - at(go, 9).yaw) > 0.9); // on her side of it
+    const by = (l) => S.khoniTraffic().parkedAt.find((p) => l.pts.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.4) && Math.cos(p.yaw - at(l, 9).yaw) > 0.9); // on that side of it
+    if (!by(go)) [go, come] = [come, go]; const parked = by(go); // hers is the way on which one is parked
     /* With the pedal down: how long until she is `far` on from where she stood, and how far
        back she and each of those has been meanwhile. */
     const drive = (far, those = [], long = 60, look = () => {}) => {
@@ -170,10 +171,11 @@ test('whoever is in the way of her car is not in it for ever: somebody on foot, 
        close behind it, and one already standing where that means to go. She only looks on.
        Three times, for who goes back is by the dice. */
     out.two = { put1: true, took: 0, gives: 0 };
-    for (let i = 0; i < 3; i += 1) { S.khoniTrafficOut(true); const near = go.pts.reduce((a, p) => (Math.hypot(p.x - parked.x, p.z - parked.z) < Math.hypot(a.x - parked.x, a.z - parked.z) ? p : a)); const a = put(go, near.s - 0.5, 'hatch'); a.off = a.wantOff = 1; a.out = 0; window.claim(a, 1, 9);
+    for (let i = 0; i < 3; i += 1) { S.khoniTrafficOut(true); alone(); const near = go.pts.reduce((a, p) => (Math.hypot(p.x - parked.x, p.z - parked.z) < Math.hypot(a.x - parked.x, a.z - parked.z) ? p : a)); const a = put(go, near.s - 0.5, 'hatch'); a.off = a.wantOff = 1; a.out = 0; window.claim(a, 1, 9);
       const q = at(go, near.s + 4.6); const b = put(come, come.pts.reduce((m, p) => (Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(m.x - q.x, m.z - q.z) ? p : m)).s, 'hatch', { past: window.lanes().flatMap((l) => (l.next ?? []).filter((n) => n.to === come).map((n) => [n, l]))[0] }); a.v = b.v = 0;
       const p = at(go, a.s - long(a) - LONG - 0.6); const put1 = S.putCarAt(p.x, p.z, p.yaw); const [s, k] = [Math.sin(p.yaw), Math.cos(p.yaw)];
-      const took = S.driveAhead(60, () => { S.handDrive({ steer: 0, pedal: 0 }); return (a.x - b.x) * s + (a.z - b.z) * k < 1; }); out.two = { put1: put1 && out.two.put1, took: Math.max(out.two.took, took), gives: out.two.gives + (a.gives ?? 0) }; }
+      const took = S.driveAhead(60, () => { S.handDrive({ steer: 0, pedal: 0 }); alone(); // or it is a cow that they are waiting for
+         return (a.x - b.x) * s + (a.z - b.z) * k < 1; }); out.two = { put1: put1 && out.two.put1, took: Math.max(out.two.took, took), gives: out.two.gives + (a.gives ?? 0) }; }
     return out;
   });
   for (const it of Object.values(got)) expect(it.put1).toBe(true);

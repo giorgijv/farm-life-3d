@@ -670,7 +670,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       party.forEach((k) => done.add(k));
       const rule = POSTS[s.kind];
       const joined = (s.group ?? []).some((k) => k.by);
-      if (!s.theirs && !roll.chance(joined ? 0.95 : rule.full * (s.kind === 'sell' ? 1 : SHARE) * (s.stall || s === meeting ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
+      // Whoever has said that they will wait for her does: they are not one of those of whom there may be fewer.
+      if (!s.theirs && s !== meeting && !roll.chance(joined ? 0.95 : rule.full * (s.kind === 'sell' ? 1 : SHARE) * (s.stall ? 1 : wet))) { party.forEach((k) => { k.next = clock + roll.range(12, 45); }); continue; }
       if (posted + party.length > room.posted && !makeRoom(s)) break;
       for (const k of party) if (fill(k, filling)) { sent += 1; posted += 1; } else k.next = clock + 3;
     }

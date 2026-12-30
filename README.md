@@ -351,9 +351,11 @@ shows what it is called, in Georgian and English, as the plate at the corner doe
 The names are the real ones where a map has one, part of them ©
 [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; small lanes
 that no map names are called after the street they leave (docs/STREETS_PLAN.md). The snow of the Caucasus stands
-along the north. Along the streets are some two hundred and forty houses of the kind
-built there, raised off the ground with a balcony across the front, each with
-a yard and a gate you can walk in at, and behind them gardens and fields: hazels,
+along the north. Along the streets are some three hundred and fifty houses of the
+kinds that stand there: brick over a rendered ground floor, with white stones up the
+corners and a roof of grey slate; the same in white; low ones; and wooden ones with a
+balcony across the front. Each has a yard with whitewashed fruit trees and a gate you can walk in at, in a
+fence of river stones, white iron, sheet, pickets or concrete, and before the gate a slab over the open gutter; and behind them gardens and fields: hazels,
 maize, vines, tea and hay. Their windows light up in the evening,
 and the whole town turns with the seasons. In the middle are the park with
 its fountain, St. George's church, a football pitch, the theatre, the museum, the
@@ -389,10 +391,10 @@ harvest fetches a third more and one comes back with a postcard; and there is a 
 **And one can knock at the neighbours'.** At Merab's somebody is always just about to eat, at Zhuzhuna's one walks on newspaper,
 at Gela's there is an engine on the table, and at Shalva's there is one chair too many, on purpose. Who is in is whoever is not
 out in the street; and what they have there is not to be had in any shop.
-**And at everybody else's**: 234 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
+**And at everybody else's**: 345 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
 there is something to be said about, and the one thing that is made there: honey, stockings, a handle for one's spade, tea to sleep on.
 Whoever works is out until half past five.
-That makes 277 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
+That makes 388 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
 `docs/KHONI_PLAN.md` is the plan it was built to, one step at a time.
 
 **The farm is there**, at number 7 on St. Nino Street, and its day is a real one.

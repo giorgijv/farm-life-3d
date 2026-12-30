@@ -541,7 +541,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
   /** Plants one. `kind` is a name in KINDS, or one of its own: { name, h, grow,
       sprigs, when, bark }. `at` is [x, z] or [x, y, z]. What comes back can be made
       larger and smaller afterwards, and is not there while its `reach` is 0. */
-  function plant(kind, at, { h, yaw = 0, seed = 1, tone = null, bark = null, sprig = null } = {}) {
+  function plant(kind, at, { h, yaw = 0, seed = 1, tone = null, bark = null, sprig = null, lime = false } = {}) {
     const k = typeof kind === 'string' ? KINDS[kind] : kind;
     const r = dice(seed * 7 + 3);
     const n = Math.floor(r() * (k.forms ?? 1));
@@ -552,7 +552,7 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
     const one = {
       form, x: at[0], y: at.length > 2 ? at[1] : 0, z: at[at.length - 1], yaw, size: (h ?? k.h) / k.h, tall: h ?? k.h, reach: k.reach ?? 1e9,
       sprig: SPRIGS.indexOf(sprig ?? k.sprigs[Math.floor(r() * k.sprigs.length)]) + 32 * (typeof k.when === 'string' ? WHEN[k.when] : k.when),
-      tone: tone ?? [light * (1 + warm), light, light * (1 - warm)], hue: r(), bark: [paint.r, paint.g, paint.b],
+      tone: tone ?? [light * (1 + warm), light, light * (1 - warm)], hue: r(), bark: [paint.r + (lime ? 2 : 0), paint.g, paint.b], // whitewashed, as far up as a brush goes
     };
     planted.push(one);
     return one;
@@ -617,14 +617,15 @@ export function buildGrove({ look, surfaces, near = 16, sprigs = 256, lean = 4, 
     paint.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, look.uniforms, uniforms, { sides: { value: sides } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${STICK}\nvarying vec3 vTone; varying float vUp;`)
-      .replace('#include <beginnormal_vertex>', 'vec3 woodAt; vec3 objectNormal; vec2 woodBark; stick( woodAt, objectNormal, woodBark ); vTone = iTone.rgb; vUp = objectNormal.y;')
+      .replace('#include <common>', `#include <common>\n${STICK}\nvarying vec3 vTone; varying float vUp; varying float vHigh;`)
+      .replace('#include <beginnormal_vertex>', 'vec3 woodAt; vec3 objectNormal; vec2 woodBark; stick( woodAt, objectNormal, woodBark ); vTone = iTone.rgb; vUp = objectNormal.y; vHigh = woodAt.y - iAt.y;')
       .replace('#include <begin_vertex>', 'vec3 transformed = woodAt;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTone; varying float vUp; uniform float uSnow;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTone; varying float vUp; varying float vHigh; uniform float uSnow;')
       .replace('#include <color_fragment>', `if ( dot( vViewPosition, vViewPosition ) < 0.5 ) discard; // nor a bough against it
-        diffuseColor.rgb = vTone;
+        float limed = step( 1.5, vTone.r ); diffuseColor.rgb = vTone - vec3( 2.0 * limed, 0.0, 0.0 );
         ${barkOf ? '#surface' : ''}
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.74, 0.73, 0.68 ) * ( 0.8 + 0.2 * smoothstep( 0.0, 0.35, vHigh ) ), 0.9 * limed * ( 1.0 - smoothstep( 1.0, 1.06, vHigh ) ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.87, 0.875, 0.895 ), uSnow * smoothstep( 0.45, 0.85, vUp ) );`);
     if (barkOf) putSurfacesOn(shader, barkOf, { stuff: 'bark', at: 'woodBark' });
   };
