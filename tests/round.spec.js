@@ -162,3 +162,34 @@ test('whoever has asked for less movement has it done without the walk', async (
   await hold(page); const now = await farm(page); expect(now.crops.every((c) => c === null)).toBe(true); expect(now.round).toBe(null);
   expect(await page.evaluate(() => window.Farm3DScene.farmerAt())).toEqual(at);
 });
+
+test('a press is for what was on the button when the finger came down, and a bed is never bought by one that was late', async ({ page }) => {
+  await load(page, { coins: 900, unlockedPlots: 9, plots: Array.from({ length: 16 }, (_, i) => (i === 8 ? ripe('wheat') : { ...empty })) });
+  const open = () => page.evaluate(() => { const s = window.Farm3DBridge.getState(); return [s.unlockedPlots, s.coins, s.inventory.wheat]; });
+  // Each time she is moved on to the next bed, which is for sale: while the finger is down, or just before it comes.
+  const go = (when) => page.evaluate(async ([a, b, w]) => {
+    const s = window.Farm3DScene; const btn = document.getElementById('actionPrompt'); const st = window.Farm3DBridge.getState(); const says = () => btn.textContent;
+    const [c, d] = s.yardPoint(0, 0); const [e, f] = s.yardPoint(0, 1); const at = (i) => { const t = s.plotAt(i); const [x, z] = s.yardPoint(t.x, t.z); return [x + (e - c) * 0.5, z + (f - d) * 0.5]; };
+    const until = async (re) => { for (let k = 0; k < 200 && !re.test(says()); k += 1) await new Promise((r) => { requestAnimationFrame(r); }); return re.test(says()); };
+    const press = (type) => btn.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, pointerId: 9, pointerType: 'touch' }));
+    if (st.plots[a].crop !== 'wheat') Object.assign(st.plots[a], { crop: 'wheat', plantedAt: Date.now() / 1000 - 3e5, rotten: false });
+    s.putHerAt(...at(a), -1.5); if (!await until(/^Harvest/)) return `not at ${a + 1}: ${says()}`;
+    if (w === 'during') press('pointerdown');
+    s.putHerAt(...at(b), -1.5); if (!await until(/Unlock/)) return `not at ${b + 1}: ${says()}`;
+    if (w === 'meant') await new Promise((r) => { setTimeout(r, 400); });
+    if (w !== 'during') press('pointerdown');
+    press('pointerup'); btn.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: w === 'key' ? 0 : 1 })); return 'pressed';
+  }, [8, 9, when]);
+  await page.evaluate(() => { const s = window.Farm3DBridge.getState(); s.selectedSeed = null; });
+  expect(await go('during')).toBe('pressed'); const [beds, coins, wheat] = await open();
+  expect([beds, coins]).toEqual([9, 900]); expect(wheat).toBeGreaterThan(0);
+  expect(await go('late')).toBe('pressed'); const then = await open();
+  expect(then.slice(0, 2)).toEqual([9, 900]); expect(then[2]).toBeGreaterThan(wheat);
+  // And who stands there and reads it, buys it.
+  expect(await go('meant')).toBe('pressed'); const [now, left] = await open();
+  expect(now).toBe(10); expect(left).toBeLessThan(900);
+  // Nor is a finger that came down once and slid off again what a key is for, later on.
+  await page.evaluate(() => { const b = document.getElementById('actionPrompt'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, button: 0, pointerId: 9 })); b.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 9 })); });
+  await page.evaluate(async () => { const s = window.Farm3DBridge.getState(); s.unlockedPlots = 9; const b = document.getElementById('actionPrompt'); for (let k = 0; k < 200 && !/Unlock/.test(b.textContent); k += 1) await new Promise((r) => { requestAnimationFrame(r); }); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })); });
+  expect((await open())[0]).toBe(10);
+});

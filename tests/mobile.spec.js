@@ -268,8 +268,14 @@ test.describe('phone portrait', () => {
       let sidestepped = false;
       // As many as it takes. At two pictures a second a push is a step, and twenty were not enough.
       for (let attempt = 0; attempt < 45; attempt += 1) {
-        const state = await page.evaluate((p) => {
+        const state = await page.evaluate(async (p) => {
           const s = window.Farm3DScene;
+          /* On it is where she stands and not where she goes by: she rolls to a stop, and at two
+             pictures a second half a step of that was the bed beside it, which costs 55. */
+          if (s.reachable()?.plot === p) for (let was = null, k = 0; k < 40; k += 1) {
+            const now = s.farmerAt(); if (was && Math.hypot(now.x - was.x, now.z - was.z) < 0.002) break;
+            was = now; await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); });
+          }
           const [her, cam, tile] = [s.farmerAt(), s.cameraAt(), s.plotAt(p)];
           const [x, z] = s.yardPoint(tile.x, tile.z);
           const [ax, az] = [her.x - cam.x, her.z - cam.z]; // away from the camera: up on the stick

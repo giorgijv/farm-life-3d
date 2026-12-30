@@ -3716,8 +3716,28 @@ function keyHeld() {
   return true; // or the page would scroll
 }
 const keyUp = () => { KEY.of = null; };
+/* While she walks, what is on the button changes, and a finger is a while in coming down
+   on it and going up again. It is for what was there when it came down. And what costs a
+   bed has to have been there a moment before that, or it was meant for what it took the
+   place of: 55 coins went that way, on a slow telephone, for wheat that was not picked. */
+const DOWN = { of: null, before: null, since: 0 };
+const sameWork = (a, b) => !!a && !!b && ['type', 'intent', 'plot', 'kind', 'id'].every((k) => a[k] === b[k]);
+const canStill = (t) => (t.type === 'plot' ? plotIntent(t.plot) === t.intent : t.type === 'animal' && animalActionStillValid(t.kind, t.id, t.intent));
+function fingerDown() {
+  const t = promptTarget; const late = t?.intent === 'unlock' && DOWN.before && performance.now() - DOWN.since < 250;
+  DOWN.of = late ? DOWN.before : t && { ...t };
+}
+function pressed(byFinger) {
+  const was = byFinger ? DOWN.of : null; DOWN.of = null; // a key, or a screen reader, is there at once
+  if (was && !sameWork(was, promptTarget)) {
+    if (canStill(was)) promptTarget = was;
+    else if (promptTarget?.intent === 'unlock') return false;
+  }
+  return runPrompt();
+}
 
 function showPrompt(target) {
+  if (!sameWork(target, promptTarget)) { DOWN.before = promptTarget; DOWN.since = performance.now(); }
   promptTarget = target;
   const btn = document.getElementById('actionPrompt');
   if (!btn) return;
@@ -3793,8 +3813,8 @@ function runPrompt() {
 
 {
   const btn = document.getElementById('actionPrompt');
-  btn?.addEventListener('click', () => { if (HOLD.done) { HOLD.done = false; return; } runPrompt(); });
-  btn?.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0) holdDown(e.timeStamp); });
+  btn?.addEventListener('click', (e) => { if (HOLD.done) { HOLD.done = false; return; } pressed(e.detail > 0); });
+  btn?.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0) { fingerDown(); holdDown(e.timeStamp); } });
   btn?.addEventListener('pointerup', (e) => cameUp(e.timeStamp));
   btn?.addEventListener('pointercancel', letGo);
   // A finger that slides off it has thought better of it.

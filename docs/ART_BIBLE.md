@@ -9783,6 +9783,16 @@ As much as before, then. More houses, and fewer of them in sight. The shapes of 
 
 **What tests found.** The two that drive at people and park beside them had too few people to do it to once on GitHub, there being fewer; they go on now until there have been enough, and so does the one that does it in Farm City, where a quarter of the time it found nobody at all. And the one that has the minibus take her home did not know that it asks where to.
 
+## 132. What a press is for
+
+GitHub's check of v126 was green, and two of its tests had passed only the second time. Both were looked into, by having two at once on one core, which is as slow as that gets.
+
+**The button could sell her a bed.** What is on it changes as she walks, and what counted was what it said when the finger came *up*. Whoever pressed *Harvest* while still going by could have *Unlock* under the thumb by then, and 55 coins were gone, of the hundred that one begins with, and the wheat was not picked. A press is for what was on the button when the finger came down. And a bed is only bought if the button had said so for a quarter of a second before that: a press that comes sooner was meant for what stood there before. A key, or a screen reader, is there at once, and does what it says.
+
+**And the test of every door in Farm City touched doors that were not in the picture.** It put her down before the next one with the camera still at the last, forty metres off and along the row of shops, where every door has another before it. That it mostly came in at the right one was luck. The camera is put behind her now, as it was in Khoni.
+
+*Two to a core, before and after:* the whole loop on a telephone two of four, and twelve of twelve; every door none of four, and ten of ten.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

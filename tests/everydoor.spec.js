@@ -60,7 +60,8 @@ async function anAfternoonIn(page, town) {
       const put = where === 'khoni' ? s.putHerAt : s.putFarmerAt; const yaw = Math.atan2(-d.out.x, -d.out.z); const toast = document.getElementById('toast'); const upTo = () => [2.4, 1.8, 1.2, 0.9].find((k) => put(d.x + d.out.x * k, d.z + d.out.z * k, yaw) !== false && Math.hypot(s.farmerAt().x - d.x - d.out.x * k, s.farmerAt().z - d.z - d.out.z * k) < 0.1);
       // Somebody who walks by between her and the door has the finger on them, and is talked to: then she waits until they are past.
       for (o.tries = 1; o.tries < 7; o.tries += 1) {
-        if (!upTo()) { await new Promise((r) => setTimeout(r, 600)); continue; } if (where === 'khoni') s.khoniStandBehind(s.farmerAt().x, s.farmerAt().z, yaw); await pictures(2); toast.textContent = '';
+        if (!upTo()) { await new Promise((r) => setTimeout(r, 600)); continue; } s.khoniStandBehind(s.farmerAt().x, s.farmerAt().z, yaw); await pictures(2); // or it is seen from where she was, and along a row of shops every door has another before it
+        toast.textContent = '';
         if (await touch((q) => q.is === 'enter' && q.id === id, () => s.interior()?.id === id)) break;
       }
       if (!s.interior()) { const a = s.farmerAt(); return { ...o, bad: `not let in: ${toast.textContent} (${document.getElementById('actionPrompt').textContent}) ${Math.hypot(a.x - d.outside.x, a.z - d.outside.z).toFixed(2)} ${JSON.stringify(s.going())} ${s.khoniPeople().who.map((q) => [q.name, +Math.hypot(q.x - a.x, q.z - a.z).toFixed(2)]).sort((e, f) => e[1] - f[1]).slice(0, 2)}` }; }
