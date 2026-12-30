@@ -9793,6 +9793,26 @@ GitHub's check of v126 was green, and two of its tests had passed only the secon
 
 *Two to a core, before and after:* the whole loop on a telephone two of four, and twelve of twelve; every door none of four, and ten of ten.
 
+## 133. Nobody stands there for ever
+
+GitHub's check of v127 was red, by two tests that have nothing to do with the button. One is the drive from number 7 to the bazaar and back: a trip had taken 83 seconds instead of 55, and the one before that had begun the wrong way round. The second was the test's own doing. The first was not: driven again and again, with whoever is stuck left standing, **her car got stuck on 12 of 160 trips, mostly for good**. A town car that is stuck is taken away after a while, if nobody is looking. But she is looking.
+
+- **Somebody on foot between her car and a parked one** got out of the way towards the parked one, and pushed at it for four minutes. After a second of that they try the other side.
+- **A cow** has never seen why it should move for a car, and nobody had told it that hers was waiting, because hers never said so. It says so now, as all the others do, and a cow that has been waited for five seconds goes, on the side where there is room. So does a dog, after two, and does not stop half way because she has begun to move.
+- **Nose to nose with a car of the town**, both waited for the other. If she keeps the pedal down that one backs away for four metres and lets her by, and whoever is close behind it does as well. If there is no room behind it, it is hers that goes back a little by itself, and on again.
+- **And two of the town's own**, with her behind the one: out over the middle past a parked car, and the other already standing where it had meant to go. The other goes back.
+
+*What was tried and left out,* because it made no difference in as many trips: holding back at the line for her, reckoning with her when somebody pulls out, keeping a longer queue, and not minding who is already beside the car.
+
+| | stuck for over a minute | longest wait |
+|---|---|---|
+| before, 160 trips | 12 | 231 s |
+| now, 640 trips | none | 12 s |
+
+One trip in fifty takes longer than 72 seconds, 114 at the most, where 55 is usual: behind other cars, as one does.
+
+**The lamps** were the other test. It had taken as long as it was given on a machine that was that much slower than usual. It and the one about the rain have twice the time now; no other of the 1,076 was above three quarters of its own.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

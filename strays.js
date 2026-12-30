@@ -247,30 +247,31 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     let [tx, tz, pace] = [null, null, sort.pace * b.size * (b.hurry > clock ? 1.7 : 1)];
     b.fright = Math.max(0, b.fright - dt);
 
-    /* A dog gets out from in front of a car. A cow has never seen why. And from
-       in front of one that has stopped for it, once that has been standing there a
-       little: whose own way went on under the minibus pushed at it, sat down and
-       pushed at it again, and the two of them were there for two minutes. */
+    /* A dog gets out from in front of a car, and from in front of one that has stopped
+       for it, once that has been standing there a little: whose own way went on under
+       the minibus pushed at it, sat down and pushed at it again, and the two of them were
+       there for two minutes. A cow has never seen why; but nor does anybody wait for one
+       for ever, and that much it does see. */
     let dodging = false;
-    if (!cow) {
-      for (const c of cars) {
-        const [dx, dz] = [b.x - c.x, b.z - c.z];
-        if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
-        const waits = c.speed < 0.8;
-        if (waits && !(c.waited > 2)) continue;
-        const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)];
-        const along = dx * s + dz * k;
-        const across = dx * k - dz * s;
-        if (along < (waits ? 0 : -c.long) || along > c.long + (waits ? 1.6 : c.speed * 1.5 + 1) || Math.abs(across) > c.wide + (waits ? 1.2 : 0.6)) continue;
-        if (b.pinned > 0.8) { b.other = !b.other; b.pinned = 0; } // there is a wall on that side
-        const side = (Math.sign(across) || 1) * (b.other ? -1 : 1);
-        [tx, tz, pace] = [b.x + k * side * 3, b.z - s * side * 3, waits ? 2.2 : 4.6];
-        b.fright = 0.4;
-        dodging = true;
-        if (waits && b.mate) { b.mate = 0; b.had = clock; } // or it would be back in front of it beside her
-        b.do = 'walk'; b.way = null; b.until = clock + 1;
-        break;
-      }
+    for (const c of cars) {
+      const [dx, dz] = [b.x - c.x, b.z - c.z];
+      if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
+      const waits = c.speed < 0.8;
+      if (!b.goes && (waits ? !(c.waited > (cow ? 5 : 2)) : cow)) continue; // on its way already, it goes on
+      const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)];
+      const along = dx * s + dz * k;
+      const across = dx * k - dz * s;
+      if (along < (waits ? 0 : -c.long) || along > c.long + (waits ? 1.6 : c.speed * 1.5 + 1) || Math.abs(across) > c.wide + (waits ? 1.2 : 0.6)) continue;
+      if (b.pinned > (cow ? 3 : 0.8)) { b.goes *= -1; b.pinned = 0; } // there is a wall on that side
+      let side = Math.sign(across) || 1;
+      if (solids.hit(b.x + k * side * 1.3, b.z - s * side * 1.3, 0.4)) side = -side;
+      side = b.goes ||= side; // and keeps to it: past the middle of the car as well
+      [tx, tz, pace] = [b.x + k * side * 3, b.z - s * side * 3, cow ? pace * 1.7 : waits ? 2.2 : 4.6];
+      b.fright = 0.4;
+      dodging = true;
+      if (waits && b.mate) { b.mate = 0; b.had = clock; } // or it would be back in front of it beside her
+      b.do = 'walk'; b.way = null; b.until = clock + 1;
+      break;
     }
     if (tx === null) {
       if (b.mate > 0 && her.foot) { // along with her
@@ -323,7 +324,7 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     // She can lean on a cow. A dog makes room.
     if (!cow && near < 0.55 && near > 1e-3) { b.x += ((b.x - her.x) / near) * (0.55 - near); b.z += ((b.z - her.z) / near) * (0.55 - near); }
     const went = Math.hypot(b.x - ox, b.z - oz);
-    if (dodging) b.pinned = went < 0.2 * dt && b.lie < 0.05 ? (b.pinned ?? 0) + dt : 0; else b.other = false;
+    if (dodging) b.pinned = went < 0.2 * dt && b.lie < 0.05 ? (b.pinned ?? 0) + dt : 0; else b.goes = 0;
     // Into the side of a car and out again is not getting anywhere either.
     if (b.do === 'walk' && b.way && (pushed || went < b.v * dt * 0.25)) { b.stuck = (b.stuck ?? 0) + dt; if (b.stuck > 3) { b.stuck = 0; rest(b); } } else b.stuck = 0;
 

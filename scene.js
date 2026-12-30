@@ -6583,7 +6583,8 @@ ${lit}`;
      picture of what she set off with, not a second copy of it. */
   let inCar = false;
   let carSpeed = 0;
-  let hemmed = { at: -1e9, back: false }; // when somebody last stood in its way, and at which end
+  let nudges = 0;
+  let hemmed = { left: 0, back: false }; // when somebody last stood in its way, and at which end
   /* Whether the farm is being drawn. While it is not, she and her car go on, and
      nobody else does: and whoever cannot step aside is not in the way. */
   let onShow = false;
@@ -6903,7 +6904,9 @@ ${lit}`;
   function rollCar(dt) {
     /* The stick, read as pedals and a wheel. Screen-up is -z, which is
        forward, so the throttle is the negated one. */
-    const throttle = -drive.z;
+    let throttle = -drive.z; hemmed.left -= dt;
+    /* Nose to nose with somebody, and the pedal down: back a little by itself, and on again. */
+    if (nudges > 0 || (drive.hand && throttle > 0.3 && herCar.waited > 5 && hemmed.car && !hemmed.back)) { nudges = nudges > 0 ? nudges - dt : 1.6; if (throttle > 0) throttle = -0.4; }
     const back = carSpeed < -0.05 || (carSpeed < 0.2 && throttle < -0.05);
     const help = drive.hand && (back || throttle > -0.05) ? helped(back) : null;
     const steer = -(help ? help.steer : drive.x);
@@ -6939,7 +6942,7 @@ ${lit}`;
       const room = Math.min(around().people.ahead(...from), town?.strays?.ahead(...from) ?? Infinity);
       // And, however long a frame has taken, not past them within it.
       const safe = Math.min(Math.sqrt(2 * CAR_BRAKE * 0.8 * Math.max(0, room - 0.4)), Math.max(0, room - 0.15) / Math.max(dt, 0.016));
-      if (safe < 1.2 && Math.abs(throttle) > 0.3) hemmed = { at: performance.now(), back };
+      if (safe < 1.2 && Math.abs(throttle) > 0.3) hemmed = { left: 0.5, back };
       carSpeed = back ? Math.max(carSpeed, -safe) : Math.min(carSpeed, safe);
     }
 
@@ -6958,6 +6961,7 @@ ${lit}`;
         carSpeed = Math.sign(carSpeed) * Math.min(Math.abs(carSpeed), 1.4);
         return;
       }
+      if (meetsCar(nx, nz)) hemmed = { left: 0.5, back: carSpeed < 0, car: true }; // who is in it may have an eye for that
       if (town && Math.abs(carSpeed) > 1) sayRoadEnds(nx, nz);
       carSpeed = 0; // a wall is a wall
     } else {
@@ -9951,13 +9955,13 @@ ${lit}`;
   document.addEventListener('visibilitychange', () => { if (document.hidden) hearing.sounds?.hush(); });
 
   let lastTownAt = 0;
-  const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true, shows: !rich }; // `shows`: is there anything there yet to have a shade under it
+  const herCar = { long: CAR_SOLID.hz, wide: CAR_SOLID.hx, solid: CAR_SOLID, hers: true, waited: 0, shows: !rich }; // `shows`: is there anything there yet to have a shade under it
   /* Everything on wheels, for whoever has to look out for it. A car that is only
      not moving because of who is in front of it is a car that wants to be let by
      (`wants`): or they stroll down the lane and it is behind them all the way. */
   function townCars() {
     carSolid();
-    const wants = inCar && performance.now() - hemmed.at < 500;
+    const wants = inCar && hemmed.left > 0;
     const back = wants ? hemmed.back : carSpeed < 0;
     Object.assign(herCar, { x: carAt.x, z: carAt.z, heading: carHeading + (back ? Math.PI : 0), speed: inCar ? Math.abs(carSpeed) : 0, wants });
     return [herCar, ...town?.traffic.list() ?? []];
@@ -10020,6 +10024,7 @@ ${lit}`;
     if (picked > 1.4) { picked = 0; bridge.neighbours.helpPicks(); }
   }
   function townLife(dt) {
+    herCar.waited = herCar.wants && herCar.speed < 0.3 ? herCar.waited + dt : 0; herCar.stopped = herCar.waited > 0.4; // as the others' do (traffic.js)
     const now = lifeNow();
     town.people.update(dt, now);
     town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());

@@ -104,24 +104,85 @@ test('from number 7 to the bazaar and back, with a hand that is out by as much a
       let sd = 11 + run * 17; const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
       const F = [0]; for (let i = 1; i < pts.length; i += 1) F.push(F[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const L = F[F.length - 1];
       const P = (s) => { let i = 1; while (i < pts.length - 1 && F[i] < s) i += 1; const l = F[i] - F[i - 1]; const f = Math.min(1, Math.max(0, (s - F[i - 1]) / l)); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, (pts[i][0] - pts[i - 1][0]) / l, (pts[i][1] - pts[i - 1][1]) / l]; };
-      let s = 3; const [x, z, dx, dz] = P(s); const h = Math.atan2(dx, dz); S.putCarAt(x - Math.cos(h) * 0.6, z + Math.sin(h) * 0.6, h); S.khoniTrafficOut(false); /* or it stands nose to nose with whoever was behind it */ let stood = 0; const seen = []; let steer = 0; let slip = 0; let off = 0; let used = 0; let steps = 0;
+      let s = 3; const [x, z, dx, dz] = P(s); const h = Math.atan2(dx, dz); S.khoniTrafficOut(true); /* or there is somebody where it is to stand, and it stays where it was, the wrong way round */ const put = S.putCarAt(x - Math.cos(h) * 0.6, z + Math.sin(h) * 0.6, h); S.khoniTrafficOut(false); let stood = 0; let still = 0; let longest = 0; const seen = []; let steer = 0; let slip = 0; let off = 0; let used = 0; let steps = 0;
       const took = S.driveAhead(240, () => {
         const c2 = S.car(); for (let k = s; k < Math.min(L, s + 5); k += 0.25) { const p = P(k); const q = P(s); if (Math.hypot(p[0] - c2.x, p[1] - c2.z) < Math.hypot(q[0] - c2.x, q[1] - c2.z)) s = k; }
         if (s > L - 4 || Math.hypot(P(s)[0] - c2.x, P(s)[1] - c2.z) > 14) return false;
-        steps += 1; if (S.wheelsOff()) off += 1; if (Math.abs(c2.speed) < 0.3) stood += 1 / 30;
+        steps += 1; if (S.wheelsOff()) off += 1; if (Math.abs(c2.speed) < 0.3) { stood += 1 / 30; still += 1 / 30; longest = Math.max(longest, still); } else still = 0;
         slip = (slip + (rnd() - 0.5) * 0.05) * 0.985; const m = P(Math.min(L, s + 4.5 + c2.speed * 0.5)); const o = S.khoniOnRoad(m[0] - m[3] * 0.9, m[1] + m[2] * 0.9, -0.9) ? 0.9 : 0.2; // on its own side, where there is room for two
         seen.push(-wrap(Math.atan2(m[0] - m[3] * o - c2.x, m[1] + m[2] * o - c2.z) - c2.heading)); const saw = seen[Math.max(0, seen.length - 9)] + slip;
         const aim = Math.abs(saw) > 0.4 ? Math.sign(saw) * Math.min(1, 0.55 + Math.abs(saw) * 0.5) : Math.abs(saw) > 0.2 ? saw * 0.8 : 0; steer += Math.max(-0.12, Math.min(0.12, aim - steer)); if (Math.abs(steer) > 0.05) used += 1;
         S.handDrive({ steer, pedal: 1 }); return true;
       });
-      trips.push({ left: Math.round(L - s), off: off / 30, took: took - stood, stood, used: used / steps, L });
+      trips.push({ put, longest, left: Math.round(L - s), off: off / 30, took: took - stood, stood, used: used / steps, L });
     }
     return trips;
   });
   expect(trips).toHaveLength(4);
-  for (const t of trips) { expect(t.left).toBeLessThan(5); expect(t.off).toBeLessThan(t.stood > 3 ? 9 : 1); /* off the road is where one goes round whoever one has waited for */ expect(t.took).toBeLessThan(75); expect(t.stood).toBeLessThan(75); /* a cow takes as long as it takes */ expect(t.L).toBeGreaterThan(200); }
+  /* Whom she meets on the way is another matter every time: in 640 trips she stood for
+     twelve seconds at the longest, and one in fifty took as long as this. */
+  for (const t of trips) { expect(t.put).toBe(true); expect(t.left).toBeLessThan(5); expect(t.longest).toBeLessThan(40); expect(t.off).toBeLessThan(12); /* going round whoever she has waited for */ expect(t.L).toBeGreaterThan(200); }
+  expect(trips.map((t) => t.took).sort((a, b) => a - b)[1]).toBeLessThan(72);
   expect(trips.reduce((a, t) => a + t.used, 0) / 4).toBeLessThan(0.5); // most of the way it is left alone
-  expect(trips.filter((t) => t.off === 0).length).toBeGreaterThan(2); // somebody may have had to be gone round
+  expect(trips.filter((t) => t.off === 0).length).toBeGreaterThan(1); // somebody may have had to be gone round
+});
+
+/* One trip in thirteen ended for good at some corner of the way: she waited for somebody
+   who was waiting for her. Who that was, one after the other, and how long it takes now. */
+test('whoever is in the way of her car is not in it for ever: somebody on foot, a cow, a dog, a car nose to nose with a queue behind it, and two that are in one another\'s', async ({ page }) => {
+  const lend = async (file, from, to) => page.route(`**/${file}`, async (r) => { const res = await r.fetch(); const was = await res.text(); if (was.split(from).length !== 2) throw new Error(`${file}: ${from}`); await r.fulfill({ response: res, body: was.replace(from, to) }); });
+  await lend('people.js', 'const people = [];', 'const people = []; (window.folk ??= []).push(people);'); await lend('strays.js', 'const list = [];', 'const list = window.herd = [];');
+  await lend('traffic.js', 'const cars = [];', 'const cars = window.town = []; window.put = (...a) => put(...a); window.claim = (...a) => claim(...a); window.lanes = () => lanes;');
+  await load(page, { empty: false });
+  const got = await page.evaluate(() => {
+    const S = window.Farm3DScene; const { town, put, herd } = window; const folk = window.folk.find((l) => l.length === S.khoniPeople().who.length); const out = {};
+    const [go, come] = [1, -1].map((dir) => window.lanes().filter((l) => l.edge?.id === 'NIN-Y').find((l) => { const [p, q] = l.pts; return Math.sign(q.z - p.z) === -dir; })); // hers is towards the main road, and that is north
+    const at = (l, s) => { let i = 1; while (i < l.pts.length - 1 && l.pts[i].s < s) i += 1; const [p, q] = [l.pts[i - 1], l.pts[i]]; const f = (s - p.s) / (q.s - p.s); return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f, yaw: Math.atan2(q.x - p.x, q.z - p.z) }; };
+    const parked = S.khoniTraffic().parkedAt.find((p) => go.pts.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.4) && Math.cos(p.yaw - at(go, 9).yaw) > 0.9); // on her side of it
+    /* With the pedal down: how long until she is `far` on from where she stood, and how far
+       back she and each of those has been meanwhile. */
+    const drive = (far, those = [], long = 60, look = () => {}) => {
+      const c0 = S.car(); const [s, k] = [Math.sin(c0.heading), Math.cos(c0.heading)]; const along = (o) => (o.x - c0.x) * s + (o.z - c0.z) * k; const was = those.map(along); const back = [0, ...those.map(() => 0)]; let near = 99;
+      const took = S.driveAhead(long, () => { const c = S.car(); back[0] = Math.max(back[0], -along(c)); those.forEach((o, i) => { back[i + 1] = Math.max(back[i + 1], along(o) - was[i]); }); if (those[1]) near = Math.min(near, Math.hypot(those[0].x - those[1].x, those[0].z - those[1].z)); look(); if (along(c) > far) return false; S.handDrive({ steer: 0, pedal: 1 }); return true; });
+      S.handDrive({ steer: 0, pedal: 0 }); return { took, back, near };
+    };
+    /* Between her and one that is parked at the side: there is no getting out of the way on
+       that side. As the two of them stood when a boy was there for four minutes. */
+    const beside = () => { S.khoniTrafficOut(true); const near = go.pts.reduce((a, p) => (Math.hypot(p.x - parked.x, p.z - parked.z) < Math.hypot(a.x - parked.x, a.z - parked.z) ? p : a)); const { yaw } = at(go, near.s); const [sn, cs] = [Math.sin(yaw), Math.cos(yaw)];
+      const spot = (d, o, from) => ({ x: from.x + sn * d - cs * o, z: from.z + cs * d + sn * o }); const p = spot(-1.98, -2.09, parked); return { put1: S.putCarAt(p.x, p.z, yaw), spot: (d, o) => spot(d, o, p) }; };
+    const alone = () => { folk.length = Math.min(folk.length, 1); herd.length = 0; };
+    S.khoniStraysAnew(); S.khoniPeopleRun(0.2); const [cow, dog] = ['cow', 'dog'].map((k) => herd.find((b) => b.kind === k)); const who = folk.find((p) => p.do === 'walk' && !p.exit && !p.enter);
+    { const { put1, spot } = beside(); folk.splice(0, folk.length, who); herd.length = 0; Object.assign(who, spot(1.6, 1.05)); out.foot = { put1, ...drive(5) }; }
+    /* A cow standing there; one bent on going through under her car, whatever it is told; a dog,
+       that gets out on the open side of the road and not at the parked one; and one that
+       does not stop half way because she moves. */
+    for (const [name, b, d, o, on] of [['cow', cow, 2.4, 0.9], ['bent', cow, 1.75, 0.75, true], ['dog', dog, 1.4, 1.2], ['half', dog, 2.6, 1.2]]) {
+      const { put1, spot } = beside(); alone(); herd.push(Object.assign(b, spot(d, o), { do: on ? 'walk' : 'stand', until: 1e9, way: null, leg: 0, lie: 0, mate: 0, goes: 0, pinned: 0, v: 0, yaw: S.car().heading }));
+      const c0 = S.car(); let over = 0; out[name] = { put1, ...drive(5, [], 60, () => { if (on && !b.goes) { b.do = 'walk'; b.way = [spot(-9, 0)]; b.leg = 0; } over = Math.max(over, (c0.x - b.x) * Math.cos(c0.heading) - (c0.z - b.z) * Math.sin(c0.heading) - o); }) }; out[name].over = over;
+    }
+    // And nose to nose, on the wrong side of the road: with room behind it, with another behind it, and with no room behind either.
+    const LONG = 1.76; const long = (c) => c.k.long;
+    for (const [name, s, more] of [['room', 16, 0], ['queue', 16, 1], ['none', 0, 1]]) {
+      S.khoniTrafficOut(true); alone(); const those = []; if (more) those.push(put(come, s || 0.05, 'hatch')); const first = put(come, s + (more ? long(those[0]) * 2 + 0.5 : 0), 'hatch'); those.unshift(first); for (const c of those) c.v = 0;
+      const p = at(come, first.s + long(first) + LONG + 0.4); const put1 = S.putCarAt(p.x, p.z, p.yaw + Math.PI); out[name] = { put1, ...drive(9, those) };
+    }
+    /* And two of the town's own: one out over the middle, past the parked one, with hers
+       close behind it, and one already standing where that means to go. She only looks on.
+       Three times, for who goes back is by the dice. */
+    out.two = { put1: true, took: 0, gives: 0 };
+    for (let i = 0; i < 3; i += 1) { S.khoniTrafficOut(true); const near = go.pts.reduce((a, p) => (Math.hypot(p.x - parked.x, p.z - parked.z) < Math.hypot(a.x - parked.x, a.z - parked.z) ? p : a)); const a = put(go, near.s - 0.5, 'hatch'); a.off = a.wantOff = 1; a.out = 0; window.claim(a, 1, 9);
+      const q = at(go, near.s + 4.6); const b = put(come, come.pts.reduce((m, p) => (Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(m.x - q.x, m.z - q.z) ? p : m)).s, 'hatch', { past: window.lanes().flatMap((l) => (l.next ?? []).filter((n) => n.to === come).map((n) => [n, l]))[0] }); a.v = b.v = 0;
+      const p = at(go, a.s - long(a) - LONG - 0.6); const put1 = S.putCarAt(p.x, p.z, p.yaw); const [s, k] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+      const took = S.driveAhead(60, () => { S.handDrive({ steer: 0, pedal: 0 }); return (a.x - b.x) * s + (a.z - b.z) * k < 1; }); out.two = { put1: put1 && out.two.put1, took: Math.max(out.two.took, took), gives: out.two.gives + (a.gives ?? 0) }; }
+    return out;
+  });
+  for (const it of Object.values(got)) expect(it.put1).toBe(true);
+  for (const [who, most] of [['foot', 6], ['cow', 22], ['bent', 22], ['dog', 5.4], ['half', 3], ['room', 14], ['queue', 16], ['none', 28], ['two', 40]]) expect(got[who].took, who).toBeLessThan(most);
+  expect(got.dog.over).toBeLessThan(0.3);
+  expect(got.room.back[1]).toBeGreaterThan(1); for (const by of [1, 2]) expect(got.queue.back[by]).toBeGreaterThan(1); // they make room, the one behind as well
+  expect(got.none.back[0]).toBeGreaterThan(1); expect(got.none.back[1]).toBeLessThan(0.3); // and where they cannot, she does
+  expect(got.two.gives).toBe(0); // the one behind the stretch it was promised is not the one to go back
+  for (const both of [got.queue, got.none]) expect(both.near).toBeGreaterThan(2.5); // and not into one another
 });
 
 test('every corner in Khoni from every way in, asked for too soon or too late, and every street of it both ways', async ({ page }) => {

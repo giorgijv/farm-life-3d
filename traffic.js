@@ -663,6 +663,20 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
         if (back && short(c, back)) { c.out = 0; claim(c, c.wantOff, back); }
       }
     }
+    /* Nose to nose with hers, and she would go on: it backs away and lets her by, and
+       so does whoever is close behind it. And so does one of any two, after a while: sooner the one that is not to go first. */
+    const foe = first?.claim ?? first?.of;
+    if (foe && c.waited > 2 && (foe === hers ? hers.wants : c.waited > (c.claim ? 25 : 9) && foe.waited > 9 && against(foe, c) && roll() < dt)) c.gives = clock + 4;
+    if (c.gives > clock) {
+      const { x, z } = beside(c, -k.long - 0.7, c.off, p3);
+      const by = things.find((o) => !o.claim && mine(o) && gap(o, x, z) < k.wide + 0.1);
+      c.v = 0; c.wantOff = c.off; // and not round her: that is where she wants to be
+      if (by?.of?.k) by.of.gives = clock + 2;
+      else if (!by && room < 4 && (c.s > dt || c.past.length) && !town.solids.hit(x, z, k.wide)) {
+        c.s -= dt; c.roll -= dt / 0.27;
+        if (c.s < 0) { const l = c.past.shift(); c.way.unshift(l); c.s += l.length; }
+      }
+    }
     const ease = clamp(c.wantOff - c.off, -dt * Math.max(0.9, c.v * 0.6), dt * Math.max(0.9, c.v * 0.6));
     c.off += ease;
     if (c.claim && !c.wantOff && Math.abs(c.off) < 0.3) c.claim = null;

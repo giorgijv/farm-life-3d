@@ -997,6 +997,9 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
         if (off(side) && !off(-side)) side = -side;
       }
       if (p.dodging) side = p.dodging;
+      // Pushed up against a parked one, on that side: then the other, once this one is standing.
+      p.shoved = c.speed < 0.8 ? (p.shoved ?? 0) + dt : 0;
+      if (p.shoved > 1) { side = -side; p.shoved = 0; }
       p.dodging = side;
       p.fright = 1;
       p.startled = c;
@@ -1007,7 +1010,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       p.vz += (-s * side * pace - p.vz) * q;
       return true;
     }
-    p.dodging = 0;
+    p.dodging = p.shoved = 0;
     return false;
   }
 
