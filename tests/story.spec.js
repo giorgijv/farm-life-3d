@@ -75,6 +75,7 @@ test.describe('The arrival', () => {
   });
 
   test('anybody can be asked the way, says it by the streets there are, and asks for nothing', async ({ page }) => {
+    test.setTimeout(120_000); // whoever is there has to be found first
     await load(page, { story: { at: 'way', first: true } });
     await expect.poll(async () => (await now(page)).way?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(300);
     const way = (await now(page)).way;

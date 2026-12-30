@@ -113,20 +113,28 @@ test('the pigeons are on the round by day; they go up when one runs at them, and
   expect(page.broke).toEqual([]);
 });
 
-test('a glass of seeds brings them to her feet, for as long as there are any; and at dusk they have all gone to bed', async ({ page }) => {
-  await inThePark(page);
+test('a glass of seeds brings them to her feet, and when there are none left they go home; and at dusk they have all gone to bed', async ({ page }) => {
+  // Whoever walks in among them has them up and home as well: here nobody does.
+  let alone = 0; await page.route('**/birds.js*', async (route) => { const r = await route.fetch(); const is = await r.text(); const body = is.replace('peopleAt = people.state()', 'peopleAt = []'); alone += body !== is; await route.fulfill({ response: r, body }); });
+  await inThePark(page); expect(alone).toBe(1);
   const r = await page.evaluate(async () => {
     const s = window.Farm3DScene; const b = window.Farm3DBridge; const { seeds } = window.park; const o = {}; window.told = []; const show = window.showToast; window.showToast = (m) => { window.told.push(m); show(m); };
     s.putFarmerAt(seeds.buyer.x, seeds.buyer.z, seeds.buyer.yaw); s.khoniPeopleRun(3); await b.counter.ready();
     for (let k = 0; k < 90 && s.reachable()?.type !== 'counter'; k += 1) { s.khoniPeopleRun(1, 0.1); await new Promise((d) => requestAnimationFrame(d)); }
     o.type = s.reachable()?.type; const close = () => s.khoniBirds().birds.filter((q) => q.kind === 'pigeon' && q.do !== 'fly' && Math.hypot(q.x - seeds.buyer.x, q.z - seeds.buyer.z) < 5).length;
     o.before = close(); const coins = b.getState().coins; document.getElementById('actionPrompt').click(); await new Promise((d) => setTimeout(d, 300)); const line = [...document.querySelectorAll('#counter .counter-line')].find((l) => /pigeons/.test(l.textContent)); o.line = !!line; line?.click(); o.paid = coins - b.getState().coins;
-    o.says = document.getElementById('counter').textContent; for (let k = 0; k < 24 && close() < 12; k += 1) s.khoniPeopleRun(1); o.come = close(); s.khoniPeopleRun(60); o.later = close();
+    o.says = document.getElementById('counter').textContent; for (let k = 0; k < 24 && close() < 12; k += 1) s.khoniPeopleRun(1); o.come = close();
+    // On their feet, and nowhere that any of them lives.
+    const strays = () => { const { birds, homes } = s.khoniBirds(); return birds.filter((q) => q.kind === 'pigeon' && q.do !== 'fly' && Math.hypot(q.x - seeds.buyer.x, q.z - seeds.buyer.z) > 5 && !homes.some((h) => h.kind === 'pigeon' && Math.hypot(q.x - h.x, q.z - h.z) < h.r + 2.1)).length; };
+    s.khoniPeopleRun(20); o.walked = strays();
+    // And she goes, as she too would have them up when there is no more to be had of her.
+    const [ux, uz] = [seeds.buyer.x - window.park.x, seeds.buyer.z - window.park.z]; const far = 1 + 15 / Math.hypot(ux, uz); s.putHerAt(window.park.x + ux * far, window.park.z + uz * far);
+    s.khoniPeopleRun(50); o.later = close(); o.lost = strays();
     window.itIs = 21.5; s.khoniPeopleRun(14); o.night = s.khoniBirds().birds.map((q) => q.do).filter((d) => d !== 'gone').length; o.idle = s.throwSeeds();
     window.itIs = 9; s.khoniPeopleRun(9); o.morning = s.khoniBirds().birds.filter((q) => q.kind === 'pigeon' && q.do !== 'fly' && q.do !== 'gone').length; return o;
   });
   expect(r.type, JSON.stringify(r)).toBe('counter'); expect(r.line).toBe(true); expect(r.paid).toBe(2); expect(r.says).toMatch(/out of nowhere there are \d+ of them/);
-  expect(r.come, JSON.stringify(r)).toBeGreaterThan(9); expect(r.come).toBeGreaterThan(r.before + 5); expect(r.later).toBeLessThan(r.come);
+  expect(r.come, JSON.stringify(r)).toBeGreaterThan(9); expect(r.come).toBeGreaterThan(r.before + 5); expect(r.later, JSON.stringify(r)).toBeLessThan(3); expect(r.walked).toBe(0); expect(r.lost).toBe(0);
   expect(r.night, JSON.stringify(r)).toBe(0); expect(r.idle).toBe(0); expect(r.morning).toBeGreaterThan(9);
 });
 

@@ -110,7 +110,7 @@ jobs:
         env:
           # How the tests are dealt out. Every one is in one part and no more,
           # whatever these are; without them all parts have the same number.
-          PWTEST_SHARD_WEIGHTS: '57:33:28:22:65:88:78:67:56:61:35:52:48:66:60:44:51:58:52:54'
+          PWTEST_SHARD_WEIGHTS: '57:33:28:20:67:88:78:67:56:61:35:52:48:66:60:44:51:58:52:54'
 
       - name: Upload report on failure
         if: failure()

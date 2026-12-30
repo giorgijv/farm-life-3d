@@ -1226,7 +1226,7 @@ test.describe('Khoni: the people', () => {
         s.khoniDeaf(kind === 'deaf');
         let tries = 0;
         // If nobody of those there are stands where one can be driven at, the next that come may.
-        for (let round = 0; round < 8 && tries < 2; round += 1) for (const p of (round ? s.khoniPeopleRun(6) : s.khoniPeople().who).filter((q) => q.do === (kind === 'deaf' ? 'talk' : kind))) {
+        for (let round = 0; round < 24 && tries < 2; round += 1) for (const p of (round ? s.khoniPeopleRun(6) : s.khoniPeople().who).filter((q) => q.do === (kind === 'deaf' ? 'talk' : kind))) {
           if (tries > 1) break;
           let from = null;
           // Nor with anybody else on the way, who would stop it first.

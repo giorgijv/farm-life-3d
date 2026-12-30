@@ -9,7 +9,8 @@
  * is always wholly inside the picture. It is said as well as shown.
  *
  * What people say as she passes, a word or two, which is only shown: a street
- * read out loud would be nothing but good mornings.
+ * read out loud would be nothing but good mornings. Nobody says it over
+ * somebody else's.
  *
  * And the note under the map: what, for whom, where, and a way to give it
  * back.
@@ -91,10 +92,11 @@ export function buildSpeech({ host, onDrop, onGo }) {
     return { bar: bar ? Math.max(8, bar.bottom + 6) : 8, map: map && under ? { left: Math.min(map.left, under.left), bottom: under.bottom } : map };
   }
 
+  /** Where it has been put; nothing, where it is not to be seen. */
   function put(b, camera, w, h, keep) {
     const s = onScreen(b.at(), camera, w, h);
     const away = !s || s.x < -40 || s.x > w + 40 || s.y < -40 || s.y > h + 40;
-    if (away && !keep) { b.el.style.visibility = 'hidden'; return; }
+    if (away && !keep) { b.el.style.visibility = 'hidden'; return null; }
     b.el.style.visibility = '';
     /* Its size is only asked for when what it says changes: to ask after
        moving it would have the page laid out again on every frame. */
@@ -115,7 +117,9 @@ export function buildSpeech({ host, onDrop, onGo }) {
     b.el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
     b.el.style.setProperty('--tail', `${Math.max(16, Math.min(b.w - 16, x - left)).toFixed(1)}px`);
     b.el.classList.toggle('adrift', away);
+    return { left, top, right: left + b.w, bottom: top + b.h };
   }
+  const over = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   const hush = (b) => { b.el.hidden = true; b.at = null; b.until = 0; };
 
   let noted = '';
@@ -168,10 +172,12 @@ export function buildSpeech({ host, onDrop, onGo }) {
       const h = host.clientHeight;
       if (!w || !h) return;
       for (const b of [main, ...passing]) if (b.at && now > b.until) hush(b);
-      for (const b of passing) {
-        if (!b.at) continue;
+      const said = [];
+      for (const b of passing.filter((k) => k.at).sort((p1, p2) => p1.until - p2.until)) {
         b.el.classList.toggle('under', !!main.at); // one at a time
-        put(b, camera, w, h, false);
+        const at = put(b, camera, w, h, false);
+        if (at && said.some((s) => over(at, s))) hush(b); // whoever was first
+        else if (at) said.push(at);
       }
       if (mark.at) {
         mark.el.classList.toggle('under', !!main.at);

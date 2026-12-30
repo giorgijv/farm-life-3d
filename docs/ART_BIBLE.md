@@ -9947,7 +9947,22 @@ Asked for: to see where one stands and which way one is going while playing, and
 - **What it brought to light.** To touch the farm puts a sheet away, and with the sheet gone the map is there again, under the same finger: and was opened by it. The
   smaller map had it too, in fewer places. A touch that puts something away does only that now (`tests/sheets.spec.js`).
 - **What it costs.** Two in a hundred of a telephone's picture, which is more than was given to it before (`tests/hand.spec.js`): thirteen at the most now, and not
-  ten, and that only on the smallest and in the widest letters. Nothing before the first picture. The words under it are looked at four times a second and written only when they change.
+  ten, and that only on the smallest and in the widest letters. With a slip under the map there as well, only which way and how far is written, and not the street: GitHub's
+  letters are a little wider than ours, and there it was half of one in a hundred too much. Nothing before the first picture. The words under it are looked at four times a second and written only when they change.
+
+## 139. A dog's head
+
+Seen on the first picture of the park that was sharp enough: a dog came by with the muzzle of an anteater and a hook on its head.
+
+- **From the eye to the end of the nose it was fourteen centimetres**, on a dog of fifty-six and thin at that. It is eleven now, and the muzzle is deeper where it leaves
+  the skull (`tools/beasts/dog.py`; the other five in the file are the same to the last byte).
+- **The hook was an ear.** It had been made as a strip facing straight forward and folded over its edge, so from the side it was
+  a line with a bend in it. Now it faces forward and out, is hollow, and is folded over its own face, close to it. `tests/beasts.spec.js` measures both.
+- **Two who said hello at once did so over each other** (`speech.js`). Whoever is second keeps it to themselves.
+- **Pigeons that had been fed stood at the gate for good.** With the seeds gone, whoever of them was away from its own round had nowhere it was
+  allowed to walk to, and stood there until somebody walked in among them: twenty-three of them, in one run of three for four minutes. The nine at the church, too far off to have been
+  called, set out for the seeds on foot, and got stuck on the way. Now only those that saw it come down come for it (`birds.js`), and when there is none left they are
+  home inside half a minute. The test for it had passed because usually somebody did walk in among them; now nobody does in it.
 
 ## Verified, not assumed
 

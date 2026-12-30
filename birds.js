@@ -163,18 +163,20 @@ export function buildBirds({ town, cry = () => {}, seed = 41 }) {
     for (const b of h.list) if (b.do !== 'fly' && b.do !== 'gone') { b.wait = Math.min(0.9, Math.hypot(b.x - x, b.z - z) * 0.07) + roll() * 0.2; b.do = 'off'; b.from = [x, z]; n += 1; }
     if (n > 2 && h.kind === 'pigeon') cry('wings', h.x, h.z);
   }
+  /** What is thrown down is for those that saw it come down. */
+  const food = (h) => (h.sees ? crumbs : null);
   const landing = (b) => {
-    const { ground } = b.home; let best = null; let most = -1;
+    const { ground } = b.home; const seeds = food(b.home); let best = null; let most = -1;
     for (let k = 0; k < 7; k += 1) {
       let [x, z] = pick(ground);
-      if (crumbs && b.kind === 'pigeon') { const a = roll() * TAU; const q = range(0.7, 2.6); [x, z] = [crumbs.x + Math.sin(a) * q, crumbs.z + Math.cos(a) * q]; if (!free(x, z)) continue; }
+      if (seeds) { const a = roll() * TAU; const q = range(0.7, 2.6); [x, z] = [seeds.x + Math.sin(a) * q, seeds.z + Math.cos(a) * q]; if (!free(x, z)) continue; }
       const off = Math.hypot(x - her.x, z - her.z) + roll() * 2; if (off > most) { most = off; best = [x, z]; }
     }
     return best ?? pick(ground);
   };
 
   function step(b, dt) {
-    const sort = SORTS[b.kind]; const h = b.home; const [dx, dz] = [b.x - her.x, b.z - her.z]; const near = Math.hypot(dx, dz);
+    const sort = SORTS[b.kind]; const h = b.home; const seeds = food(h); const [dx, dz] = [b.x - her.x, b.z - her.z]; const near = Math.hypot(dx, dz);
     b.nod += ((b.do === 'peck' ? 1 : 0) * (0.55 + 0.45 * Math.sin(clock * 9 + b.id)) - Math.max(0, b.nod)) * Math.min(1, dt * 12);
     if (b.do === 'off') { b.wait -= dt; if (b.wait > 0) return; const [x, z] = b.from; const a = Math.atan2(b.x - x, b.z - z) + range(-0.6, 0.6); b.do = 'fly'; b.to = null; b.vx = Math.sin(a) * 2.4; b.vz = Math.cos(a) * 2.4; b.vy = range(3, 4.4); }
     if (b.do === 'fly') {
@@ -195,7 +197,7 @@ export function buildBirds({ town, cry = () => {}, seed = 41 }) {
     }
     if (b.do === 'gone') return;
     b.fly = Math.max(0, b.fly - dt * 5); b.y = 0; b.bank = 0;
-    const shy = (crumbs ? 0.45 : sort.shy) * (her.fast > 5 ? 2.1 : her.fast > 2.6 ? 1.35 : her.fast < 0.3 ? 0.55 : 1);
+    const shy = (seeds ? 0.45 : sort.shy) * (her.fast > 5 ? 2.1 : her.fast > 2.6 ? 1.35 : her.fast < 0.3 ? 0.55 : 1);
     if (near < shy) { scare(h, her.x, her.z); return; }
     // On its way somewhere else, out of from under somebody's feet.
     let aside = near < shy + 1.1 && her.fast > 0.3 ? [her.x, her.z] : null;
@@ -203,8 +205,8 @@ export function buildBirds({ town, cry = () => {}, seed = 41 }) {
     if (aside && (b.do !== 'walk' || !b.hurry)) { const a = Math.atan2(b.x - aside[0], b.z - aside[1]) + range(-0.5, 0.5); const p = [b.x + Math.sin(a) * 1.3, b.z + Math.cos(a) * 1.3]; if (free(...p)) { b.do = 'walk'; b.to = p; b.hurry = true; b.until = clock + 1.6; } }
     if (b.do === 'walk') {
       const [ux, uz] = [b.to[0] - b.x, b.to[1] - b.z]; const d = Math.hypot(ux, uz);
-      if (d < 0.08 || clock > b.until) { b.do = roll() < 0.7 ? 'peck' : 'stand'; b.until = clock + range(0.8, 3.2) * (crumbs ? 0.7 : 1); b.hurry = false; return; }
-      const turn = wrap(Math.atan2(ux, uz) - b.yaw); b.yaw += turn * Math.min(1, dt * 9); const v = sort.pace * (b.hurry || crumbs ? 1.9 : 1) * Math.max(0, Math.cos(turn));
+      if (d < 0.08 || clock > b.until) { b.do = roll() < 0.7 ? 'peck' : 'stand'; b.until = clock + range(0.8, 3.2) * (seeds ? 0.7 : 1); b.hurry = false; return; }
+      const turn = wrap(Math.atan2(ux, uz) - b.yaw); b.yaw += turn * Math.min(1, dt * 9); const v = sort.pace * (b.hurry || seeds ? 1.9 : 1) * Math.max(0, Math.cos(turn));
       // Round what stands there, and not in under it.
       if (!free(b.x + Math.sin(b.yaw) * 0.14, b.z + Math.cos(b.yaw) * 0.14, 0.06) && free(b.x, b.z, 0.06)) { b.do = 'stand'; b.y = 0; b.until = clock + 0.15; b.hurry = false; return; }
       if (b.kind === 'sparrow') { b.beat += dt * 13; const hop = Math.sin(b.beat); if (hop > -0.2) { b.x += Math.sin(b.yaw) * v * dt; b.z += Math.cos(b.yaw) * v * dt; } b.y = Math.max(0, hop) * 0.045; }
@@ -213,9 +215,11 @@ export function buildBirds({ town, cry = () => {}, seed = 41 }) {
     }
     if (clock < b.until) return;
     if (roll() < 0.35) { b.do = roll() < 0.6 ? 'peck' : 'stand'; b.until = clock + range(0.7, 2.6); return; }
+    // When there is no more of it they go home, by twos and threes.
+    if (!seeds && Math.hypot(b.x - h.x, b.z - h.z) > h.r + 2) { Object.assign(b, { do: 'off', from: [her.x, her.z], wait: roll() * 2 }); return; }
     // Somewhere near; or, where there is something to be had, there.
-    const a = roll() * TAU; const q = range(0.4, 1.7); const c = crumbs && b.kind === 'pigeon' ? crumbs : b; const p = [c.x + Math.sin(a) * q, c.z + Math.cos(a) * q];
-    if (free(...p) && (crumbs || Math.hypot(p[0] - h.x, p[1] - h.z) < h.r + 0.6)) { b.do = 'walk'; b.to = p; b.until = clock + 6; } else b.until = clock + 0.3;
+    const a = roll() * TAU; const q = range(0.4, 1.7); const c = seeds ?? b; const p = [c.x + Math.sin(a) * q, c.z + Math.cos(a) * q];
+    if (free(...p) && (seeds || Math.hypot(p[0] - h.x, p[1] - h.z) < h.r + 0.6)) { b.do = 'walk'; b.to = p; b.until = clock + 6; } else b.until = clock + 0.3;
   }
 
   /* Swallows are never at rest: each has a round of its own, in and out of the others'. */
@@ -277,7 +281,8 @@ export function buildBirds({ town, cry = () => {}, seed = 41 }) {
     /** Something is thrown down at (x, z): how many come for it. */
     feed(x, z, seconds = 40) {
       crumbs = { x, z, until: clock + seconds }; let n = 0;
-      for (const h of homes) if (h.kind === 'pigeon' && Math.hypot(h.x - x, h.z - z) < 45) { h.up = 0; for (const b of h.list) { if (b.do === 'gone') continue; n += 1; if (Math.hypot(b.x - x, b.z - z) > 5) { b.do = 'fly'; b.to = null; b.vy = Math.max(b.vy, 2.5); } else if (b.do !== 'fly') { b.do = 'stand'; b.until = clock + roll(); } } }
+      for (const h of homes) h.sees = h.kind === 'pigeon' && Math.hypot(h.x - x, h.z - z) < 45;
+      for (const h of homes) if (h.sees) { h.up = 0; for (const b of h.list) { if (b.do === 'gone') continue; n += 1; if (Math.hypot(b.x - x, b.z - z) > 5) { b.do = 'fly'; b.to = null; b.vy = Math.max(b.vy, 2.5); } else if (b.do !== 'fly') { b.do = 'stand'; b.until = clock + roll(); } } }
       if (n > 2) cry('wings', x, z);
       return n;
     },

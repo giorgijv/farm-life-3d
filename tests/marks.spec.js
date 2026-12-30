@@ -278,3 +278,18 @@ test('that the battery is nearly out is said once, and only if it is not being s
   await page.evaluate(() => setHowOften('sparing')); await goes(0.15); expect(await said()).toBe(0);
   await page.evaluate(() => setHowOften('even')); await goes(0.14); await goes(0.13); await goes(0.12); await expect.poll(said).toBe(1);
 });
+
+test('two who say hello at once do not say it over each other, and one further along is heard as well', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate(async () => {
+    const [{ buildSpeech }, THREE] = [await import('./speech.js'), await import('three')];
+    const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0;width:390px;height:780px'; document.body.append(host);
+    const speech = buildSpeech({ host }); const camera = new THREE.PerspectiveCamera(50, 390 / 780, 0.1, 100); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    const at = (x, y) => () => ({ x, y, z: -8 }); const say = (en, x, y, now) => speech.pass({ ka: 'გამარჯობა!', en, at: at(x, y), now });
+    const up = () => [...host.querySelectorAll('.speech-passing')].filter((b) => !b.hidden && b.style.visibility !== 'hidden').map((b) => b.lastChild.textContent).sort();
+    say('first', 0, 0, 0); say('beside it', 0.3, 0.1, 50); say('further along', 0, 2.4, 60); speech.draw(camera, 100, { x: 0, z: 0 }); const both = up();
+    speech.draw(camera, 1200, { x: 0, z: 0 }); const still = up(); speech.draw(camera, 1905, { x: 0, z: 0 }); const last = up(); speech.draw(camera, 3000, { x: 0, z: 0 });
+    return { both, still, last, end: up() };
+  });
+  expect(got).toEqual({ both: ['first', 'further along'], still: ['first', 'further along'], last: ['further along'], end: [] });
+});

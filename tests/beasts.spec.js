@@ -71,6 +71,11 @@ test('all six are whole, stand on their feet, and are made of less far off', asy
   const has = Object.fromEntries(got.map((f) => [f.name, f.sorts]));
   expect(has.cow).toEqual(expect.arrayContaining([3, 4, 5, 6])); // horns, hooves, an udder and the end of a tail
   expect(has.dog).toContain(8); // the tag in its ear
+  // From its eye to the end of its nose, which was as long as an anteater's; and an ear is as broad seen from the side as from before.
+  const dog = await page.evaluate(() => { const f = window.stock.figures.get('dog'); const { position, bone, pull, kind } = f.geo.attributes; const { reach } = window.stock; let nose = -9; const ear = [[9, -9], [9, -9]];
+    for (let i = 0; i < position.count; i += 1) { const [x, z] = [position.getX(i) * reach, position.getZ(i) * reach]; if (kind.getX(i) === 7) nose = Math.max(nose, z); if (!kind.getX(i) && bone.getX(i) === 26 && pull.getX(i) > 0.8) [x, z].forEach((v, k) => { ear[k] = [Math.min(ear[k][0], v), Math.max(ear[k][1], v)]; }); }
+    return { muzzle: nose - f.eyes[0][0][2], ear: ear.map(([a, b]) => b - a) }; });
+  expect(dog.muzzle).toBeGreaterThan(0.08); expect(dog.muzzle).toBeLessThan(0.125); for (const broad of dog.ear) expect(broad).toBeGreaterThan(0.045);
   expect(has.pig).toEqual(expect.arrayContaining([4, 7])); // trotters, and a snout
   expect(has.hen).toEqual(expect.arrayContaining([9, 10, 11, 12]));
 });
