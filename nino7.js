@@ -9,10 +9,7 @@
  * rusted red tin roof, a stair up the outside of it between curling white
  * railings, and a small carved gable of its own over a pair of pink doors.
  *
- * What is behind and beside the house in the photograph nobody can see. That was
- * drawn by hand, and plot.js has it: a yard of trees and roses in front, grapes
- * behind the house and the garage beside them, the animals down the right, and
- * the farm across the whole of the back.
+ * What cannot be seen in the photograph was drawn by hand, and plot.js has it.
  *
  * Everything is in the plot's own frame: x along the street, to the right as
  * the house is looked at, and z towards the street. It is written into the
@@ -136,6 +133,13 @@ function curl(pen, x, y, r, from, to, z, hex, t = 0.028, n = 6) {
     if (last) strip(pen, last, p, t, z, hex);
     last = p;
   }
+}
+
+/* The number, white on blue: it goes with the gate it is on. */
+function seven(pen, x, y) {
+  pen.box(x, y - 0.13, 0.05, 0.34, 0.26, 0.02, '#2a56a5', 'B');
+  strip(pen, [x - 0.07, y + 0.07], [x + 0.075, y + 0.07], 0.035, 0.065, '#ffffff');
+  strip(pen, [x + 0.065, y + 0.08], [x - 0.02, y - 0.08], 0.035, 0.066, '#ffffff');
 }
 
 /* One leaf of a gate, hung at x = 0 and reaching to x = `w`: close bars at the
@@ -276,6 +280,9 @@ function backStair(pen, near, half, { u0, u1, w, run, n }, h) {
 
 function house(pen, near, solids, views) {
   const { w, d, low, high } = PLAN.house;
+  const [mu, mv] = HOUSE.mid; // it is built from there
+  /** How far along a wall something is, as counted by whoever looks at it. */
+  const on = (side, along) => ('kr'.includes(side) ? -1 : 1) * (along - ('kf'.includes(side) ? mu : mv));
   const top = low + high;
   const roll = dice(77);
   const body = { w, d, x: 0, z: 0 };
@@ -293,7 +300,7 @@ function house(pen, near, solids, views) {
 
   /* Up at the top of the stair: a pair of pink doors with a light over them,
      and beside them a window nearly as tall as they are. */
-  const door = PLAN.door;
+  const door = on('f', PLAN.door);
   const sill = low + 0.05;
   pen.panel('f', w, d, door, sill, 1.72, 2.36, 0.03, WHITE);
   for (const s of [-1, 1]) {
@@ -304,9 +311,8 @@ function house(pen, near, solids, views) {
   }
   near.box(door + 0.07, sill + 0.92, d / 2 + 0.1, 0.04, 0.12, 0.04, '#5b5148');
   glazing(pen, body, 'f', door - 1.95, sill + 0.35, 0.95, 1.9, WHITE, roll, 3);
-  glazing(pen, body, 'f', -2.95, sill + 0.35, 0.95, 1.9, WHITE, roll, 3);
-  for (const u of [-1.5, 1.5]) for (const s of ['l', 'r']) glazing(pen, body, s, u, sill + 0.55, 0.95, 1.5, WHITE, roll);
-  for (const u of [2.9, -1.2]) glazing(pen, body, 'k', u, sill + 0.55, 0.95, 1.5, WHITE, roll);
+  glazing(pen, body, 'f', on('f', -2.95), sill + 0.35, 0.95, 1.9, WHITE, roll, 3);
+  for (const [s, along] of HOUSE.panes) glazing(pen, body, s, on(s, along), sill + 0.55, 0.95, 1.5, WHITE, roll);
   /* Below, the half cellar: a plank door beside the stair and another behind,
      and low windows with bars in them, up under its ceiling. */
   const planks = (side, u, high) => {
@@ -314,10 +320,10 @@ function house(pen, near, solids, views) {
     for (let i = 0; i < 4; i += 1) near.panel(side, w, d, u - 0.36 + i * 0.24, 0.03, 0.22, high, 0.045, i % 2 ? '#7d6650' : '#86705a');
     for (const y of [0.35, high - 0.35]) near.panel(side, w, d, u, y, 0.94, 0.09, 0.058, '#4f4238');
   };
-  planks('f', HOUSE.doors.cellar.u, 1.66);
-  planks('k', -HOUSE.doors.under.u, 1.62);
+  planks('f', on('f', HOUSE.doors.cellar.u), 1.66);
+  planks('k', on('k', HOUSE.doors.under.u), 1.62);
   for (const [s, along] of HOUSE.slits) {
-    const u = 'kr'.includes(s) ? -along : along; // as each is counted by whoever looks at it
+    const u = on(s, along);
     pen.panel(s, w, d, u, 0.86, 0.86, 0.6, 0.02, '#d9d1c1');
     pen.of(KIND.glass(0.2)).panel(s, w, d, u, 0.93, 0.72, 0.46, 0.035, '#46545c').of(1);
     for (const i of [-1, 0, 1]) near.panel(s, w, d, u + i * 0.2, 0.93, 0.025, 0.46, 0.06, '#4b4a48');
@@ -327,14 +333,15 @@ function house(pen, near, solids, views) {
      glass in the top half, at the head of a stair along the wall, and a lean-to
      of tin over it. */
   const { back } = HOUSE.stairs;
-  const behind = -HOUSE.doors.back.u;
+  const [u0, u1, end] = [back.u0, back.u1, STAIR_END].map((u) => u - mu);
+  const behind = on('k', HOUSE.doors.back.u);
   pen.panel('k', w, d, behind, sill, 1.12, 2.22, 0.03, WHITE);
   pen.panel('k', w, d, behind, sill + 0.02, 0.9, 2.06, 0.055, '#8f6f52');
   for (const s of [-1, 1]) near.panel('k', w, d, behind + s * 0.21, sill + 0.14, 0.32, 0.72, 0.068, '#7b5d43');
   pen.of(KIND.glass(0.3)).panel('k', w, d, behind, sill + 1.02, 0.7, 0.92, 0.068, '#5f7a8a').of(1);
   for (const u of [-0.12, 0.12]) near.panel('k', w, d, behind + u, sill + 1.02, 0.03, 0.92, 0.075, '#8f6f52');
   near.panel('k', w, d, behind - 0.38, sill + 0.9, 0.04, 0.14, 0.09, '#5b5148');
-  backStair(pen, near, d / 2, back, low);
+  backStair(pen, near, d / 2, { ...back, u0, u1 }, low);
 
   /* The roof: rusted red tin in sheets, no two of them gone the same way. */
   const rise = 1.65;
@@ -405,11 +412,11 @@ function house(pen, near, solids, views) {
   const rail = (xa, za, xb, zb) => solids.wall(...pen.world(xa, za), ...pen.world(xb, zb), 0.08, 1.4, 'rail');
   for (const s of [-1, 1]) rail(door + s * 0.85, d / 2, door + s * 0.85, d / 2 + out);
   const edge = -d / 2 - back.w;
-  solids.box(...pen.world((STAIR_END + back.u1) / 2, -d / 2 - back.w / 2), back.u1 - STAIR_END, back.w, LOT.yaw, 1.4, 'stair');
-  rail(STAIR_END, edge, back.u1, edge);
-  rail(back.u1, edge, back.u1, -d / 2);
-  views.box(...pen.world((back.u0 + back.u1) / 2 - 0.4, -d / 2 - back.w / 2), back.u1 - back.u0 + 0.8, back.w, LOT.yaw, low + 0.05, 'stair').y0 = low - 0.2;
-  views.box(...pen.world(HOUSE.doors.back.u, -d / 2 - 0.5), 1.6, 1.05, LOT.yaw, low + 2.85, 'lean-to').y0 = low + 2.4;
+  solids.box(...pen.world((end + u1) / 2, -d / 2 - back.w / 2), u1 - end, back.w, LOT.yaw, 1.4, 'stair');
+  rail(end, edge, u1, edge);
+  rail(u1, edge, u1, -d / 2);
+  views.box(...pen.world((u0 + u1) / 2 - 0.4, -d / 2 - back.w / 2), u1 - u0 + 0.8, back.w, LOT.yaw, low + 0.05, 'stair').y0 = low - 0.2;
+  views.box(...pen.world(-behind, -d / 2 - 0.5), 1.6, 1.05, LOT.yaw, low + 2.85, 'lean-to').y0 = low + 2.4;
   views.box(...pen.world(door, d / 2 + pd / 2), pw + 0.3, pd + 0.3, LOT.yaw, py + gable, 'porch').y0 = py - 0.4;
   return { out, top: top + rise };
 }
@@ -712,6 +719,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
      between them. The drive is asphalt from the road to the gate and grass with
      two wheel tracks in it after that, as far as the garage. */
   const { house: H, door, garage: G, grapes: V, long: L, farm: F, track } = PLAN;
+  const stair = HOUSE.nought.x + door;
   oblong(-HW, -HD, HW, HD, 0.012, '#83b356');
   oblong(-HW + 0.3, -HD + 0.3, HW - 0.3, F.z, 0.018, '#93a75a', 0.8);
   const BARE = '#a39c74';
@@ -742,14 +750,14 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     }
   }
   const foot = H.z + H.d / 2 + STAIR_OUT;
-  oblong(H.x + door - 0.6, foot - 0.4, H.x + door + 0.6, foot + 0.9, 0.026, '#b7ad92', 0.6);
-  flat([[H.x + door - 0.6, foot + 0.3], [H.x + door + 0.6, foot + 0.9], [gate.x1 - 0.9, gate.z - 0.3], [wicket.x0 + 0.3, gate.z - 0.3]], 0.025, '#b0a688', 0.65);
+  oblong(stair - 0.6, foot - 0.4, stair + 0.6, foot + 0.9, 0.026, '#b7ad92', 0.6);
+  flat([[stair - 0.6, foot + 0.3], [stair + 0.6, foot + 0.9], [gate.x1 - 0.9, gate.z - 0.3], [wicket.x0 + 0.3, gate.z - 0.3]], 0.025, '#b0a688', 0.65);
   // To the cellar's door, and out to the stair behind.
-  const cellar = H.x + HOUSE.doors.cellar.u;
-  flat([[cellar - 0.55, H.z + H.d / 2], [cellar + 0.55, H.z + H.d / 2], [H.x + door - 0.6, foot + 0.2], [H.x + door - 0.9, foot + 0.5]].reverse(), 0.0238, BARE, 0.75);
+  const cellar = HOUSE.nought.x + HOUSE.doors.cellar.u;
+  flat([[cellar - 0.55, H.z + H.d / 2], [cellar + 0.55, H.z + H.d / 2], [stair - 0.6, foot + 0.2], [stair - 0.9, foot + 0.5]].reverse(), 0.0238, BARE, 0.75);
   // From the stair round the right of the house to the back.
   const beside = H.x + H.w / 2 + 0.95;
-  flat([[H.x + door + 0.5, foot - 0.3], [H.x + door + 0.5, foot + 0.6], [beside + 0.5, H.z + H.d / 2 - 0.4], [beside - 0.45, H.z + H.d / 2 - 0.9]], 0.024, BARE, 0.75);
+  flat([[stair + 0.5, foot - 0.3], [stair + 0.5, foot + 0.6], [beside + 0.5, H.z + H.d / 2 - 0.4], [beside - 0.45, H.z + H.d / 2 - 0.9]], 0.024, BARE, 0.75);
   oblong(beside - 0.45, back - 0.4, beside + 0.5, H.z + H.d / 2 - 0.3, 0.024, BARE, 0.75);
 
   /* The wall on the street, both sides of the gate, each turning in to its
@@ -778,12 +786,6 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   const home = house(pen.from(hx, hz), near.from(hx, hz), solids, views);
 
   for (const x of [wicket.x0, gate.x0, gate.x1]) gatePost(pen, solids, x, gate.z, 1.95);
-  // The number, white on blue, on the gatepost where the postwoman looks.
-  const plate = near.from((wicket.x0 + wicket.x1) / 2, gate.z + 0.02);
-  const PLATE_Y = 1.18;
-  plate.box(0, PLATE_Y, 0.03, 0.34, 0.26, 0.02, '#2a56a5', 'B');
-  strip(plate, [-0.07, PLATE_Y + 0.2], [0.075, PLATE_Y + 0.2], 0.035, 0.045, '#ffffff');
-  strip(plate, [0.065, PLATE_Y + 0.21], [-0.02, PLATE_Y + 0.05], 0.035, 0.046, '#ffffff');
 
   const plant = (what, x, z, hgt, r, crown) => {
     const type = crown ?? 'round';
@@ -856,7 +858,9 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   swing.name = 'nino7-gates';
   const hang = (x, w, way) => {
     const one = new Blocks(400);
-    gateLeaf(one.at(0, 0).on('solid'), w, 1.82);
+    const leaf = one.at(0, 0).on('solid');
+    gateLeaf(leaf, w, 1.82);
+    if (!leaves.length) seven(leaf, 0.91, 1.12);
     const group = one.build({ solid: materials.near });
     const pivot = new THREE.Group();
     pivot.add(group);
@@ -901,12 +905,12 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     },
     gate: { x: gx, z: gz },
     wicket: { x: wx, z: wz },
-    door: (() => { const [x, z] = pen.world(hx + door, foot + 0.2); return { x, z }; })(),
+    door: (() => { const [x, z] = pen.world(stair, foot + 0.2); return { x, z }; })(),
     /* The four ways into the house: where one stands outside each, which way is
        out, and what it is a door to. */
-    doors: Object.entries(HOUSE.doors).map(([id, { floor, u, side, w: wide }]) => {
-      const { out, in: within } = doorSteps(id);
-      const [x, z] = houseToTown(...out); const [ix, iz] = houseToTown(...within); const [ax, az] = houseToTown(u, side * HOUSE.half.v);
+    doors: Object.entries(HOUSE.doors).map(([id, { floor, w: wide }]) => {
+      const { at, out, in: within } = doorSteps(id);
+      const [x, z] = houseToTown(...out); const [ix, iz] = houseToTown(...within); const [ax, az] = houseToTown(...at);
       const long = Math.hypot(x - ax, z - az);
       return { id, floor, x, z, in: { x: ix, z: iz }, at: { x: ax, z: az }, off: long, out: { x: (x - ax) / long, z: (z - az) / long }, half: wide / 2, up: floor === 'up' ? HOUSE.up : 0 };
     }),

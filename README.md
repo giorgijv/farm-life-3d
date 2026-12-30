@@ -27,7 +27,8 @@ building goes down the right-hand side, in four parts. The town is all round, an
 below): the game opens in the yard, and the gate is open.
 
 **The house can be gone into.** Up the stair and in at the front door, or by the one behind: a
-long room with a table for guests, her bedroom, another for whoever stays, and a hall at each end. Under it is
+long room with a table for guests and a black piano, her bedroom, another for whoever stays with a door from the one to the
+other, and a hall at each end, the one behind with a bed under its window. Under it is
 a half basement, 50 cm in the ground, with a door of its own at the front and one at the back: the kitchen,
 which is the only one and has the only fire in the house; a room to sit in with a television, straight in from the
 garden; what is put by for the winter, and the wine in the floor before it; and the firewood in the hall. There is

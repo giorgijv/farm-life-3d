@@ -136,8 +136,8 @@ function right(o, what, rises, { up }) {
 for (const k of ['front', 'back']) test(`up and down the stair ${k === 'front' ? 'before' : 'behind'} number 7; and before the door she stands on what lies there`, async ({ page }) => {
   await game(page);
   const got = await page.evaluate(async (which) => {
-    const s = window.Farm3DScene; const { HOUSE, PLAN, STAIR_END, STAIR_OUT, doorSteps, houseToTown } = await import('/plot.js'); const HV = PLAN.house.d / 2; const { front } = HOUSE.stairs; const v = -HV - 0.47; const door = houseToTown(...doorSteps(which).out);
-    const [foot, top] = which === 'front' ? [houseToTown(front.u, HV + STAIR_OUT + 1.4), houseToTown(front.u, HV + 0.75)] : [houseToTown(STAIR_END - 1.2, v), houseToTown(3.1, v)];
+    const s = window.Farm3DScene; const { HOUSE, STAIR_END, STAIR_OUT, doorSteps, houseToTown } = await import('/plot.js'); const { front } = HOUSE.stairs; const v = HOUSE.side.k - 0.47; const door = houseToTown(...doorSteps(which).out);
+    const [foot, top] = which === 'front' ? [houseToTown(front.u, HOUSE.side.f + STAIR_OUT + 1.4), houseToTown(front.u, HOUSE.side.f + 0.75)] : [houseToTown(STAIR_END - 1.2, v), houseToTown(3.1, v)];
     const o = { up: window.over(foot, top, s.putHerAt, HOUSE.up), down: window.over(top, foot, s.putHerAt, HOUSE.up) };
     s.putHerAt(...door); s.pushOn(0, 0, 0.1, 0.05, true); o.stands = [s.farmerFeet(), s.drawnAt(...door, 2.5)]; return o;
   }, k);
@@ -148,8 +148,8 @@ for (const k of ['front', 'back']) test(`up and down the stair ${k === 'front' ?
 test('and the three down into the cellar', async ({ page }) => {
   await game(page);
   const got = await page.evaluate(async () => {
-    const s = window.Farm3DScene; const { HOUSE, PLAN, houseToTown } = await import('/plot.js'); const HV = PLAN.house.d / 2; const o = {}; s.enter('cellar'); s.walkOn(0.1);
-    for (const [id, d] of Object.entries(HOUSE.doors)) if (d.floor === 'low') { const [top, foot] = [0.5, id === 'under' ? 2 : 1.1].map((off) => houseToTown(d.u, d.side * (HV - off))); o[id] = { rises: 3, up: window.over(foot, top, s.putHerAt, PLAN.house.down), down: window.over(top, foot, s.putHerAt, PLAN.house.down) }; }
+    const s = window.Farm3DScene; const { HOUSE, PLAN, doorSteps, houseToTown } = await import('/plot.js'); const o = {}; s.enter('cellar'); s.walkOn(0.1);
+    for (const [id, d] of Object.entries(HOUSE.doors)) if (d.floor === 'low') { const [top, foot] = [0.5, id === 'under' ? 2 : 1.1].map((off) => houseToTown(d.u, doorSteps(id).at[1] - d.side * off)); o[id] = { rises: 3, up: window.over(foot, top, s.putHerAt, PLAN.house.down), down: window.over(top, foot, s.putHerAt, PLAN.house.down) }; }
     return { o, floor: s.house().floor };
   });
   expect(got.floor).toBe('low'); expect(Object.keys(got.o)).toHaveLength(2);

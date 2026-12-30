@@ -211,8 +211,9 @@ for (const level of ['simple', 'medium']) test(`a torch lights the road in front
       for (const on of [1.8, 2.3, 2.8, 3.3]) for (const aside of [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]) { const p = s.onScreen(at.x + Math.sin(way) * on - Math.cos(way) * aside, 0.05, at.z + Math.cos(way) * on + Math.sin(way) * aside); const d = g.getImageData(Math.round(p.x * k) - 1, Math.round(p.y * k) - 1, 3, 3).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; out.push(sum / 27); }
       return out;
     };
-    await new Promise((r) => setTimeout(r, 2500)); const before = await look(); st.torch = true; const night = await look(); st.torch = false; const after = await look(); st.torch = true; const dark = before.map((v, i) => Math.max(v, after[i])); window.itIs = 12; await new Promise((r) => setTimeout(r, 2500)); const day = await look(); st.torch = false; const plain = await look(); return { dark, night, day, plain };
+    await new Promise((r) => setTimeout(r, 2500)); const before = await look(); st.torch = true; const night = await look(); st.torch = false; const after = await look(); st.torch = true; const dark = before.map((v, i) => Math.max(v, after[i])); window.itIs = 12; await new Promise((r) => setTimeout(r, 2500)); st.torch = false; const plain = [await look()]; st.torch = true; const day = await look(); st.torch = false; plain.push(await look()); return { dark, night, day, plain };
   });
   const more = lit.night.map((v, i) => v / lit.dark[i]).sort((a, b) => b - a); expect(more[3], more.map((v) => v.toFixed(2)).join(' ')).toBeGreaterThan(2); // at four of them at the least
-  const mean = (l) => l.reduce((n, v) => n + v, 0) / l.length; expect(Math.abs(mean(lit.day) - mean(lit.plain))).toBeLessThan(4); // the grass moves
+  const mean = (l) => l.reduce((n, v) => n + v, 0) / l.length; const [least, most] = lit.plain.map(mean).sort((a, b) => a - b); // the grass moves, with it and without
+  expect(mean(lit.day)).toBeGreaterThan(least - 4); expect(mean(lit.day)).toBeLessThan(most + 4);
 });

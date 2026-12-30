@@ -6321,7 +6321,7 @@ test.describe('walls she cannot walk through', () => {
        gate, the far corners, under the fruit trees, behind the garage, from in
        the garage. She has to find the way, past whatever is there, and arrive.
        In number 7's own numbers: x along the street, z towards it. */
-    const from = [[-4.4, 11], [11, 12.2], [2.2, 12.4], [-11.6, 7.4], [-9.6, -1.4], [4.8, 0.4], [2, -9.6], [-0.1, -4]];
+    const from = [[-4.4, 11], [11, 12.2], [2.2, 12.4], [-11.6, 7.9], [-9.6, -1.4], [4.8, 0.4], [2, -9.6], [-0.1, -4]];
     for (const [k, [x, z]] of from.entries()) {
       const put = await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(...window.Farm3DScene.nino7At(a, b)), [x, z]);
       expect(put, `${x}, ${z} is somewhere to stand`).toBeTruthy();

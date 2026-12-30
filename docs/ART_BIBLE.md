@@ -9837,6 +9837,32 @@ quarters of what they were given, and six of those more than nine tenths. So:
 
 Nothing of the game is changed by this, and no test asks for less than it did.
 
+## 135. A house that grows keeps its nought
+
+The house at number 7 was to be ten to fifteen square metres larger. Everything in it, two floors of furniture, every
+wall, both stairs and most of a dozen tests, was measured from the middle of it; and a house that grows to one side has
+another middle.
+
+- **The nought stays where the furniture has it.** `SIDE` in `plot.js` says how far each wall is from it, `HOUSE.mid` where the middle
+  is now. The outside is built from its middle, as before, and takes the difference off (`on()` in `nino7.js`). What stands in
+  the middle of a room has not been touched; what stands at a wall that moved is put down inside `moved(x, z, …)`
+  (`furnish.js`), by the numbers it always had.
+- **Where it could grow was measured first**: to the left there is a metre to the fence, behind there are 90 cm between the
+  stair and the garage. So it went to the street and to the right, and the drive was led round it: the middle of the car
+  passes 1.2 m from the stair at the least, and is 0.85 m wide to each side.
+- **The windows upstairs are one list** (`HOUSE.panes`), which the outside and the rooms are both built from, as the slits
+  of the half cellar were already. There cannot be one inside that is not there outside.
+- **A place that one can stand in is not yet one that one can be sent to.** The lane between the table and the couch was
+  62 cm wide, and that is less than her way is looked for in (`ways.js`: cells of 20 cm, and 27 to each side of her). Touching
+  the floor beyond it sent her to the nearest place there was a way to, and that was behind the wall, in the
+  other hall. It had been so before the piano was put there. The two are 80 cm apart now, and a test sends her
+  to every place on both floors with a hand's breadth to spare round it.
+- **What is black needs something to shine.** Drawn flat, as all the furniture is, a black piano is a hole in the
+  picture. It has a material of its own (`lacquer`), smooth enough for the lamp and the windows to be in it, and costs one
+  more draw.
+- **The number is on what it is on.** The 7 hung in the air before the narrow gate and stayed there when that opened. It
+  is part of the left half of the wide gate now, and goes with it.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:
