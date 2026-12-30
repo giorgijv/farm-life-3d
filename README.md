@@ -350,7 +350,7 @@ shows what it is called, in Georgian and English, as the plate at the corner doe
 The names are the real ones where a map has one, part of them ©
 [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; small lanes
 that no map names are called after the street they leave (docs/STREETS_PLAN.md). The snow of the Caucasus stands
-along the north. Along the streets are two hundred and sixty houses of the kind
+along the north. Along the streets are some two hundred and forty houses of the kind
 built there, raised off the ground with a balcony across the front, each with
 a yard and a gate you can walk in at, and behind them gardens and fields: hazels,
 maize, vines, tea and hay. Their windows light up in the evening,

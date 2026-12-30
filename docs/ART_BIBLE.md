@@ -9756,6 +9756,33 @@ A day is 24 minutes. To market and back at a run is three of them, and by car, a
 
 **What it cost.** Nothing before the first picture: what people say, and the bubble it is said in (`speech.js`), comes after that now, since nobody has anything to say before it. That is some eighteen hundred bytes less than step 3, with the second shelter in it.
 
+## 131. What it costs, and the whole walk
+
+*Step 5 of docs/STREETS_PLAN.md.* Twice as many houses as there were (238 for 123) and two and a half times the way between them. What a picture costs was counted from her gate, her back yard, the bazaar, the bus station, the church and the town hall, looking four ways from each, on the middling setting and on a telephone held up:
+
+| The dearest of the four, in thousands of triangles | Gate | Back yard | Bazaar | Bus station | Church | Town hall |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before the town grew | 313 | 322 | 368 | 244 | 201 | 248 |
+| Now | 252 | 296 | 347 | 281 | 247 | 203 |
+
+As much as before, then. More houses, and fewer of them in sight. The shapes of the town take 49 megabytes when one comes in, where it was 62, since most of a yard is only made when somebody is near it, and 83 for 67 when one has been all over it. And it takes a little longer to put up, on the same machine by turns: 2.1 seconds for 1.9 on the plainest setting until there is a picture, 11.7 for 11.0 on the middling one, with no graphics card in it at all.
+
+**What was not worth its price.** Each tomato on a stall threw its own shade as far as nineteen metres off, and at the bazaar that was seventy thousand triangles of three hundred. From ten metres on one sees the shade of the crate, so now that is all there is.
+
+**A tenth fewer, again.** Counted once more, at three places and four hours of the day, each left to settle for eight minutes first. Those who walk are a tenth fewer everywhere, at the bazaar everybody is an eighth fewer, and on her own quiet street a third, which was meant (§128). But by the bus station there were a few *more* than there had been: groups that stop to talk stood thirteen metres apart at the least, and there is more pavement there now to stop on. It is sixteen, and there are a few less.
+
+**On the walk** itself, on a telephone, at eight, one, twenty to eight and half past ten:
+
+- *Two women in her purple* at one bus stop, on either side of her. The purple she wears was one of the twelve colours a top can have in summer, and so was the green of the other farmer. Nobody else has either now: one looks for oneself by that.
+- *A slit between her jumper and her trousers*, when she stands on one leg, with the street showing through it. What people have on had no inside. Hers has, and so has everybody's who is made one by one and is looked at from close to; in a crowd it would cost for nothing.
+- *A row of bright dots* down her sleeve, and on her lips and ears, with the sun low behind her. What the sun still gets to of somebody it is behind is thinner than a dot of the picture, and so some dots had it and some had not, and which ones changed as she moved. It is let go of the more, the more straight behind her the sun is; from the side and from before her it is what it was, and hair, which light goes through, has it still. (Two things were tried first which were not the reason: that the shade was looked up too generously, and that it was looked up beside her.)
+
+**And the crows** ate the first bed somebody had ever sowed, ten minutes after they had been shown how. Neither they nor the wolves come on the first day now, as long as its story is not told.
+
+**And who was asked the way gave no answer**, on a slow line. What people speak in comes after the first picture, and somebody who was asked before it had come had spoken into nothing: the first thing that anybody does at the bus station. What is said waits for it now. One test in a thousand failed of this once, on a busy machine, and passed sixteen times out of sixteen when it was asked again; it was the game, and not the test.
+
+**What tests found.** The two that drive at people and park beside them had too few people to do it to once on GitHub, there being fewer; they go on now until there have been enough, and so does the one that does it in Farm City, where a quarter of the time it found nobody at all. And the one that has the minibus take her home did not know that it asks where to.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

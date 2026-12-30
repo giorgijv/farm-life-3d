@@ -240,16 +240,19 @@ const COVER = /* glsl */`
 
 /** Room for `most` of them at once, drawn wherever `add` says they are.
     `flat` is for a room, whose colours are not squeezed (interiors.js). */
-export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, straight = false, near = LEVELS }, { most = 1, name = 'bodies', toneMapped = true, aside = false } = {}) {
+export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, straight = false, near = LEVELS }, { most = 1, name = 'bodies', toneMapped = true, aside = false, lined = false } = {}) {
   const rows = new Float32Array(ROW * most * 4);
   const table = new THREE.DataTexture(rows, ROW, most, THREE.RGBAFormat, THREE.FloatType);
   table.needsUpdate = true;
   const uniforms = { stand: { value: table }, bodyReach: { value: new THREE.Vector2(reach, middle) }, skins: { value: skin }, cloths: { value: cloth } };
 
   const paint = new THREE.MeshStandardMaterial({ name: 'bodies', roughness: 0.8, metalness: 0, alphaTest: 0.5, alphaToCoverage: !straight, toneMapped });
+  /* What one has on has an inside: a jumper parts from the trousers when a hip goes out, and
+     what was seen in there was the street behind. Only for who is looked at from close to. */
+  if (lined) { paint.side = THREE.DoubleSide; paint.shadowSide = THREE.BackSide; }
   paint.color.setScalar(light); // more than all of it, where the sky lights nobody's face (graphics.js)
   paint.defines = { ...paint.defines, FLESH: 1 };
-  paint.customProgramCacheKey = () => `bodies${aside ? '-aside' : ''}${straight ? '-straight' : ''}`;
+  paint.customProgramCacheKey = () => `bodies${aside ? '-aside' : ''}${lined ? '-lined' : ''}${straight ? '-straight' : ''}`;
   paint.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -274,6 +277,7 @@ export function buildCrowd({ figures, skin, cloth, reach, middle, light = 1, str
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHEETS}`)
       .replace('#include <map_fragment>', `${COVER}
+        ${lined ? 'if ( ! gl_FrontFacing ) { if ( isCloth < 0.5 ) discard; covering.rgb *= 0.35; }' : ''}
         diffuseColor = vec4( covering.rgb * vPaint.rgb * diffuse, covering.a );
         if ( vBoot > 0.5 ) diffuseColor.rgb = ( 0.25 + 0.75 * dot( covering.rgb, vec3( 0.34 ) ) ) * vec3( 0.115, 0.05, 0.022 ) * ( vBoot < 0.53 ? 1.9 : 1.0 ) * diffuse;`)
       // Stepped aside, for the lens: all of them alike, a dot here and a dot there on the way (people.js).
@@ -396,7 +400,7 @@ const waiting = (t) => { let left = t % ROUND; for (const [does, long] of WAITS)
 /** The farmer, or whoever is behind a counter. Their own ground is nought, and
     they face the way the group they are in does. */
 export function buildFigure(stock, as, more = {}) {
-  const crowd = buildCrowd({ ...stock, near: LEVELS }, { most: 1, name: 'body', ...more }); // who is looked at is not to be stinted
+  const crowd = buildCrowd({ ...stock, near: LEVELS }, { most: 1, name: 'body', lined: true, ...more }); // who is looked at is not to be stinted
   const b = { ...atEase(), tall: as.tall, girth: as.girth, apart: as.apart, hip: as.hip, beat: more.beat ?? 1 };
   const q = Array.from({ length: POSE }, () => ({ x: 0, v: 0 }));
   const look = { x: 0, v: 0 }; let idle = 0;

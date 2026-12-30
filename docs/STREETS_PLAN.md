@@ -105,6 +105,8 @@ Each is finished, tested and live before the next is begun.
 5. **Phones, and what it costs.** Three times the houses' distances and more of them:
    how long it takes to build, how much memory, what a picture costs at the worst corner;
    every door; the whole walk.
+   *Done (v126): a picture costs what it did, and the shapes of the town a quarter more memory
+   once one has been all over it; what was found on the walk is in `docs/ART_BIBLE.md`, 131.*
 
 ## What to be careful of
 

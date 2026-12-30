@@ -144,7 +144,7 @@ test('what is for sale is what is ripe, lies in its crate, and is less far off',
       seasons[season] = { stock: wares.state().map((s) => [s.sort, s.stock]), most, levels, where, out };
     }
     // The same stall, from further and further.
-    const far = [2.5, 12, 40, 80].map((d) => { camera.position.set(0, 1.6, d); settle('winter'); const [s] = wares.state(); return { level: s.level, triangles: s.triangles, shown: wares.places[0].mesh.visible }; });
+    const far = [2.5, 12, 40, 80].map((d) => { camera.position.set(0, 1.6, d); settle('winter'); const [s] = wares.state(); return { level: s.level, triangles: s.triangles, shown: wares.places[0].mesh.visible, shade: wares.places[0].mesh.castShadow }; });
     return { seasons, far, levels: W.WARE_LEVELS };
   });
   const names = Object.keys(got.seasons);
@@ -169,6 +169,7 @@ test('what is for sale is what is ripe, lies in its crate, and is less far off',
   expect(all('winter')).toContain('mandarin'); expect(all('summer')).not.toContain('mandarin');
   expect(got.far.map((f) => f.level)).toEqual([0, 1, 2, -1]);
   expect(got.far[3].shown).toBe(false);
+  expect(got.far.slice(0, 3).map((f) => f.shade)).toEqual([true, false, false]); // each tomato's shade costs as much as the tomato, and from twelve metres it is the crate's one sees
   expect(got.far[1].triangles).toBeLessThan(got.far[0].triangles * 0.6);
   expect(got.far[2].triangles).toBeLessThan(got.far[1].triangles * 0.25);
 });

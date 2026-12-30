@@ -1076,8 +1076,9 @@ test.describe('Khoni: the people', () => {
       const s = window.Farm3DScene;
       const out = { squeezed: 0, inside: [] };
       s.board();
-      for (let go = 0; go < 60 && out.squeezed < 12; go += 1) {
-        const who = s.khoniPeopleRun(1).filter((p) => p.do === 'walk' && !p.passing && !p.rising);
+      // As many as come by a wall, and it can take them a while: there are not so many of them as there were.
+      for (let go = 0; go < 240 && out.squeezed < 12; go += 1) {
+        const who = s.khoniPeopleRun(go < 60 ? 1 : 3).filter((p) => p.do === 'walk' && !p.passing && !p.rising);
         for (const p of who) {
           if (s.khoniHit(p.x, p.z, 0.2) || !s.khoniHit(p.x, p.z, 0.42)) continue;
           const wall = [...Array(24)].map((_, i) => (i / 24) * Math.PI * 2).find((a) => s.khoniHit(p.x + Math.sin(a) * 0.42, p.z + Math.cos(a) * 0.42, 0.02));
@@ -1093,6 +1094,7 @@ test.describe('Khoni: the people', () => {
       }
       return out;
     });
+    console.log(`${r.squeezed} between a car and a wall`);
     expect(r.squeezed).toBeGreaterThan(5);
     expect(r.inside).toEqual([]);
   });
@@ -1173,7 +1175,8 @@ test.describe('Khoni: the people', () => {
       for (const kind of ['talk', 'sit', 'deaf']) {
         s.khoniDeaf(kind === 'deaf');
         let tries = 0;
-        for (const p of s.khoniPeople().who.filter((q) => q.do === (kind === 'deaf' ? 'talk' : kind))) {
+        // If nobody of those there are stands where one can be driven at, the next that come may.
+        for (let round = 0; round < 8 && tries < 2; round += 1) for (const p of (round ? s.khoniPeopleRun(6) : s.khoniPeople().who).filter((q) => q.do === (kind === 'deaf' ? 'talk' : kind))) {
           if (tries > 1) break;
           let from = null;
           // Nor with anybody else on the way, who would stop it first.

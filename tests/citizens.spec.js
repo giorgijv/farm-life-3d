@@ -172,8 +172,9 @@ test('driven at whoever it may be, however hard, her car stops short of them', a
     s.khoniDeaf(true); // they take no notice, and it is all up to the car
     const runs = [];
     /* At somebody on their feet, with the way clear behind them as well: so that
-       nothing would stop it but them, and not the bench they are sitting on. */
-    for (let go = 0; go < 60 && runs.length < 2; go += 1) for (const p of s.citizensRun(3, 0.1).filter((q) => q.do === 'talk')) {
+       nothing would stop it but them, and not the bench they are sitting on. There are not
+       many who talk, nor much of a clear way to them: it may be a while until there is one. */
+    for (let go = 0; go < 600 && runs.length < 2; go += 1) for (const p of s.citizensRun(3, 0.1).filter((q) => q.do === 'talk')) {
       if (runs.length > 1) break;
       const others = s.citizensNow().who.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > 1.8);
       let from = null;

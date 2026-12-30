@@ -149,12 +149,14 @@ test('a wet street at night has a lamp in it, not a white field, and no grid of 
     // What is seen in the wet has to be in the picture itself: for the first of them she looks up from the road.
     const [, far] = await window.along({ ...v, at: [6, 0.2, 15.6], n: 2 }); const near = await window.along({ main: true, step: 2.2, n: 8 });
     const road = [0, 0.24, 1, 0.99]; const walk = await window.along({ main: true, step: 0.03, n: 7 }); walk.shift();
-    return { blinks: window.blinks(walk, [0, 0.71, 0.41, 0.95], 0.2), lonely: window.lonely(far, [0.5, 0.4, 1, 0.68]), white: Math.max(...near.map((p) => { const l = window.part(p, road); return (100 * l.filter((x) => x > 0.86).length) / l.length; })), lit: Math.max(...near.map((p) => Math.max(...window.part(p, road)))) };
+    return { blinks: window.blinks(walk, [0, 0.71, 0.41, 0.95], 0.2), lonely: window.lonely(far, [0.56, 0.46, 1, 0.68]), white: Math.max(...near.map((p) => { const l = window.part(p, road); return (100 * l.filter((x) => x > 0.86).length) / l.length; })), lit: Math.max(...near.map((p) => Math.max(...window.part(p, road)))) };
   }, LOW);
   console.log(JSON.stringify(r));
   expect(r.lit).toBeGreaterThan(0.4);
   expect(r.white).toBeLessThan(0.6);
-  expect(r.lonely).toBeLessThan(0.42); // it was 0.5 to 0.8
+  /* Of the road, and not of her or the fence or the car beyond it, whose edges are such dots
+     as well: with those in it there were 0.55 of them once with nothing wrong. */
+  expect(r.lonely).toBeLessThan(0.15); // it is 0.03, and was 0.4
   expect(r.blinks).toBeLessThan(1); // it was 9
   expect(wrong).toEqual([]);
 });

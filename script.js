@@ -4620,14 +4620,16 @@ function resolvePestRaid() {
 function updateRaids() {
   const now = Date.now();
   let changed = false;
+  // Nor on her first day, when the one bed she ever sowed would be the one they eat.
+  const spared = !!onStory() && state.day < 2;
 
   if (now >= state.nextWolfRaidAt) {
-    if (now - state.nextWolfRaidAt < RAID_STALE_MS) resolveWolfRaid();
+    if (!spared && now - state.nextWolfRaidAt < RAID_STALE_MS) resolveWolfRaid();
     state.nextWolfRaidAt = scheduleRaid(WOLF_RAID_HOURS);
     changed = true;
   }
   if (now >= state.nextPestRaidAt) {
-    if (now - state.nextPestRaidAt < RAID_STALE_MS) resolvePestRaid();
+    if (!spared && now - state.nextPestRaidAt < RAID_STALE_MS) resolvePestRaid();
     state.nextPestRaidAt = scheduleRaid(PEST_RAID_HOURS);
     changed = true;
   }

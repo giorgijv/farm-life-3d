@@ -551,3 +551,17 @@ test.describe('The neighbours: what there is to say to them', () => {
     expect(await page.evaluate(() => window.waited)).toBeGreaterThan(8); // and somebody did ask
   });
 });
+
+test('a neighbour who is spoken to before the words have come says them when they have', async ({ page }) => {
+  let send; const kept = new Promise((r) => { send = r; });
+  await page.route('**/outthere.js*', async (route) => { await kept; await route.continue(); });
+  // Not by inTheStreet(), which waits for all of it.
+  await page.addInitScript(([k, v]) => { localStorage.setItem(k, JSON.stringify(v)); }, [SAVE_KEY, makeSave({ day: 9, hour: 15.7 })]);
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.Farm3DScene);
+  await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('khoni'); s.alight(); s.putHerAt(...s.nino7At(-4, 17)); s.khoniPeopleRun(30); });
+  const did = await upTo(page, 'tsiala', true);
+  expect(did.button).toMatch(/Tsiala/); expect(did.text).toBeUndefined();
+  send();
+  await expect.poll(() => page.evaluate(() => window.Farm3DScene.khoniLife().said?.name), { timeout: 30_000 }).toBe('Tsiala');
+});

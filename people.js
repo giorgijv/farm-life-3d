@@ -52,8 +52,8 @@ const P = { thighL: 0, thighR: 1, kneeL: 2, kneeR: 3, armL: 4, armR: 5, elbowL: 
 const SKIN = ['#e0b18c', '#d9a57e', '#cf9a72', '#e6bd9a', '#c48f68'];
 const HAIR = ['#241a14', '#2e2018', '#3b281a', '#1b1512', '#4a3220', '#5a3a22'];
 const GREY = ['#8d8a86', '#a9a6a1', '#c9c6c0', '#6f6b67'];
-const WARM = {
-  top: ['#c8453b', '#2f6aa8', '#e6e2d6', '#3f8a5b', '#d99a2b', '#7a4fa0', '#d8748c', '#2e8f98', '#f0ead8', '#54708c', '#b5653a', '#262a33'],
+const WARM = { // but nobody in the purple or the green of whoever farms: one looks for oneself by that
+  top: ['#c8453b', '#2f6aa8', '#e6e2d6', '#74803f', '#d99a2b', '#8c4152', '#d8748c', '#2e8f98', '#f0ead8', '#54708c', '#b5653a', '#262a33'],
   bottom: ['#2f3f5c', '#3b3f47', '#5b6b85', '#6b5a45', '#24272d', '#8a7a5c', '#44556f'],
   skirt: ['#5a3f66', '#2c3550', '#8c3f4a', '#3f5f52', '#3a3a3f', '#a86a3a'],
 };
@@ -283,7 +283,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
       if (!n.on || n.theirs || (!n.open && !n.edge)) continue;
       if (!n.open && !n.edge.pave && !roll.chance(0.25)) continue;
       if (busy && busy(n.x, n.z) < 0.7) continue;
-      if (!roll.chance(0.3) || chosen.some((k) => Math.hypot(k.x - n.x, k.z - n.z) < 13)) continue;
+      if (!roll.chance(0.3) || chosen.some((k) => Math.hypot(k.x - n.x, k.z - n.z) < 16)) continue; // further apart than they were, as the streets are longer: there were twice as many by the bus station
       const many = roll.chance(0.4) ? 3 : 2;
       const a = roll() * TAU;
       const r = many === 3 ? 0.62 : 0.5;

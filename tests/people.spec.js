@@ -331,3 +331,64 @@ test('without the files the old ones stay, and a machine that cannot draw them n
   expect(await page.evaluate(() => window.Farm3DScene.peopled())).toBe(false);
   expect(asked).toBe(0);
 });
+
+test('through her waist there is nothing to be seen of the street, whichever hip she stands on', async ({ page }) => {
+  await bare(page);
+  const holes = await page.evaluate(async () => {
+    const T = await import('three'); const { STYLE } = await import('/folk.js'); const { B, stock } = window; const out = {};
+    const canvas = document.createElement('canvas'); const gl = new T.WebGLRenderer({ canvas, preserveDrawingBuffer: true }); const size = 260; gl.setSize(size, size, false); gl.setClearColor('#ff00ff');
+    const camera = new T.PerspectiveCamera(14, 1, 0.1, 20);
+    for (const lined of [true, false]) {
+      const scene = new T.Scene(); scene.add(new T.AmbientLight('#ffffff', 1)); const f = B.buildFigure(stock, B.dress(B.FARMERS.female, STYLE), lined ? {} : { lined }); /* as she is, and without */ scene.add(f.object); out[lined] = 0;
+      for (let k = 0; k < 12; k += 1) {
+        for (let i = 0; i < 40; i += 1) f.play(0.05, { gone: 0, at: { x: 0, z: 0, yaw: 0 }, arms: -1.5 }); // out before her, or there is a hole between each and her side
+        const a = Math.PI + (k % 3 - 1) * 0.5; camera.position.set(Math.sin(a) * 2, 1.45, Math.cos(a) * 2); camera.lookAt(0, 0.98, 0); gl.render(scene, camera);
+        const c = gl.getContext(); const px = new Uint8Array(size * size * 4); c.readPixels(0, 0, size, size, c.RGBA, c.UNSIGNED_BYTE, px); const none = (i) => px[i * 4] > 240 && px[i * 4 + 1] < 12 && px[i * 4 + 2] > 240;
+        // From the edge of the picture inwards: what is not come to is a hole.
+        const seen = new Uint8Array(size * size); const next = []; for (let i = 0; i < size; i += 1) next.push(i, size * (size - 1) + i, i * size, i * size + size - 1);
+        while (next.length) { const i = next.pop(); if (seen[i] || !none(i)) continue; seen[i] = 1; const x = i % size; if (x) next.push(i - 1); if (x < size - 1) next.push(i + 1); if (i >= size) next.push(i - size); if (i < size * (size - 1)) next.push(i + size); }
+        for (let y = Math.round(size * 0.35); y < size * 0.75; y += 1) for (let x = Math.round(size * 0.33); x < size * 0.67; x += 1) if (none(y * size + x) && !seen[y * size + x]) out[lined] += 1;
+      }
+    }
+    return out;
+  });
+  expect(holes.true, JSON.stringify(holes)).toBe(0); expect(holes.false, JSON.stringify(holes)).toBeGreaterThan(5); // and without a lining there were
+});
+
+/* One finds oneself in a crowd by what one has on: hers is purple, his is green. */
+test('nobody in the street has on what the farmer has', async ({ page }) => {
+  await bare(page);
+  const got = await page.evaluate(async () => {
+    const { somebody } = await import('/people.js'); const { dice } = await import('/khonihomes.js'); const T = await import('three'); const roll = dice(7);
+    const hue = (c) => { const h = {}; new T.Color(c).getHSL(h, T.SRGBColorSpace); return h; }; const near = [];
+    const tops = new Set(); for (const cold of [false, true]) for (const sort of ['woman', 'man', 'girl', 'boy', 'bebia', 'papa']) for (let i = 0; i < 300; i += 1) tops.add(somebody(roll, sort, cold).top);
+    for (const mine of [B.FARMERS.female.top, B.FARMERS.male.top]) for (const top of tops) { const [a, b] = [hue(mine), hue(top)]; const far = Math.abs(((a.h - b.h + 1.5) % 1) - 0.5) * 360; if (far < 20 && b.s > 0.15) near.push([mine, top, Math.round(far)]); }
+    return { tops: tops.size, near };
+  });
+  expect(got.tops).toBeGreaterThan(15); expect(got.near).toEqual([]);
+});
+
+/* With the sun low behind somebody all that it still gets to is thinner than a dot: the
+   edge of a sleeve, a lip, an ear. That was a row of bright dots, and sparkled. */
+test('with the sun behind her there are no bright dots along her sleeves, and with it before her she is lit', async ({ page }) => {
+  await bare(page);
+  const got = await page.evaluate(async () => {
+    const T = await import('three'); const { STYLE } = await import('/folk.js'); const { buildDaylight } = await import('/daylight.js'); const { choose } = await import('/graphics.js'); const { B, stock } = window;
+    const N = 420; const renderer = new T.WebGLRenderer({ canvas: document.createElement('canvas') }); renderer.setSize(N, N, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setClearColor(0x000000, 0);
+    const sun = new T.DirectionalLight('#ffffff', 3); const sky = buildDaylight(renderer, choose({ software: false, floats: true }, 'medium').spec, { sun });
+    const scene = new T.Scene(); const f = B.buildFigure(stock, B.dress(B.FARMERS.female, STYLE)); scene.add(sun, sun.target, sky.wide, sky.wide.target, new T.HemisphereLight('#bcd4ff', '#807060', 0.4), f.object); sky.adopt(scene);
+    for (let i = 0; i < 30; i += 1) f.play(0.05, { gone: 0, at: { x: 0, z: 0, yaw: 0 } });
+    const camera = new T.PerspectiveCamera(22, 1, 0.1, 50); const target = new T.WebGLRenderTarget(N, N, { type: T.FloatType, samples: 4 }); const out = {};
+    for (const [name, a] of [['behind', Math.PI], ['aslant', 2.6], ['beside', Math.PI / 2], ['before', 0.4]]) {
+      const toSun = new T.Vector3(Math.sin(a), 0.08, Math.cos(a)).normalize(); sky.update({ alt: 5, toward: toSun }); camera.position.set(0, 1, 2.6); camera.lookAt(0, 0.95, 0); camera.updateMatrixWorld();
+      renderer.shadowMap.needsUpdate = true; sky.again(); const back = sky.aim(scene, toSun, 0, 0, 0, []); renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera); back();
+      const px = new Float32Array(N * N * 4); renderer.readRenderTargetPixels(target, 0, 0, N, N, px); const light = [];
+      for (let y = 0; y < N * 0.72; y += 1) for (let x = 0; x < N; x += 1) { const i = (y * N + x) * 4; if (px[i + 3] > 0.9) light.push(px[i] + px[i + 1] + px[i + 2]); } // from her knees to her shoulders
+      light.sort((p, q) => p - q); const mid = light[light.length >> 1]; out[name] = { n: light.length, mid, bright: light.filter((v) => v > mid * 4).length, most: light[light.length - 1] / mid };
+    }
+    return { out, error: renderer.getContext().getError() };
+  });
+  expect(got.error).toBe(0); const { behind, aslant, beside, before } = got.out; const all = JSON.stringify(got.out);
+  expect(behind.bright, all).toBeLessThan(20); expect(behind.most, all).toBeLessThan(10); expect(aslant.bright, all).toBeLessThan(400); // 83, 31 and 1,698 they were
+  expect(beside.bright, all).toBeGreaterThan(5000); expect(before.mid, all).toBeGreaterThan(behind.mid * 6);
+});

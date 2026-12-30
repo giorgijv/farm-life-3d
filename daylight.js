@@ -254,6 +254,11 @@ function teach(uniforms, spec) {
       if ( receiveShadow ) directLight.color *= airShadow( dot( geometryNormal, directLight.direction ) > 0.0 );
       #endif
       #ifdef FLESH
+        /* With the sun behind somebody, what of a sleeve or a lip it still gets to is thinner
+           than a dot, and came out as a row of them that sparkled as they went. In hair it is right. */
+        float behind = - dot( geometryViewDir, directLight.direction );
+        float edge = smoothstep( 0.4, 0.9, dot( geometryNormal, directLight.direction ) ) * ( 1.0 - smoothstep( 0.5, 0.85, behind ) );
+        directLight.color *= mix( 1.0, edge, smoothstep( 0.1, 0.5, behind ) * ( 1.0 - vSort.w ) );
         // Light goes a little way into skin, and what comes out again where it turns away is red.
         directLight.color *= mix( vec3( 1.0 ), vec3( 1.4, 0.9, 0.78 ), vSort.y * ( 1.0 - smoothstep( 0.0, 0.5, dot( geometryNormal, directLight.direction ) ) ) );
       #endif

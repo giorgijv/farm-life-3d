@@ -9040,7 +9040,7 @@ ${lit}`;
     const p = people.waiting();
     const { wicket } = town.nino7;
     if (p && awayFrom(p) < 6) says(p, words);
-    else speech?.say({ name: bridge.story.neighbour.name[0], ...words, at: () => ({ x: wicket.x, y: 1.7, z: wicket.z }), now: performance.now() });
+    else tell({ name: bridge.story.neighbour.name[0], ...words, at: () => ({ x: wicket.x, y: 1.7, z: wicket.z }), now: performance.now() });
     people.await(null);
     people.adopt('tsiala', p); // and home, to her bench
     bridge.story.key();
@@ -9259,8 +9259,10 @@ ${lit}`;
      shown to speech.js and what it is worth to script.js. This is only what
      is in reach, and what the button then does. */
   let talk = null;
-  let speech = null; // nobody has anything to say before the first picture
-  if (canvas.parentElement) mapOpened.then(() => { speech = outThere.buildSpeech({ host: canvas.parentElement, onDrop: dropErrand, onGo: () => goToMark() }); syncErrand(); }).catch(() => {});
+  let speech = null; // comes after the first picture
+  let unsaid = null; // and on a slow line some time after: what somebody has been asked meanwhile is answered then
+  const tell = (what) => { if (speech) speech.say(what); else unsaid = what; };
+  if (canvas.parentElement) mapOpened.then(() => { speech = outThere.buildSpeech({ host: canvas.parentElement, onDrop: dropErrand, onGo: () => goToMark() }); syncErrand(); if (unsaid && around()) speech.say({ ...unsaid, now: performance.now() }); unsaid = null; }).catch(() => {});
   let lastNear = null; // { p, at }: whoever the button last offered to talk to
   let offer = null; // { errand, p, until }: asked, and not yet answered
   let asked = null; // { p, ask, answers, at, until }: a neighbour's question, likewise
@@ -9446,7 +9448,7 @@ ${lit}`;
     const { people } = around();
     people.hold(p, seconds);
     turnTo = Math.atan2(p.x - at.x, p.z - at.z);
-    speech?.say({ name: talk.nameOf(p)[0], ...words, at: people.headOf(p), now: performance.now(), seconds });
+    tell({ name: talk.nameOf(p)[0], ...words, at: people.headOf(p), now: performance.now(), seconds });
     return seconds;
   }
 
@@ -9475,7 +9477,7 @@ ${lit}`;
     if (target.what === 'talk') {
       const { p } = target;
       if (p.gone) return false;
-      if (p.own && !shutOut()) return !!outThere && neighbourSays(p);
+      if (p.own && !shutOut()) { if (outThere) return neighbourSays(p); mapOpened.then(() => { if (!p.gone && awayFrom(p) < 3.6) neighbourSays(p); }).catch(() => {}); return true; }
       // Nobody out here asks for anything: what is wanted, and where, is in Khoni.
       const words = town ? talk.speak(p, townNow()) : citizens.talk.speak(p, { ...townNow(), errand: null, busy: true });
       const seconds = says(p, words);
@@ -9504,7 +9506,7 @@ ${lit}`;
       const place = talk.placeOf(e.place);
       const words = talk.done(e);
       if (p && awayFrom(p) < 6) says(p, words);
-      else speech?.say({ name: e.who, ...words, at: () => ({ x: place.x, y: 2.2, z: place.z }), now: performance.now() });
+      else tell({ name: e.who, ...words, at: () => ({ x: place.x, y: 2.2, z: place.z }), now: performance.now() });
       people.await(null);
       bridge.announce(`💰 ${e.pay} coins from ${e.who}`);
       return true;

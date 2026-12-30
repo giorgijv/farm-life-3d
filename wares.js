@@ -310,7 +310,7 @@ export function buildWares() {
         const d = Math.hypot(p.x - x, camera.position.y - 1, p.z - z); let level = WARE_LEVELS.findIndex((far) => d < far * (camera.userData.finer ?? 1));
         if (level >= 0 && !p.made[level]) { if (left > 0 || level === 2) { p.made[level] = heapOf(p, level, season); left -= level < 2 ? 1 : 0; } else level = p.made.findIndex(Boolean); }
         p.level = level; p.mesh.visible = level >= 0; if (level < 0) continue;
-        p.mesh.geometry = p.made[level]; p.mesh.castShadow = level < 2;
+        p.mesh.geometry = p.made[level]; p.mesh.castShadow = d < 10; // from further off it is the crate one sees the shade of
       }
     },
     state: () => places.map((p) => ({ x: p.x, z: p.z, what: p.what, sort: p.sort, level: p.level, triangles: p.level < 0 ? 0 : p.mesh.geometry.index.count / 3, stock: stockOf(p, season) })),

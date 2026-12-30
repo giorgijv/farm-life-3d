@@ -81,6 +81,7 @@ test.describe('The arrival', () => {
     expect(way.length).toBeLessThan(950);
     expect(way.turns.map((t) => t.name).filter(Boolean)).toEqual(['kakabadze', 'senaki', 'martvili', 'main', 'nino']);
     expect(way.said).toMatch(/main road.*St\. Nino Street is on the right/);
+    await page.waitForFunction(() => window.Farm3DScene.khoniLife().said !== undefined, null, { timeout: 60_000 }); // what they speak in has come
     const heard = await page.evaluate(async () => {
       const s = window.Farm3DScene; const out = [];
       for (let k = 0; k < 400 && out.length < 6; k += 1) {
@@ -442,4 +443,43 @@ test('with something to sell she is sent to a stall with somebody at it, and not
   });
   expect(got.seen).toBeGreaterThan(30); expect(got.wrong).toEqual([]); expect(got.round, JSON.stringify(got)).toBeGreaterThan(5);
   expect(got.stays.asked).toBeGreaterThan(4); expect(got.stays.others, 'somebody else on their way to hers').toBeGreaterThan(0); expect(got.stays.moved).toBe(0);
+});
+
+test('nothing comes for the first bed she ever sowed, on the day she sowed it; and the day after that it may', async ({ page }) => {
+  await load(page, { story: { at: 'pick', first: true } });
+  const got = await page.evaluate(() => {
+    const st = window.Farm3DBridge.getState(); const out = {};
+    for (const [name, day, at] of [['first', 1, 'pick'], ['next', 2, 'pick'], ['told', 1, 'told']]) {
+      Object.assign(st, { day }); st.story.at = at; st.plots.forEach((p) => Object.assign(p, { crop: null, plantedAt: null })); Object.assign(st.plots[0], { crop: 'wheat', plantedAt: Date.now(), rotten: false });
+      st.nextPestRaidAt = Date.now() - 1; window.updateRaids(); out[name] = [st.plots[0].crop, st.nextPestRaidAt > Date.now()];
+    }
+    return out;
+  });
+  expect(got).toEqual({ first: ['wheat', true], next: [null, true], told: [null, true] });
+});
+
+test('who is asked before there is anything to answer with answers as soon as there is', async ({ page }) => {
+  // What people speak in comes after the first picture (outthere.js), and on a slow line some time after.
+  let send; const kept = new Promise((r) => { send = r; });
+  await page.route('**/outthere.js*', async (route) => { await kept; await route.continue(); });
+  await load(page, { story: { at: 'way', first: true } });
+  const ask = () => page.evaluate(async () => {
+    const s = window.Farm3DScene;
+    for (let k = 0; k < 400; k += 1) {
+      s.khoniPeopleRun(0.4);
+      const p = s.khoniPeople().who.find((q) => !q.passing && !q.onRoad);
+      if (!p) continue;
+      s.putHerAt(p.x + 0.9, p.z, -Math.PI / 2);
+      await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); });
+      const t = s.reachable();
+      if (t?.what === 'talk') return { did: s.townAct(t), who: t.label.replace(/^💬 Ask (.+) the way$/, '$1'), said: s.khoniLife().said ?? null };
+    }
+    return null;
+  });
+  const asked = await ask();
+  expect(asked.did).toBe(true); expect(asked.said).toBe(null);
+  send();
+  const said = () => page.evaluate(() => window.Farm3DScene.khoniLife().said ?? null);
+  await expect.poll(async () => (await said())?.name, { timeout: 30_000 }).toBe(asked.who);
+  expect((await said()).text).toMatch(/St\. Nino Street|iron gate/);
 });
