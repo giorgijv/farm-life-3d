@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
    and that what is made there can be had. How a counter works, and what things do, is in
    counter.spec.js; and what is said over a photograph, in townrooms.spec.js. */
 
-test.describe.configure({ timeout: 210_000 }); // a room is drawn at every step of it
+test.describe.configure({ timeout: 420_000 }); // a room is drawn at every step of it
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const KNOWN = Object.fromEntries(['merab', 'nestan', 'tsiala', 'tako', 'vato', 'zhuzhuna', 'gela', 'shalva'].map((id) => [id, { met: 8, last: 8, told: { first: 'thanks' } }]));

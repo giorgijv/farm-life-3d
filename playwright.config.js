@@ -25,17 +25,20 @@ module.exports = defineConfig({
      the workflow: a genuinely hung test costs sixty seconds instead of
      thirty, and a systemic hang still trips a twenty-minute job ceiling.
 
-     And twice that in CI, where one machine is not like the next. The same
-     tests were timed on forty-eight of them, over three runs: the quickest took
-     0.7 of what they take here, and the slowest 2.8 times as long. Four in a
-     row that had nothing to do with what was changed were stopped at their
-     sixtieth second, and passed on the next machine. */
-  timeout: process.env.CI ? 120_000 : 60_000,
+     And four times that in CI, where one machine is not like the next. The
+     same tests were timed on 280 of them, over fourteen pushes: the quickest
+     took 0.6 of what the usual one takes, and the slowest 1.7 times as long.
+     With a minute, and later with two, tests that had nothing to do with what
+     was changed were stopped at their last second and passed on the next
+     machine. A limit is for what hangs. So every one, here and in the tests that
+     say their own, is about twice what the slowest machine needed, and
+     tests/near.js says which come near theirs before one is over it. */
+  timeout: process.env.CI ? 240_000 : 60_000,
 
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['github'], ['list']] : [['list']],
+  reporter: [...(process.env.CI ? [['github']] : []), ['list'], ['./tests/near.js']],
 
   use: {
     baseURL: `http://localhost:${PORT}`,

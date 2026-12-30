@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
    is behind each of them has a file of its own; this is only that not one of them has been
    forgotten, and that there is something to be had behind all of them. */
 
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: 420_000 });
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const KNOWN = Object.fromEntries(['merab', 'nestan', 'tsiala', 'tako', 'vato', 'zhuzhuna', 'gela', 'shalva'].map((id) => [id, { met: 8, last: 8, told: { first: 'thanks' } }]));

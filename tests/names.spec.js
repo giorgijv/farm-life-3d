@@ -126,7 +126,7 @@ test('the open map says what they are called: her own street and the main road, 
 });
 
 test('there are a tenth fewer people about than there were; and fewer than that where there is less to do', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await inKhoni(page);
   /* How many there were about in all, on an average of five looks, before that was asked
      for (v120): while she is by the park, among the shops, and in Japaridze Street. By day

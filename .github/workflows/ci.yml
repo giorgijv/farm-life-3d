@@ -79,6 +79,12 @@ jobs:
     # four. In twentieths the longest is twelve. Twenty are run at one time and
     # not more, so after this it is the tests that have to become cheaper.
     #
+    # Or be dealt out better. By number the third part was usually sixteen
+    # minutes and the fourth not five, and on a slow machine the third was once
+    # twelve seconds short of its twenty. So each part has as many as take
+    # equally long (tools/parts.mjs, from the times of 280 parts of fourteen
+    # pushes), which makes the longest of them eight and a half.
+    #
     # The twenty minutes are the tests' own, further down. One part was stopped
     # in its fourth minute of testing, with nothing failed: the sixteen before
     # that had gone on twenty megabytes of fonts, from a server that sent them
@@ -101,6 +107,10 @@ jobs:
       - name: Run tests
         timeout-minutes: 20
         run: npm test -- --shard=${{ matrix.shard }}/20
+        env:
+          # How the tests are dealt out. Every one is in one part and no more,
+          # whatever these are; without them all parts have the same number.
+          PWTEST_SHARD_WEIGHTS: '57:33:28:22:65:88:78:67:56:61:35:52:48:66:60:44:51:58:52:54'
 
       - name: Upload report on failure
         if: failure()

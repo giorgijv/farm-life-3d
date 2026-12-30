@@ -100,7 +100,7 @@ test('what they wear is the right way out, and what is under a jacket has no sle
    it came through it, and from ten metres off there were people with bare shoulders and a
    bald place. Cloth is green here and hair is blue, and what is red is neither. */
 test('nor does anything come through from further off, where they are made of less', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await bare(page);
   const got = await page.evaluate(async () => {
     const T = await import('three'); const { STYLE } = await import('/folk.js'); const { B, stock } = window;
@@ -237,7 +237,7 @@ test('who somebody is, how old and what is on says which of them they are', asyn
 });
 
 test('they come when the town is up, hold what they carry, and are there when the card has been away', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(540_000);
   const said = [];
   page.on('console', (m) => { if (/error|warning/.test(m.type()) && /GL_INVALID|INVALID_OP|shader error|program/i.test(m.text()) && !/CONTEXT_LOST|context lost/i.test(m.text())) said.push(m.text().slice(0, 300)); });
   await load(page, '/?graphics=medium');

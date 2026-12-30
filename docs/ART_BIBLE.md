@@ -9813,6 +9813,30 @@ One trip in fifty takes longer than 72 seconds, 114 at the most, where 55 is usu
 
 **The lamps** were the other test. It had taken as long as it was given on a machine that was that much slower than usual. It and the one about the rain have twice the time now; no other of the 1,076 was above three quarters of its own.
 
+## 134. A slow machine is not a fault
+
+v128 was right and its check was red. One test of 1,075, the one of the grapes,
+was stopped at its hundred and twentieth second, twice, on a machine that took
+1.7 times as long over everything it was given. The push before it had been
+stopped the same way at the lamps.
+
+The times of 280 parts of fourteen pushes say what there is to expect. Against
+the usual one of GitHub's machines the quickest takes 0.6 of the time and the
+slowest 1.7. On the slowest, thirteen tests would have needed more than three
+quarters of what they were given, and six of those more than nine tenths. So:
+
+- every limit is now about twice what the slowest machine needs. A limit is for
+  what hangs, and what hangs does so whatever the number is;
+- `tests/near.js` says, in the log and beside the line on GitHub, which tests
+  used more than 0.6 of their time. That is to be read before it is red;
+- the twenty parts are cut so that they take equally long and not so that they
+  hold equally many (`tools/parts.mjs`, `PWTEST_SHARD_WEIGHTS`). The third part
+  was usually sixteen minutes and the fourth not five, and once the third was
+  twelve seconds short of being cancelled. By the same times the longest is now
+  eight and a half. That every test is in one part and in no more was counted.
+
+Nothing of the game is changed by this, and no test asks for less than it did.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

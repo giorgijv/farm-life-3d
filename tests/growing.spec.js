@@ -230,7 +230,7 @@ test('leaves turn, fall, and come after the flowers', async ({ page }) => {
 });
 
 test('the grapes are drawn in the autumn, near by, and are nobody\'s work the rest of the year', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await load(page, '/?graphics=medium', { day: 2 });
   const seen = await page.evaluate(async () => {
     const s = window.Farm3DScene; const st = window.Farm3DBridge.getState(); const out = {};

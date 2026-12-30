@@ -32,7 +32,7 @@ async function inTheDark(page) {
 }
 
 test('nothing in the street after dark is drawn with a sum that has no answer, half a dot past its edge', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   await page.addInitScript(() => {
     /* What a shader is told by its corners, a little further on than it was asked for. */
     const past = (text, fragment) => {
@@ -91,7 +91,7 @@ ${t} noWay( ${t} a ) { if ( dot( a, a ) <= 0.0 ) { none_ = 4.0; return a; } retu
 });
 
 test('a dot that is no number is one dot, and not a square of them', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(360_000);
   // Put there on purpose, as the last thing drawn before the picture is finished.
   await page.route('**/picture.js', async (route) => {
     const response = await route.fetch(); const text = await response.text(); const at = '    renderer.render(scene, camera);\n    haze.value.w = 0;'; expect(text.split(at)).toHaveLength(2);

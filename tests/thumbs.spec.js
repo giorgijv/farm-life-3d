@@ -312,7 +312,7 @@ test('from a field behind the gardens she finds the path that is nearest, and on
 });
 
 test('there is a way out of her own yard to anywhere, and home to the beds from anywhere', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await load(page);
   const got = await page.evaluate(() => {
     const s = window.Farm3DScene; const c = s.khoniCentre(); const out = { from: 0, none: [], back: [] };

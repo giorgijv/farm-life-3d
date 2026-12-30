@@ -653,7 +653,7 @@ test.describe('Number 7: the kitchen garden', () => {
   });
 
   test('she gets to every job from wherever she is, through gates and doorways', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await load(page, makeSave({
       coins: 900, selectedSeed: 'wheat', unlockedPlots: 16, nextAnimalId: 20,
       cows: [{ id: 1, state: 'hungry', feedAt: null }], chickens: [{ id: 2, state: 'hungry', feedAt: null }, { id: 3, state: 'hungry', feedAt: null }], pigs: [{ id: 4, state: 'hungry', feedAt: null }],
@@ -688,7 +688,7 @@ test.describe('Number 7: the kitchen garden', () => {
   });
 
   test('the toilet: in at the door, which shuts behind her, and out when she is wanted', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await load(page, makeSave({ coins: 300, selectedSeed: 'wheat' }));
     const at = () => page.evaluate(() => { const s = window.Farm3DScene; const p = s.yardAt(); const o = s.planAt(0, 0); return { x: p.x - o.x, z: p.z - o.z, ...s.privyState() }; });
     const put = (x, z) => page.evaluate(([a, b]) => { const s = window.Farm3DScene; const p = s.planAt(a, b); return s.putHerAt(...s.yardPoint(p.x, p.z)); }, [x, z]);
@@ -789,7 +789,7 @@ test.describe('Number 7: the kitchen garden', () => {
   });
 
   test('the orchard is in blossom, in leaf, in colour and bare, and the beds are covered for the winter', async ({ page }) => {
-    test.setTimeout(150_000); // four seasons, waited for and photographed twice each: 17 s here, and once over 60 on a slow runner
+    test.setTimeout(240_000); // four seasons, waited for and photographed twice each: 17 s here, and once over 60 on a slow runner
     await load(page, makeSave({ unlockedPlots: 16 }));
     await stopClock(page, 13);
     const look = async (day) => {

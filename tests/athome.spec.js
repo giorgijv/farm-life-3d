@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
    Here it is who opens and when nobody does, who else is in, what there is once a day, and
    what comes of it: socks, a coffee cup, two children in the yard at six, and a ball. */
 
-test.describe.configure({ timeout: 210_000 }); // a room is drawn at every step of it
+test.describe.configure({ timeout: 420_000 }); // a room is drawn at every step of it
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const KNOWN = Object.fromEntries(['merab', 'nestan', 'tsiala', 'tako', 'vato', 'zhuzhuna', 'gela', 'shalva'].map((id) => [id, { met: 8, last: 8, told: { first: 'thanks' } }]));

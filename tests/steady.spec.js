@@ -97,10 +97,10 @@ const LOW = { from: [-13, 1.75, 15.6], at: [6, -3.27, 15.6] }; // down on the ro
 
 /* The street is a while in coming, and these are all of it, on the one day: so it comes once. */
 test.describe('on the one day', () => {
-test.describe.configure({ mode: 'serial', timeout: 240_000 });
+test.describe.configure({ mode: 'serial', timeout: 480_000 });
 let page; let wrong;
 test.beforeAll(async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   page = await browser.newPage({ viewport: { width: 300, height: 400 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
   wrong = await street(page);
 });
@@ -188,7 +188,7 @@ test('in the house the walls between the rooms have clean edges, and no dots alo
 });
 
 test('the shade of a winter tree has no comb in it, and fresh snow does not crackle', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const wrong = await street(page, { day: 24 });
   await weather(page, 13);
   const most = { lonely: 0.6, blinks: 0.09 }; // it was 1.3 and 0.14

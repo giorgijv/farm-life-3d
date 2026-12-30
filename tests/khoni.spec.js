@@ -816,7 +816,7 @@ test.describe('Khoni: the camera', () => {
   });
 
   test('nothing comes between it and her, and it goes back to where it was put', async ({ page }) => {
-    test.setTimeout(120_000); // nine places, and the camera let settle at each
+    test.setTimeout(240_000); // nine places, and the camera let settle at each
     // A small picture, since what is measured is where the camera is.
     await page.setViewportSize({ width: 560, height: 420 });
     await load(page);

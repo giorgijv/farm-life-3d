@@ -132,7 +132,7 @@ test('each square of the town knows the lamps that light it best', async ({ page
 });
 
 test('after dark a lamp lights what is under it, and whoever is under it is in the way', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await load(page, '/?graphics=medium');
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -186,7 +186,7 @@ test('after dark a lamp lights what is under it, and whoever is under it is in t
 });
 
 test('there are clouds, as many as there are said to be, and mountains to the north', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await load(page, '/?graphics=medium');
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -216,7 +216,7 @@ test('there are clouds, as many as there are said to be, and mountains to the no
 });
 
 test('rain falls on what is out in it, and not under a roof', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await load(page, '/?graphics=medium');
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;

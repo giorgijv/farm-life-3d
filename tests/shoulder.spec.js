@@ -132,7 +132,7 @@ test('it ducks under an arbour, and leaves between it and her are put aside', as
 });
 
 test('it comes down when she walks, and stays where it is put', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 360, height: 420 });
   await load(page, '/?graphics=medium');
   const held = () => page.evaluate(() => window.Farm3DScene.handheld());

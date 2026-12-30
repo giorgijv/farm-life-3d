@@ -142,7 +142,7 @@ test.describe('how fast it is', () => {
   });
 
   test('and with none of it at all, there is still the garden', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await withSave(page);
     const wrong = [];
     page.on('pageerror', (e) => wrong.push(e.message));

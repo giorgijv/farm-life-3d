@@ -91,7 +91,7 @@ test('houses and gardens are there before she can see them, and gone when she is
 });
 
 test('there is a way round the whole town for her, and grass and dry roofs wherever she gets to', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 480, height: 320 });
   await inKhoni(page, '?graphics=medium');
   const got = await page.evaluate(async () => {

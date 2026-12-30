@@ -232,7 +232,7 @@ test.describe('how much picture', () => {
 
 test.describe('the light', () => {
   test('sun and shade, evening and night, and nothing said in the console', async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(480_000);
     const said = [];
     page.on('console', (m) => { if (/error|warning/.test(m.type()) && /THREE|GL_INVALID|shader|program/i.test(m.text())) said.push(m.text().slice(0, 300)); });
     page.on('pageerror', (e) => said.push(e.message));

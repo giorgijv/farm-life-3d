@@ -32,7 +32,7 @@ const SIGHT = `window.sight = (() => { const walls = Farm3DScene.solids().boxes.
     if (walls.some((b) => u > b.minX && u < b.maxX && v > b.minZ && v < b.maxZ && h < b.maxY)) return false; } return true; }; })()`;
 
 test('from the square, by day, there is somebody in the picture whichever way she looks', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page);
   await page.evaluate(SIGHT);
   const got = await page.evaluate(() => {
@@ -63,7 +63,7 @@ test('from the square, by day, there is somebody in the picture whichever way sh
 });
 
 test('there is somebody behind every stall while there is a market, and hardly anybody about at night', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page);
   const got = await page.evaluate(() => {
     const s = window.Farm3DScene;
@@ -92,7 +92,7 @@ test('there is somebody behind every stall while there is a market, and hardly a
 });
 
 test('they keep out of the walls and out of the road, and cross where it is painted', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page);
   const got = await page.evaluate(() => {
     const s = window.Farm3DScene;
@@ -119,7 +119,7 @@ test('they keep out of the walls and out of the road, and cross where it is pain
 });
 
 test('she can talk to them, and they have something to say about where they are', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page, { at: [-0.4, -25.5, -Math.PI / 2] });
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -146,7 +146,7 @@ test('she can talk to them, and they have something to say about where they are'
 });
 
 test('they stand on the pavement and not in it, and so does she', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page);
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -165,7 +165,7 @@ test('they stand on the pavement and not in it, and so does she', async ({ page 
 });
 
 test('driven at whoever it may be, however hard, her car stops short of them', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page);
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -217,7 +217,7 @@ test('driven at whoever it may be, however hard, her car stops short of them', a
 });
 
 test('and if they are what is in its way, they let it by', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page);
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;
@@ -260,7 +260,7 @@ test('and if they are what is in its way, they let it by', async ({ page }) => {
 });
 
 test('with another tab open she is held up by nobody, since nobody can get out of her way', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await outThere(page);
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene;

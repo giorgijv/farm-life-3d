@@ -69,7 +69,7 @@ test('whoever drives has a seat inside it and both hands on the wheel', async ({
 });
 
 test('they come when the town is up, hers among them, and she can still get into it', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const said = [];
   page.on('console', (m) => { if (/error|warning/.test(m.type()) && /GL_INVALID|INVALID_OP|shader error|program/i.test(m.text()) && !/CONTEXT_LOST|context lost/i.test(m.text())) said.push(m.text().slice(0, 300)); });
   await page.setViewportSize({ width: 360, height: 420 });

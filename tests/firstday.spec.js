@@ -17,7 +17,7 @@ const PHONES = [
 ];
 for (const [name, width, height, safe] of PHONES) {
   test(`a day, bed to bed: ${name}, ${width} by ${height}`, async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(420_000);
     await page.setViewportSize({ width, height });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, right: 0, bottom: 0, ...safe } });

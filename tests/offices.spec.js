@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
    what they have over the counter; and the roof. How a counter works, and what the simple
    things do, is in counter.spec.js. */
 
-test.describe.configure({ timeout: 210_000 }); // a room is drawn at every step of it
+test.describe.configure({ timeout: 420_000 }); // a room is drawn at every step of it
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const bed = (crop) => ({ crop, plantedAt: crop ? 1 : null, spoilsAt: null, rotten: false });

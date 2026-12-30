@@ -236,7 +236,7 @@ test('they come when the town is up, she goes to one and feeds it, and they are 
 });
 
 test('without the file the old ones stay, and a machine that cannot draw them never asks', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   let asked = 0;
   await page.route('**/beasts/*', (r) => { asked += 1; return r.abort(); });
   await load(page, '/?graphics=medium');

@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
    and what comes of the things that nobody else in the town has: her own cheese for her
    own milk, a spice, a hive. */
 
-test.describe.configure({ timeout: 210_000 }); // they are drawn at every step of it, and GitHub's slowest machine takes its time
+test.describe.configure({ timeout: 420_000 }); // they are drawn at every step of it, and GitHub's slowest machine takes its time
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const HALL = { 'm-cheese': 'Neli', 'm-honey': 'Bondo', 'm-spice': 'Nargiza', 'm-nuts': 'Eldar' };
