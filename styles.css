@@ -3754,29 +3754,53 @@ body:not(.whole) :is(.first-steps, .first-dot) { display: none; }
   .scene-fade { transition: none; }
 }
 
-/* Khoni's map, in the corner nothing else uses, and the name of the street
-   under it (townmap.js). Shown only while she is there. */
+/* The map, in the corner nothing else uses, of Khoni or of the country outside
+   it; and under it where she is, which way she is going and how far off her car is
+   (townmap.js). */
 .town-map {
   position: absolute;
   top: 12px;
   right: 12px;
   z-index: 2;
-  width: 112px;
-  height: 112px;
+  width: var(--map);
+  height: var(--map);
   padding: 0;
   border: 3px solid #fffaf0;
   border-radius: 14px;
   background: #e9e4d3;
-  overflow: hidden;
+  font-family: inherit;
   cursor: pointer;
   box-shadow: 0 3px 12px rgb(0 0 0 / 0.35);
 }
+
+/* How big it is, and what is under it: for the slip that goes under both. */
+:root { --map: 148px; --where: 46px; }
 
 .town-map canvas {
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: 11px;
 }
+
+.where-now {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: -3px;
+  min-width: calc(100% + 6px);
+  max-width: 190px;
+  padding: 4px 9px 5px;
+  border-radius: 9px;
+  background: rgb(20 60 38 / 0.86);
+  color: #fff;
+  font: 600 0.78rem/1.25 inherit;
+  font-family: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+.where-now > * { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.where-now b { font-size: 0.86rem; font-weight: 700; }
+.where-now b:empty, .town-map.open .where-now { display: none; }
 
 /* The whole town: as tall as the picture, in the town's own shape, over the
    prompt and the stick, since for as long as it is open it is what is being
@@ -3791,6 +3815,7 @@ body:not(.whole) :is(.first-steps, .first-dot) { display: none; }
   aspect-ratio: 222 / 375;
   max-width: calc(100% - 16px);
 }
+.town-map.open.wide { aspect-ratio: 91 / 99; }
 
 .map-feet {
   position: absolute;
@@ -3921,7 +3946,7 @@ body:not(.whole) :is(.first-steps, .first-dot) { display: none; }
   box-shadow: 0 2px 9px rgb(0 0 0 / 0.28);
 }
 
-.errand-note.in-town { top: 136px; }
+.errand-note.in-town { top: calc(12px + var(--map) + var(--where) + 8px); }
 .errand-note.under { visibility: hidden; }
 .errand-go { margin: 0; padding: 7px 2px 7px 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 0.82rem; line-height: 1.3; text-align: left; cursor: pointer; }
 .errand-go:disabled { color: inherit; cursor: default; }
@@ -4039,6 +4064,11 @@ body:not(.whole) :is(.first-steps, .first-dot) { display: none; }
 .speech[hidden],
 .errand-note[hidden] {
   display: none;
+}
+
+/* Where the picture is one thing among others on a small screen there is no room for it. */
+@media (max-width: 700px), (max-height: 480px) {
+  body:not(.hand) .where-now { display: none; }
 }
 
 @media (max-width: 700px) {

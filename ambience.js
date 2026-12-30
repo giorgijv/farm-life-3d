@@ -14,7 +14,7 @@ const Ambience = (() => {
 
   /* When each is heard, as [seconds at least, seconds at most] between one and
      the next, and how loud. `rising` is whether the sun is on its way up. */
-  function voices({ sunAlt, rising, hour, season, rain = 0, place = 'farm' }) {
+  function voices({ sunAlt, rising, hour, season, rain = 0, place = 'farm', trees = false }) {
     const out = {};
     const dark = sunAlt < -6;
     const dry = rain < 0.35;
@@ -25,6 +25,7 @@ const Ambience = (() => {
     if (dry && !dark) {
       if (season === 'winter') out.bird = { every: [22, 60], level: 0.5 };
       else out.bird = rising && sunAlt < 25 ? { every: [2, 6], level: 1 } : { every: [8, 22], level: 0.7 };
+      if (trees && season !== 'winter') out.bird = { every: [1.2, 4.5], level: 1 }; // in the park, there is one in every tree
     }
     if (dry && dark && warm) out.cricket = { every: [3, 3], level: season === 'summer' ? 1 : 0.6 };
     if (dry && dark && season === 'spring') out.frog = { every: [1.5, 6], level: 0.8 };

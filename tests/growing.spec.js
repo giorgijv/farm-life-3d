@@ -87,13 +87,16 @@ test('a tree is where it was for a machine that cannot draw one, and as much in 
   // Some hundreds of twigs to a tree, and none that is only a few.
   expect(rich.grove.twigs / rich.grove.forms).toBeGreaterThan(100);
   const kinds = new Set(rich.standing.map((t) => t.name.split(':')[0]));
-  for (const k of ['round', 'fruit', 'cypress', 'poplar', 'pine', 'magnolia', 'palm', 'oak', 'greatpalm', 'hazel', 'vines', 'hedge', 'tea', 'persimmon', 'pomegranate', 'fig', 'rose', 'standard', 'climber']) expect([...kinds]).toContain(k);
+  for (const k of ['round', 'fruit', 'cypress', 'poplar', 'pine', 'magnolia', 'palm', 'oak', 'greatpalm', 'hazel', 'vines', 'tea', 'persimmon', 'pomegranate', 'fig', 'rose', 'standard', 'climber']) expect([...kinds]).toContain(k);
   // And in the yards the trunks are whitewashed, at more houses than not; but nobody paints a palm.
   const houses = await page.evaluate(() => window.Farm3DScene.khoniHomes().filter((h) => !h.who).map((h) => h.house));
   const own = rich.standing.filter((t) => /^(round|fruit)/.test(t.name) && houses.some((h) => Math.hypot(h.x - t.x, h.z - t.z) < 10)); const limed = own.filter((t) => t.limed).length / own.length;
   console.log(JSON.stringify({ own: own.length, limed }));
   expect(own.length).toBeGreaterThan(100); expect(limed).toBeGreaterThan(0.5); expect(limed).toBeLessThan(0.9);
-  expect(rich.standing.filter((t) => t.limed && !/^(round|fruit)/.test(t.name))).toEqual([]);
+  // The town does its own in the park, whatever they are, but no palm there either.
+  const parks = await page.evaluate(() => window.Farm3DScene.khoniCentre().park.trees.map(({ x, z }) => ({ x, z }))); const inThePark = (t) => parks.some((p) => Math.hypot(p.x - t.x, p.z - t.z) < 0.5);
+  expect(parks.length).toBeGreaterThan(20);
+  expect(rich.standing.filter((t) => t.limed && (inThePark(t) ? /palm/.test(t.name) : !/^(round|fruit)/.test(t.name)))).toEqual([]);
 });
 
 test('all of a tree is there close to, and less and less of it going off', async ({ page }) => {

@@ -346,6 +346,8 @@ on a map of the middle of the town, traced, from the highway down past Khoni Par
 to St. Nino Street, where number 7 is, and half as far from one to the other as in
 life. You can drive or walk all of it. The highway goes out to the country road, a little way past the villa's
 turning. A map in the corner
+shows where you stand and which way you are going, where you have just been, and a pin where
+your car is parked, with the street and the distance written under it. It
 opens to show the whole town with its streets by name, and turning into a street
 shows what it is called, in Georgian and English, as the plate at the corner does.
 The names are the real ones where a map has one, part of them ©
@@ -357,8 +359,13 @@ corners and a roof of grey slate; the same in white; low ones; and wooden ones w
 balcony across the front. Each has a yard with whitewashed fruit trees and a gate you can walk in at, in a
 fence of river stones, white iron, sheet, pickets or concrete, and before the gate a slab over the open gutter; and behind them gardens and fields: hazels,
 maize, vines, tea and hay. Their windows light up in the evening,
-and the whole town turns with the seasons. In the middle are the park with
-its fountain, St. George's church, a football pitch, the theatre, the museum, the
+and the whole town turns with the seasons. In the middle is
+**Khoni park** as it stands there: the gate of white columns, walks paved with large pale
+flags, a tall block of stone with a bust on it, a basin under a willow, benches, a
+playground, and planes, limes, spruces and cedars twice as high as a house, their
+trunks painted white. One can walk in by eight gates, sit down, watch a game of
+backgammon, buy a glass of sunflower seeds and have the pigeons round one's shoes;
+they fly up if one runs at them, and in summer there are swallows. Round about it are St. George's church, a football pitch, the theatre, the museum, the
 town hall, two schools, the hospital, the police, the old cemetery under its trees, a bazaar, a street of shops with Georgian signs, and lamps that come on at dusk.
 People walk to the shops, sell from the stalls, play backgammon in the park,
 sit by their gates, stop to talk, look up as the farmer goes by, and get out
@@ -811,6 +818,8 @@ offline once loaded.
 - `khonisites.js` — where its public buildings stand
 - `khonicentre.js` — those buildings, the park, the bazaar, the shops and
   their signs, and the street lamps
+- `khonipark.js` — the park: its walks, wall, gates, monument, basin and trees
+- `birds.js` — the pigeons, sparrows and swallows in it
 - `station.js` — the bus station: its yard, platform, kiosks and ticket office,
   the clock, and the board of what leaves when
 - `arrival.js` — getting there: the way by the streets, how somebody says it, what
@@ -851,7 +860,8 @@ offline once loaded.
   place, put the way `people.js` asks for one
 - `land.js` — what it stands on: the roads as they are laid, the fields beyond
   the last of them, and the hedgerows
-- `townmap.js` — the map in the corner, and the name of the street
+- `townmap.js` — the map in the corner, of Khoni and of the country round Farm City: where she
+  is, which way she is going, where the car stands, and the name of the street
 - `plates.js` — the posts at the corners, with what the streets are called
 - `thumbs.js` — what fingers do: the ring that walks her, the wheel and the pedals,
   the camera, and a touch on something
@@ -1183,6 +1193,11 @@ life, checked against the open street map, with gardens and no street behind num
 and that what is not near is not drawn. `tests/names.spec.js` covers what its streets are called: that every one has a name, all
 along it, and which of the names are on a map; the posts at the corners; the names on the
 map, none over another; and how many people there are about.
+
+`tests/map.spec.js` covers the map in the corner: that it says which way she is going and shows it, where she has been,
+and her car by a pin with its point on the spot or, from further off, at the edge on the side to go to;
+and that there is one of the country as well. `tests/park.spec.js` covers Khoni Park: what stands in it, that
+everybody in it can be reached and nobody walks into anybody, the birds, and what is sold at the gate.
 
 `tests/khoni.spec.js` covers the second town: that it is the size of the map it
 was traced from, that every street can

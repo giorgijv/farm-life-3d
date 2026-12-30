@@ -151,7 +151,7 @@ test('whoever is in the way of her car is not in it for ever: somebody on foot, 
        that side. As the two of them stood when a boy was there for four minutes. */
     const beside = () => { S.khoniTrafficOut(true); const near = go.pts.reduce((a, p) => (Math.hypot(p.x - parked.x, p.z - parked.z) < Math.hypot(a.x - parked.x, a.z - parked.z) ? p : a)); const { yaw } = at(go, near.s); const [sn, cs] = [Math.sin(yaw), Math.cos(yaw)];
       const spot = (d, o, from) => ({ x: from.x + sn * d - cs * o, z: from.z + cs * d + sn * o }); const p = spot(-1.98, -2.09, parked); return { put1: S.putCarAt(p.x, p.z, yaw), spot: (d, o) => spot(d, o, p) }; };
-    const alone = () => { folk.length = Math.min(folk.length, 1); herd.length = 0; };
+    const alone = () => { folk.length = 0; herd.length = 0; };
     S.khoniStraysAnew(); S.khoniPeopleRun(0.2); const [cow, dog] = ['cow', 'dog'].map((k) => herd.find((b) => b.kind === k)); const who = folk.find((p) => p.do === 'walk' && !p.exit && !p.enter);
     { const { put1, spot } = beside(); folk.splice(0, folk.length, who); herd.length = 0; Object.assign(who, spot(1.6, 1.05)); out.foot = { put1, ...drive(5) }; }
     /* A cow standing there; one bent on going through under her car, whatever it is told; a dog,

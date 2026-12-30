@@ -1,6 +1,6 @@
 /* khonicentre.js — the middle of Khoni, and what lights the town at night.
  *
- * The park with its fountain, St. George's in its garden, the theatre, the
+ * St. George's in its garden, the theatre, the
  * museum, the town hall, the bazaar, the shops along the main road, two
  * blocks of flats and a guest house; and the lamps and wires along every
  * street. Where each stands is in khonisites.js.
@@ -18,6 +18,7 @@ import { slatted } from './wares.js';
 import { downpipe, putUp, washing } from './fittings.js';
 import { buildStation } from './station.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildPark } from './khonipark.js';
 import { dice, glazing, doorway, railFence, tree, standing, twoStorey, LEAF, ROOF, PLASTER, thrown } from './khonihomes.js';
 
 const PALE = '#efe8d6';
@@ -729,152 +730,6 @@ function buildShop(blocks, solids, views, signs, shop) {
 /* The park and the garden                                               */
 /* -------------------------------------------------------------------- */
 
-function park(blocks, solids, views, seats, lamps, streets, water) {
-  const poly = streets.greens.park;
-  const roll = dice(77);
-  const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length;
-  const cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
-  const pen = blocks.at(cx, cz).on('solid');
-  const near = blocks.at(cx, cz).on('near');
-  blocks.snow = 0.7;
-  const [PATH] = GRAVEL;
-  blocks.disc('ground', cx, cz, 7.4, 0.05, PATH, 28);
-  /* And a walk all the way round, half way out. */
-  const ROUND = 21;
-  for (let i = 0; i < 48; i += 1) {
-    const [a, b] = [i, i + 1].map((k) => (k / 48) * Math.PI * 2);
-    const at = (r, g) => [cx + Math.cos(g) * r, cz + Math.sin(g) * r];
-    blocks.flat('ground', at(ROUND - 1.05, a), at(ROUND + 1.05, a), at(ROUND + 1.05, b), at(ROUND - 1.05, b), 0.047, PATH);
-  }
-  /* Paths to the edge, one to each side long enough to want a way in. */
-  const ways = [];
-  poly.forEach((p, i) => {
-    const q = poly[(i + 1) % poly.length];
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (l < 7) return;
-    const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    const a = Math.atan2(mz - cz, mx - cx);
-    if (ways.some((w) => Math.abs(Math.atan2(Math.sin(w.a - a), Math.cos(w.a - a))) < 0.6)) return;
-    ways.push({ a, x: mx, z: mz, i });
-    const [nx, nz] = [-Math.sin(a) * 1.05, Math.cos(a) * 1.05];
-    blocks.flat('ground', [cx + nx, cz + nz], [mx + nx, mz + nz], [mx - nx, mz - nz], [cx - nx, cz - nz], 0.045, PATH);
-  });
-  /* A low hedge round it, open where the paths come in. */
-  const hedge = [];
-  poly.forEach((p, i) => {
-    const q = poly[(i + 1) % poly.length];
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    const n = Math.max(1, Math.round(l / 1.7));
-    for (let k = 0; k < n; k += 1) {
-      /* In from the outline by a twentieth, and by more where the outline cuts
-         across a bend and the road is nearer than that. */
-      const at = (f) => {
-        const [ex, ez] = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
-        let u = 0.05;
-        while (u < 0.4 && streets.gap(ex + (cx - ex) * u, ez + (cz - ez) * u) < 0.7) u += 0.01;
-        return [ex + (cx - ex) * u, ez + (cz - ez) * u];
-      };
-      const [a, b] = [at(k / n), at((k + 1) / n)];
-      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      /* Off the path itself, wherever along it the hedge has been pulled in to:
-         told by how far it is from the outline, it was shut all the way round. */
-      if (ways.some((w) => Math.cos(w.a) * (m[0] - cx) + Math.sin(w.a) * (m[1] - cz) > 0 && Math.abs(Math.cos(w.a) * (m[1] - cz) - Math.sin(w.a) * (m[0] - cx)) < 1.75)) continue;
-      const tone = roll.range(0.92, 1.06);
-      if (blocks.grove) {
-        pen.tone(tone * 0.6).bar(a[0] - cx, a[1] - cz, b[0] - cx, b[1] - cz, 0, 0.5, 0.36, '#566b3c').tone(1);
-        const along = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        blocks.grove.plant('hedge', m, { h: along * 1.04, yaw: -Math.atan2(b[1] - a[1], b[0] - a[0]), seed: i * 31 + k });
-      } else pen.tone(tone).bar(a[0] - cx, a[1] - cz, b[0] - cx, b[1] - cz, 0, 0.62, 0.55, '#4f8a40').tone(1);
-      solids.wall(...a, ...b, 0.55, 0.62, 'hedge');
-      hedge.push(m);
-    }
-  });
-  /* The fountain: a wide basin, a smaller one above it, and its water. */
-  pen.drum(0, 0, 0, 2.7, 2.7, 0.55, '#d9d3c4', 18, false);
-  for (let i = 0; i < 18; i += 1) {
-    const a = (i / 18) * Math.PI * 2;
-    const b = ((i + 1) / 18) * Math.PI * 2;
-    const p = (r, t, y) => [Math.sin(t) * r, y, Math.cos(t) * r];
-    pen.quad(p(2.7, a, 0.55), p(2.7, b, 0.55), p(2.3, b, 0.55), p(2.3, a, 0.55), '#e6e1d3');
-    pen.quad(p(2.3, b, 0.2), p(2.3, a, 0.2), p(2.3, a, 0.55), p(2.3, b, 0.55), '#bfb9aa');
-  }
-  pen.drum(0, 0.2, 0, 0.42, 0.3, 1.0, '#d9d3c4', 10, false).drum(0, 1.2, 0, 0.35, 1.15, 0.3, '#e6e1d3', 14);
-  pen.drum(0, 1.5, 0, 0.16, 0.12, 0.7, '#d9d3c4', 8).ball(0, 2.3, 0, 0.2, 0.2, 0.2, '#e6e1d3');
-  solids.post(cx, cz, 2.75, 1.5, 'fountain');
-  Object.assign(water, { x: cx, z: cz, pools: [[0, 0.44, 2.3], [0, 1.53, 1.0]], jet: [2.45, 1.0] });
-
-  /* Benches round it, looking in, and a lamp between each pair; and the same by the
-     walk further out. */
-  const off = (a, most) => !ways.some((w) => Math.abs(Math.atan2(Math.sin(w.a - a), Math.cos(w.a - a))) < most);
-  for (let i = 0; i < 14; i += 1) {
-    const a = (i / 14) * Math.PI * 2 + 0.1;
-    const [x, z] = [Math.cos(a) * (ROUND + 1.7), Math.sin(a) * (ROUND + 1.7)];
-    if (!off(a, 0.12)) continue;
-    if (i % 2) bench(pen, solids, seats, x, z, Math.atan2(-x, -z)); else lampPost(pen, solids, lamps, x, z);
-  }
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2 + 0.2;
-    if (off(a, 0.3)) {
-      const [x, z] = [Math.cos(a) * 6.3, Math.sin(a) * 6.3];
-      bench(pen, solids, seats, x, z, Math.atan2(-x, -z));
-    }
-    if (i % 2) continue;
-    const b = a + Math.PI / 8;
-    if (off(b, 0.22)) lampPost(pen, solids, lamps, Math.cos(b) * 7.6, Math.sin(b) * 7.6);
-  }
-
-  /* Trees, beds and two tables for backgammon, in the quarters between. */
-  const spots = [];
-  const free = (x, z, r) => inside(poly, x, z) && Math.hypot(x - cx, z - cz) > 8 + r && Math.abs(Math.hypot(x - cx, z - cz) - ROUND) > r + 1.4 && !solids.hit(x, z, r)
-    && poly.every((p, i) => {
-      const q = poly[(i + 1) % poly.length];
-      const [dx, dz] = [q[0] - p[0], q[1] - p[1]];
-      const f = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz)));
-      return Math.hypot(x - p[0] - dx * f, z - p[1] - dz * f) > r + 0.9;
-    })
-    && ways.every((w) => {
-      const t = Math.max(0, (x - cx) * Math.cos(w.a) + (z - cz) * Math.sin(w.a));
-      return Math.hypot(x - cx - t * Math.cos(w.a), z - cz - t * Math.sin(w.a)) > r + 1.1;
-    })
-    && !spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2] + r);
-  const place = (r) => {
-    for (let k = 0; k < 60; k += 1) {
-      const [x, z] = roll.within(poly);
-      if (!free(x, z, r)) continue;
-      spots.push([x, z, r]);
-      return [x - cx, z - cz];
-    }
-    return null;
-  };
-  for (let i = 0; i < 3; i += 1) {
-    const p = place(1.7);
-    if (!p) continue;
-    pen.drum(p[0], 0, p[1], 0.12, 0.12, 0.66, IRON, 6, false).box(p[0], 0.66, p[1], 0.8, 0.07, 0.8, WOOD, 'B');
-    near.box(p[0], 0.73, p[1], 0.62, 0.05, 0.42, '#5d3a20').box(p[0], 0.78, p[1], 0.03, 0.01, 0.42, '#e8d5a8');
-    solids.box(cx + p[0], cz + p[1], 0.8, 0.8, 0, 0.8, 'table');
-    for (const s of [-1, 1]) {
-      pen.box(p[0] + s * 0.85, 0, p[1], 0.42, 0.42, 0.42, '#9a7247');
-      solids.box(cx + p[0] + s * 0.85, cz + p[1], 0.42, 0.42, 0, 0.42, 'stool');
-      seats.push({ x: cx + p[0] + s * 0.85, z: cz + p[1], yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2, seats: 1, game: true });
-    }
-  }
-  for (let i = 0; i < 9; i += 1) {
-    const p = place(1.0);
-    // In a little, if the hedge comes in there to be clear of the road.
-    for (let k = 0; p && k < 20 && hedge.some((m) => Math.hypot(m[0] - cx - p[0], m[1] - cz - p[1]) < 1.75); k += 1) { p[0] *= 0.98; p[1] *= 0.98; }
-    if (p) { flowerbed(pen, near, p[0], p[1], 0.95, roll); solids.post(cx + p[0], cz + p[1], 0.95, 0.4, 'bed'); }
-  }
-  for (let i = 0; i < 52; i += 1) {
-    const type = roll.pick(['magnolia', 'round', 'round', 'cypress', 'pine']);
-    const p = place(type === 'round' ? 1.7 : 1.2);
-    if (!p) continue;
-    const h = roll.range(...{ round: [5.5, 7.5], magnolia: [4.5, 5.6], cypress: [6, 8], pine: [6, 8] }[type]);
-    const r = tree(pen.from(p[0], p[1], roll() * 6), type, h, 3300 + i);
-    standing(solids, views, cx + p[0], cz + p[1], r, type, h);
-  }
-  return { x: cx, z: cz, ways: ways.map(({ x, z }) => ({ x, z })) };
-}
-
 function churchyard(blocks, solids, views, seats, lamps, streets, doorOfChurch) {
   const poly = streets.greens.churchyard;
   const roll = dice(78);
@@ -1233,7 +1088,7 @@ function fountainWater(at, uniforms) {
     };
     for (let k = 0; k < 6; k += 1) {
       const [u, v] = [p(k / 6), p((k + 1) / 6)];
-      const [wx, wz] = [cz * 0.05, -sx * 0.05];
+      const [wx, wz] = [cz * 0.022, -sx * 0.022];
       pos.push(u[0] - wx, u[1], u[2] - wz, u[0] + wx, u[1], u[2] + wz, v[0] + wx, v[1], v[2] + wz);
       pos.push(u[0] - wx, u[1], u[2] - wz, v[0] + wx, v[1], v[2] + wz, v[0] - wx, v[1], v[2] - wz);
       const [q0, q1] = [1 + k / 6, 1 + (k + 1) / 6];
@@ -1269,7 +1124,7 @@ function fountainWater(at, uniforms) {
         if ( vKind < 0.5 ) {
           float d = length( vAt );
           float ring = sin( d * 9.0 - uTime * 5.0 ) * 0.5 + 0.5;
-          c = mix( vec3( 0.10, 0.34, 0.42 ), vec3( 0.42, 0.66, 0.72 ), ring * 0.35 );
+          c = mix( vec3( 0.10, 0.19, 0.17 ), vec3( 0.40, 0.52, 0.52 ), ring * 0.4 ); // green, as water is that stands under trees
           a = 0.92;
         } else {
           float run = fract( ( vKind - 1.0 ) * 3.0 - uTime * 1.6 );
@@ -1343,7 +1198,7 @@ export function buildCentre({ blocks, solids, views, streets, yards, shops, home
 
   const stood = buildLandmarks({ yards, blocks, solids, views, streets, signs, seats, lamps, say, bench, flag, lampPost });
   const shopfronts = shops.map((s) => buildShop(blocks, solids, views, signs, s));
-  const green = park(blocks, solids, views, seats, lamps, streets, water);
+  const green = buildPark({ blocks, solids, views, seats, lamps, streets, water });
   churchyard(blocks, solids, views, seats, lamps, streets, churchDoor);
   stadium(blocks, solids, views, seats, streets);
   const stand = bazaar(blocks, solids, views, seats, lamps, stalls, streets);
@@ -1376,7 +1231,7 @@ export function buildCentre({ blocks, solids, views, streets, yards, shops, home
     landmarks,
     places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, corner: { x: cornerX, z: cornerZ, yaw: CORNER.yaw }, vans: [...stand.vans, ...stood.vans], ends: stood.ends, station,
     /** What sells something of its own, out here: the four in the hall, and the kiosks. */
-    counters: [...stalls.filter((s) => s.id), ...station.kiosks].map((s) => Object.assign(s, OUTDOORS[s.id], { open: s.inside ? 'kiosks' : 'bazaar' })),
+    counters: [...stalls.filter((s) => s.id), ...station.kiosks, green.seeds].map((s) => Object.assign(s, { open: s.inside ? 'kiosks' : 'bazaar' }, OUTDOORS[s.id])),
     /** The signs are lit from after dusk until the last shop shuts. */
     light(lamp) { signMesh.material.emissiveIntensity = 0.45 + 0.45 * lamp; },
     report: { shops: shopfronts.length, places: places.length, lamps: lamps.length, poles, stalls: stalls.length, benches: seats.length, wires: wires.length / 6 },

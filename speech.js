@@ -87,7 +87,8 @@ export function buildSpeech({ host, onDrop, onGo }) {
     const box = host.getBoundingClientRect();
     const of = (el) => { const r = el?.getBoundingClientRect(); return r?.width ? { left: r.left - box.left, bottom: r.bottom - box.top } : null; };
     const bar = document.body.classList.contains('whole') ? of(document.querySelector('.topbar')) : null;
-    return { bar: bar ? Math.max(8, bar.bottom + 6) : 8, map: of(host.querySelector('.town-map:not(.open)')) };
+    const map = of(host.querySelector('.town-map:not(.open)')); const under = of(host.querySelector('.town-map:not(.open) .where-now'));
+    return { bar: bar ? Math.max(8, bar.bottom + 6) : 8, map: map && under ? { left: Math.min(map.left, under.left), bottom: under.bottom } : map };
   }
 
   function put(b, camera, w, h, keep) {

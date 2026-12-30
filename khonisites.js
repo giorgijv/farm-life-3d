@@ -46,6 +46,8 @@ export const OUTDOORS = {
   's-khachapuri': { name: 'Shorena’s Pasties', sign: 'khachapuri', who: ['Shorena', 'შორენა'], sort: 'woman', seed: 6 },
   's-papers': { name: 'Zaur’s Papers', sign: 'papers', who: ['Zaur', 'ზაური'], sort: 'papa', seed: 2 },
   's-flowers': { name: 'Mzia’s Flowers', sign: 'flowers', who: ['Mzia', 'მზია'], sort: 'bebia', seed: 9 },
+  // And one inside the gate of the park, with a parasol (khonipark.js).
+  'p-seeds': { name: 'Sonia’s Seeds', who: ['Sonia', 'სონია'], sort: 'bebia', seed: 7, open: 'park' },
 };
 
 /* The stretch of the main road that is shops on both sides, from the corner of the

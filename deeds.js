@@ -284,6 +284,11 @@ export function buildDeeds(farm) {
       idle: () => (kept().bench ? 'You have one, and there is somebody sitting on it.' : ''),
       now: () => { kept().bench = day(); return 'It is out there already. They had one over, and the plate is quickly done.'; },
     },
+    /** A glass of seeds, thrown down where she stands. */
+    birds: {
+      idle: () => (farm.state().hour > 20 || farm.state().hour < 6 ? 'They have all gone to bed, up in the leaves.' : farm.crumbsLeft() > 15 ? 'There is enough of the last one lying there yet. Let them eat up.' : ''),
+      now: () => { const n = farm.crumbs(); return n > 2 ? `Down it goes, and out of nowhere there are ${n} of them. Stand still, and they walk over your shoes.` : 'Down it goes. The sparrows have seen it before the pigeons have.'; },
+    },
     /** Up the stairs, once there has been time to read what she says to it. */
     roof: { idle: () => (upstairs ? 'The rope is off already. After you.' : ''), now: () => { upstairs = true; setTimeout(() => { upstairs = false; farm.aloft(); }, 2200); return 'She unhooks the rope. “Hold on to the rail, and do not touch the hands. It is people’s time.”'; } },
     patrol: {

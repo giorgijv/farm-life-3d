@@ -60,7 +60,7 @@ test('nothing played with is out of reach, too small, over anything else or more
         const { covered, there, wrong } = await look(); const where = `${width} by ${height}, ${state}${font && ', wide letters'}`;
         expect(wrong, where).toEqual([]);
         expect(there, where).toEqual(expect.arrayContaining(['driveStick', 'menuBtn', 'townMap']));
-        expect(covered, where).toBeLessThan(Math.min(width, height) < 360 ? 14 : 10);
+        expect(covered, where).toBeLessThan(Math.min(width, height) < 360 ? 15 : 13); // two in a hundred more than it was, since the map says where that is, which way she is going and how far off her car is
       }
     }
     await page.setViewportSize({ width: 390, height: 780 });
@@ -130,6 +130,9 @@ test('all the rest is behind one button, in the same corner; and it answers the 
   // Touched beside it goes down again, and that is all that does.
   const at = await page.evaluate(() => window.Farm3DScene.farmerAt()); await page.touchscreen.tap(60, 330); await expect(more('help')).toBeHidden();
   expect(await page.evaluate(() => window.Farm3DScene.going().on)).toBe(false); expect(await page.evaluate(() => window.Farm3DScene.farmerAt())).toEqual(at); await page.locator('#menuBtn').tap();
+  // A stroke puts it away as well. No click comes of one: and the next button that is touched is pressed all the same.
+  const cdp = await page.context().newCDPSession(page); for (const [type, y] of [['touchStart', 330], ['touchMove', 300], ['touchMove', 250], ['touchEnd', 0]]) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 60, y }] : [] });
+  await expect(more('help')).toBeHidden(); await page.locator('#townMap').tap(); await expect(page.locator('#townMap')).toHaveClass(/open/); await page.keyboard.press('Escape'); await menu.tap();
   await more('letter').tap(); await expect(page.locator('#letter')).toBeVisible(); await page.locator('#letterGo').tap();
   await menu.tap(); await more('map').tap(); await expect(page.locator('#townMap')).toHaveAttribute('aria-expanded', 'true'); await expect(menu).toBeHidden(); await page.keyboard.press('Escape'); await expect(menu).toBeVisible();
   await menu.tap(); await more('help').tap(); await expect(page.locator('#helpPanel')).toBeVisible(); await page.keyboard.press('Escape');

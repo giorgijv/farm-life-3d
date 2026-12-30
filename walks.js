@@ -182,11 +182,13 @@ export function layWalks({ streets, solids, homes, centre, visits = {} }) {
   for (const poly of lawns) {
     const xs = poly.map((p) => p[0]);
     const zs = poly.map((p) => p[1]);
-    const S = poly === centre.yard ? 1.2 : 2.4; // between the kiosks and the platform it is as wide as that, and aslant
+    // Between the kiosks and the platform it is as wide as that, and aslant; and in the park they keep to the walks, or nearly.
+    const trodden = poly === streets.greens.park ? centre.park.trodden : null;
+    const S = poly === centre.yard || trodden ? 1.2 : 2.4;
     const grid = new Map();
     for (let i = 0, x = Math.min(...xs); x <= Math.max(...xs); x += S, i += 1) {
       for (let j = 0, z = Math.min(...zs); z <= Math.max(...zs); z += S, j += 1) {
-        if (!inside(poly, x, z) || solids.hit(x, z, BODY + 0.08) || streets.onRoad(x, z, 0)) continue;
+        if (!inside(poly, x, z) || (trodden && !trodden(x, z)) || solids.hit(x, z, BODY + 0.08) || streets.onRoad(x, z, 0)) continue;
         const n = add(x, z, { open: true });
         grid.set(`${i},${j}`, n);
         for (const [a, b] of [[-1, 0], [0, -1], [-1, -1], [-1, 1]]) {

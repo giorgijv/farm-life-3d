@@ -1,14 +1,16 @@
 /* townmap.js — the little map in the corner, and the name of the street.
  *
  * Khoni is too big to know by heart on a first visit and has a hundred
- * corners that look alike, so while she is there the corner of the picture
+ * corners that look alike, so the corner of the picture
  * carries a map: the traced streets, drawn the way up the map they came from
- * is, with her on it. Pressing it opens the whole town.
+ * is, with her on it, which way she is going, where she has just come from, and a
+ * pin where her car stands. Pressing it opens the whole of it. Out of town it is the
+ * country round Farm City instead.
  *
  * It is a button, in the page rather than in the picture, so it can be
- * reached with a keyboard and has a name; and the street she is on is said as
- * well as shown. The town is drawn once, on a canvas nobody sees. After that
- * a frame costs one copy of a small piece of it and one arrow.
+ * reached with a keyboard and has a name; and the street she is on is written under it as
+ * well. Each of the two is drawn once, on a canvas nobody sees. After that
+ * a frame costs one copy of a small piece of it, one arrow and a pin.
  */
 import { PARK_NAME, streetName } from './khonimap.js';
 
@@ -16,7 +18,17 @@ const INK = {
   land: '#e9e4d3', street: '#ffffff', edge: '#c9c1ab', main: '#f4c95d', mainEdge: '#c9982f',
   green: '#a9d48f', building: '#cdbfa5', her: '#d8433b', car: '#2f6fd0', text: '#4a4232', place: '#8a3f2a',
 };
-const PX = 2.4; // canvas pixels to a unit of the town
+
+/* Which way somebody is going, in eighths of the way round from north by east; and in
+   words. On the line between two it is whichever it was, or it would be the one and the
+   other as she walks. */
+export const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+export function windOf(heading, north, was = null) {
+  const [x, z] = [Math.sin(heading), Math.cos(heading)];
+  const k = (Math.atan2(z * north.x - x * north.z, x * north.x + z * north.z) / (Math.PI / 4) + 8) % 8;
+  if (was !== null && Math.abs(((k - was + 12) % 8) - 4) < 0.65) return was;
+  return Math.round(k) % 8;
+}
 
 /** What goes on the map: every street, the longest first, with all the places it
     could be written at, `at`: along itself, the way it runs there, from the middle of its
@@ -41,9 +53,10 @@ export function mapLabels(streets, places = []) {
   return [...first, ...places.map((p) => ({ text: p.label, x: p.x, z: p.z, up: p.up ? 11 : -11, small: true, place: true, when: p.when })), ...out];
 }
 
-export function buildTownMap({ host, streets, labels, onPlace = null }) {
+/** The one or the other of them on paper: what there is and how big it is, and what is
+    written on it. `reach` is how much of it there is on the small one. */
+function onPaper({ streets, labels, north, reach, called, PX = 2.4 /* canvas pixels to a metre */, PAD = 14 }) {
   const { bounds } = streets;
-  const PAD = 14;
   const sheet = document.createElement('canvas');
   sheet.width = Math.round((bounds.maxX - bounds.minX + PAD * 2) * PX);
   sheet.height = Math.round((bounds.maxZ - bounds.minZ + PAD * 2) * PX);
@@ -84,6 +97,31 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
     }
   }
   drawSheet();
+  return { sheet, bounds, PAD, PX, X, Z, drawSheet, labels, north, reach, called };
+}
+
+/** Outside the town, for `country` below: the roads there are, which are named after where
+    they go, and whatever stands by them that is as big as a stall. */
+const ROADS = { market: 'Road to the market', house: 'Road to the Country House', villa: 'Road to the Villa', city: 'Road to Farm City', 'high-street': 'High Street', 'town-road': 'Road to Farm City', khoni: 'Road to Khoni' };
+export function countryMap({ routes, half, boxes, places, squares, north }) {
+  const bounds = { minX: -36, maxX: 47, minZ: -45, maxZ: 46 };
+  const { market, khoni, city, house, villa, hall } = places;
+  const label = (p, text, up) => ({ text, x: p.at[0], z: p.at[1], up, small: true, place: true });
+  return {
+    streets: { bounds, greens: {}, edges: routes.map((r) => ({ cls: ['market', 'khoni'].includes(r.id) ? 'main' : 'street', half, samples: r.samples })) },
+    labels: [label(market, 'Market', -11), label(khoni, 'To Khoni', 11), label(city, 'Farm City', 11), label(hall, 'City Hall', 11), label(house, house.label, 11), label(villa, villa.label, 11)],
+    north, reach: 64, PX: 5, PAD: 4, called: 'the country',
+    buildings: () => boxes().filter((b) => b.id !== 'stair' && Math.min(b.maxX - b.minX, b.maxZ - b.minZ) > 1.6).map((b) => ({ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, w: b.maxX - b.minX, d: b.maxZ - b.minZ, yaw: 0 })),
+    /** What to call where somebody is, out there. */
+    nameOf: (x, z, road) => squares.find((s) => Math.hypot(s.x - x, s.z - z) < s.r)?.name ?? ROADS[road] ?? '',
+  };
+}
+
+/** `country` is the same for outside the town: its roads as `streets`, what stands there,
+    and what it is called. */
+export function buildTownMap({ host, streets, labels, north, country = null, onPlace = null }) {
+  const papers = { khoni: onPaper({ streets, labels, north, reach: 120, called: 'Khoni' }), country: country && onPaper({ reach: 64, ...country }) };
+  let on = papers.khoni;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -93,6 +131,15 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
   const view = document.createElement('canvas');
   button.appendChild(view);
   host.appendChild(button);
+  /* Under it, for as long as it is there: the street, which way she is going, and how
+     far off her car is. A reader of the page has the street from the line below, once. */
+  const here = document.createElement('span');
+  here.className = 'where-now';
+  here.setAttribute('aria-hidden', 'true');
+  const [hereStreet, hereWay] = [document.createElement('b'), document.createElement('span')];
+  here.append(hereStreet, hereWay);
+  button.appendChild(here);
+  let wind = null; let askedAt = -1e9;
 
   const street = document.createElement('p');
   street.className = 'street-name';
@@ -106,8 +153,9 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
     open = next;
     button.classList.toggle('open', open);
     button.setAttribute('aria-expanded', String(open));
-    button.setAttribute('aria-label', open ? 'Close the map of Khoni' : 'Open the map of Khoni');
-    feet.hidden = !open || !onPlace;
+    button.setAttribute('aria-label', `${open ? 'Close' : 'Open'} the map of ${on.called}`);
+    button.classList.toggle('wide', on === papers.country);
+    feet.hidden = !open || !onPlace || on !== papers.khoni;
   }
   /* Open, a place on it that is touched is somewhere to go; and the corner with
      the cross in it, or a key, or anywhere there is no going to, puts it away. */
@@ -121,7 +169,7 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
     const b = view.getBoundingClientRect();
     const [x, y] = [e.clientX - b.left, e.clientY - b.top];
     const cross = x > b.width - 52 && y < 52;
-    if (open && e.detail > 0 && !cross && onPlace && placeAt) onPlace(...placeAt(x, y));
+    if (open && e.detail > 0 && !cross && onPlace && placeAt && on === papers.khoni) onPlace(...placeAt(x, y));
     setOpen(!open);
   });
   button.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) setOpen(false); });
@@ -142,39 +190,89 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
     const r = 5.4 * dpr;
     ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
   }
+  /* A pin: its point is on the spot, and what it is about is in its head, the right way
+     up however it leans. `r` is how big the head is. */
+  function pin(ctx, x, y, r, lean, dpr) {
+    const [high, a] = [r * 1.75, Math.acos(1 / 1.75)];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(lean);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, -high, r, Math.PI / 2 + a, Math.PI / 2 - a); ctx.closePath();
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.fillStyle = INK.car; ctx.fill();
+    ctx.translate(0, -high); ctx.rotate(-lean);
+    // A car from the side: the roof, the body, and a wheel at either end.
+    const u = r / 10; ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(-3.6 * u, -0.6 * u); ctx.lineTo(-2.2 * u, -4 * u); ctx.lineTo(2.2 * u, -4 * u); ctx.lineTo(3.9 * u, -0.6 * u); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-6 * u, -1 * u, 12 * u, 3.6 * u);
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 3.3 * u, 2.7 * u, 1.7 * u, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+  /* Something said beside something, on the big one. Never off the edge of it. */
+  function tag(ctx, text, x, y, ink, dpr, w) {
+    ctx.font = `700 ${11.5 * dpr}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const long = ctx.measureText(text).width / 2 + 7 * dpr; const cx = Math.max(long + 4 * dpr, Math.min(w - long - 4 * dpr, x));
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.roundRect(cx - long, y - 9.5 * dpr, long * 2, 19 * dpr, 9.5 * dpr); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillText(text, cx, y + 0.5 * dpr);
+  }
+  /* Where she has been, a little way back: and not across from one place to another. */
+  const been = [];
+  function goes(x, z, far) {
+    const last = been.at(-1);
+    if (last && Math.hypot(last[0] - x, last[1] - z) > 12) been.length = 0;
+    if (!last || !been.length || Math.hypot(last[0] - x, last[1] - z) > far) been.push([x, z]);
+    if (been.length > 18) been.shift();
+  }
+  let round = false; let shownCar = null;
   let marked = [];
   let written = {}; // where the names go, on a map of this size
   let shown = null;
   let shownUntil = 0;
 
   return {
-    drawSheet,
-    /** Shows the map, or puts it away. */
-    show(on) {
-      if (button.hidden === !on) return;
-      button.hidden = !on;
-      if (!on) { setOpen(false); street.hidden = true; shown = null; }
+    drawSheet: papers.khoni.drawSheet,
+    /** Shows the map of the town, or the one of the country, if there is one. */
+    show(inTown) {
+      const to = inTown ? papers.khoni : papers.country;
+      if (button.hidden === !to && (!to || on === to)) return;
+      button.hidden = !to;
+      if (to) on = to;
+      if (to && to === papers.country) to.drawSheet(country.buildings()); // Farm City is not put up before somebody goes there
+      been.length = 0; wind = null; askedAt = -1e9; written = {};
+      setOpen(false); street.hidden = true; shown = null;
     },
     isOpen: () => open,
     /** Where in the town a point on it is, in pixels from its corner. */
     placeAt: (x, y) => placeAt?.(x, y) ?? null,
     /** And the other way about. */
     onIt: (x, z) => onIt?.(x, z) ?? null,
+    /** Four times a second: the lines under it. `place` is what the street is called. */
+    where({ x, z, heading, car, place, now }) {
+      if (button.hidden || now - askedAt < 250) return;
+      askedAt = now;
+      wind = windOf(heading, on.north, wind);
+      const far = car ? Math.hypot(car.x - x, car.z - z) : 0;
+      const [a, b] = [place ?? '', `${WINDS[wind]}${far > 12 ? ` · car ${far < 100 ? Math.round(far / 5) * 5 : Math.round(far / 10) * 10} m` : ''}`];
+      if (hereStreet.textContent !== a) hereStreet.textContent = a;
+      if (hereWay.textContent !== b) hereWay.textContent = b;
+    },
     /** Once a frame: her, the car, which way she faces, and any marks —
         [{ x, z, ink }] — worth finding. */
-    draw({ x, z, heading, car, marks = [] }) {
+    draw({ x, z, heading, car, marks = [], wheels = false }) {
       if (button.hidden) return;
+      const { sheet, bounds, PAD, PX, X, Z, labels } = on;
       marked = marks;
+      goes(x, z, wheels ? 4 : 2);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(button.clientWidth * dpr);
       const h = Math.round(button.clientHeight * dpr);
       if (!w || !h) return;
-      if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+      if (view.width !== w || view.height !== h) { view.width = w; view.height = h; round = getComputedStyle(view).borderTopLeftRadius.endsWith('%'); }
       const ctx = view.getContext('2d');
       ctx.fillStyle = INK.land;
       ctx.fillRect(0, 0, w, h);
       /* Closed, as far round her as the next few corners are; open, the whole town. */
-      const scale = open ? Math.min(w / sheet.width, h / sheet.height) : w / (120 * PX);
+      const scale = open ? Math.min(w / sheet.width, h / sheet.height) : w / (on.reach * PX);
       const cx = open ? sheet.width / 2 : X(x);
       const cz = open ? sheet.height / 2 : Z(z);
       const px = (vx) => (X(vx) - cx) * scale + w / 2;
@@ -193,7 +291,7 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
           /* Nothing is written over anything else, nor over the edge. A street that
              finds no room for it along the whole of itself goes without; a place is
              written above it or below, or beside it, wherever there is most room. */
-          const taken = [[w - 26 * dpr, 26 * dpr]]; const boxes = [];
+          const taken = [[w - 26 * dpr, 26 * dpr], [26 * dpr, 26 * dpr]]; const boxes = [];
           const beside = (l, long) => {
             const [x, y] = [px(l.x), pz(l.z)]; const side = l.up < 0 ? 1 : -1; const [step, high] = [11 * dpr, 6 * dpr]; let best = null;
             for (const [i, [a, b]] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0.4, 1], [-0.4, 1], [0.4, -1], [-0.4, -1], [0.8, 1], [-0.8, 1], [0.8, -1], [-0.8, -1], [0, 2], [0, -2], [0.5, 2], [-0.5, 2], [0.5, -2], [-0.5, -2]].entries()) {
@@ -236,17 +334,51 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
       }
       /* Off the edge of the small map, a mark waits at the edge, on the side
          it is to be found. */
+      const edge = (dx, dz, rim) => { const d = Math.max(1e-6, Math.hypot(dx, dz)); return round ? w / 2 - rim : Math.min((w / 2 - rim) / Math.max(1e-6, Math.abs(dx) / d), (h / 2 - rim) / Math.max(1e-6, Math.abs(dz) / d)); }; // how far off that is, that way
+      const held = (dx, dz, rim) => Math.min(1, edge(dx, dz, rim) / Math.max(1e-6, Math.hypot(dx, dz)));
       for (const m of marks) {
-        const rim = 11 * dpr;
         const [dx, dz] = [px(m.x) - w / 2, pz(m.z) - h / 2];
-        const k = Math.min(1, (w / 2 - rim) / Math.max(1, Math.abs(dx)), (h / 2 - rim) / Math.max(1, Math.abs(dz)));
+        const k = held(dx, dz, 11 * dpr);
         dot(ctx, w / 2 + dx * k, h / 2 + dz * k, (k < 1 ? 5 : 6) * dpr, m.ink);
       }
-      if (car) dot(ctx, px(car.x), pz(car.z), 3.4 * dpr, INK.car);
+      // Which way north is, at the edge of the small one and in a corner of the other.
+      ctx.save();
+      const [nx, nz] = open ? [26 * dpr - w / 2, 26 * dpr - h / 2] : [on.north.x, on.north.z].map((v) => v * edge(on.north.x, on.north.z, 9 * dpr));
+      ctx.translate(w / 2 + nx, h / 2 + nz);
+      if (open) { ctx.fillStyle = 'rgba(255, 250, 240, 0.92)'; ctx.beginPath(); ctx.arc(0, 0, 16 * dpr, 0, 7); ctx.fill(); }
+      if (open) { ctx.save(); ctx.rotate(Math.atan2(on.north.x, -on.north.z)); ctx.fillStyle = INK.her; ctx.beginPath(); ctx.moveTo(0, -15 * dpr); ctx.lineTo(4 * dpr, -9 * dpr); ctx.lineTo(-4 * dpr, -9 * dpr); ctx.fill(); ctx.restore(); }
+      ctx.font = `800 ${12 * dpr}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 3 * dpr; ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'; ctx.strokeText('N', 0, 0.5 * dpr); ctx.fillStyle = INK.text; ctx.fillText('N', 0, 0.5 * dpr);
+      ctx.restore();
+      been.forEach(([a, b], i) => {
+        ctx.globalAlpha = (0.65 * (i + 1)) / been.length; ctx.fillStyle = INK.her;
+        ctx.beginPath(); ctx.arc(px(a), pz(b), 1.7 * dpr, 0, 7); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      /* What she sees, as a light in front of her. */
       ctx.save();
       ctx.translate(px(x), pz(z));
       ctx.rotate(Math.PI - heading);
-      const r = 7 * dpr;
+      const far = (open ? 40 : 34) * dpr; const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, far);
+      glow.addColorStop(0, 'rgba(216, 67, 59, 0.62)'); glow.addColorStop(1, 'rgba(216, 67, 59, 0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, far, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.fill();
+      ctx.restore();
+      /* Her car, by a pin with its point on the spot. From off the small one it leans
+         out over the edge, on the side that the car is to be found. */
+      shownCar = null;
+      if (car) {
+        const [dx, dz] = [px(car.x) - w / 2, pz(car.z) - h / 2]; const off = Math.hypot(dx, dz);
+        const rim = 5 * dpr; const k = open ? 1 : held(dx, dz, rim);
+        const lean = open || off < 1 ? 0 : Math.atan2(-dx, dz) * Math.max(0, Math.min(1, 1 - (edge(dx, dz, rim) - off) / (26 * dpr)));
+        const [cx, cz] = [w / 2 + dx * k, h / 2 + dz * k];
+        pin(ctx, cx, cz, (open ? 12 : w < 115 * dpr ? 8 : 9) * dpr, lean, dpr);
+        shownCar = { x: cx / dpr, y: cz / dpr, held: k < 1, lean };
+        if (open) tag(ctx, 'Your car', cx, cz - (12 * 2.75 + 13) * dpr, INK.car, dpr, w);
+      }
+      ctx.save();
+      ctx.translate(px(x), pz(z));
+      ctx.rotate(Math.PI - heading);
+      const r = (open ? 12 : 10) * dpr;
       ctx.beginPath();
       ctx.moveTo(0, -r); ctx.lineTo(r * 0.72, r * 0.8); ctx.lineTo(0, r * 0.4); ctx.lineTo(-r * 0.72, r * 0.8);
       ctx.closePath();
@@ -257,11 +389,12 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
       ctx.fill();
       ctx.restore();
       if (open) {
+        tag(ctx, 'You', px(x), pz(z) + 27 * dpr, INK.her, dpr, w);
         cross(ctx, w - 26 * dpr, 26 * dpr, dpr);
         ctx.font = `${7.5 * dpr}px sans-serif`;
         ctx.textAlign = 'left';
         ctx.fillStyle = INK.text;
-        ctx.fillText('Street names © OpenStreetMap contributors', 10 * dpr, h - 7 * dpr);
+        if (on === papers.khoni) ctx.fillText('Street names © OpenStreetMap contributors', 10 * dpr, h - 7 * dpr);
       }
     },
     /** The name of where she is, for a few seconds each time it changes. */
@@ -280,6 +413,6 @@ export function buildTownMap({ host, streets, labels, onPlace = null }) {
       }
       if (!street.hidden && now > shownUntil) street.hidden = true;
     },
-    state: () => ({ hidden: button.hidden, open, street: street.hidden ? null : street.textContent, marks: marked, names: (written.list ?? []).map((e) => e.l.text), written: (written.list ?? []).map(({ l, spots }) => ({ text: l.text, street: !!l.at, spots })) }),
+    state: () => ({ hidden: button.hidden, open, of: on.called, here: [hereStreet.textContent, hereWay.textContent], wind: wind === null ? null : WINDS[wind], car: shownCar, been: been.length, round, street: street.hidden ? null : street.textContent, marks: marked, names: (written.list ?? []).map((e) => e.l.text), written: (written.list ?? []).map(({ l, spots }) => ({ text: l.text, street: !!l.at, spots })) }),
   };
 }

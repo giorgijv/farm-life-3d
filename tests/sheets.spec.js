@@ -109,6 +109,7 @@ for (const [farm, more] of [['new', { ...bare, pasture: false, coins: 95 }], ['w
 }
 
 test('it is put away with a stroke, by its cross, by touching the farm, and by the telephone’s own way back', async ({ page }) => {
+  test.setTimeout(120_000); // twenty seconds, or fifty where three others are at it
   await load(page);
   const open = async (what = 'market') => { await page.evaluate((w) => document.querySelector(`.tab-btn[data-tab="${w}"]`).click(), what); expect(await up(page)).toBe(true); await still(page); };
   const her = () => page.evaluate(() => window.Farm3DScene.farmerAt());
@@ -125,7 +126,9 @@ test('it is put away with a stroke, by its cross, by touching the farm, and by t
   await stroke(page, [195, 420], [0, 120], { each: 30 }); await page.waitForTimeout(250); expect(await up(page)).toBe(true);
   await page.evaluate(() => { document.getElementById('marketTab').scrollTop = 0; }); await stroke(page, [195, 420], [0, 200]); await expect.poll(() => up(page)).toBe(false);
   await open(); await page.locator('#sheetDown').tap(); expect(await up(page)).toBe(false);
-  await open(); await page.touchscreen.tap(330, 120); await expect.poll(() => up(page)).toBe(false); expect(await page.evaluate(() => window.Farm3DScene.going().on)).toBe(false);
+  // The map and what is written under it are there again as soon as the sheet is gone, under the same finger: and it was not they that were touched.
+  for (const [x, y] of [[200, 120], [330, 50], [330, 120]]) { await open(); await page.touchscreen.tap(x, y); await expect.poll(() => up(page)).toBe(false); await page.waitForTimeout(120); await expect(page.locator('#townMap')).not.toHaveClass(/open/); expect(await page.evaluate(() => window.Farm3DScene.going().on)).toBe(false); }
+  await page.locator('#townMap').tap(); await expect(page.locator('#townMap')).toHaveClass(/open/); await page.keyboard.press('Escape'); await expect(page.locator('#townMap')).not.toHaveClass(/open/); // but by itself it is
   // Back: once for the sheet, once for the menu, once for the map; and the farm is still there.
   const url = page.url();
   await open(); await page.goBack({ waitUntil: 'commit' }).catch(() => {}); await expect.poll(() => up(page)).toBe(false);

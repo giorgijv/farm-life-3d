@@ -19,6 +19,8 @@ body.hand {
   --big: clamp(66px, calc(var(--side) * 0.19), 84px);
   --ink: rgb(22 26 20 / 0.62);
   --lit: #ffd97a;
+  --map: clamp(74px, calc(var(--side) * 0.23), 104px);
+  --where: 38px;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -191,14 +193,18 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
 
   /* What is only to be read. One small thing, for what she has and what time it is. */
   body.hand:has(#farmTab:not(.hidden)) .topbar { top: var(--safe-t); left: var(--safe-l); }
-  body.hand .stats { gap: 0; max-width: calc(100vw - var(--safe-l) - var(--safe-r) - clamp(62px, calc(var(--side) * 0.18), 84px) - 10px); padding: 0 10px; overflow: hidden; border-radius: 999px; background: var(--ink); }
+  body.hand .stats { gap: 0; max-width: calc(100vw - var(--safe-l) - var(--safe-r) - var(--map) - 10px); padding: 0 10px; overflow: hidden; border-radius: 999px; background: var(--ink); }
   body.hand .stats :is(.coin-badge, .day-badge) { display: block; width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; font-size: clamp(0.76rem, 3.8vw, 0.88rem); font-weight: 800; line-height: 30px; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); animation: none; }
   body.hand .stats .coin-badge { margin-right: 11px; color: #ffe08a; }
   body.hand .day-badge > * { display: inline; font: inherit; }
   body.hand .day-badge > .day-who { display: none; }
 
-  /* The map, round, and a size that leaves room for the sky. */
-  body.hand .town-map:not(.open) { top: var(--safe-t); right: var(--safe-r); width: clamp(62px, calc(var(--side) * 0.18), 84px); height: clamp(62px, calc(var(--side) * 0.18), 84px); border-width: 2px; border-radius: 50%; }
+  /* The map, round, and a size that leaves room for the sky; and under it, small, where that is. */
+  body.hand .town-map:not(.open) { top: var(--safe-t); right: var(--safe-r); width: var(--map); height: var(--map); border-width: 2px; border-radius: 50%; }
+  body.hand .town-map:not(.open) canvas { border-radius: 50%; }
+  body.hand .where-now { top: calc(100% + 5px); right: -2px; min-width: 0; max-width: 168px; padding: 1px 7px 2px; border-radius: 10px; background: var(--ink); font-size: 0.75rem; line-height: 1.2; text-align: right; }
+  body.hand .where-now b { font-size: 0.75rem; }
+  body.hand:has(:is(.welcome-banner, .clock-card):not(.hidden)) .where-now { visibility: hidden; } /* they would lie on half of it */
 
   /* The ring is where a thumb puts it. Left alone it only says which side. */
   body.hand .drive-stick { left: calc(var(--safe-l) + 2px); bottom: calc(var(--safe-b) + 4px); }
@@ -239,7 +245,7 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
   body.hand.at-wheel .ap-face { width: 56px; height: 56px; padding: 13px; }
 
   /* The slip under the map, and what street it is under the clock. */
-  body.hand .errand-note, body.hand .errand-note.in-town { top: calc(var(--safe-t) + clamp(62px, calc(var(--side) * 0.18), 84px) + 8px); right: var(--safe-r); max-width: min(210px, 56%); border-left-width: 4px; font-size: 0.8rem; }
+  body.hand .errand-note, body.hand .errand-note.in-town { top: calc(var(--safe-t) + var(--map) + var(--where) + 6px); right: var(--safe-r); max-width: min(210px, 56%); border-left-width: 4px; font-size: 0.8rem; }
   body.hand .errand-note .story-text { padding: 5px 10px 6px 8px; font-size: 0.8rem; }
   body.hand .errand-note strong { font-size: 0.86rem; }
   body.hand .story-post { display: none; } /* in the menu */
@@ -260,10 +266,11 @@ body.hand :is(.line-icon, .crop-icon) { display: block; width: 100%; height: 100
 
   /* On its side there is width and no height. */
   @media (max-height: 520px) {
-    body.hand .errand-note, body.hand .errand-note.in-town { top: var(--safe-t); right: calc(var(--safe-r) + clamp(62px, calc(var(--side) * 0.18), 84px) + 8px); }
+    body.hand .errand-note, body.hand .errand-note.in-town { top: var(--safe-t); right: calc(var(--safe-r) + var(--map) + 8px); }
     body.hand .first-steps { left: var(--safe-l); bottom: calc(var(--safe-b) + 128px); max-width: min(250px, 34%); transform: none; } /* over the ring: along the bottom is what the button says */
-    body.hand .toast { top: calc(var(--safe-t) + 80px); } /* under the slip, and under the street's name in anybody's letters */
+    body.hand .toast { top: calc(var(--safe-t) + 80px); max-width: calc(100% - 2 * (var(--safe-r) + 152px)); } /* under the slip, and under the street's name in anybody's letters */
     body.hand #farmTab .farmer-strip:is(.tired, .bedtime) { right: auto; bottom: calc(var(--safe-b) + 128px); }
+    body.hand .where-now { max-width: 142px; } /* the toast is beside it */
     body.hand.at-home .street-name { left: var(--safe-l); max-width: 46%; }
   }
 }

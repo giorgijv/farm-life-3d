@@ -159,7 +159,7 @@ test('with a mouse, on the very words of it, a click is for the one and held dow
 test('whoever has asked for less movement has it done without the walk', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await load(page); await byPlot(page, 9); const at = await page.evaluate(() => window.Farm3DScene.farmerAt());
-  await hold(page); const now = await farm(page); expect(now.crops.every((c) => c === null)).toBe(true); expect(now.round).toBe(null);
+  await hold(page); await expect.poll(async () => (await farm(page)).crops.filter((c) => c !== null).length).toBe(0); expect((await farm(page)).round).toBe(null); // as soon as this machine hears of it
   expect(await page.evaluate(() => window.Farm3DScene.farmerAt())).toEqual(at);
 });
 

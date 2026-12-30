@@ -79,6 +79,7 @@ const OPENING = {
   market: { from: 7, to: 20 },
   bazaar: { from: 7, to: 18 },
   kiosks: { from: 7, to: 20 }, // the four at the bus station
+  park: { from: 9, to: 20 }, // and whoever has seeds to sell there
   grocer: { from: 7, to: 21 },
   hardware: { from: 8, to: 20 },
   bakery: { from: 7, to: 20 },
@@ -1570,7 +1571,7 @@ function outOfDoors() {
     season: currentSeason(),
     // Snow makes no noise.
     rain: Math.max(currentSeason() === 'winter' ? 0 : whereabouts.rain ?? 0, Math.min(1, stormProximity())),
-    place: whereabouts.place,
+    place: whereabouts.place, trees: whereabouts.trees,
     bell: whereabouts.bell,
   };
 }
@@ -2739,7 +2740,9 @@ function bindWholeScreen() {
   bindSheets();
   bindBack();
   answerFingers();
-  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { if (e.target.closest('button, .counter')) return; openMenu(false); openSeeds(false); if (counterOpen()) { counter.shut(); menuShut = performance.now(); } if (sheetUp()) { setActiveTab('farm'); menuShut = performance.now(); } }, true); // before a thumb is taken for the stick's: see thumbs.js
+  let shutOnly = false; // a touch that puts something away does only that: what comes to be under the finger by it, as the map does, is not pressed
+  document.getElementById('farmScene').addEventListener('pointerdown', (e) => { shutOnly = false; if (e.target.closest('button, .counter')) return; const was = menuShut; openMenu(false); openSeeds(false); if (counterOpen()) { counter.shut(); menuShut = performance.now(); } if (sheetUp()) { setActiveTab('farm'); menuShut = performance.now(); } shutOnly = menuShut !== was; }, true); // before a thumb is taken for the stick's: see thumbs.js
+  document.getElementById('farmScene').addEventListener('click', (e) => { if (shutOnly && e.detail > 0 && e.target.closest('button')) { e.stopImmediatePropagation(); e.preventDefault(); } shutOnly = false; }, true);
   document.getElementById('wholeBtn').addEventListener('click', () => { SFX.click(); wholeScreen(!isWhole(), true); });
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !farmShown() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -5714,7 +5717,7 @@ function deedsReady() {
       along: (key) => broughtTo(atList.by).find((g) => g.key === key)?.qty ?? 0, partWith,
       brought: () => broughtTo(atList.by), inArms: () => goodsAt('arms'), gate: goodPrice, bazaar: bazaarPrice, listOf, eat, whyNot, doIt, tale: carryOut,
       dark: inTheDark, save: saveState, pass: passTheTime, sleep: passTheNight, bedtime: canSleep, clock: clockText,
-      backByBus: () => window.Farm3DScene?.backByBus(), wakeThere: () => window.Farm3DScene?.wakeThere(), aloft: () => window.Farm3DScene?.goAloft(), dog: aDog,
+      backByBus: () => window.Farm3DScene?.backByBus(), wakeThere: () => window.Farm3DScene?.wakeThere(), aloft: () => window.Farm3DScene?.goAloft(), crumbs: () => window.Farm3DScene?.throwSeeds() ?? 0, crumbsLeft: () => window.Farm3DScene?.seedsLeft() ?? 0, dog: aDog,
       real: () => state.clock === 'khoni', evening: eveningOut, takes: animalProduceTime, seeds: (key, n) => { state.seedBag[key] = Math.min(SEED_BAG_HOLDS, seedBought(key) + n); },
     });
     Object.assign(DOES, deeds.DOES);
@@ -5913,7 +5916,7 @@ function renderStory() {
   const task = on === 'letter' || !state.farmer || atDoor() || state.gameOver ? null : on ? STORY[on].task() : feastTask();
   note.hidden = !task;
   document.getElementById('moreLetter').hidden = !task;
-  note.classList.toggle('in-town', TOLD.inTown);
+  note.classList.toggle('in-town', TOLD.inTown || document.getElementById('townMap')?.hidden === false); // under the map, where there is one
   const what = task ? `${task[0]} ${task[1]}` : '';
   if (what !== TOLD.what) {
     TOLD.what = what;

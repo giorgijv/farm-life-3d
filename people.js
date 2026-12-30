@@ -163,6 +163,7 @@ const SPOTS = {
   game: { from: 9, to: 21, full: 0.85, stay: [120, 260], who: { papa: 5, man: 2 } },
   wait: { from: 6.5, to: 21, full: 0.55, stay: [30, 80], who: { woman: 3, man: 3, bebia: 2, girl: 1, boy: 1 } },
   talk: { from: 7.5, to: 22.5, full: 0.4, stay: [30, 90], who: { woman: 4, man: 4, bebia: 2, papa: 3, girl: 1, boy: 1 } },
+  play: { from: 9.5, to: 20, full: 0.8, stay: [50, 140], who: { girl: 3, boy: 3 } }, // khonipark.js
   cafe: { from: 8, to: 22, full: 0.7, stay: [70, 200], who: { woman: 4, man: 4, bebia: 1, papa: 2 } },
   keep: { from: 8, to: 20, full: 0.35, stay: [30, 90], who: { woman: 3, man: 3, papa: 1 } },
   priest: { from: 10, to: 17, full: 0.9, stay: [90, 200], who: { man: 1 } }, // at nine and at five they are inside, and singing
@@ -268,6 +269,11 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     const c = walks.doors.find((d) => d.id === 'church');
     // Beside the door, and not before it: one can go in there.
     if (c) { const [s, k] = [Math.sin(c.yaw), Math.cos(c.yaw)]; const e = [1.7, -1.7, 2.2, -2.2].find((u) => !solids.hit(c.node.x + s * 0.6 + k * u, c.node.z + k * 0.6 - s * u, BODY + 0.1)) ?? 1.7; spot('priest', c.node.x + s * 0.6 + k * e, c.node.z + k * 0.6 - s * e, c.yaw - Math.sign(e) * 0.4); }
+  }
+  /* Two and two, where the swings are and the slide: at a game with their hands. */
+  for (const [g, u, v] of centre.park?.play ? [[0, -2.9, 2.4], [0, 2.9, -2.2], [1, 1.6, 2.1]] : []) {
+    const { x, z } = centre.park.play[g]; const group = []; const a = g + u;
+    if ([0, 1].every((i) => !solids.hit(x + u + Math.sin(a) * (i - 0.5) * 0.76, z + v + Math.cos(a) * (i - 0.5) * 0.76, BODY))) for (const i of [0, 1]) group.push(spot('play', x + u + Math.sin(a) * (i - 0.5) * 0.76, z + v + Math.cos(a) * (i - 0.5) * 0.76, a + (i ? Math.PI : 0), { group }));
   }
   /* Good corners to talk on: here and there along the pavements and about
      the open places, two or three facing in, off the line others walk. */
@@ -1083,6 +1089,12 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
         w[P.nod] += 0.05 * Math.max(0, Math.sin(t * 3.1 + who.beat)); // yes, yes
         w[P.roll] = sway * 0.015;
         break;
+      case 'play': { // hands together, and across, and faster every time
+        const beat = Math.sin(t * 7.4 + spotted.group[0].id); const [a, b] = [Math.max(0, beat), Math.max(0, -beat)];
+        w[P.armL] = -1.2 - 0.18 * a; w[P.armR] = -1.2 - 0.18 * b; w[P.elbowL] = -1.15 + 0.75 * a; w[P.elbowR] = -1.15 + 0.75 * b; w[P.outL] = 0.02; w[P.outR] = 0.02;
+        w[P.roll] = beat * 0.05; w[P.nod] = 0.08;
+        break;
+      }
       case 'sell': {
         const c = Math.sin(t * 0.7 + who.beat);
         if (c > 0.35) { // seeing to the fruit

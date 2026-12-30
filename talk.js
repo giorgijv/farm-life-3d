@@ -66,6 +66,16 @@ const SAYS = {
     'I can run to the park and back before you count to thirty.',
     'The dogs here follow anybody. One followed the minibus once.',
   ],
+  // In the park, whatever else they are about.
+  park: [
+    'The trunks are painted white every spring. It’s against the sun, and the ants, and because it always was.',
+    'It’s ten degrees cooler in here than out on the road. I’ve never measured it. I’ve only stayed.',
+    'You can tell a stranger by this: they walk round the pigeons.',
+    'My mother brought me to this park, I brought mine, and now they bring their telephones.',
+    'Get a glass of seeds from Sonia, by the gate. Then you may sit down.',
+    'Everybody’s grandfather planted that willow. It must have been crowded.',
+    'Listen. No, not to me. Up there, in the leaves.',
+  ],
   anyone: [
     'You’re from number 7, aren’t you? With the beds round the back.',
     'Mind the cows. They have right of way, and they know it.',
@@ -164,6 +174,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
     const child = p.who.child ? 'child' : null;
     const own = SAID[child ?? p.do] ?? SAID.anyone;
     const lines = [...own, ...own];
+    if (!child && p.do !== 'game' && town.placeName?.(p.x, p.z)?.id === 'park') lines.push(...SAID.park, ...SAID.park);
     if (now.wish && !child && p.do !== 'priest' && p.do !== 'game') {
       const today = `Everyone at the bazaar is after ${WANTED[now.wish.key]} today. They’ll pay three quarters more.`;
       lines.push(today);

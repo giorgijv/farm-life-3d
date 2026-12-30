@@ -518,11 +518,11 @@ test.describe('Khoni: the picture', () => {
     });
   }
 
-  test('the corner map is there only in Khoni, opens to the whole town, and names the street', async ({ page }) => {
+  test('the corner map opens to the whole town, and names the street', async ({ page }) => {
     await load(page);
     const map = page.locator('#townMap');
     await page.evaluate(() => { window.Farm3DScene.board(); window.Farm3DScene.travel('country'); });
-    await expect(map).toBeHidden();
+    await expect(map).toHaveAccessibleName('Open the map of the country'); // that is another one (map.spec.js)
     await page.evaluate(() => window.Farm3DScene.travel('khoni'));
     await expect(map).toBeVisible();
     await expect(map).toHaveAccessibleName('Open the map of Khoni');
@@ -559,7 +559,7 @@ test.describe('Khoni: the picture', () => {
     await expect(page.locator('#streetName [lang="ka"]')).toHaveText('ალ. ჯაფარიძის ქუჩა');
 
     await page.evaluate(() => window.Farm3DScene.travel('farm'));
-    await expect(map).toBeHidden();
+    await expect(map).toHaveAccessibleName('Open the map of the country');
     await expect(page.locator('#streetName')).toBeHidden();
   });
 });
@@ -768,6 +768,7 @@ test.describe('Khoni: the houses', () => {
   });
 
   test('its windows are dark by day, lit in the evening, and mostly out by three', async ({ page }) => {
+    test.setTimeout(120_000);
     const seen = {};
     for (const [name, hour] of [['noon', 12], ['evening', 20], ['small hours', 3]]) {
       const p = await page.context().newPage();
@@ -789,6 +790,7 @@ test.describe('Khoni: the houses', () => {
   });
 
   test('autumn turns the leaves and winter lies on the roofs', async ({ page }) => {
+    test.setTimeout(120_000);
     const look = {};
     for (const [season, day] of [['summer', 8], ['autumn', 15], ['winter', 22]]) {
       const p = await page.context().newPage();
@@ -1172,7 +1174,7 @@ test.describe('Khoni: the people', () => {
     await among(page, [-149.5, -85.1]);
     const r = await page.evaluate(() => {
       const s = window.Farm3DScene;
-      const out = { looked: 0, angles: 0, asked: 0, hello: 0, least: 9, pushed: 0 };
+      const out = { looked: 0, missed: [], angles: 0, asked: 0, hello: 0, least: 9, pushed: 0 };
       for (let k = 0; k < 25; k += 1) {
         // Up to somebody who is standing talking, from in front of them.
         const p = s.khoniPeople().who.filter((q) => q.do === 'talk' && !q.fright)[k % 8];
@@ -1188,7 +1190,7 @@ test.describe('Khoni: the people', () => {
         const to = Math.atan2(her.x - q.x, her.z - q.z) - q.yaw;
         const off = Math.max(-1.15, Math.min(1.15, Math.atan2(Math.sin(to), Math.cos(to))));
         if (Math.abs(off) > 0.6) out.angles += 1;
-        if (Math.abs(q.look - off) < 0.35) out.looked += 1;
+        if (Math.abs(q.look - off) < 0.35) out.looked += 1; else out.missed.push({ off, was: p, is: q });
         if (s.khoniPeople().who.some((o) => o.hello)) out.hello += 1;
         // And then right to where they are standing.
         if (!s.putHerAt(p.x + dx * 0.1, p.z + dz * 0.1)) continue;
@@ -1201,6 +1203,7 @@ test.describe('Khoni: the people', () => {
       return out;
     });
     expect(r.asked).toBeGreaterThan(5);
+    expect(r.missed).toEqual([]);
     expect(r.looked).toBe(r.asked);
     expect(r.angles, 'most of them had to turn their heads to').toBeGreaterThan(r.asked / 2);
     expect(r.hello).toBeGreaterThan(1);

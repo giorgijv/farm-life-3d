@@ -342,7 +342,6 @@ Object.assign(KINDS, {
     return [Math.cos(a) * h * 0.2, h * g.r.range(0.46, 0.68), Math.sin(a) * h * 0.2, k, k * 0.95, k];
   }), { stems: true, trunk: 0.085, fork: h * 0.4, twig: 0.46, wide: 0.42, cover: 0.72, boughs: 6, droop: 0.05 }) },
   vines: { h: 1.7, forms: 3, sprigs: ['vine'], when: 1, bark: ['#74604a'], reach: 110, grow: (g, w) => canopy(g, w) },
-  hedge: { h: 1.3, forms: 2, sprigs: ['oval'], when: 0, bark: ['#6b5746'], reach: 60, grow: (g, l) => clipped(g, l, 0.66, 0.58) },
   tea: { h: 1.8, forms: 3, sprigs: ['oval'], when: 0, bark: ['#6b5746'], reach: 75, grow: (g, l) => clipped(g, l, 0.7, 0.86, { n: 128, twig: 0.28 }) },
   // Out of town: what stands in a field, and along a road nobody mows.
   bush: { h: 0.9, forms: 3, sprigs: ['hazel', 'oval'], when: 1, bark: ['#7a664c'], reach: 90, grow: (g, h) => crown(g, [[0, h * 0.5, 0, h * 0.52, h * 0.46, h * 0.52], [h * 0.36, h * 0.4, h * 0.1, h * 0.36, h * 0.34, h * 0.36]], { stems: true, trunk: 0.03, fork: h * 0.3, twig: 0.34, wide: 0.32, cover: 0.7, boughs: 7, droop: 0 }) },

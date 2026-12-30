@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 /* What is sold in the open in Khoni (OUTDOORS in khonisites.js): at four tables in the
-   covered bazaar, and in the four kiosks at the bus station. That each line of what they
+   covered bazaar, and in the four kiosks at the bus station; and under a parasol in the park. That each line of what they
    have can be bought is in counter.spec.js. Here it is that somebody is there when they
    ought to be, that one gets to see both of them over the list, what is in the kiosks,
    and what comes of the things that nobody else in the town has: her own cheese for her
@@ -11,6 +11,7 @@ test.describe.configure({ timeout: 420_000 }); // they are drawn at every step o
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 const SAVE_KEY = 'farmLife3dSave_v1';
 const HALL = { 'm-cheese': 'Neli', 'm-honey': 'Bondo', 'm-spice': 'Nargiza', 'm-nuts': 'Eldar' };
+const PARK = { 'p-seeds': 'Sonia' };
 const KIOSKS = { 's-drinks': 'Rezo', 's-khachapuri': 'Shorena', 's-papers': 'Zaur', 's-flowers': 'Mzia' };
 const makeSave = (more = {}) => ({
   coins: 900, day: 10, hour: 12, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
@@ -48,7 +49,7 @@ async function inKhoni(page, { hour = 12, level = 'simple', dots = 0.4, ...save 
 const list = (page) => page.locator('#counter');
 const upTo = (page, id) => page.evaluate((k) => window.upTo(k), id);
 
-for (const [where, THEY] of [['in the covered bazaar', HALL], ['at the bus station', KIOSKS]]) test(`${where} there is somebody behind each of them, who has a list, and both of them are to be seen over it`, async ({ page }) => {
+for (const [where, THEY] of [['in the covered bazaar', HALL], ['at the bus station', KIOSKS], ['inside the gate of the park', PARK]]) test(`${where} there is somebody behind each of them, who has a list, and both of them are to be seen over it`, async ({ page }) => {
   await inKhoni(page);
   for (const [id, who] of Object.entries(THEY)) {
     expect(await upTo(page, id), id).toBe('counter'); await expect(page.locator('#actionPrompt')).toContainText(`See what ${who} has`); await page.locator('#actionPrompt').tap(); await expect(list(page)).toBeVisible();

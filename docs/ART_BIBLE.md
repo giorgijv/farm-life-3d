@@ -9899,6 +9899,56 @@ Asked for: go on with houses, yards and gardens along the streets, and see in th
   people were made fewer by a tenth, they were counted among those of whom there may be fewer. And if the line dropped while the list of a shop was on its way,
   that shop had no list until the game was loaded again.
 
+## 137. Khoni park
+
+Asked for: Khoni park as it really is, to walk in, meet people, and enjoy birds and trees in summer.
+
+- **From three sources, each for what it knows.** The open map knows where the walks run, where the basin is and the playground; the street
+  pictures what the wall is made of and how the gate stands to the corner; the photographs that people have put online how it is to stand in it.
+  No picture is in the game, nor a piece of one. Where they did not agree, the place a picture was taken from was put on the plan, and that settled it: the
+  columned gate stood in our notes at the wrong end of the main road.
+- **What makes it that park is five things**: twice four white columns with an arch between them, the tall block of dark stone with a bust, paving of
+  large pale flags with sand between, a low wall of grey blocks with a railing, and trunks that are white as far up as one can reach.
+  Everything else could be any park.
+- **The height does it.** With the trees of the yards, six metres, it was a garden. The planes, spruces and limes are ten to fourteen; one stands among
+  trunks, and what is green is overhead. And bare earth round the big ones, for under trees like that no grass grows.
+- **The fence is a line, not eight sides of something.** Drawn once round (195 metres), and wherever a gate stands it is left open. A test floods the park from
+  the monument, a foot at a time, with all gates but one shut in turn: so each of the eight lets one in by itself, and nothing else does.
+- **People keep to the walks because there is nowhere else for them.** The web they walk on has points only on what is trodden, every 1.2 metres. To a bench or
+  a game they cut across, as people do.
+- **Birds are not decoration, they are a reason to walk slowly.** All of them are one mesh, some sixty at most: pigeons on the round and by the basin, sparrows
+  under the benches, swallows over it from spring until autumn. A pigeon lets one come to within two and a half metres if one walks and to within four if one runs; if somebody
+  only passes, it takes three steps aside. Then they all go up, once round, and come down where one is not. At dusk they are gone, in heavy rain too.
+- **And something to do with them.** By the gate somebody sells sunflower seeds: to eat, or a glass of them to throw. They come from the
+  whole park and walk round one's shoes, for as long as there are any.
+- **What was wrong on the way.** The swings stood across a walk. The first bust had lapels that looked like a mask. Pigeons stood in one another
+  and walked in under the steps, until they were told to make room and to go round. Paving looked like plain concrete in every first picture, for they had been taken before the surfaces were ready.
+- **What it costs.** With simple graphics 69 draws and 59,000 triangles at most in the middle of it; with the ones in between 126 and 154,000, about what the bazaar
+  costs. 11 KB more before the first picture.
+- **Left out on purpose:** there is a real person's grave in that park. And the bust is of nobody in particular.
+
+## 138. Where she stands, and where the car is
+
+Asked for: to see where one stands and which way one is going while playing, and a point on the small map over the spot where the car is parked.
+
+- **There had been an arrow, and nobody had seen it.** It was fourteen dots high, there was no name to any of it, and the car was a dot of seven,
+  shown only for as long as it was within sixty metres: when one does not need it. What is there and not noticed is not there.
+- **Three things say which way.** The arrow is half as large again; there is a light in front of it, as wide as one sees; and behind it are the
+  dots of where she has been, forty metres back, so that it shows not only where she looks but that she is getting somewhere. Under
+  the map it is said in words: the street, and one of eight ways. That does not waver on the line between two.
+- **North is to the right, and an N says so.** The map lies as the picture lay that the town was traced from. To turn it
+  with her was thought about: then the arrow would always point up, and it is by turning that it says anything.
+- **The pin has its point on the spot** and a car in its head. Off the small map it leans out over the edge, on the side to go to, and under the
+  map is how far. On the large one it is written on it, and so are you. At the wheel there is none, and none before one has been let
+  in at one's own gate and knows that there is a car. On a telephone the map is round, and whatever waited in a corner of it could
+  not be seen, since it has no corners: that goes for what the marks of the story and the bazaar did as well.
+- **And out of town there is a map too**, of the country round Farm City: the same button, another sheet. The roads are called after where they go, and the
+  houses are what one walks into (`SOLIDS`), so that there is no second list to keep right.
+- **What it brought to light.** To touch the farm puts a sheet away, and with the sheet gone the map is there again, under the same finger: and was opened by it. The
+  smaller map had it too, in fewer places. A touch that puts something away does only that now (`tests/sheets.spec.js`).
+- **What it costs.** Two in a hundred of a telephone's picture, which is more than was given to it before (`tests/hand.spec.js`): thirteen at the most now, and not
+  ten, and that only on the smallest and in the widest letters. Nothing before the first picture. The words under it are looked at four times a second and written only when they change.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

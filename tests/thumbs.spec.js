@@ -242,9 +242,9 @@ test('a telephone with its hands full hears late that the finger is up, and it w
 });
 
 test('a touch on the ground is somewhere to go, and there is a way round', async ({ page }) => {
-  await load(page); await inTheStreet(page); await still(page);
-  // Out of sight is not gone: whoever stands there and talks would be what is touched.
-  await page.evaluate(() => { const s = window.Farm3DScene; const at = s.farmerAt(); for (let k = 0; k < 60 && s.khoniPeople().who.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 10); k += 1) s.khoniPeopleRun(3, 0.1); });
+  // Out of sight is not gone: whoever comes by there would be what is touched, or would stand where she is going to. So there is nobody.
+  await page.route('**/people.js', async (r) => { const res = await r.fetch(); const was = await res.text(); const from = 'const people = [];'; if (was.split(from).length !== 2) throw new Error(from); await r.fulfill({ response: res, body: was.replace(from, `${from} (window.folk ??= []).push(people);`) }); });
+  await load(page); await inTheStreet(page); await still(page); await page.evaluate(() => window.folk.forEach((l) => { l.length = 0; }));
   const a = await her(page); await page.touchscreen.tap(290, 500);
   const g = await going(page); expect(g.on).toBe(true); expect(g.far).toBe(false);
   expect(Math.hypot(g.end.x - a.x, g.end.z - a.z)).toBeGreaterThan(1);

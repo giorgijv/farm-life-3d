@@ -956,6 +956,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     return { id: n.edge.name, ...streetName(n.edge.name) };
   }
 
+  /** And behind a house, or in a garden: the street that is nearest. */
+  const streetBy = (x, z) => { const n = streets.nearest(x, z, 60, (e) => !e.name); return n && streetName(n.edge.name); };
+
   const town = {
     id: 'khoni',
     name: 'Khoni',
@@ -978,7 +981,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     blocked,
     onRoad: (x, z, margin = 0) => streets.onRoad(x, z, margin),
     exitAt,
-    placeName,
+    placeName, streetBy,
     /** Everything that depends on where it is seen from: which squares to
         draw, and the hills. They stand as far off as ever, and at the height
         where the ground has just gone into the haze, so that they come out
@@ -1062,6 +1065,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   scene.add(...town.people.meshes, ...town.traffic.meshes);
   /** What strays about in it comes a little after it (strays.js, by outthere.js). */
   town.strays = null;
-  town.letOut = (buildStrays) => { town.strays = buildStrays({ town, uniforms: townLook.uniforms }); scene.add(...town.strays.meshes); };
+  town.birds = null; // nor do these: birds.js
+  town.letOut = (buildStrays, buildBirds, cry) => { town.strays = buildStrays({ town, uniforms: townLook.uniforms }); town.birds = buildBirds({ town, cry }); scene.add(...town.strays.meshes, town.birds.mesh); };
   return town;
 }

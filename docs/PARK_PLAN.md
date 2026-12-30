@@ -82,13 +82,13 @@ for a game. And the bust in the middle is of nobody in particular here.
 2. **Fences, gates, gutters, yards.** *Done, v130.* River stone, wrought iron, sheet, pickets and
    panels; a wide gate and a small one; the gutter and its slabs; the vines, the trees
    and the roses as they are there.
-3. **The park's ground.** The paths from the open map; the paving; the monument, the
+3. **The park's ground.** *Done, v131 (docs/ART_BIBLE.md §137).* The paths from the open map; the paving; the monument, the
    basin, the willow; the wall and its railings; the columned gate and the others; the
    trees by their kind, the palms along the south side.
-4. **What goes on in it.** People who walk there, sit there and can be spoken to; two
+4. **What goes on in it.** *Done, v131.* People who walk there, sit there and can be spoken to; two
    who play backgammon; children at the playground; birds in the trees by day, which
    are heard and seen and fly up; shade in summer, leaves in autumn, snow.
-5. **Phones and what it costs, by day and by night, and the whole walk.**
+5. **Phones and what it costs, by day and by night, and the whole walk.** *Done, v131.*
 
 ## What has to hold
 
@@ -97,6 +97,6 @@ for a game. And the bust in the middle is of nobody in particular here.
 | Front of the ordinary streets with nothing on it | under 6 % |
 | At the busiest corners | 130 draws and 95,000 triangles at most, as until now |
 | In the park, looking any way | the same |
-| Before the first picture | not a byte over the 1,030,000 there are: the park is a module of its own that is fetched on the way to town |
+| Before the first picture | not a byte over the 1,030,000 there are: the park is a module of its own (11 KB sent), and the birds are fetched only on the way to town |
 | Every gate | can be walked through as far as the door, and every door gone in at |
 | Every path of the park | can be walked from one end to the other |

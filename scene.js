@@ -521,7 +521,7 @@ function startScene(bridge) {
     if (inside) return () => {};
     const who = from ? from.position : inCar ? carAt : at;
     const yaw = from ? new THREE.Euler().setFromQuaternion(from.quaternion, 'YXZ').y : cameraYaw();
-    const movers = town ? [...town.people.meshes, ...town.traffic.meshes, ...town.strays?.meshes ?? [], farmer, carObject] : [...citizens?.people.meshes ?? [], farmer, carObject];
+    const movers = town ? [...town.people.meshes, ...town.traffic.meshes, ...town.strays?.meshes ?? [], ...(town.birds ? [town.birds.mesh] : []), farmer, carObject] : [...citizens?.people.meshes ?? [], farmer, carObject];
     return daylight.aim(activeScene, toSun, who.x, who.z, yaw, movers);
   }
 
@@ -5802,7 +5802,7 @@ ${lit}`;
     const who = inCar ? carAt : at;
     if (town) {
       const d = Math.hypot(who.x - SITES.church.x, who.z - SITES.church.z);
-      bridge.setWhereabouts?.({ home: atHome(who), farm: inTheFarm(me()), trod, gone, looked, wheel: inCar, town: true, place: inside ? 'shop' : 'khoni', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
+      bridge.setWhereabouts?.({ home: atHome(who), farm: inTheFarm(me()), trod, gone, looked, wheel: inCar, town: true, place: inside ? 'shop' : 'khoni', trees: !inside && town.placeName(who.x, who.z)?.id === 'park', rain: sky2.rain, bell: Math.max(0.3, 1 - d / 160) });
       return;
     }
     bridge.setWhereabouts?.({ home: false, trod, gone, looked, place: inside ? 'shop' : 'road', bell: 0.12 });
@@ -7773,7 +7773,7 @@ ${lit}`;
      scene of its own the first time she drives out there, and kept. (More:
      docs/SCENE_NOTES.md, 124.) */
   let khoni = null;
-  let townMap = null;
+  let townMap = null; let outsideMap = null;
   const khoniRoad = routeById('khoni').samples;
   const khoniRoadEnd = khoniRoad[khoniRoad.length - 1];
 
@@ -7826,12 +7826,13 @@ ${lit}`;
     if (!khoni || !outThere || khoni.plates) return;
     khoni.plates = outThere.buildPlates({ streets: khoni.streets, solids: khoni.solids, walks: khoni.walks, doors: [...khoni.homes.map((h) => h.gate), ...khoni.centre.shops.map((s) => s.door), ...khoni.centre.places.map((p) => p.door)], anisotropy: textureAnisotropy() });
     khoni.scene.add(khoni.plates.mesh);
-    khoni.letOut(outThere.buildStrays);
-    if (town) khoni.strays.arrive();
+    khoni.letOut(outThere.buildStrays, outThere.buildBirds, cry);
+    if (town) { khoni.strays.arrive(); khoni.birds.arrive(); }
     if (canvas.parentElement) {
       townMap = outThere.buildTownMap({
         host: canvas.parentElement, streets: khoni.streets, labels: outThere.mapLabels(khoni.streets, [...khoni.centre.landmarks, ...khoni.homes.filter((h) => h.who).map((h) => ({ label: NEIGHBOURS[h.who].name[0], x: h.house.x, z: h.house.z, when: () => Object.keys(NEIGHBOURS).some((k) => NEIGHBOURS[k].home === h.who && bridge.neighbours.memory(k)) })), { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
-        onPlace: (x, z) => { outOfTheShop(); return goTo(x, z); },
+        north: KHONI_NORTH, onPlace: (x, z) => { outOfTheShop(); return goTo(x, z); },
+        country: outsideMap = outThere.countryMap({ routes: ROUTES, half: ROAD_WIDTH / 2, boxes: () => SOLIDS.boxes, places: SIGN_PLACES, north: FARM_NORTHWARD, squares: [{ ...MARKET, r: MARKET_RADIUS, name: 'Market' }, { ...CITY, r: CITY_RADIUS, name: 'Town Square' }] }),
       });
       townMap.show(!!town);
     }
@@ -8119,6 +8120,7 @@ ${lit}`;
     place.people.arrive();
     place.traffic.arrive();
     place.strays?.arrive();
+    place.birds?.arrive();
     lastTownAt = 0;
     /* Whoever is waiting for something from last time is still waiting,
        unless it is somewhere that is not there any more. */
@@ -8362,7 +8364,7 @@ ${lit}`;
       if (d < 12) bridge.counter.ready();
       if (d > 1.3) continue;
       const what = { counter: c.id, spot: c.buyer, by: carIsBy(c.buyer.x, c.buyer.z) };
-      if (!bridge.isOpen(c.open)) add(d * 0.4 + 0.55, inTown('shut', `🔒 ${c.inside ? c.name : 'The bazaar'} opens at ${bridge.opensAt(c.open)}`, { ...what, says: c.inside ? `🔒 The shutter is down. The kiosks open at ${bridge.opensAt(c.open)}.` : null }));
+      if (!bridge.isOpen(c.open)) add(d * 0.4 + 0.55, inTown('shut', `🔒 ${c.open === 'bazaar' ? 'The bazaar' : c.name} opens at ${bridge.opensAt(c.open)}`, { ...what, says: c.inside ? `🔒 The shutter is down. The kiosks open at ${bridge.opensAt(c.open)}.` : null }));
       else if (!people.spots.some((k) => k.stall === c && k.by)) add(d * 0.4 + 0.55, inTown('away', `🧺 ${c.who[0]} will be back in a moment`, { ...what, says: `🧺 ${c.who[0]} has only gone for change.` }));
       else found.push([d * 0.4 + 0.2, { type: 'counter', sells: 'list', id: c.id, name: c.name, label: `🛒 See what ${c.who[0]} has`, distance: d, ...what }]);
     }
@@ -8747,6 +8749,7 @@ ${lit}`;
     town.people.look(cam);
     town.traffic.look(cam);
     town.strays?.look(cam);
+    town.birds?.look(cam);
     storesFor(cam);
     syncLamps(cam);
   }
@@ -8921,6 +8924,7 @@ ${lit}`;
     // And with something to sell, which way the bazaar is.
     return [...marks, { ...toSell(), ink: BAZAAR_INK }];
   }
+  let thrown = -1e9; // when she last threw something to the pigeons
   /** Where she is as far as the street knows: a shop's room is square to the map, which the
       shop is not (khonirooms.js), and so she is a step inside its door, wherever she is in it. */
   function whereabouts() {
@@ -8977,6 +8981,7 @@ ${lit}`;
     town.traffic.update(dt, now);
     now.cars = townCars();
     town.strays?.update(dt, now);
+    town.birds?.update(dt, now);
   }
   /* And in Farm City; or not, while she is in one of its shops. */
   function syncCitizens(now) {
@@ -9012,14 +9017,17 @@ ${lit}`;
       townMap.drawSheet([...town.homes.map((h) => h.house), town.nino7.house, ...town.centre.shops, ...town.centre.places]);
     }
     if (!inside) syncSpeech(now); else if (sitsIn()) speech?.draw(camera, now, at); else speech?.quiet();
-    if (!townMap) return;
-    townMap.name(town.placeName(who.x, who.z), now);
-    townMap.draw({
-      x: who.x, z: who.z,
-      heading: inCar ? carHeading : facing + who.turn,
-      car: inCar ? null : carAt,
-      marks: errandMark(),
-    });
+  }
+  /** The map, and what is written under it, wherever she is. There is no car on it before
+      she has been let in at her own gate. */
+  function syncMap(now) {
+    if (!townMap || door.is) return;
+    const who = inCar ? carAt : whereabouts();
+    const street = town ? town.placeName(who.x, who.z) : null;
+    const her = { x: who.x, z: who.z, heading: inCar ? carHeading : facing + (who.turn ?? 0), car: inCar || shutOut() ? null : carAt };
+    if (town) townMap.name(street, now);
+    townMap.where({ ...her, now, place: town ? (street ?? town.streetBy(who.x, who.z))?.en : outsideMap.nameOf(who.x, who.z, nearestOnAnyRoad(who.x, who.z).route) });
+    townMap.draw({ ...her, wheels: inCar, marks: town ? errandMark() : [] });
   }
 
   /* Drawing time, not simulation time: the walk is stepped by advanceFarmer on
@@ -9483,7 +9491,7 @@ ${lit}`;
       for (let t = 0; t < seconds; t += dt) townLife(dt);
       return khoniBuilt().people.state();
     },
-    khoniFolkOut: (out, beasts = true) => { nobodyAbout = out && beasts; for (const top of [...khoniBuilt().people.meshes, ...(beasts ? khoniBuilt().strays.meshes : [])]) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
+    khoniFolkOut: (out, beasts = true) => { nobodyAbout = out && beasts; for (const top of [...khoniBuilt().people.meshes, ...(beasts ? [...khoniBuilt().strays.meshes, khoniBuilt().birds.mesh] : [])]) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
     /* And of Farm City, the same. */
     citizens: async () => { if (!(await outAndAbout)) return null; return { ...citizens.people.report(), walks: citizens.walks.report(), who: citizens.people.state(), lost: citizens.walks.lost.map((l) => ({ ...l, edge: undefined })) }; },
     citizensOut: async (out) => { if (await outAndAbout) for (const top of citizens.people.meshes) top.traverse((m) => m.layers.set(out ? 9 : 0)); },
@@ -9504,6 +9512,7 @@ ${lit}`;
     khoniStraysAnew: () => khoniBuilt().strays.arrive(),
     khoniCow: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds),
     khoniStrays: () => khoniBuilt().strays.state(),
+    khoniBirds: () => khoniBuilt().birds.state(),
     khoniDogBefore: (car, under, seconds, across) => khoniBuilt().strays.before(car, under, seconds, across),
     /* What the action button does in Khoni, and how things stand there: what
        is being said, what she has been asked, and whether she is sitting. */
@@ -9767,6 +9776,16 @@ ${lit}`;
     enter: (id) => (id in NO7.doors ? enterHouse(id) : enterShop(id)),
     leave: (id) => (inside?.house ? leaveHouse(id) : onRoof ? comeDownAgain() : leaveShop()),
     goAloft,
+    /** What she has bought for the pigeons: how many of them there are at her feet. */
+    throwSeeds() {
+      thrown = performance.now();
+      if (!town?.birds) return 0;
+      // Not over the table she has just had them from: where there is room for them.
+      const [x, z] = [Math.PI, 2.2, -2.2, 1.4, -1.4, 0].map((a) => [at.x + Math.sin(facing + a) * 1.8, at.z + Math.cos(facing + a) * 1.8]).find(([u, v]) => !town.solids.hit(u, v, 0.9)) ?? [at.x, at.z];
+      return town.birds.feed(x, z);
+    },
+    /** And for how many seconds more there are some lying there. */
+    seedsLeft: () => Math.max(0, 40 - (performance.now() - thrown) / 1000),
     aloft: () => onRoof && { high: raised(), ...onRoof },
     /** Into her bed and out of it, if it is there that she is going to sleep. */
     abed: (on) => {
@@ -10632,6 +10651,7 @@ ${lit}`;
       syncCitizens(now);
       if (syncShopWindows()) lastDrawAt = 0;
     }
+    syncMap(now);
     syncMarks();
 
     // Zeroed here rather than by the renderer itself, so what drawCost()

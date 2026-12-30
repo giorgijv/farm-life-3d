@@ -364,6 +364,16 @@ export const COUNTERS = {
       seedOfTheDay({ ...now, day: now.day + 6 }, 2, 'In a paper bag, with a picture on it of how it is meant to come out.'),
     ],
   },
+  'p-seeds': {
+    who: 'Sonia', says: 'A glass is a glass: levelled off, not heaped. Sit down with them. Nobody has ever eaten these standing up.',
+    paint: '#6a4a22', stripe: '#8c6a34',
+    has: (now) => [
+      { id: 'glass', emoji: '🌻', name: 'Sunflower seeds, a glass of them, in a paper cone', price: 3, does: { feed: 0.12 }, tells: `Black and still warm. Once begun there is no way of leaving off. Good for ${lasts(0.12, now)}.` },
+      { id: 'pumpkin', emoji: '🎃', name: 'Pumpkin seeds, salted', price: 4, does: { feed: 0.18 }, tells: `She has roasted them herself. Good for ${lasts(0.18, now)}, and thirsty work.` },
+      { id: 'birds', emoji: '🕊️', name: 'And a glass for the pigeons', price: 2, does: { birds: 1 }, tells: 'Yesterday’s, and unsalted. Throw it down, stand still, and they come from all over the park.' },
+      ...(now.season === 'summer' ? [{ id: 'water', emoji: '💧', name: 'Water, out of the tub with the ice', price: 3, does: { quick: { by: 0.08, hours: 3 } }, tells: 'So cold that it hurts behind the eyes. You are a little quicker for three hours.' }] : []),
+    ],
+  },
   's-flowers': {
     who: 'Mzia', says: 'Cut at five this morning. They look the better for it, of the two of us.',
     paint: '#8a2f52', stripe: '#b0567a',

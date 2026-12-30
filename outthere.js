@@ -4,7 +4,7 @@
  * what is in her pens; what comes for the crops and the animals, and a hurricane, neither of
  * which is there in the first minute; and what there is to hear, which is nothing before
  * somebody has touched something. And the map in the corner, the names of the streets, the
- * cows and dogs that are loose in them, and the help there is at the wheel (wheel.js).
+ * cows and dogs that are loose in them and the birds in the park, and the help there is at the wheel (wheel.js).
  *
  * It is a good third of a million letters of the game, so scene.js sends for it all
  * in one go, when that picture is up. A door that is not there yet cannot be opened,
@@ -23,9 +23,10 @@ export { buildCoaches } from './coachwork.js';
 export { buildRiders } from './riders.js';
 export { buildPens } from './pens.js';
 export { buildCrows, buildRaiders } from './raiders.js';
-export { buildTownMap, mapLabels } from './townmap.js';
+export { buildTownMap, countryMap, mapLabels } from './townmap.js';
 export { buildPlates } from './plates.js';
 export { buildStrays } from './strays.js';
+export { buildBirds } from './birds.js';
 export { buildWheel } from './wheel.js';
 export { buildGale } from './gale.js';
 export { reply, speak } from './sayings.js';

@@ -30,7 +30,7 @@ import { WET_PARS, wetness } from './rain.js';
    thing one of them shows. */
 export const SHEETS = {
   plain: 1.5, plaster: 3, brick: 2, rubble: 2.4, rock: 1.2, block: 2, concrete: 3, sheet: 2, tile: 2, boards: 2, wood: 1.5,
-  painted: 1.5, iron: 1.5, asphalt: 2, gravel: 2, paving: 2.4, soil: 2, earth: 3, grass: 1.6, straw: 1.2, leaf: 1.2, bark: 1, cloth: 1,
+  painted: 1.5, iron: 1.5, asphalt: 2, gravel: 2, paving: 2.4, soil: 2, earth: 3, grass: 1.6, straw: 1.2, leaf: 1.2, bark: 1, cloth: 1, flags: 3,
 };
 const SHEET_NAMES = Object.keys(SHEETS);
 
@@ -68,6 +68,7 @@ export const STUFF = {
   leaf: { sheet: 'leaf', along: 'level' },
   bark: { sheet: 'bark', moss: 0.2 },
   cloth: { sheet: 'cloth', along: 'level' },
+  flags: { sheet: 'flags', under: '#6f6549', wear: 0.2, more: 0.1, moss: 0.2, along: 'level' },
 };
 export const STUFF_NAMES = Object.keys(STUFF);
 
@@ -390,6 +391,14 @@ void main() {
     h = 0.018 * plate * ( 0.6 + 0.6 * s.id.x ) + 0.006 * n.x;
     tint *= ( 0.5 + 0.58 * plate ) * ( 0.75 + 0.5 * n.y ) * ( 0.86 + 0.28 * s.id.y );
     r = 0.95;
+  #elif SHEET == 23 // flat stones, broken anyhow, and earth between
+    vec4 n = rough( u, ivec2( 14 ), 4, 0.55, 8 );
+    Stone s = stones( u * 5.0 + ( n.xy - 0.5 ) * 0.1, ivec2( 5 ), 0.96, 5 );
+    float body = smoothstep( 0.018, 0.06, s.edge + ( n.w - 0.5 ) * 0.03 );
+    h = body * ( 0.012 + 0.006 * s.id.x + dot( s.to, s.id.yz - 0.5 ) * 0.008 ) + 0.005 * n.x;
+    tint = mix( vec3( 0.62, 0.55, 0.42 ), ( 0.8 + 0.36 * s.id.w ) * mix( vec3( 1.06, 1.0, 0.92 ), vec3( 0.93, 1.0, 1.07 ), s.id.y ) * ( 0.84 + 0.32 * n.z ), body );
+    r = 0.8 + 0.14 * n.y;
+    cover = body * 0.95;
   #else // cloth
     // Canvas: threads too fine to see but as a sort of grain; and the creases it was folded in.
     float crease = 1.0 - abs( 2.0 * rough( u + 0.03 * big.yx, ivec2( 3, 5 ), 4, 0.5, 12 ).y - 1.0 );
@@ -449,12 +458,12 @@ void main() { at = position.xy * 0.5 + 0.5 + start; gl_Position = vec4( position
    painted; and how high the highest of it stands. Measured, by
    tests/surfaces.spec.js, which says so if one of them changes. */
 export const LEVELS = {
-  brick: 1.06, rubble: 1.04, tile: 1.13, boards: 1.07, soil: 1.4, grass: 1.38, straw: 1.64, leaf: 1.1, bark: 1.25, cloth: 0.952,
+  brick: 1.06, rubble: 1.04, tile: 1.13, boards: 1.07, soil: 1.4, grass: 1.38, straw: 1.64, leaf: 1.1, bark: 1.25, cloth: 0.952, flags: 1.1,
 };
 export const DEEP = {
   plain: 0.0012, plaster: 0.016, brick: 0.016, rubble: 0.07, rock: 0.06, block: 0.018, concrete: 0.014, sheet: 0.03, tile: 0.075, boards: 0.02,
   wood: 0.0055, painted: 0.0026, iron: 0.0042, asphalt: 0.014, gravel: 0.036, paving: 0.024, soil: 0.066, earth: 0.028, grass: 0.045, straw: 0.02,
-  leaf: 0.05, bark: 0.03, cloth: 0.013,
+  leaf: 0.05, bark: 0.03, cloth: 0.013, flags: 0.024,
 };
 
 /* What a face looks like that has nothing on it yet. */
