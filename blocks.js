@@ -115,6 +115,16 @@ class Part {
   /** `cut` is where each corner is on what it is made of, in metres, and
       `made` what that is; `fray` how near each is to the end of it. */
   tri(ax, ay, az, bx, by, bz, cx, cy, cz, c, shade, alpha = 1, cut = null, made = c.made, fray = null) {
+    /* Where it is dug out the ground is laid round that. */
+    if (this.pits && ay > 0) {
+      const on = (i) => [...(cut ? [cut[i * 2], cut[i * 2 + 1]] : [0, 0]), fray ? fray[i] : 0];
+      const left = around([[ax, az, ...on(0)], [bx, bz, ...on(1)], [cx, cz, ...on(2)]], this.pits);
+      if (left) {
+        const { pits } = this; this.pits = null;
+        for (const [p, q, r] of left) this.tri(p[0], ay, p[1], q[0], ay, q[1], r[0], ay, r[1], c, shade, alpha, cut && Object.assign([p, q, r].flatMap((k) => [k[2], k[3]]), { across: cut.across }), made, fray && [p[4], q[4], r[4]]);
+        this.pits = pits; return;
+      }
+    }
     const ux = bx - ax; const uy = by - ay; const uz = bz - az;
     const vx = cx - ax; const vy = cy - ay; const vz = cz - az;
     let nx = uy * vz - uz * vy;
@@ -160,6 +170,36 @@ class Part {
   }
 }
 
+/** What is left of a flat piece, by its corners [x, z, whatever else goes with them…], round the
+    `pits`, each a ring of corners as well: in threes; or null if there is none of them under it. */
+export function around(piece, pits) {
+  const least = (list, k, how) => how(...list.map((p) => p[k]));
+  const over = (a, b) => [0, 1].every((k) => least(a, k, Math.max) > least(b, k, Math.min) && least(a, k, Math.min) < least(b, k, Math.max));
+  if (!pits.some((pit) => over(piece, pit))) return null;
+  let all = [piece];
+  for (const pit of pits) {
+    const next = [];
+    const way = Math.sign(pit.reduce((s, [x, z], i) => { const [u, v] = pit[(i + 1) % pit.length]; return s + x * v - u * z; }, 0));
+    for (let p of all) {
+      if (!over(p, pit)) { next.push(p); continue; }
+      // Along each side of it in turn: what is out past that stays, and with the rest one goes on.
+      pit.forEach(([x, z], i) => {
+        const [u, v] = pit[(i + 1) % pit.length]; const off = (q) => way * ((u - x) * (q[1] - z) - (v - z) * (q[0] - x));
+        const half = (s) => p.flatMap((a, k) => {
+          const b = p[(k + 1) % p.length]; const [m, n] = [s * off(a), s * off(b)]; const out = m >= 0 ? [a] : [];
+          if ((m > 0 && n < 0) || (m < 0 && n > 0)) out.push(a.map((w, j) => w + ((b[j] - w) * m) / (m - n)));
+          return out;
+        });
+        const [out, rest] = [half(-1), half(1)];
+        if (out.length > 2) next.push(out);
+        p = rest;
+      });
+    }
+    all = next;
+  }
+  return all.flatMap((p) => p.slice(2).map((c, i) => [p[0], p[i + 1], c]));
+}
+
 /* How thin a face is — its height off its longest side — in steps of a quarter of a doubling from a centimetre up:
    not its area, since a rail ten metres long and four centimetres high is gone
    from the picture as soon as its four centimetres are. */
@@ -193,6 +233,7 @@ export class Blocks {
     this.parts = new Map(); // 'i,j' -> Map(layer -> Part)
     this.meshes = [];
     this.snow = 0; // how much snow lies on what is drawn flat, 0 to 1
+    this.pits = null; // where the ground is dug out, each by its corners
   }
 
   part(x, z, layer) {
@@ -201,6 +242,7 @@ export class Blocks {
     if (!byLayer) { byLayer = new Map(); this.parts.set(k, byLayer); }
     let p = byLayer.get(layer);
     if (!p) { p = new Part(this.grained); byLayer.set(layer, p); }
+    if (layer === 'ground') p.pits = this.pits;
     return p;
   }
 

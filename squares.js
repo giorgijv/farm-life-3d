@@ -1,4 +1,20 @@
 import * as THREE from 'three';
+import { around } from './blocks.js';
+
+/** The same mesh with `pits` left out of it, each a ring of corners [x, z]. */
+export function dugOut(geometry, pits) {
+  const { index, attributes } = geometry; const [names, had] = [Object.keys(attributes), attributes.position.count];
+  const more = names.map(() => []); const kept = []; let n = had;
+  const point = (i) => [attributes.position.getX(i), attributes.position.getZ(i), ...names.flatMap((k) => Array.from({ length: attributes[k].itemSize }, (_, c) => attributes[k].array[i * attributes[k].itemSize + c]))];
+  for (let t = 0; t < index.count; t += 3) {
+    const three = [0, 1, 2].map((k) => index.array[t + k]);
+    const left = around(three.map(point), pits);
+    if (!left) { kept.push(...three); continue; }
+    for (const p of left.flat()) { let at = 2; names.forEach((k, i) => { more[i].push(...p.slice(at, at += attributes[k].itemSize)); }); kept.push(n); n += 1; }
+  }
+  names.forEach((k, i) => { const { array, itemSize } = attributes[k]; const all = new Float32Array(n * itemSize); all.set(array); all.set(more[i], had * itemSize); geometry.setAttribute(k, new THREE.BufferAttribute(all, itemSize)); });
+  return geometry.setIndex(kept);
+}
 
 /** A wide flat mesh cut into squares `side` across, so that only the ones in
     the picture are drawn. They share the one set of points, which can still be

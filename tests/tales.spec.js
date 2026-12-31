@@ -591,6 +591,21 @@ test.describe('What somebody is waiting for', () => {
     expect(kept.zhuzhuna).toEqual({ part: 0, on: 8, at: { fault: 7 }, want: null, away: null });
   });
 
+  /* The words come later than the map does (howfar.js): what is known without them has to be so. */
+  test('is waiting for the same in both places: where it is told, and where only the map is made', async ({ page }) => {
+    await load(page);
+    const r = await page.evaluate(async () => {
+      const { TALES } = await import('./tales.js'); const { PIECES, SHORT, WAITS, sought, wanted } = await import('./howfar.js');
+      const waits = {}; for (const [home, parts] of Object.entries(TALES)) parts.forEach((p, i) => { if (p.thanks && p.ask !== 'pieces') (waits[home] ??= {})[i] = p.by; });
+      const gela = (part, seek) => sought({ gela: { part, seek } });
+      return { waits, WAITS, short: TALES.gela.findIndex((p) => p.ask === 'pieces'), SHORT, all: gela(SHORT, { belt: 0, hinge: 0, plug: 0 }), two: gela(SHORT, { belt: 1, hinge: 0, plug: 1 }), done: gela(SHORT, Object.fromEntries(Object.keys(PIECES).map((k) => [k, 1]))), over: gela(SHORT + 1, { belt: 1, hinge: 1, plug: 1 }),
+        want: wanted({ merab: { part: 2, want: { milk: 2 } }, zhuzhuna: { part: 0, want: null }, gela: { part: 1, want: { egg: 1 } } }) };
+    });
+    expect(r.WAITS).toEqual(r.waits); expect(r.SHORT).toBe(r.short);
+    expect(r.all).toEqual({ have: 0, at: ['merab', 'shalva', null] }); expect(r.two).toEqual({ have: 2, at: ['shalva'] }); expect(r.done).toEqual({ have: 3, at: ['gela'] }); expect(r.over).toBeNull();
+    expect(r.want).toEqual([{ home: 'merab', by: 'nestan', want: { milk: 2 } }]);
+  });
+
   test('has an answer to everything, and every answer has something said to it', async ({ page }) => {
     await load(page);
     const r = await page.evaluate(async () => {

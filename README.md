@@ -808,6 +808,7 @@ offline once loaded.
 - `sayings.js` — and what they say
 - `tales.js` — what comes of knowing them: the parts of each story, what comes round again, and
   what each answer does, for `script.js` to do
+- `howfar.js` — and how far each house has got, without a word of it, for the map and for who is where
 - `feast.js` — the long table under the grapes, for the evening they are all at it
 - `nino7.js` — number 7, St. Nino Street: its wall, gates, house, grapes and trees
 - `plot.js` — the ground plan of it: where everything stands, in one place, and the plan of the house

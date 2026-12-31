@@ -554,6 +554,7 @@ export function brick(pen, near, solids, roll, o) {
    the camera has to keep out of. A palm is thin enough to see through. */
 const CROWN = {
   round: [0.38, 0.34], fruit: [0.27, 0.39], cypress: [0.125, 0.1], pine: [0.22, 0.24], magnolia: [0.26, 0.24], poplar: [0.14, 0.16],
+  oak: [0.27, 0.34], // as far as the balcony at number 7
 };
 /** Files a tree: its trunk to walk round, its crown to keep the camera out of. */
 export function standing(solids, views, x, z, r, type, h) {

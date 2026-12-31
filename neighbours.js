@@ -11,12 +11,12 @@
  *   day                                         how many the farm has had
  *   farm: { hens, cows, sheep, pigs, dogs, cats, ripe, rotten, coins, eggs, can, home }
  *   has                                         what the farmer has brought along
- *   tales, helping                              how far the houses have got (tales.js)
+ *   tales, helping                              how far the houses have got (howfar.js)
  *
  * The names are made up. Nobody else in the town has them (talk.js).
  */
 import { STYLE } from './folk.js';
-import { atTable, callsRound, isAway } from './tales.js';
+import { atTable, callsRound, isAway } from './howfar.js';
 
 const wear = (...bits) => bits.reduce((a, b) => a + STYLE[b], 0);
 /** One of them, to look at: see somebody() in people.js, which throws dice for it. */

@@ -9,7 +9,8 @@
  * he or she of them.
  */
 import { NEIGHBOURS, atWork, hasAll, inTheHills } from './neighbours.js';
-import { atTable, partOf, question, toAsk } from './tales.js';
+import { atTable } from './howfar.js';
+import { partOf, question, toAsk } from './tales.js';
 import './presents.js'; // which are asked about before anything else
 
 /* The first time. Each is a question in its way, and what is answered is
@@ -243,7 +244,7 @@ const said = (en, n) => (typeof en === 'function' ? en(n) : en);
 
 /** What one of them says when she stops to talk to them: { ka, en }; where it is a
     question, { ask, answers } as well; and where it is thanks for something that
-    was wanted, `brought`, whose house it was for. `m` is what they remember, or
+    was wanted, `brought`, whose house it was for, and `done`, what comes of it. `m` is what they remember, or
     null. */
 export function speak(id, n, m, random = Math.random) {
   // At that table nobody introduces themselves. But for one.
@@ -258,10 +259,10 @@ export function speak(id, n, m, random = Math.random) {
   const t = n.tales?.[home];
   const part = partOf(home, t);
   if (t?.want && part.by === id) {
-    return hasAll(n.has, t.want) ? { ka: part.ka ?? null, en: part.thanks, brought: home } : { ka, en: said(part.remind, t.want) };
+    return hasAll(n.has, t.want) ? { ka: part.ka ?? null, en: part.thanks, brought: home, done: part.done } : { ka, en: said(part.remind, t.want) };
   }
   if (t?.seek && part?.by === id && part.ask === 'pieces') {
-    return Object.values(t.seek).every(Boolean) ? { ka: part.ka ?? null, en: part.thanks, brought: home } : { ka, en: part.remind(null, t) };
+    return Object.values(t.seek).every(Boolean) ? { ka: part.ka ?? null, en: part.thanks, brought: home, done: part.done } : { ka, en: part.remind(null, t) };
   }
   const q = toAsk(id, home, n);
   if (q) return { ka, en: said(q.en, n), ask: q.ask, answers: offered(q.answers(n)) };

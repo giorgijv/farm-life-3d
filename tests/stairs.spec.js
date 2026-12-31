@@ -45,7 +45,7 @@ async function bare(page) {
 }
 const once = (list) => list.filter((q, i) => q !== list[i - 1]); // each tread once, and in which order
 const WAYS = [{}, { up: false }].flatMap((a) => [a, { ...a, pace: 1.8 }, { ...a, pace: 0.7 }, { ...a, who: 'male' }]);
-const SHORT = [{ top: 0.6, n: 5, run: 0.38 }, { top: 0.5, n: 2, run: 0.6 }, { top: 0.5, n: 3, run: 0.27 }].flatMap((a) => [a, { ...a, up: false }]); // the City Hall's, the police's, and the three down into the cellar
+const SHORT = [{ top: 0.6, n: 5, run: 0.38 }, { top: 0.5, n: 2, run: 0.6 }, { top: 0.373, n: 2, run: 0.3 }, { top: 0.187, n: 1, run: 0.27 }].flatMap((a) => [a, { ...a, up: false }]); // the City Hall's, the police's, and those down to the cellar: two outside, and one over the sill
 
 test('up it is two at a time, and one for whoever takes their time; down it is one, and none is left out', async ({ page }) => {
   await bare(page);
@@ -114,13 +114,13 @@ async function game(page) {
     for (const k of ['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; // it is numbers that are asked for, and not to be painted
     const s = window.Farm3DScene; await s.solidsReady(); s.khoniTrafficOut(true); s.khoniFolkOut(true); for (let i = 0; i < 400 && !s.onFoot().feet; i += 1) await new Promise((r) => setTimeout(r, 100));
     /* From (x, z) to (tx, tz), a thirtieth of a second at a time. Each foot that is put down: how high she has it, and how high what is drawn there is. */
-    window.over = ([x, z], [tx, tz], put, top) => {
+    window.over = ([x, z], [tx, tz], put, top, low = 0) => { // `low`: what those treads begin from
       const yaw = Math.atan2(tx - x, tz - z); if (put(x, z, yaw) === false) return null; s.pushOn(0, 0, 1.5, 0.05, true); const long = Math.hypot(tx - x, tz - z); const o = { feet: [], fast: 0, highs: [] }; let was = [null, null]; let before = s.farmerAt();
       for (let i = 0; i < 400; i += 1) {
         const a = s.farmerAt(); if (Math.hypot(tx - a.x, tz - a.z) < 0.15 || Math.hypot(a.x - x, a.z - z) > long) break;
         const k = s.cameraYaw(); const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)]; s.pushOn(dx * Math.cos(k) - dz * Math.sin(k), dx * Math.sin(k) + dz * Math.cos(k), 1 / 30, 1 / 30, true);
         const b = s.farmerAt(); const up = s.house().up; const ground = s.farmerFeet() - up; if (up > top * 0.3 && up < top * 0.9) o.fast = Math.max(o.fast, Math.hypot(b.x - before.x, b.z - before.z) * 30); before = b; o.highs.push(up);
-        s.onFoot().feet.forEach((f, j) => { const at = f.is === 'down' ? `${f.x.toFixed(2)},${f.z.toFixed(2)}` : null; if (at && at !== was[j]) o.feet.push([f.y, s.drawnAt(f.x, f.z, ground + up + 0.7) - ground]); was[j] = at; });
+        s.onFoot().feet.forEach((f, j) => { const at = f.is === 'down' ? `${f.x.toFixed(2)},${f.z.toFixed(2)}` : null; if (at && at !== was[j]) o.feet.push([f.y - low, s.drawnAt(f.x, f.z, ground + up + 0.7) - ground]); was[j] = at; });
       }
       o.end = s.farmerAt(); o.left = Math.hypot(tx - o.end.x, tz - o.end.z); return o;
     };
@@ -145,15 +145,15 @@ for (const k of ['front', 'back']) test(`up and down the stair ${k === 'front' ?
   expect(Math.abs(got.stands[0] - got.stands[1])).toBeLessThan(0.02); expect(page.broke).toEqual([]);
 });
 
-test('and the three down into the cellar', async ({ page }) => {
+test('and the two down to each of the half cellar\'s doors', async ({ page }) => {
   await game(page);
   const got = await page.evaluate(async () => {
-    const s = window.Farm3DScene; const { HOUSE, PLAN, doorSteps, houseToTown } = await import('/plot.js'); const o = {}; s.enter('cellar'); s.walkOn(0.1);
-    for (const [id, d] of Object.entries(HOUSE.doors)) if (d.floor === 'low') { const [top, foot] = [0.5, id === 'under' ? 2 : 1.1].map((off) => houseToTown(d.u, doorSteps(id).at[1] - d.side * off)); o[id] = { rises: 3, up: window.over(foot, top, s.putHerAt, PLAN.house.down), down: window.over(top, foot, s.putHerAt, PLAN.house.down) }; }
-    return { o, floor: s.house().floor };
+    const s = window.Farm3DScene; const { HOUSE, SUNK, houseToTown } = await import('/plot.js'); const o = {}; const put = (x, z, yaw) => s.putHerAt(x, z, yaw, true);
+    for (const [id, { from: [u, v], way: [a, b] }] of Object.entries(HOUSE.porches)) { const [top, foot] = [-0.7, 1].map((k) => houseToTown(u + a * k, v + b * k)); o[id] = { up: window.over(foot, top, put, SUNK, SUNK), down: window.over(top, foot, put, SUNK, SUNK) }; }
+    return o;
   });
-  expect(got.floor).toBe('low'); expect(Object.keys(got.o)).toHaveLength(2);
-  for (const [k, { up, down, rises }] of Object.entries(got.o)) { right(up, `${k}, up`, rises, { up: true }); right(down, `${k}, down`, rises, { up: false }); }
+  expect(Object.keys(got)).toHaveLength(2);
+  for (const [k, { up, down }] of Object.entries(got)) { right(up, `${k}, up`, 2, { up: true }); right(down, `${k}, down`, 2, { up: false }); expect(Math.max(...down.highs) - Math.min(...down.highs), k).toBeGreaterThan(0.35); }
   expect(page.broke).toEqual([]);
 });
 

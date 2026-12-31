@@ -19,7 +19,7 @@ import { Blocks, KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { dice } from './khonihomes.js';
 import { PLOT_LONG, PLOT_WIDE } from './crops.js';
-import { LEAVES, PLAN, areaInYard, inYard } from './plot.js';
+import { HOUSE, LEAVES, PLAN, areaInYard, inYard } from './plot.js';
 
 export const BOARDS = ['#9c8463', '#8b7555', '#a89070', '#7f6b4f', '#94795a'];
 const RUST = ['#9d4b36', '#a8563d', '#8c4130', '#b0634a', '#94513f'];
@@ -498,6 +498,8 @@ export const BULBS = [
   { ...inYard({ x: PLAN.garage.x, z: PLAN.garage.z + PLAN.garage.d / 2 + 0.3 }), y: 2.42, r: 4 },
   { ...inYard({ x: PLAN.long.x - PLAN.long.w / 2 - 0.25, z: (PLAN.long.ends.pig + PLAN.long.ends.cow) / 2 }), y: 2.15, r: 4 },
   { ...inYard({ x: (PLAN.farm.in.x0 + PLAN.farm.in.x1) / 2, z: PLAN.farm.z + 0.35 }), y: 2.12, r: 3.6 },
+  // Under the two balconies, beside the doors into the half cellar.
+  ...[[-0.72, HOUSE.side.f + 0.2], [2.72, HOUSE.side.k - 0.2]].map(([u, v]) => ({ ...inYard({ x: HOUSE.nought.x + u, z: HOUSE.nought.z + v }), y: 1.48, r: 2.2 })),
 ];
 
 function bulbs(pen) {

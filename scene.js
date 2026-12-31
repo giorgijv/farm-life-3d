@@ -70,7 +70,7 @@ import { buildMarks } from './marks.js';
 import { buildTalk, brief } from './talk.js';
 import { AT_THE_STATION, buildBag, setDown, withTheKey } from './arrival.js';
 import { NEIGHBOURS, hasAll } from './neighbours.js';
-import { callsRound, partOf, sought, wanted } from './tales.js';
+import { callsRound, sought, wanted } from './howfar.js';
 import { buildFields, hedgerows } from './land.js';
 import { HOW_OFTEN, NOBODY, buildPace, isDue } from './pace.js';
 import { buildTurf } from './turf.js';
@@ -4494,15 +4494,15 @@ ${lit}`;
   /* And for her when she is told where to go (goTo): that net and one thing more,
      and one less. She can go up a stair; and the wide gate is for the car. In
      the town's own numbers, or null if either end is not in the yard. */
-  let herNet = null;
+  const herNets = new Map();
   function overTheYard(a, b) {
     if (!atHome(a) || !atHome(b) || shutOut()) return null;
     const { x: ox, z: oz } = PLAN.yard; const { x0, x1, z: line } = PLAN.gate; const r = BODY_RADIUS + 0.03;
-    herNet ??= buildWays({
+    const by = passes(); if (!herNets.has(by)) herNets.set(by, buildWays({
       area: { minX: -LOT.w / 2 - ox, maxX: LOT.w / 2 - ox, minZ: -LOT.d / 2 - oz, maxZ: LOT.d / 2 - oz },
-      blocked: (u, v, room) => (Math.abs(v + oz - line) < r + room && u + ox > x0 - r && u + ox < x1 + r) || khoni.solids.hit(...yardToTown(u, v), r + room, CLIMBS) !== null,
-    });
-    return herNet.find(townToYard(a.x, a.z), townToYard(b.x, b.z), standsAbout())?.map((p) => { const [x, z] = yardToTown(p.x, p.z); return { x, z }; }) ?? null;
+      blocked: (u, v, room) => (Math.abs(v + oz - line) < r + room && u + ox > x0 - r && u + ox < x1 + r) || khoni.solids.hit(...yardToTown(u, v), r + room, by) !== null,
+    }));
+    return herNets.get(by).find(townToYard(a.x, a.z), townToYard(b.x, b.z), standsAbout())?.map((p) => { const [x, z] = yardToTown(p.x, p.z); return { x, z }; }) ?? null;
   }
   /** What is in the way today and may not be tomorrow: her car, and the cows. */
   function standsAbout() {
@@ -4577,10 +4577,10 @@ ${lit}`;
   let lift = 0;
   /** And on one of the house's stairs, or the steps down into its cellar: how far
       up that is, there. It slopes, so it is not eased as well. */
-  function raised({ x, z } = at) {
+  function raised({ x, z } = at, high) {
     if (inCar) return 0;
     if (!town) return inside ? 0 : onRoof?.high ?? civicBuilt?.rise(x, z) ?? 0;
-    return inside ? inside.height?.(x, z) ?? 0 : town.nino7.rise(x, z);
+    return inside ? inside.height?.(x, z) ?? 0 : town.nino7.rise(x, z, high);
   }
   /** The stair she is on or a step away from, if there is one. */
   const stairHere = () => (inCar || onRoof ? null : (inside ? inside.stair : town ? town.nino7.stair : civicBuilt?.stair)?.(at.x, at.z) ?? null);
@@ -4855,6 +4855,12 @@ ${lit}`;
      until it is left behind, it is as narrow as it is; and if that will not do, for
      there are alleys no wider than a cow, it makes room. */
   const CLIMBS = 'stair'; // which is in everybody's way but hers
+  /* At number 7 there are two places where one floor is over another (`porches` in plot.js). What is
+     in the way up there is not in the way below, and the other way round: so it is asked
+     as whoever is on this one, or while a way is looked for as whoever is to be on that. */
+  const [UP_THERE, DOWN_THERE] = [[CLIMBS, 'below'], [CLIMBS, 'aloft']];
+  let asHigh = null;
+  const passes = () => ((asHigh ?? town?.nino7.high()) ? UP_THERE : DOWN_THERE);
   let leaning = 0; // m: how much further she would have been but for it
   function cowsAbout(x, z) {
     if (leaning > 2.6) return [];
@@ -4865,7 +4871,8 @@ ${lit}`;
   function moveWithCollision(fromX, fromZ, toX, toZ, out, avoidPond) {
     if (inside?.house) { inside.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out); return; }
     if (town && !inside) {
-      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, townMovers(toX, toZ), CLIMBS);
+      town.move(fromX, fromZ, toX, toZ, BODY_RADIUS, out, townMovers(toX, toZ), passes());
+      town.nino7.trod(out.x, out.z);
       const [want, got] = [Math.hypot(toX - fromX, toZ - fromZ), Math.hypot(out.x - fromX, out.z - fromZ)];
       const by = town.strays?.near(out.x, out.z, 1.6).length;
       if (!by) leaning = 0; else if (got < want * 0.3) leaning += want - got;
@@ -5126,7 +5133,7 @@ ${lit}`;
       if (town.streets.past(x, z) > 0) return true;
       /* Her own wide gate as well, while it is shut: that one is for the car,
          and the narrow one beside it is out of the way for whoever is on foot. */
-      return town.solids.hit(x, z, BODY_RADIUS + 0.03 + room, CLIMBS) !== null;
+      return town.solids.hit(x, z, BODY_RADIUS + 0.03 + room, passes()) !== null;
     }
     if (insideSolid(x, z, BODY_RADIUS + 0.01 + room) || (!inside && inPondFootprint(x, z, BODY_RADIUS + room))) return true;
     return (!inside && Math.max(Math.abs(x), Math.abs(z)) > WORLD_EDGE) || !walkable.some((s) => gapTo(s, x, z) <= 0.02);
@@ -5202,8 +5209,9 @@ ${lit}`;
     return inside.ways;
   }
   /** `floor`: that is in the house, up or down in it. `keep`: what there is to be
-      done is still to be done when she is there. */
-  function goTo(x, z, then = null, { floor = null, keep = false } = {}) {
+      done is still to be done when she is there. `high`: up on a balcony, and not
+      under it. */
+  function goTo(x, z, then = null, { floor = null, keep = false, high = raised() > 1 } = {}) {
     if (inCar || door.is || !bridge.getState().farmer) return false;
     if (seat && !seat.leaving) getUp();
     if (privy.on) privy.out();
@@ -5212,12 +5220,21 @@ ${lit}`;
       const d = doorBetween(here ?? floor, { x, z });
       if (!d) return false;
       const by = here ? d.in : d;
-      return goTo(by.x, by.z, { door: d.id, stand: { x: by.x, z: by.z }, x: d.at.x, z: d.at.z, next: [x, z, then, { floor, keep }] }, { floor: here, keep });
+      return goTo(by.x, by.z, { door: d.id, stand: { x: by.x, z: by.z }, x: d.at.x, z: d.at.z, next: [x, z, then, { floor, keep }] }, { floor: here, keep, high: d.up > 1 });
     }
     const from = seat ? seat.spot.stand : at;
+    const no7 = town && !inside ? town.nino7 : null; const [under, over] = [no7?.over(from.x, from.z), no7?.over(x, z)];
+    if (!over && under) high = no7.high();
+    // From the one to what is over it, or under it, she has to come out of there first.
+    const via = over && under && no7.high() !== high ? no7.wayOut(under, no7.high()) : null;
+    asHigh = high;
     [x, z] = standable(from, x, z);
     const far = Math.hypot(x - from.x, z - from.z);
-    const way = far < 0.12 ? [{ x, z }] : roomWays()?.find({ x: from.x, z: from.z }, { x, z }) ?? wayTo({ x: from.x, z: from.z }, { x, z }, { blocked: inTheWay, also: andToday(), walks: inside ? null : town?.walks ?? null, gate: (p) => (!inside && atHome(p) ? town.nino7.wicket : null), home: inside ? null : overTheYard });
+    const seek = (a, b) => roomWays()?.find(a, b) ?? wayTo(a, b, { blocked: inTheWay, also: andToday(), walks: inside ? null : town?.walks ?? null, gate: (p) => (!inside && atHome(p) ? town.nino7.wicket : null), home: inside ? null : overTheYard });
+    let way = far < 0.12 && !via ? [{ x, z }] : null;
+    if (via) { asHigh = !high; const first = seek({ x: from.x, z: from.z }, via); asHigh = high; const on = first && seek(via, { x, z }); way = on && [...first, ...on]; }
+    way ??= via ? null : seek({ x: from.x, z: from.z }, { x, z });
+    asHigh = null;
     if (!way) return false;
     if (!keep) dropWork();
     going.set(way, { then, far: far > FAR, from: at });
@@ -5225,7 +5242,7 @@ ${lit}`;
     going.bed = false;
     going.long = far > 7;
     const end = way[way.length - 1];
-    showGoal(end.x, end.z, true);
+    showGoal(end.x, end.z, true, high);
     return true;
   }
   /** Straight on, the way she is facing: down the street, if she is in one, and
@@ -5296,7 +5313,7 @@ ${lit}`;
       and down the stair. */
   function downFirst() {
     const job = activeJob ?? jobQueue[0] ?? (round && nextOfRound());
-    if (!job || !(inside || raised() > 0.05)) return false;
+    if (!job || !(inside || Math.abs(raised()) > 0.05)) return false;
     const to = jobTarget(job);
     if (goTo(...yardToTown(to.x, to.z), null, { keep: true })) return true;
     dropWork();
@@ -5449,6 +5466,8 @@ ${lit}`;
     if (inside?.house) return inside.under(camera.position, way);
     const floor = town || inside ? (inside ? 0 : GROUND) : groundAt(at.x, at.z) + raised();
     const down = way.y < -0.004 ? (floor - camera.position.y) / way.y : Infinity;
+    // Up on a balcony it is that, as far as it goes.
+    if (town && raised() > 1) { const p = camera.position.clone().addScaledVector(way, down + raised() / way.y); if (town.nino7.over(p.x, p.z)) return { x: p.x, z: p.z }; }
     const end = camera.position.clone().addScaledVector(way, Math.min(down, 70));
     const share = town ? town.view(camera.position, end) : 1;
     if (share > 0.985) return down < 70 ? { x: end.x, z: end.z } : null;
@@ -5499,7 +5518,7 @@ ${lit}`;
       return true;
     }
     if (t?.bed) { const [a, b] = yardToTown(t.bed[0], t.bed[1] + 0.4); return goTo(a, b); }
-    if (t) return goTo(t.stand.x, t.stand.z, t.fits || t.door ? t : null);
+    if (t) return goTo(t.stand.x, t.stand.z, t.fits || t.door ? t : null, t.door ? { high: t.low > 1 } : {});
     return !!ground && goTo(ground.x, ground.z);
   }
   let cameFor = null; // while it is asked whether she is there: what would be it
@@ -5526,8 +5545,8 @@ ${lit}`;
   goal.renderOrder = 4;
   scene.add(goal);
   const shown = { since: -1e9, stays: false };
-  function showGoal(x, z, stays) {
-    goal.position.set(x, (inside ? 0 : (town ? GROUND : groundAt(x, z)) + raised({ x, z })) + 0.05, z);
+  function showGoal(x, z, stays, high) {
+    goal.position.set(x, (inside ? 0 : (town ? GROUND : groundAt(x, z)) + raised({ x, z }, high)) + 0.05, z);
     shown.since = performance.now();
     shown.stays = stays;
   }
@@ -6466,7 +6485,7 @@ ${lit}`;
         yardTarget(world, consider);
         for (const d of mayGoIn() ? town.nino7.doors : []) {
           const far = Math.hypot(d.x - at.x, d.z - at.z);
-          if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.4 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : d.side > 0 ? '🚪 Down to the kitchen' : '🚪 Down to the living room', distance: far };
+          if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.3 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : d.side > 0 ? '🚪 Down to the kitchen' : '🚪 Down to the living room', distance: far };
         }
       }
       return best ?? townTarget();
@@ -7642,8 +7661,9 @@ ${lit}`;
   }
   /** On to the street in Khoni, in front of a door: seen from in front of it, as at
       any shop's, for behind her there is a house. */
-  function outOfDoor({ x, z }, out) {
+  function outOfDoor({ x, z, up: high = 0 }, out) {
     [at.x, at.z] = [x, z];
+    town.nino7.trod(x, z, high > 1);
     facing = Math.atan2(out.x, out.z);
     setActiveScene(town.scene);
     const { away, up } = outsideReach ?? AT_HOME;
@@ -7661,7 +7681,7 @@ ${lit}`;
     if (inside ? !inside.house : !atHome() || !mayGoIn()) return;
     if (performance.now() - leftAt < 350) return;
     for (const d of town.nino7.doors) {
-      if (inside ? d.floor !== inside.floor : Math.abs(raised() - d.up) > 0.4) continue;
+      if (inside ? d.floor !== inside.floor : Math.abs(raised() - d.up) > 0.3) continue;
       const [dx, dz] = [at.x - d.at.x, at.z - d.at.z];
       const off = dx * d.out.x + dz * d.out.z;
       if (Math.abs(dx * d.out.z - dz * d.out.x) > d.half || (inside ? off < -0.57 : off < 0 || off > d.off + 0.05)) continue;
@@ -8255,7 +8275,7 @@ ${lit}`;
     bridge.neighbours.spoke(id);
     const seconds = says(p, words, words.answers ? ANSWER_IN : 0);
     p.spokenAt = performance.now();
-    if (words.brought) bridge.neighbours.brought(words.brought, partOf(words.brought, now.tales[words.brought]).done);
+    if (words.brought) bridge.neighbours.brought(words.brought, words.done);
     if (words.answers) asked = { p, ask: words.ask, answers: words.answers, at: performance.now(), until: performance.now() + seconds * 1000 };
     return true;
   }
@@ -9391,7 +9411,7 @@ ${lit}`;
     /** Where on the picture that is. */
     onScreen: (x, y, z) => { const p = onScreen(x, y, z); return { x: p.x, y: p.y, ahead: p.ahead, metre: p.metre }; },
     touchable: () => touchables().map((t) => { const p = onScreen(t.x, (t.low + t.high) / 2, t.z); return { is: t.is, id: t.id ?? null, x: p.x, y: p.y, ahead: p.ahead, seen: inSight(t), at: { x: t.x, z: t.z } }; }),
-    goTo: (x, z) => goTo(x, z),
+    goTo: (x, z, how) => goTo(x, z, null, how),
     isSat: () => !!seat && !seat.leaving,
     backByBus, wakeThere, sitIn, sitsIn, onStage, further: (f) => { further = f; }, cry: (what) => cry(what, at.x, at.z),
     herOnScreen: (high = 0.9) => onScreen(at.x, high, at.z),
@@ -9645,8 +9665,9 @@ ${lit}`;
     khoniStandBehind: (x, z, yaw) => {
       hands.on = true;
       const { away, up } = atHome({ x, z }) ? AT_HOME : SHOULDER;
-      controls.target.set(x, 1.46, z);
-      camera.position.set(x - Math.sin(yaw) * Math.cos(up) * away, 1.46 + Math.sin(up) * away, z - Math.cos(yaw) * Math.cos(up) * away);
+      const eye = 1.46 + raised({ x, z });
+      controls.target.set(x, eye, z);
+      camera.position.set(x - Math.sin(yaw) * Math.cos(up) * away, eye + Math.sin(up) * away, z - Math.cos(yaw) * Math.cos(up) * away);
       arm.out = false; arm.share = 1; arm.duck = 0;
     },
     handheld: () => ({ ...reach3(), near: hands.near, on: hands.on, want: hands.want && { ...hands.want }, fov: camera.fov, focus: inFocus() }),
@@ -9722,9 +9743,11 @@ ${lit}`;
       if (picture) { renderer.shadowMap.needsUpdate = true; const putBack = aimDaylight(cam); picture.render(scene, cam); putBack(); } else renderer.render(scene, cam);
       const url = canvas.toDataURL('image/png'); sky.position.copy(from); countryLook(camera); return url;
     },
-    /* Puts her somewhere in Khoni on foot, if she could stand there. */
-    putHerAt: (x, z, yaw = null) => {
-      if (!town || inCar || (inside?.house ? inside.filed.hit(x, z, BODY_RADIUS) : inside || town.solids.hit(x, z, BODY_RADIUS, CLIMBS))) return false;
+    /* Puts her somewhere in Khoni on foot, if she could stand there: `below`, and not up
+       on it, where there is a balcony over it. */
+    putHerAt: (x, z, yaw = null, below = false) => {
+      if (!town || inCar || (inside?.house ? inside.filed.hit(x, z, BODY_RADIUS) : inside || town.solids.hit(x, z, BODY_RADIUS, below ? DOWN_THERE : UP_THERE))) return false;
+      if (!inside) town.nino7.trod(x, z, !below);
       if (seat) { town.people.rise(); seat = null; }
       privy.stop();
       at.x = x;

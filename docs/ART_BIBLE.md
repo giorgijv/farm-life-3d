@@ -10043,6 +10043,23 @@ she goes to it, and after it, if it has not waited.
 What was wrong on the way there: a dog left over from the last case of a test was counted as the next one's. And of thirteen faults put in on purpose two went by unseen. One was that the camera stays where it is:
 the test had put the dog so far to the left that the camera was beside her already. The other was that she does not go after a dog that has walked on: the test's dog had not. Both are asked properly now.
 
+## 145. Half a balcony, two steps down
+
+"The basement area, entrance below the entrance of the second floor has to be half balcony. With 1-2 steps, below ground." In front and behind the landing goes on as a balcony, and under it is another, half in the
+ground: a stone floor 37 cm down, a low wall with geraniums on it, white posts, a bench in front and a barrel behind, a lamp under each, and the plank door.
+
+- **The ground had to be dug.** Everything in the town lies on one flat meadow with the yards laid over it a hand higher, and nothing in it had ever been below nought. `pits` in `plot.js` says what is dug out.
+  Whatever is laid on the ground is cut round that as it is laid (`around` in `blocks.js`), and the meadow under it once, when it is made (`dugOut` in `squares.js`). It costs nothing after that.
+- **Two floors in one place.** So far there was one height for each spot of the ground. Under a balcony there are two, and which of them is hers cannot be told from where she is, only from how she came. So that
+  is kept (`trod` in `nino7.js`): out from under it she is up if she is on the stair, and there it stays as it was. What is in the way is asked for whoever is above or for whoever is below. The rail goes
+  on over the steps for the one, and the side of the stair is a wall for the other.
+- **She finds the way.** Sent from one to the other she goes out, round, and by the stair, in two legs with the stair's foot between them. A touch on a door goes to the floor that door is on.
+- **She is to be seen there.** The camera had been let through the stairs, because nobody could ever stand behind them. They are in its way now, three treads at a time. The great tree by the path has been
+  cut back where its lowest boughs hung over the steps and into the balcony, and two roses on stems have moved to the side.
+
+What was wrong on the way there: the camera stood on the far side of the stair with her hidden behind it. With the stairs in its way it turned to the one side where there was room, and that was the inside of the
+tree. And the first test of the floor behind the house measured sixty metres down: what is not in the picture is not drawn, and a floor that is not drawn is not there.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

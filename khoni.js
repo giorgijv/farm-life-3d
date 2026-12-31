@@ -19,7 +19,7 @@
  * a unit that keep one surface from fighting another.
  */
 import * as THREE from 'three';
-import { inSquares } from './squares.js';
+import { dugOut, inSquares } from './squares.js';
 import { Blocks } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { buildLook } from './townlook.js';
@@ -29,7 +29,7 @@ import { layPlots, buildGarden, buildPlot, gutters, plantGaps } from './khonihom
 import { behind, buildNextDoor, neighbours, VISITS } from './nextdoor.js';
 import { NEIGHBOURS } from './neighbours.js';
 import { buildNino7 } from './nino7.js';
-import { LOT, townToLot } from './plot.js';
+import { LOT, pits, townToLot } from './plot.js';
 import { layShops, buildCentre } from './khonicentre.js';
 import { BAZAAR, SITES, YARD } from './khonisites.js';
 import { layWalks } from './walks.js';
@@ -167,11 +167,11 @@ export class Solids {
     return this.cells.get(Math.floor(x / this.cell) * 4096 + Math.floor(z / this.cell)) ?? NONE;
   }
 
-  /** The first solid a circle at (x, z) overlaps, or null; `but` is a kind of
-      them that this one can get up on. */
+  /** The first solid a circle at (x, z) overlaps, or null; `but` are the kinds
+      of them that this one can get up on, or is over or under. */
   hit(x, z, r, but = null) {
     for (const s of this.near(x, z)) {
-      if (but !== null && s.id === but) continue;
+      if (but !== null && but.includes(s.id)) continue;
       const dx = x - s.x;
       const dz = z - s.z;
       if (s.r !== undefined) {
@@ -197,7 +197,7 @@ export class Solids {
     out.z = z;
     for (let turn = 0; turn < 3; turn += 1) {
       let moved = false;
-      for (const s of this.near(out.x, out.z)) if (s.id !== but && pushOut(s, r, out)) moved = true;
+      for (const s of this.near(out.x, out.z)) if (!but?.includes(s.id) && pushOut(s, r, out)) moved = true;
       if (extra) for (const s of extra) if (pushOut(s, r, out)) moved = true;
       if (!moved) return;
     }
@@ -733,6 +733,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const nx = Math.ceil((bounds.maxX - streets.core.minX + PAD * 2) / STEP) + wider;
   const nz = Math.ceil((bounds.maxZ - bounds.minZ + PAD * 2) / STEP);
   const grassGeo = new THREE.PlaneGeometry(nx * STEP, nz * STEP, nx, nz).rotateX(-Math.PI / 2).translate((-wider / 2) * STEP, 0, 0);
+  dugOut(grassGeo, pits(0.03)); // and the lawn over it as far as the edge
   grassGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(grassGeo.attributes.position.count * 3), 3));
   const tint = new THREE.Color();
   let paintedFor = null;

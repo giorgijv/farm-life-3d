@@ -21,7 +21,7 @@ import { Blocks, KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
 import { dice, standing, glazing, vines, LEAF } from './khonihomes.js';
 import { BULBS } from './farmyard.js';
-import { HOUSE, LOT, PLAN, STAIR_END, STAIR_OUT, doorSteps, facingTown, houseToTown, lotToTown, stairAt, stairBy, townToHouse, townToLot } from './plot.js';
+import { HOUSE, LOT, PLAN, STAIR_END, STAIR_OUT, SUNK, cutBack, doorSteps, facingTown, houseToTown, lotToTown, pits, porchAt, stairAt, stairBy, townToHouse, townToLot, wayOut } from './plot.js';
 import { GROUND } from './legs.js';
 import { WHEN, crown } from './trees.js';
 import { SPRIGS } from './sprigs.js';
@@ -193,24 +193,83 @@ function fretwork(pen, xa, ya, xb, yb, z, deep, step, hex) {
   }
 }
 
+const FLOOR = GROUND - SUNK; // of what is sunk before the half cellar's doors, and what is built there goes down further
+const DEEP = FLOOR - 0.05;
+const PARAPET = 0.5;
+
+/** White iron along a landing, from corner to corner, and as high as one leans on. */
+function guard(pen, near, corners, h, top = 0.88) {
+  corners.slice(1).forEach(([x1, z1], i) => {
+    const [x0, z0] = corners[i]; const long = Math.hypot(x1 - x0, z1 - z0); const turn = Math.atan2(z0 - z1, x1 - x0);
+    const [rail, bars] = [pen, near].map((p) => p.from(x0, z0, turn));
+    strip(rail, [0, h + top], [long, h + top], 0.055, 0, WHITE);
+    for (const u of i ? [long] : [0, long]) rail.box(u, h, 0, 0.05, top + 0.03, 0.05, WHITE);
+    const m = Math.max(1, Math.round(long / 0.15));
+    for (let k = 1; k < m; k += 1) {
+      const u = (long * k) / m;
+      strip(bars, [u, h + 0.03], [u, h + top], 0.02, 0, WHITE);
+      if (k % 5 === 3) curl(bars, u + 0.07, h + top * 0.55, 0.11, 0, 1, 0.012, WHITE, 0.022, 8);
+    }
+  });
+}
+
+/* Under a landing, the half of a balcony that the half cellar has: a floor two steps
+   down, a low wall round it to look over with what holds up the landing on that, and an
+   opening. `at` turns a place in the house's own plan into the pen's. */
+function halfBalcony(pen, near, { area, step, way }, { walls, posts, pots, h }, at) {
+  const slab = ([a, b, c, d], y, hex) => { pen.blocks.snow = 0; pen.blocks.flat('ground', ...[[a, c], [b, c], [b, d], [a, d]].map((p) => pen.world(...at(...p))), y, hex); };
+  const block = ([a, b, c, d], y, top, hex, open = '') => { const [x, z] = at((a + b) / 2, (c + d) / 2); pen.box(x, y, z, b - a, top - y, d - c, hex, open); };
+  slab(area, FLOOR, '#a9a294');
+  block(step, DEEP, FLOOR + SUNK / 2, '#b8b1a2', 't'); slab(step, FLOOR + SUNK / 2, '#c4bdad');
+  // Kerbs, where the ground is cut: past the step, and beside it.
+  const [a, b, c, d] = step;
+  for (const k of way[1] ? [[a - 0.12, b, d, d + 0.12], [a - 0.12, a, c, d]] : [[b, b + 0.12, c - 0.12, d], [a, b, c - 0.12, c]]) block(k, DEEP, GROUND, '#a9a294');
+  for (const [u0, v0, u1, v1] of walls) {
+    const [p, q] = [at(u0, v0), at(u1, v1)];
+    pen.bar(...p, ...q, DEEP, PARAPET - DEEP, 0.12, '#b3aa99').bar(...p, ...q, PARAPET, 0.06, 0.2, '#c4bdad');
+  }
+  for (const [u, v] of posts) {
+    const [x, z] = at(u, v); const from = PARAPET + 0.06;
+    pen.box(x, from, z, 0.1, h - 0.14 - from, 0.1, WHITE, 't').box(x, from, z, 0.15, 0.1, 0.15, WHITE).box(x, h - 0.26, z, 0.17, 0.12, 0.17, WHITE, 't');
+  }
+  // Geraniums in pots.
+  pots.forEach(([u, v], i) => {
+    const [x, z] = at(u, v); const y = PARAPET + 0.06;
+    const r = dice(i * 7 + 31); const red = i % 2 ? '#d8344a' : '#e8607a';
+    near.drum(x, y, z, 0.065, 0.095, 0.16, '#b5694a', 8).drum(x, y + 0.14, z, 0.105, 0.105, 0.035, '#a85f42', 8);
+    leafage(near, x, y + 0.25, z, 0.11, 0.08, 0.11, 16, 0.12, ['#4f8038', '#5d8b3e', '#6f9b46'], r, KIND.leaf(0.3));
+    near.of(KIND.blooms());
+    for (let k = 0; k < 6; k += 1) gem(near, x + Math.cos(k * 2.4) * (0.03 + k * 0.018), y + 0.39 - k * 0.017, z + Math.sin(k * 2.4) * (0.03 + k * 0.018), 0.036, red, false);
+    near.of(1);
+  });
+}
+
 /* The stair out in front, and the railing down each side of it: three bows of
-   iron from the door to the ground, with a scroll in every one. */
-function stair(pen, near, x, z, { w, deck, run, n }, h) {
-  pen.box(x, 0, z + deck / 2, w, h, deck, '#a9a294');
-  pen.box(x, h, z + deck / 2, w + 0.08, 0.05, deck + 0.04, '#c4bdad', 'B');
+   iron from the door to the ground, with a scroll in every one. Its landing goes
+   on to the left as a balcony, from `a` to `b`, and is hollow below that. */
+function stair(pen, near, x, z, { w, deck, run, n }, h, [a, b]) {
+  const [left, right] = [x - w / 2, x + w / 2];
+  pen.box((left + b) / 2, DEEP, z + deck / 2, b - left, h - DEEP, deck, '#a9a294');
+  pen.box((a + left) / 2, h - 0.14, z + deck / 2, left - a, 0.14, deck, '#a9a294', 'B');
+  pen.box((a + b) / 2, h, z + deck / 2, b - a + 0.06, 0.05, deck + 0.05, '#c4bdad', 'B');
   for (let i = 0; i < n - 1; i += 1) {
     const y = GROUND + (HOUSE.up - GROUND) * (1 - (i + 1) / n); // each as high as the next, and the last on to what lies on the landing
-    pen.tone(i % 2 ? 0.97 : 1.03).box(x, 0, z + deck + i * run + run / 2, w, y, run, '#b8b1a2', 'k');
+    const from = i < 2 ? DEEP : 0;
+    pen.tone(i % 2 ? 0.97 : 1.03).box(x, from, z + deck + i * run + run / 2, w, y - from, run, '#b8b1a2', 'k');
   }
   pen.tone(1);
+  const edge = z + deck - 0.05;
+  guard(pen, near, [[a + 0.05, z], [a + 0.05, edge], [left + 0.05, edge]], h);
+  guard(pen, near, [[b - 0.05, z], [b - 0.05, edge], [right - 0.05, edge]], h);
+  fretwork(near, a, h - 0.12, left, h - 0.12, z + deck + 0.01, 0.12, 0.16, '#e6eae7');
   const out = deck + (n - 1) * run;
   for (const s of [-1, 1]) {
     // Square to the front, so it is drawn in a frame turned to look sideways.
     const rail = near.from(x + s * (w / 2 - 0.05), z, -Math.PI / 2);
     const bar = pen.from(x + s * (w / 2 - 0.05), z, -Math.PI / 2);
     const top = 0.86;
-    // Along the landing, down in a bow, and out flat at the bottom in a curl.
-    const pts = [[0.02, h + top], [deck, h + top]];
+    // From the landing down in a bow, and out flat at the bottom in a curl.
+    const pts = [[deck - 0.05, h + top], [deck, h + top]];
     for (let i = 1; i <= 7; i += 1) {
       const f = i / 7;
       pts.push([deck + (out - deck) * f, h + top - (h - 0.12) * (f * 0.72 + 0.28 * f * f * (3 - 2 * f))]);
@@ -241,32 +300,30 @@ function stair(pen, near, x, z, { w, deck, run, n }, h) {
    down along the wall from there. */
 function backStair(pen, near, half, { u0, u1, w, run, n }, h) {
   const z = -half - w / 2;
-  const edge = -half - w + 0.05;
+  const edge = -half - w + 0.06;
   pen.box((u0 + u1) / 2, h - 0.14, z, u1 - u0, 0.14, w, '#a9a294', 'B');
   pen.box((u0 + u1) / 2, h, z, u1 - u0 + 0.04, 0.05, w + 0.04, '#c4bdad', 'B');
-  for (const u of [u0 + 0.08, u1 - 0.08]) pen.box(u, 0, edge + 0.04, 0.13, h - 0.14, 0.13, '#a9a294', 't');
   for (let i = 0; i < n - 1; i += 1) {
-    const y = GROUND + (HOUSE.up - GROUND) * (1 - (i + 1) / n);
-    pen.tone(i % 2 ? 0.97 : 1.03).box(u0 - i * run - run / 2, 0, z, run, y, w, '#b8b1a2', 'f');
+    const y = GROUND + (HOUSE.up - GROUND) * (1 - (i + 1) / n); const from = i ? 0 : DEEP;
+    pen.tone(i % 2 ? 0.97 : 1.03).box(u0 - i * run - run / 2, from, z, run, y - from, w, '#b8b1a2', 'f');
   }
   pen.tone(1);
-  // Its iron: a rail, a bar to every tread, and a scroll between every two.
+  // Its iron: round the landing, and down with a bar to every tread, and a scroll between every two.
+  guard(pen, near, [[u1 - 0.05, -half], [u1 - 0.05, edge], [u0, edge]], h);
+  fretwork(near.from(0, 0, Math.PI), -u1, h - 0.12, -u0, h - 0.12, half + w + 0.01, 0.12, 0.16, '#e6eae7');
   const end = u0 - (n - 1) * run;
   const top = 0.88;
   const on = (u) => (u >= u0 ? h : h * Math.max(0, (u - end) / (u0 - end)));
   const face = pen.from(0, edge);
   const bars = near.from(0, edge);
-  for (const [a, b] of [[u1, u0], [u0, end + 0.05]]) strip(face, [b, on(b) + top], [a, on(a) + top], 0.055, 0, WHITE);
-  for (const u of [u1 - 0.03, u0, end + 0.05]) face.box(u, on(u), 0, 0.05, top + 0.03, 0.05, WHITE);
-  const m = Math.round((u1 - end) / 0.15);
+  strip(face, [end + 0.05, on(end + 0.05) + top], [u0, h + top], 0.055, 0, WHITE);
+  face.box(end + 0.05, on(end + 0.05), 0, 0.05, top + 0.03, 0.05, WHITE);
+  const m = Math.round((u0 - end) / 0.15);
   for (let i = 1; i < m; i += 1) {
-    const u = end + ((u1 - end) * i) / m;
+    const u = end + ((u0 - end) * i) / m;
     strip(bars, [u, on(u) + 0.03], [u, on(u) + top], 0.02, 0, WHITE);
     if (i % 5 === 3) curl(bars, u + 0.07, on(u) + top * 0.55, 0.11, 0, 1, 0.012, WHITE, 0.022, 8);
   }
-  const side = pen.from(u1 - 0.03, 0, -Math.PI / 2);
-  strip(side, [-half - w + 0.05, h + top], [-half, h + top], 0.055, 0, WHITE);
-  for (let i = 1; i < 7; i += 1) strip(near.from(u1 - 0.03, 0, -Math.PI / 2), [-half - (w * i) / 7, h], [-half - (w * i) / 7, h + top], 0.02, 0, WHITE);
   /* The lean-to over the door, on two brackets. */
   const [a, b, y, out] = [3.5 - 0.78, 3.5 + 0.78, h + 2.62, 1.02];
   pen.quad([b, y - 0.24, -half - out], [a, y - 0.24, -half - out], [a, y, -half], [b, y, -half], TIN);
@@ -286,7 +343,7 @@ function house(pen, near, solids, views) {
   const top = low + high;
   const roll = dice(77);
   const body = { w, d, x: 0, z: 0 };
-  pen.box(0, 0, 0, w, low, d, PLASTER_LOW, 't');
+  pen.box(0, DEEP, 0, w, low - DEEP, d, PLASTER_LOW, 't');
   pen.box(0, low, 0, w, high, d, PLASTER, 't');
   // The course between the two floors, and the corners picked out.
   pen.box(0, low - 0.09, 0, w + 0.12, 0.16, d + 0.12, '#d9d1c1', 'B');
@@ -313,15 +370,16 @@ function house(pen, near, solids, views) {
   glazing(pen, body, 'f', door - 1.95, sill + 0.35, 0.95, 1.9, WHITE, roll, 3);
   glazing(pen, body, 'f', on('f', -2.95), sill + 0.35, 0.95, 1.9, WHITE, roll, 3);
   for (const [s, along] of HOUSE.panes) glazing(pen, body, s, on(s, along), sill + 0.55, 0.95, 1.5, WHITE, roll);
-  /* Below, the half cellar: a plank door beside the stair and another behind,
-     and low windows with bars in them, up under its ceiling. */
-  const planks = (side, u, high) => {
-    pen.panel(side, w, d, u, 0, 1.12, high + 0.1, 0.03, '#6f5a45');
-    for (let i = 0; i < 4; i += 1) near.panel(side, w, d, u - 0.36 + i * 0.24, 0.03, 0.22, high, 0.045, i % 2 ? '#7d6650' : '#86705a');
-    for (const y of [0.35, high - 0.35]) near.panel(side, w, d, u, y, 0.94, 0.09, 0.058, '#4f4238');
+  /* Below, the half cellar: a plank door under the balcony in front and another
+     under the one behind, and low windows with bars in them, up under its ceiling. */
+  const planks = (side, u, high = 1.9) => {
+    pen.panel(side, w, d, u, FLOOR, 1.12, high + 0.1, 0.03, '#6f5a45');
+    for (let i = 0; i < 4; i += 1) near.panel(side, w, d, u - 0.36 + i * 0.24, FLOOR + 0.03, 0.22, high, 0.045, i % 2 ? '#7d6650' : '#86705a');
+    for (const y of [0.35, high - 0.35]) near.panel(side, w, d, u, FLOOR + y, 0.94, 0.09, 0.058, '#4f4238');
+    near.panel(side, w, d, u + 0.36, FLOOR + 0.92, 0.04, 0.15, 0.08, '#3c3530');
   };
-  planks('f', on('f', HOUSE.doors.cellar.u), 1.66);
-  planks('k', on('k', HOUSE.doors.under.u), 1.62);
+  planks('f', on('f', HOUSE.doors.cellar.u));
+  planks('k', on('k', HOUSE.doors.under.u));
   for (const [s, along] of HOUSE.slits) {
     const u = on(s, along);
     pen.panel(s, w, d, u, 0.86, 0.86, 0.6, 0.02, '#d9d1c1');
@@ -402,19 +460,48 @@ function house(pen, near, solids, views) {
   strip(porch, [0, py + gable - 0.05], [0, py + gable + 0.42], 0.05, face, WHITE);
   curl(lace, 0, py + gable + 0.2, 0.09, 0, 1, face + 0.01, WHITE, 0.03, 7);
 
-  const out = stair(pen, near, door, d / 2, HOUSE.stairs.front, low);
+  const { landings: { front: F, back: K }, porches: P } = HOUSE;
+  const out = stair(pen, near, door, d / 2, HOUSE.stairs.front, low, [F[0] - mu, F[1] - mu]);
+  /* And what is under them. */
+  const at = (u, v) => [u - mu, v - mv];
+  const [sf, sk] = [P.front.step, P.back.step]; const [face0, face1] = [F[3] - 0.06, K[2] + 0.06];
+  halfBalcony(pen, near, P.front, { h: low, walls: [[F[0] + 0.06, F[2], F[0] + 0.06, F[3]], [F[0], face0, sf[0], face0]], posts: [[F[0] + 0.06, face0], [sf[0] - 0.06, face0]], pots: [[-1.02, face0], [-0.42, face0]] }, at);
+  halfBalcony(pen, near, P.back, { h: low, walls: [[K[0], face1, K[1], face1]], posts: [[K[1] - 0.06, face1]], pots: [[3.62, face1], [3.2, face1], [2.7, face1]] }, at);
+  // In front there is a bench to sit on out of the rain, and behind the barrel that is to be mended.
+  const [bx, bz] = at(F[0] + 0.32, F[2] + 0.68);
+  for (const s of [-1, 1]) pen.box(bx, FLOOR, bz + s * 0.38, 0.3, 0.4, 0.06, '#6f5a45');
+  for (const s of [-1, 0, 1]) pen.box(bx + s * 0.11, FLOOR + 0.4, bz, 0.1, 0.04, 1.02, s ? '#7d6650' : '#86705a', 'B');
+  const [cx, cz] = at(K[0] + 0.33, K[3] - 0.36);
+  pen.drum(cx, FLOOR, cz, 0.2, 0.25, 0.3, '#7d6650', 9, false).drum(cx, FLOOR + 0.3, cz, 0.25, 0.2, 0.3, '#7d6650', 9);
+  for (const y of [0.1, 0.45]) pen.drum(cx, FLOOR + y, cz, 0.232, 0.232, 0.04, '#4b4a48', 9, false);
   solids.box(...pen.world(0, 0), w, d, LOT.yaw, top + rise, 'house');
   views.box(...pen.world(0, 0), w + 0.9, d + 0.9, LOT.yaw, top + rise, 'house').y0 = top - 0.1;
   solids.box(...pen.world(door, d / 2 + out / 2), 1.75, out, LOT.yaw, 1.4, 'stair');
   views.box(...pen.world(door, d / 2 + out / 2), 1.75, out, LOT.yaw, low + 1, 'stair').y0 = 1.2;
+  const whole = ([a, b, c, e], h, what = 'stair') => { const [x, z] = at((a + b) / 2, (c + e) / 2); return [...pen.world(x, z), b - a, e - c, LOT.yaw, h, what]; };
+  for (const { area, step } of Object.values(P)) for (const r of [area, step]) solids.box(...whole(r, 1.4));
+  views.box(...whole(F, low + 0.05)).y0 = low - 0.16;
+  /* The stairs themselves, three treads at a time: she is not to be seen through them. */
+  const { front } = HOUSE.stairs; const tread = (n, k) => low * (1 - (k + 1) / n);
+  views.box(...whole([sf[1], F[1], F[2], F[3]], low));
+  for (let k = 0; k < front.n - 2; k += 3) views.box(...whole([front.u - front.w / 2, front.u + front.w / 2, F[3] + k * front.run, F[3] + Math.min(k + 3, front.n) * front.run], tread(front.n, k)));
+  for (let k = 0; k < back.n - 2; k += 3) views.box(...whole([K[0] - Math.min(k + 3, back.n) * back.run, K[0] - k * back.run, K[2], K[3]], tread(back.n, k)));
   /* To everybody else a stair is something in the way. She can go up it, and
      what is in the way for her is the iron down each side. */
-  const rail = (xa, za, xb, zb) => solids.wall(...pen.world(xa, za), ...pen.world(xb, zb), 0.08, 1.4, 'rail');
-  for (const s of [-1, 1]) rail(door + s * 0.85, d / 2, door + s * 0.85, d / 2 + out);
-  const edge = -d / 2 - back.w;
+  const rail = (xa, za, xb, zb, what = 'rail') => solids.wall(...pen.world(xa, za), ...pen.world(xb, zb), 0.08, 1.4, what);
+  /* And under the balconies there is what is not in the way of who is on them, and the other
+     way round: up there the rail goes on over the steps, and below there is a wall where the
+     stair is. Each of the two is `aloft` or `below`, and let be by whoever is not. */
+  const [fl, fr, fz, sl] = [F[0] - mu, F[1] - mu, F[3] - mv, sf[0] - mu];
+  for (const s of [-1, 1]) rail(door + s * 0.85, fz, door + s * 0.85, d / 2 + out);
+  rail(fl, d / 2, fl, fz); rail(fl, fz, sl, fz); rail(sl, fz, sl, sf[3] - mv);
+  rail(fr, d / 2, fr, fz); rail(fr, fz, door + 0.85, fz);
+  rail(sl, fz, door - 0.85, fz, 'aloft'); rail(door - 0.85, d / 2, door - 0.85, fz, 'below');
+  const edge = -d / 2 - back.w; const well = sk[2] - mv;
   solids.box(...pen.world((end + u1) / 2, -d / 2 - back.w / 2), u1 - end, back.w, LOT.yaw, 1.4, 'stair');
-  rail(end, edge, u1, edge);
-  rail(u1, edge, u1, -d / 2);
+  rail(end, edge, u1, edge); rail(u1, well, sk[1] - mu, well);
+  rail(u1, edge, u1, -d / 2, 'aloft'); rail(u0, edge, u0, -d / 2, 'below');
+  solids.box(...pen.world(bx, bz), 0.34, 1.02, LOT.yaw, 0.5, 'below'); solids.post(...pen.world(cx, cz), 0.24, 0.6, 'below');
   views.box(...pen.world((u0 + u1) / 2 - 0.4, -d / 2 - back.w / 2), u1 - u0 + 0.8, back.w, LOT.yaw, low + 0.05, 'stair').y0 = low - 0.2;
   views.box(...pen.world(-behind, -d / 2 - 0.5), 1.6, 1.05, LOT.yaw, low + 2.85, 'lean-to').y0 = low + 2.4;
   views.box(...pen.world(door, d / 2 + pd / 2), pw + 0.3, pd + 0.3, LOT.yaw, py + gable, 'porch').y0 = py - 0.4;
@@ -562,12 +649,12 @@ function greatTree(pen, near, h) {
     for (let i = 0; i < n; i += 1) {
       const a = (i / n) * Math.PI * 2 + y * 9;
       const s = h * size * r.range(0.9, 1.12);
-      const [from, to] = [[0, h * Math.max(0.12, y - 0.1), 0], [Math.cos(a) * h * off, h * y, Math.sin(a) * h * off]];
+      const [from, to] = [[0, h * Math.max(0.12, y - 0.1), 0], cutBack(Math.cos(a) * h * off, h * y, Math.sin(a) * h * off, s)];
       branch(pen.of(1).tone(1), from, to, 0.1, 0.035, '#6f5c47');
       twigs(pen, to, from, 7, h * size * 1.1, r, '#74624f');
       pen.of(KIND.falls(r.range(0.2, 0.8))).tone(r.range(0.9, 1.1))
-        .ball(Math.cos(a) * h * off, h * (y + r.range(-0.02, 0.02)), Math.sin(a) * h * off, s, s * 0.8, s, r.pick(greens), 0.22, 40 + k);
-      leafage(near, Math.cos(a) * h * off, h * y, Math.sin(a) * h * off, s, s * 0.8, s, 34, 0.36, lit, r);
+        .ball(to[0], h * (y + r.range(-0.02, 0.02)), to[2], s, s * 0.8, s, r.pick(greens), 0.22, 40 + k);
+      leafage(near, ...to, s, s * 0.8, s, 34, 0.36, lit, r);
       k += 1;
     }
   }
@@ -707,6 +794,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   const pen = blocks.at(LOT.x, LOT.z, LOT.yaw).on('solid');
   const near = blocks.at(LOT.x, LOT.z, LOT.yaw).on('near');
   const { gate, wicket, wall } = PLAN;
+  blocks.pits = pits(); // before anything is laid there
   const flat = (pts, y, hex, snow = 0.85, fray = 0.22) => {
     const ring = pts.map(([x, z]) => pen.world(x, z));
     blocks.snow = snow;
@@ -752,9 +840,10 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   const foot = H.z + H.d / 2 + STAIR_OUT;
   oblong(stair - 0.6, foot - 0.4, stair + 0.6, foot + 0.9, 0.026, '#b7ad92', 0.6);
   flat([[stair - 0.6, foot + 0.3], [stair + 0.6, foot + 0.9], [gate.x1 - 0.9, gate.z - 0.3], [wicket.x0 + 0.3, gate.z - 0.3]], 0.025, '#b0a688', 0.65);
-  // To the cellar's door, and out to the stair behind.
-  const cellar = HOUSE.nought.x + HOUSE.doors.cellar.u;
-  flat([[cellar - 0.55, H.z + H.d / 2], [cellar + 0.55, H.z + H.d / 2], [stair - 0.6, foot + 0.2], [stair - 0.9, foot + 0.5]].reverse(), 0.0238, BARE, 0.75);
+  // To the steps down to the cellar's door, between the stair and the roses.
+  const cellar = HOUSE.nought.x + HOUSE.porches.front.from[0]; const steps = HOUSE.nought.z + HOUSE.porches.front.from[1];
+  flat([[cellar - 0.5, steps], [cellar + 0.5, steps], [cellar + 0.5, foot + 0.2], [cellar - 0.4, foot + 0.2]].reverse(), 0.0238, BARE, 0.75);
+  flat([[cellar - 0.4, foot + 0.1], [stair - 0.5, foot + 0.1], [stair - 0.5, foot + 0.9], [cellar, foot + 0.9]].reverse(), 0.0238, BARE, 0.75);
   // From the stair round the right of the house to the back.
   const beside = H.x + H.w / 2 + 0.95;
   flat([[stair + 0.5, foot - 0.3], [stair + 0.5, foot + 0.6], [beside + 0.5, H.z + H.d / 2 - 0.4], [beside - 0.45, H.z + H.d / 2 - 0.9]], 0.024, BARE, 0.75);
@@ -784,6 +873,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
 
   const { x: hx, z: hz } = H;
   const home = house(pen.from(hx, hz), near.from(hx, hz), solids, views);
+  blocks.pits = null;
 
   for (const x of [wicket.x0, gate.x0, gate.x1]) gatePost(pen, solids, x, gate.z, 1.95);
 
@@ -792,7 +882,9 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
     what(pen.from(x, z), near.from(x, z), hgt);
     standing(solids, views, ...pen.world(x, z), r, type, hgt);
   };
-  plant((p, n, k) => greatTree(p, n, k), PLAN.oak.x, PLAN.oak.z, PLAN.oak.h, 0.42);
+  plant((p, n, k) => greatTree(p, n, k), PLAN.oak.x, PLAN.oak.z, PLAN.oak.h, 0.42, 'oak');
+  // Drawn plainly its lowest boughs are solid, and no lens is to be in among them.
+  if (!blocks.grove) views.box(...pen.world(PLAN.oak.x - 0.4, PLAN.oak.z + 0.8), 5.8, 5, LOT.yaw, PLAN.oak.h, 'crown').y0 = 1;
   plant((p, n, k) => greatPalm(p, n, k), PLAN.palm.x, PLAN.palm.z, PLAN.palm.h, 0.34, 'palm');
   // The front garden.
   PLAN.fruit.forEach(([sort, x, z, k], i) => {
@@ -883,6 +975,7 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
   /* And the narrow one's, for somebody who has not got the key. */
   const bolt = solids.box(wx, wz, wicket.x1 - wicket.x0, 0.12, LOT.yaw, 1.8, 'wicket');
   bolt.x = 1e6;
+  let high = false; // whether she is up on the balcony, where there is something under it
   const long = { how: null, on: null, table: null }; const called = { now: '/', on: null, boards: null }; const hive = { on: false, is: null }; const coat = { on: false, is: null };
   const near7 = (p, x, z, r) => p && Math.hypot(p.x - x, p.z - z) < r;
 
@@ -912,10 +1005,15 @@ export function buildNino7({ blocks, solids, views, materials, road }) {
       const { at, out, in: within } = doorSteps(id);
       const [x, z] = houseToTown(...out); const [ix, iz] = houseToTown(...within); const [ax, az] = houseToTown(...at);
       const long = Math.hypot(x - ax, z - az);
-      return { id, floor, x, z, in: { x: ix, z: iz }, at: { x: ax, z: az }, off: long, out: { x: (x - ax) / long, z: (z - az) / long }, half: wide / 2, up: floor === 'up' ? HOUSE.up : 0 };
+      return { id, floor, x, z, in: { x: ix, z: iz }, at: { x: ax, z: az }, off: long, out: { x: (x - ax) / long, z: (z - az) / long }, half: wide / 2, up: floor === 'up' ? HOUSE.up : -SUNK };
     }),
-    /** How far up one of its stairs that is, for somebody who can climb them. */
-    rise: (x, z) => stairAt(...townToHouse(x, z)), stair: (x, z) => facingTown(stairBy(...townToHouse(x, z))),
+    /** How far up one of its stairs that is, for somebody who can climb them, or down the
+        steps under it. Where there is a floor over the other it is as high as she is: she has
+        come up the stair to it or she has not. */
+    rise: (x, z, up = high) => stairAt(...townToHouse(x, z), up), stair: (x, z) => facingTown(stairBy(...townToHouse(x, z), high)),
+    over: (x, z) => porchAt(...townToHouse(x, z)), high: () => high, wayOut: (id, up) => { const [x, z] = houseToTown(...wayOut(id, up)); return { x, z }; },
+    /** She is there now; `up` where that is not to be told from the way she came. */
+    trod(x, z, up = high) { const p = townToHouse(x, z); high = porchAt(...p) ? up : stairAt(...p) > 0.3; },
     /* They open by themselves for whoever is coming: the wide pair for a car,
        and stay open while there is one between them, and the narrow one for
        somebody on foot. Neither, while they are `locked`. */

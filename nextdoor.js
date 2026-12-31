@@ -60,7 +60,7 @@ export const behind = () => BEHIND.map(placed);
 /* And at number 7 itself, for whoever of them has come over: in at the narrow
    gate, up the drive, under the grapes and out among the beds; and at the end of
    each row of them, to be of some use there. On its own plan. */
-const IN = [[-6.72, 14.9], [-6.72, 12.1], [-5.1, 10.9], [-2.2, 7.8], [-1.9, 5], [-1.9, -0.9], [-2.2, -1.78], [-4.6, -1.8], [-5.2, -4.2], [-5.3, -7.2], [-5.6, -8.7]];
+const IN = [[-6.72, 14.9], [-6.72, 12.1], [-4.95, 10.95], [-2.2, 7.8], [-1.9, 5], [-1.9, -0.9], [-2.2, -1.95], [-4.6, -1.95], [-5.2, -4.2], [-5.3, -7.2], [-5.6, -8.7]];
 const toTown = (x, z) => (([a, b]) => ({ x: a, z: b }))(lotToTown(x, z));
 /* The long table (feast.js): four a side, and one at each end. They come round it by
    the outside, and `beside` is whose seat they pass on the way to their own. */

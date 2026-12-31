@@ -289,8 +289,8 @@ test('in the car, with the house close behind it, she is seen from over it and n
 });
 
 /* What is between her and the camera, asked of the triangles themselves and not
-   of what the camera was told about them. `at` is places to stand; `ways` how
-   many ways round to look from each. */
+   of what the camera was told about them. `at` is places to stand, below a balcony
+   those with a third thing said of them; `ways` how many ways round to look from each. */
 const lookedAt = (page, at, going = false, ways = 8) => page.evaluate(async ([places, going, ways]) => {
   const THREE = await import('three');
   const s = window.Farm3DScene;
@@ -298,6 +298,7 @@ const lookedAt = (page, at, going = false, ways = 8) => page.evaluate(async ([pl
   const tris = [];
   const m = new THREE.Matrix4();
   const v = [0, 1, 2].map(() => new THREE.Vector3());
+  const near = [0, 1].map((k) => { const all = places.map((p) => p[k]); return [Math.min(...all) - 14, Math.max(...all) + 14]; }); // the camera is never as far from her as that
   s.khoniScene().updateMatrixWorld(true);
   s.khoniScene().traverseVisible((o) => {
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -313,6 +314,7 @@ const lookedAt = (page, at, going = false, ways = 8) => page.evaluate(async ([pl
       const span = (k) => [Math.floor(Math.min(...v.map((q) => q[k]))), Math.floor(Math.max(...v.map((q) => q[k])))];
       const [[x0, x1], [z0, z1]] = [span('x'), span('z')];
       if ((x1 - x0) * (z1 - z0) > 900) continue; // the ground, and the sky
+      if (x1 < near[0][0] || x0 > near[0][1] || z1 < near[1][0] || z0 > near[1][1]) continue;
       tris.push([...v[0].toArray(), ...v[1].toArray(), ...v[2].toArray()]);
       for (let a = x0; a <= x1; a += 1) for (let b = z0; b <= z1; b += 1) { const k = a * 65536 + b; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(tris.length - 1); }
     }
@@ -335,16 +337,17 @@ const lookedAt = (page, at, going = false, ways = 8) => page.evaluate(async ([pl
     return false;
   };
   const out = { stood: 0, looks: 0, lost: [], tris: tris.length };
-  for (const [x, z] of places) {
-    if (!s.putHerAt(x, z)) continue;
+  for (const [x, z, below = false] of places) {
+    if (!s.putHerAt(x, z, 0, below)) continue;
+    const y = s.house().up;
     out.stood += 1;
     for (let k = 0; k < ways; k += 1) {
       const yaw = (k * 2 * Math.PI) / ways;
       const { eye } = s.khoniEye(x, z, yaw, going);
       out.looks += 1;
       const [c, si] = [Math.cos(yaw) * 0.2, Math.sin(yaw) * 0.2];
-      const body = [[x, 1.55, z], [x, 1.2, z], [x, 0.85, z], [x + c, 1.25, z - si], [x - c, 1.25, z + si]];
-      if (body.filter((p) => blocked(eye, p)).length >= 4) out.lost.push([x, z, k]);
+      const body = [[x, y + 1.55, z], [x, y + 1.2, z], [x, y + 0.85, z], [x + c, y + 1.25, z - si], [x - c, y + 1.25, z + si]];
+      if (body.filter((p) => blocked(eye, p)).length >= 4) out.lost.push([x, z, k, ...(below ? ['below'] : [])]);
     }
   }
   return out;
@@ -378,7 +381,7 @@ test('wherever she stands she is to be seen, at home and in the town', async ({ 
   };
   await home7(11, 1);
   const [inYard, inTown] = [await lookedAt(page, yard), await lookedAt(page, town)];
-  expect(inYard.tris).toBeGreaterThan(150_000);
+  expect(inYard.tris).toBeGreaterThan(50_000); // of what is near enough to come between them
   expect(inYard.stood).toBeGreaterThan(200);
   expect(inTown.stood).toBeGreaterThan(500);
   // 27 of 2,424, and all but two of them from the same places as ever. By the back fence somebody has a garden now, with a tree in it.
@@ -396,6 +399,20 @@ test('wherever she stands she is to be seen, at home and in the town', async ({ 
   const dark = await lookedAt(page, front);
   expect(dark.stood).toBeGreaterThan(10);
   expect(dark.lost.length / dark.looks, JSON.stringify(dark.lost)).toBeLessThan(0.03);
+});
+
+/* Two floors one above the other, a wall on two sides and a stair on the third. */
+test('under the balconies of number 7 and on them she is to be seen, whichever way she looks', async ({ page }) => {
+  test.slow();
+  await coarse(page);
+  await load(page, '/?graphics=medium');
+  const at = await page.evaluate(async () => {
+    const s = window.Farm3DScene; if (s.place() === 'country') s.travel('khoni'); const { HOUSE, houseToTown } = await import('/plot.js'); const out = [];
+    for (const { area: [a, b, c, d] } of Object.values(HOUSE.porches)) for (const u of [0.3, 0.55, 0.75]) for (const v of [0.35, 0.65]) { const [x, z] = houseToTown(a + (b - a) * u, c + (d - c) * v); out.push([x, z, true], [x, z]); }
+    return out;
+  });
+  const got = await lookedAt(page, at, false, 12); expect(got.stood).toBeGreaterThan(19); expect(got.tris).toBeGreaterThan(20_000);
+  expect(got.lost.length / got.looks, JSON.stringify(got.lost)).toBeLessThan(0.045); // 8 of 240, and each of those is one of the posts, going by
 });
 
 test('with her back to a wall it comes in close, and then round to where there is room', async ({ page }) => {

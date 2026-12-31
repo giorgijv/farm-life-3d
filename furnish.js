@@ -375,7 +375,6 @@ export function furnish(h, floor) {
   });
   h.hang('k', 1.7, 1.52, 1.56, 0.78, kit.A.uv.carpet, 'redCloth');
   // By the door one comes in at from the grapes: where one's feet are wiped, and one's coat hung.
-  mat('mat', 3.5, -2.7, 0.84, 0.5);
   moved(0.4, -0.4, () => {
     block('walnut', [4.1, 4.16], [1.62, 1.72], [-2.36, -1.56]); for (const [z, c, long] of [[-2.2, 'coat2', 0.6], [-1.95, 'jeans', 0.78], [-1.7, 'coat', 0.52]]) { block('brass', [4.06, 4.12], [1.66, 1.69], [z - 0.015, z + 0.015]); block(c, [3.98, 4.1], [1.66 - long, 1.62], [z - 0.11, z + 0.11]); }
     for (const z of [-2.12, -2]) { block('hose', [3.98, 4.12], [0, 0.07], [z - 0.04, z + 0.04]); block('hose', [4.05, 4.12], [0.07, 0.3], [z - 0.04, z + 0.04]); }

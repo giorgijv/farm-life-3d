@@ -2,9 +2,10 @@
  *
  * Each has the plan that was drawn for it by hand (HOUSE in plot.js), with a door
  * in front and a door behind. Above are the long room, two bedrooms and two halls.
- * Below, its floor half a metre under the ground and three steps down from either
- * door, are the kitchen of the house, a living room that the door behind opens
- * straight into, and a store for the winter with the wine in its floor.
+ * Below, its floor half a metre under the ground, are the kitchen of the house, a
+ * living room that the door behind opens straight into, and a store for the winter
+ * with the wine in its floor. Before either door there it is dug out: two steps go
+ * down to that outside, under the balcony, and one more inside.
  *
  * Each floor is a room as a shop's is (interiors.js): a scene of its own, drawn
  * instead of the town while she is in it, and standing where the house stands.
@@ -21,8 +22,7 @@ import { labelledBox, outsides, paint, placed } from './signs.js';
 import { checkerCanvas, floorCanvas, floorQuad, handled, lampsLit, makeAtlas, makeKit, noise, tiled, topLabelled, wallCanvas, wallQuad } from './interiors.js';
 import { Solids } from './khoni.js';
 import { furnish } from './furnish.js';
-import { flight } from './legs.js';
-import { HOUSE, LOT, PLAN, STAIR_OUT, doorSteps, facingTown, houseToTown, townToHouse } from './plot.js';
+import { HOUSE, LOT, PLAN, RISE, SILL, STAIR_OUT, doorSteps, facingTown, houseToTown, townToHouse } from './plot.js';
 
 const { l: HL, r: HR, k: HK, f: HF } = HOUSE.side;
 const T = HOUSE.thick;
@@ -286,13 +286,13 @@ function windowIn(kit, side, u, floor, cloth = 'lace') {
 /** The door in the wall behind; the one in front is a gap, with its frame cut. */
 function doorsOut(kit, floor) {
   const up = floor === 'up';
-  const sill = up ? 0 : PLAN.house.down;
+  const sill = up ? 0 : RISE; // the last of the three steps down: the other two are outside
   for (const d of Object.values(HOUSE.doors)) {
     if (d.floor !== floor) continue;
     const front = d.side > 0;
     const [a, b] = [d.u - d.w / 2, d.u + d.w / 2];
     if (!front) {
-      const top = up ? 2.08 : 2.14;
+      const top = up ? 2.08 : 2.09;
       kit.block(up ? 'walnut' : 'plank', [a, b], [sill, top], [K, K + 0.04]);
       if (up) {
         kit.parts.sky.push(new THREE.PlaneGeometry(d.w - 0.3, 0.78).toNonIndexed().translate(d.u, 1.5, K + 0.046));
@@ -305,23 +305,13 @@ function doorsOut(kit, floor) {
       for (const x of [a, b]) kit.block(up ? 'white' : 'plankDark', [x - 0.05, x + 0.05], [0, CUT.front + 0.14], [F - 0.02, HF + 0.02]);
       kit.block('stone', [a, b], [0, up ? 0.02 : sill], [F, HF]);
     }
-    if (up) {
-      kit.parts.atlas.push(placed(topLabelled(d.w - 0.1, 0.012, 0.5, kit.A.uv.mat, kit.sw('coir')), d.u, 0.007, front ? F - 0.36 : K + 0.36));
-    } else {
-      // Three steps down, and no more.
-      for (let k = 0; k < 2; k += 1) {
-        const y = (sill * (2 - k)) / 3;
-        kit.block(k ? 'stone' : 'limeDark', [a - 0.12, b + 0.12], [0, y], front ? [F - (k + 1) * STEP, F - k * STEP] : [K + k * STEP, K + (k + 1) * STEP]);
-      }
-    }
+    kit.parts.atlas.push(placed(topLabelled(d.w - 0.1, 0.012, 0.5, kit.A.uv.mat, kit.sw('coir')), d.u, 0.007, front ? F - 0.36 : K + 0.36));
   }
 }
-const STEP = 0.27;
 const TALL = 1.62; // from her crown to her heels, lying down
-const STEPS = flight(PLAN.house.down, 3, STEP);
-/** The steps down into the cellar that somebody is on there, or next to. */
+/** The step down into the cellar that somebody is on there, or next to. */
 export function stepsBy(u, v) {
-  for (const d of Object.values(HOUSE.doors)) { const s = d.side > 0 ? F - v : v - K; if (d.floor === 'low' && Math.abs(u - d.u) < d.w / 2 + 0.12 && s < STEPS.end + 0.9) return { s, u: 0, v: -d.side, f: STEPS }; }
+  for (const d of Object.values(HOUSE.doors)) { const s = d.side > 0 ? F - v : v - K; if (d.floor === 'low' && Math.abs(u - d.u) < d.w / 2 + 0.12 && s < SILL.end + 0.9) return { s, u: 0, v: -d.side, f: SILL }; }
   return null;
 }
 /** And how far above its floor they are there. */
@@ -344,7 +334,17 @@ function around(kit, floor) {
     g.computeVertexNormals();
     kit.parts.lawn.push(g);
   };
-  ring(HL, HF, HR, HF + 2.6, [1, 1, 0.7, 0.7]); ring(HL, HF + 2.6, HR, Z, [0.7, 0.7, 0, 0]);
+  // Before the half cellar's door it is dug out, and there are the two steps.
+  const { area: [p0, p1, , p2], step: [s0, , , s1] } = HOUSE.porches.front;
+  if (up) ring(HL, HF, HR, HF + 2.6, [1, 1, 0.7, 0.7]);
+  else {
+    ring(HL, HF, p0, HF + 2.6, [1, 1, 0.7, 0.7]); ring(p1, HF, HR, HF + 2.6, [1, 1, 0.7, 0.7]); ring(p0, s1, p1, HF + 2.6, [0.8, 0.8, 0.7, 0.7]); ring(p0, p2, s0, s1, [0.85, 0.85, 0.8, 0.8]);
+    kit.block('stone', [p0, p1], [-0.02, RISE], [HF, p2]); kit.block('slate', [s0, p1], [-0.02, 2 * RISE], [p2, s1]);
+    // The low wall round it, sawn off as the stair is.
+    kit.block('limeDark', [p0, p0 + 0.12], [0, y + 0.16], [HF, p2]); kit.block('limeDark', [p0, s0], [0, y + 0.16], [p2 - 0.12, p2]);
+    kit.block('walnut', [p0 + 0.17, p0 + 0.47], [RISE, RISE + 0.44], [HF + 0.17, HF + 1.19]);
+  }
+  ring(HL, HF + 2.6, HR, Z, [0.7, 0.7, 0, 0]);
   ring(HL, -Z, HR, HK, [0, 0, 1, 1]);
   ring(-X, HK, HL, HF, [0, 1, 1, 0]); ring(HR, HK, X, HF, [1, 0, 0, 1]);
   ring(-X, -Z, HL, HK, [0, 0, 1, 0]); ring(HR, -Z, X, HK, [0, 0, 0, 1]);
@@ -354,24 +354,33 @@ function around(kit, floor) {
   const [a, b] = [u - w / 2, u + w / 2];
   if (!up) {
     // The foot of the stair, sawn off, so as not to be in the way of looking in.
-    kit.block('stone', [a, b], [y, y + 0.2], [HF, HF + STAIR_OUT]);
+    kit.block('stone', [a, b], [RISE, y + 0.2], [HF, HF + STAIR_OUT]);
     kit.block('slate', [a + 0.03, b - 0.03], [y + 0.2, y + 0.23], [HF, HF + STAIR_OUT - 0.03]);
+    const [, r] = HOUSE.landings.front;
+    kit.block('stone', [b, r], [y, y + 0.2], [HF, HF + deck]); kit.block('slate', [b - 0.03, r - 0.03], [y + 0.2, y + 0.23], [HF, HF + deck - 0.03]);
     return;
   }
   kit.block('plasterLow', [HL, HR], [y, -0.14], [F, HF]);
   kit.block('plaster2', [HL - 0.05, HR + 0.05], [-0.14, 0], [F, HF + 0.05]);
-  const c = HOUSE.doors.cellar;
-  kit.block('plankDark', [c.u - 0.56, c.u + 0.56], [y, y + 1.72], [HF, HF + 0.03]);
-  kit.block('plank', [c.u - 0.47, c.u + 0.47], [y, y + 1.63], [HF + 0.03, HF + 0.05]);
-  kit.block('stone', [a, b], [y, -0.01], [HF, HF + deck]);
+  // The landing, and to the left of it a balcony; what is below that is in its shade, behind a low wall.
+  const [l, r, , edge] = HOUSE.landings.front;
+  kit.block('stone', [a, r], [y, -0.01], [HF, edge]); kit.block('stone', [l, a], [-0.16, -0.01], [HF, edge]);
+  kit.block('slate', [l, a], [y, y + 0.02], [HF, edge]);
+  kit.block('limeDark', [l, l + 0.12], [y, y + 0.5], [HF, edge]); kit.block('limeDark', [l, s0], [y, y + 0.5], [edge - 0.12, edge]);
+  for (const x of [l + 0.06, s0 - 0.06]) kit.block('white', [x - 0.05, x + 0.05], [y + 0.5, -0.16], [edge - 0.11, edge - 0.01]);
+  const bar = (x, z) => kit.block('white', [x - 0.012, x + 0.012], [0, 0.86], [z - 0.012, z + 0.012]);
+  for (let k = 0; k < 8; k += 1) for (const x of [l + 0.05, r - 0.05]) bar(x, HF + 0.06 + (k * (deck - 0.11)) / 7);
+  for (let k = 1; k < 13; k += 1) bar(l + 0.05 + (k * (a - l)) / 13, edge - 0.05); bar((b + r) / 2, edge - 0.05);
+  for (const [xs, zs] of [[[l + 0.03, l + 0.07], [HF, edge - 0.03]], [[r - 0.07, r - 0.03], [HF, edge - 0.03]], [[l + 0.03, a + 0.06], [edge - 0.07, edge - 0.03]], [[b - 0.06, r - 0.03], [edge - 0.07, edge - 0.03]]]) kit.block('white', xs, [0.84, 0.885], zs);
   for (let i = 0; i < n - 1; i += 1) kit.block(i % 2 ? 'stone' : 'plaster2', [a, b], [y, y + BENEATH * (1 - (i + 1) / n)], [HF + deck + i * run, HF + deck + (i + 1) * run]);
   for (const x of [a + 0.04, b - 0.04]) {
-    for (let k = 0; k < 12; k += 1) {
-      const z = HF + 0.06 + (k * (STAIR_OUT - 0.12)) / 11;
-      const foot = z < HF + deck ? 0 : -BENEATH * ((z - HF - deck) / (STAIR_OUT - deck));
+    for (let k = 0; k < 10; k += 1) {
+      const at = (i) => edge + (i * (STAIR_OUT - deck - 0.06)) / 9;
+      const z = at(k);
+      const foot = -BENEATH * ((z - edge) / (STAIR_OUT - deck));
       kit.block('white', [x - 0.012, x + 0.012], [foot, foot + 0.86], [z - 0.012, z + 0.012]);
-      if (k < 11) {
-        const z1 = HF + 0.06 + ((k + 1) * (STAIR_OUT - 0.12)) / 11; const f1 = z1 < HF + deck ? 0 : -BENEATH * ((z1 - HF - deck) / (STAIR_OUT - deck));
+      if (k < 9) {
+        const z1 = at(k + 1); const f1 = -BENEATH * ((z1 - edge) / (STAIR_OUT - deck));
         const long = Math.hypot(z1 - z, f1 - foot);
         kit.parts.atlas.push(paint(new THREE.BoxGeometry(0.045, 0.045, long), kit.sw('white')).rotateX(-Math.atan2(f1 - foot, z1 - z)).translate(x, (foot + f1) / 2 + 0.86, (z + z1) / 2));
       }

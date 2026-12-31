@@ -16,6 +16,7 @@
  * Only for a machine with a graphics card. The others have the boulders.
  */
 import * as THREE from 'three';
+import { cutBack } from './plot.js';
 import { SPRIGS, buildSprigs, sprigAt } from './sprigs.js';
 import { putSurfacesOn, surfaceUniforms } from './surfaces.js';
 import { dice } from './khonihomes.js';
@@ -326,7 +327,7 @@ Object.assign(KINDS, {
       for (let i = 0; i < n; i += 1) {
         const a = (i / n) * TAU + y * 9;
         const s = h * size * g.r.range(0.9, 1.12);
-        heaps.push([Math.cos(a) * h * off, h * (y + g.r.range(-0.02, 0.02)), Math.sin(a) * h * off, s, s * 0.82, s]);
+        heaps.push([...cutBack(Math.cos(a) * h * off, h * (y + g.r.range(-0.02, 0.02)), Math.sin(a) * h * off, s), s, s * 0.82, s]);
       }
     }
     heaps.push([0, h * 0.9, 0, h * 0.06, h * 0.095, h * 0.06]);

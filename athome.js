@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { NEIGHBOURS, inTheHills } from './neighbours.js';
 import { STYLE } from './folk.js';
-import { atTable, callsRound } from './tales.js';
+import { atTable, callsRound } from './howfar.js';
 import { noise } from './interiors.js';
 import { FRONT, PI, SERIF, canvasOf, clayFloor, limewash, photo, write } from './roomkit.js';
 import { parquet } from './khonitown.js';

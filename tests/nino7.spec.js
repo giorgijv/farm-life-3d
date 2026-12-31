@@ -310,7 +310,7 @@ test.describe('Number 7, St. Nino Street', () => {
     expect(seen.roof.y).toBeLessThan(0.5);
     expect(seen.doors.share).toBeGreaterThan(0.002);
     expect(seen.doors.y).toBeGreaterThan(seen.roof.y);
-    expect(seen.green.share).toBeGreaterThan(0.15);
+    expect(seen.green.share).toBeGreaterThan(0.13); // the great tree has lost the boughs that hung over the steps
     expect(seen.green.top).toBeLessThan(0.1);
   });
 

@@ -1,5 +1,5 @@
 /* Her own house (indoors.js, furnish.js): up the stair and in at the front door, and
-   down the three steps into the half cellar under it. Points in it are in the house's
+   down into the half cellar under it, by the half balcony before either of its doors. Points in it are in the house's
    own frame, as plot.js has them: u to the right of whoever looks at it from the
    street, v towards the street. Ways are walked with her own clock run on. */
 import { test, expect } from '@playwright/test';
@@ -26,8 +26,8 @@ async function load(page, more = {}, whole = true) {
     window.plan = await import('/plot.js');
     const s = window.Farm3DScene;
     window.at = () => { const a = s.farmerAt(); const [u, v] = window.plan.townToHouse(a.x, a.z); return { u, v, feet: s.farmerFeet(), ...s.house() }; };
-    window.put = (u, v, yaw = 0) => s.putHerAt(...window.plan.houseToTown(u, v), window.plan.LOT.yaw + yaw);
-    window.go = (u, v) => s.goTo(...window.plan.houseToTown(u, v));
+    window.put = (u, v, yaw = 0, below = false) => s.putHerAt(...window.plan.houseToTown(u, v), window.plan.LOT.yaw + yaw, below);
+    window.go = (u, v, how) => s.goTo(...window.plan.houseToTown(u, v), how);
     /** The stick, by which way it is to be over the ground, for so many seconds. */
     window.push = (u, v, seconds) => { const yaw = s.cameraYaw() - window.plan.LOT.yaw; return s.pushOn(u * Math.cos(yaw) - v * Math.sin(yaw), u * Math.sin(yaw) + v * Math.cos(yaw), seconds); };
     window.said = []; const b = window.Farm3DBridge; const say = b.announce; b.announce = (t) => { window.said.push(t); say(t); };
@@ -98,8 +98,8 @@ test('up the stair with the stick, a step at a time and not over its side, in at
 
 test('by the back: along the wall, up, and in, and there is a way through to the front', async ({ page }) => {
   await load(page);
-  await page.evaluate(() => window.put(0.2, -4.3, Math.PI / 2)); await frames(page);
-  await page.evaluate(() => window.push(1, 0, 2.6)); await frames(page);
+  await page.evaluate(() => window.put(-0.6, -4.3, Math.PI / 2)); await frames(page);
+  await page.evaluate(() => { for (let i = 0; i < 60 && window.at().u < 3.4; i += 1) window.push(1, 0, 0.1); }); await frames(page);
   let now = await at(page); expect(now.up).toBeGreaterThan(1.8); expect(now.floor).toBeNull();
   await expect(prompt(page)).toContainText('Go in');
   await settled(page); await page.evaluate(() => window.push(0, 1, 0.45)); await frames(page);
@@ -113,21 +113,117 @@ test('by the back: along the wall, up, and in, and there is a way through to the
 
 test('down into the cellar and up again, at both ends of it, and there is no way from there to the floor over it', async ({ page }) => {
   await load(page);
-  for (const [door, u, v, yaw, way] of [['cellar', 0.15, 4.7, Math.PI, -1], ['under', 3.4, -5.25, 0, 1]]) {
+  const low = await page.evaluate(() => -window.plan.SUNK);
+  // Straight down to the one in front, and from the side to the one behind.
+  for (const [door, u, v, yaw, way] of [['cellar', 0.3, 5.4, Math.PI, -1], ['under', 5, -4.2, -Math.PI / 2, 1]]) {
     expect(await page.evaluate((p) => window.put(...p), [u, v, yaw])).toBe(true); await settled(page);
+    if (way > 0) await page.evaluate(() => { for (let t = 0; t < 2 && window.at().u > 3.5; t += 0.05) window.push(-1, 0, 0.05); });
     // On until she is in, and two steps more: there is nothing in there behind that would stop her.
     await page.evaluate((w) => { for (let t = 0; t < 1.5 && !window.at().floor; t += 0.1) window.push(0, w, 0.1); window.push(0, w, 0.2); }, way); await frames(page);
     const now = await at(page);
     expect([door, now.floor, now.room]).toEqual([door, 'low', way < 0 ? 'front hall' : 'long']);
     await expect(prompt(page)).toContainText(way < 0 ? 'Up and out at the front' : 'Up and out at the back');
     await prompt(page).tap(); await frames(page);
-    const out = await at(page); expect(out.floor).toBeNull(); expect(out.up).toBe(0); expect(Math.sign(out.v)).toBe(-way);
+    const out = await at(page); expect(out.floor).toBeNull(); expect(out.up).toBeCloseTo(low, 6); expect(Math.sign(out.v)).toBe(-way);
   }
   expect(await page.evaluate(() => window.said.filter((t) => t.includes('The kitchen')).length)).toBe(1); // it is said the once
   // Told to go from the one to the other she goes out, and round, and up.
   const got = await page.evaluate(() => { const s = window.Farm3DScene; s.enter('cellar'); s.goToBed(); let out = 0; let high = 0; for (let t = 0; t < 40 && s.going().on; t += 0.1) { s.walkOn(0.1); const k = window.at(); if (!k.floor) { out += 0.1; high = Math.max(high, k.up); } } return { out, high, end: window.at() }; });
   expect(got.out).toBeGreaterThan(1); expect(got.high).toBeGreaterThan(1.7); expect(got.end.floor).toBe('up');
   expect(page.broke).toEqual([]);
+});
+
+/* What the half cellar has before each of its doors, below the landing of the one over it. */
+const PORCHES = [['front', 'cellar', [0.4, 4.1]], ['back', 'under', [3.3, -4.3]]];
+test('below the landing there is half a balcony, two steps down in the open: before the house and behind it', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate(async (all) => {
+    const s = window.Farm3DScene; const { HOUSE, SUNK, houseToTown } = window.plan; const out = { sunk: SUNK, up: HOUSE.up }; const mid = ([a, b, c, d]) => [(a + b) / 2, (c + d) / 2];
+    for (const [k, door, [u, v]] of all) {
+      const { area, step, way, from } = HOUSE.porches[k]; const land = HOUSE.landings[k];
+      window.put(from[0] - way[0], from[1] - way[1]); s.khoniStandBehind(...houseToTown(from[0] - way[0], from[1] - way[1]), window.plan.LOT.yaw + Math.atan2(way[0], way[1])); for (let i = 0; i < 6; i += 1) await new Promise((r) => requestAnimationFrame(r)); // what is not in the picture is not there to be asked
+      const ground = s.farmerFeet() - s.house().up;
+      const drawn = (p, high = 1) => { const y = s.drawnAt(...houseToTown(...p), ground + high); return y === null ? null : y - ground; };
+      const o = { door, under: area[0] >= land[0] && area[1] <= land[1] && area[2] >= land[2] && area[3] <= land[3], way: HOUSE.doors[door].u > area[0] && HOUSE.doors[door].u < area[1] };
+      // What is drawn there: all over the floor of it, on the step, and before that; and over it.
+      const { u: du } = HOUSE.doors[door]; o.floor = [[du, v], [u, v], [area[0] + 0.7, v], [area[1] - 0.25, v]].map((p) => drawn(p)); o.step = drawn(mid(step)); o.out = drawn([from[0] - way[0] * 0.4, from[1] - way[1] * 0.4]); o.slab = drawn([u, v], 2.2);
+      // And how high she stands: on the one, and on the other, which is the same place.
+      o.below = [window.put(u, v, 0, true), window.at().up]; o.above = [window.put(u, v), window.at().up]; o.others = s.khoniHit(...houseToTown(u, v), 0.3)?.id;
+      out[k] = o;
+    }
+    return out;
+  }, PORCHES);
+  // One step or two: each a third of the way to the floor inside, and that is half a metre down.
+  expect(got.sunk).toBeGreaterThan(0.3); expect(got.sunk).toBeLessThan(0.45);
+  for (const [k, door] of PORCHES) {
+    const o = got[k]; expect([o.door, o.under, o.way], k).toEqual([door, true, true]);
+    for (const y of o.floor) expect(y, `${k}: ${o.floor}`).toBeCloseTo(-got.sunk, 1);
+    expect(o.step, k).toBeCloseTo(-got.sunk / 2, 2); expect(Math.abs(o.out), k).toBeLessThan(0.07); expect(o.slab, k).toBeCloseTo(o.above[1], 2);
+    expect(o.below[0], k).toBe(true); expect(o.below[1], k).toBeCloseTo(-got.sunk, 6); expect(o.above[0], k).toBe(true); expect(o.above[1], k).toBeCloseTo(got.up - 0.06, 6); expect(o.others, k).toBe('stair');
+  }
+  expect(page.broke).toEqual([]);
+});
+
+test('whoever is under the balcony does not get up through it nor out over its wall, and whoever is on it does not fall down the steps', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate((all) => {
+    const { HOUSE } = window.plan; const out = {};
+    for (const [k, , [u, v]] of all) {
+      const s = k === 'front' ? 1 : -1; const { area } = HOUSE.porches[k]; const side = k === 'front' ? 1 : -1; // where the stair is, and in front the steps are to the street
+      const run = (below, a, b) => { window.put(u, v, 0, below); window.push(a, b, 1.6); return window.at(); };
+      out[k] = {
+        area, stair: run(true, side, 0), wall: [[-side, s], [side, s]].map(([a, b]) => { window.put(k === 'front' ? -0.5 : 3, v, 0, true); window.push(0, b, 1.2); return window.at(); })[0],
+        // From above: out over the steps, and along the rail there.
+        over: k === 'front' ? run(false, 0, 1) : run(false, 1, 0),
+        // And the way it is meant to go, both ways: out at the opening, up the steps.
+        out: (() => { window.put(u, v, 0, true); const highs = []; for (let i = 0; i < 24; i += 1) { window.push(k === 'front' ? 0 : 1, k === 'front' ? 1 : 0, 0.05); highs.push(window.at().up); } return { highs, end: window.at() }; })(),
+      };
+    }
+    return out;
+  }, PORCHES);
+  for (const [k] of PORCHES) {
+    const o = got[k]; const [a, b, c, d] = o.area;
+    for (const q of [o.stair, o.wall]) { expect(q.floor, k).toBeNull(); expect(q.up, k).toBeLessThan(-0.33); expect(q.u > a && q.u < b && q.v > c && q.v < d, `${k}: ${q.u} ${q.v}`).toBe(true); }
+    expect(o.over.up, k).toBeGreaterThan(1.88); expect(o.over.u > a && o.over.u < b && o.over.v > c && o.over.v < d, `${k}: ${o.over.u} ${o.over.v}`).toBe(true);
+    // Never more at a time than there is of a step, and never down again.
+    expect(o.out.end.up, k).toBeCloseTo(0, 3); expect(o.out.highs[0], k).toBeLessThan(-0.3); o.out.highs.slice(1).forEach((h, i) => { const by = h - o.out.highs[i]; expect(by, `${k}: ${o.out.highs}`).toBeGreaterThan(-1e-6); expect(by, `${k}: ${o.out.highs}`).toBeLessThan(0.27); });
+  }
+  expect(page.broke).toEqual([]);
+});
+
+test('sent from under the balcony on to it she goes round by the stair, and back; and each door is gone in at from where it is', async ({ page }) => {
+  await load(page);
+  for (const [k, door, [u, v]] of PORCHES) {
+    const got = await page.evaluate(([k, u, v]) => {
+      const s = window.Farm3DScene; const { HOUSE } = window.plan; const [a, b, c, d] = HOUSE.porches[k].area; window.put(u, v, 0, true); const legs = [];
+      for (const high of [true, false]) { const o = { went: window.go(u, v, { high }), out: 0, jump: 0 }; let was = window.at().up; for (let t = 0; t < 25 && s.going().on; t += 0.05) { s.walkOn(0.05); const q = window.at(); if (!(q.u > a && q.u < b && q.v > c && q.v < d)) o.out += 0.05; o.jump = Math.max(o.jump, Math.abs(q.up - was)); was = q.up; } o.end = window.at(); legs.push(o); }
+      return legs;
+    }, [k, u, v]);
+    for (const [i, o] of got.entries()) { expect(o.went, k).toBe(true); expect(o.out, k).toBeGreaterThan(2); expect(o.jump, k).toBeLessThan(0.27); expect(Math.hypot(o.end.u - u, o.end.v - v), k).toBeLessThan(0.35); expect(o.end.up, k).toBeCloseTo(i ? -0.373 : 1.89, 2); }
+    // From here it is down that there is to be gone; and from up there, by the other door, in.
+    await frames(page); await expect(prompt(page)).toContainText('Down to the living room');
+    const { d } = await page.evaluate((k) => ({ d: window.plan.doorSteps(k).out }), k); await page.evaluate(([a, b]) => window.put(a, b), d); await frames(page); await expect(prompt(page)).toContainText('Go in');
+    await prompt(page).tap(); await frames(page); expect((await at(page)).floor).toBe('up');
+    const back = await page.evaluate((id) => { const s = window.Farm3DScene; s.leave(); s.enter(id); s.leave(); return window.at(); }, door); expect(back.floor).toBeNull(); expect(back.up, door).toBeCloseTo(-0.373, 2);
+  }
+  expect(page.broke).toEqual([]);
+});
+
+test('ground that is dug out is what there was less the hole, however it lies in it', async ({ page }) => {
+  await page.route('**/bare.html', async (r) => { const index = await (await page.request.get('/index.html')).text(); r.fulfill({ contentType: 'text/html', body: `<!doctype html>${/<script type="importmap">[\s\S]*?<\/script>/.exec(index)[0]}` }); }); await page.goto('/bare.html');
+  const got = await page.evaluate(async () => {
+    const { around } = await import('/blocks.js'); const size = (p) => Math.abs(p.reduce((s, [x, z], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * z; }, 0)) / 2;
+    const pit = [[0, 0], [2, 0.4], [1.8, 1.4], [-0.2, 1]]; const inIt = (x, z, ring) => { const s = ring.map(([a, b], i) => { const [u, v] = ring[(i + 1) % ring.length]; return Math.sign((u - a) * (z - b) - (v - b) * (x - a)); }); return s.every((k) => k === s[0]); };
+    const out = [];
+    for (const [ring, turned] of [[pit, false], [[...pit].reverse(), true]]) for (const piece of [[[-5, -4], [6, -3], [1, 7]], [[-1, 0.5], [0.8, 0.6], [0.7, 5]], [[0.3, 0.3], [1, 0.4], [0.8, 0.9]], [[5, 5], [6, 5], [5, 6]]]) {
+      const left = around(piece.map(([x, z]) => [x, z, x * 3 - z]), [ring]); const area = left ? left.reduce((s, t) => s + size(t), 0) : size(piece);
+      let covers = 0; for (let x = -0.2; x < 2; x += 0.05) for (let z = 0; z < 1.4; z += 0.05) if (inIt(x, z, piece) && inIt(x, z, pit)) covers += 0.0025;
+      out.push({ turned, none: left === null, whole: size(piece), area, covers, over: (left ?? []).some((t) => inIt((t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3, pit)), kept: (left ?? []).flat().every(([x, z, w]) => Math.abs(w - (x * 3 - z)) < 1e-9) });
+    }
+    return out;
+  });
+  for (const o of got) { expect(o.area, JSON.stringify(o)).toBeGreaterThan(o.whole - o.covers - 0.12); expect(o.area, JSON.stringify(o)).toBeLessThan(o.whole - o.covers + 0.12); expect(o.over).toBe(false); expect(o.kept).toBe(true); }
+  expect(got.map((o) => o.none)).toEqual([false, false, false, true, false, false, false, true]);
 });
 
 test('every room is to be got to from every other, by herself, and never through a wall', async ({ page }) => {
@@ -259,7 +355,7 @@ test('it is a little larger than it was, to the front and to the right, and what
     return {
       gained: 2 * ((r - l - wall) * (f - k - wall) - (8.8 - wall) * (6.6 - wall)), sides: [H.x - H.w / 2, H.x + H.w / 2, H.z - H.d / 2, H.z + H.d / 2],
       // By the left of it, and by the right; from the stair in front to the gate; and between the one behind and the garage.
-      round: [free(H.x - H.w / 2 - 0.5, H.z), free(H.x + H.w / 2 + 0.95, H.z), free(PLAN.door + HOUSE.nought.x, H.z + H.d / 2 + STAIR_OUT + 0.6), window.put(3.4, -5.25)],
+      round: [free(H.x - H.w / 2 - 0.5, H.z), free(H.x + H.w / 2 + 0.95, H.z), free(PLAN.door + HOUSE.nought.x, H.z + H.d / 2 + STAIR_OUT + 0.6), window.put(3.4, -5.35)],
       track: Math.min(...beside),
     };
   });

@@ -89,7 +89,7 @@ export function flight(top, n, run) {
   const rise = top / n; const end = (n - 1) * run; const o = { s: 0, y: 0 };
   /* As high as each tread is over the middle of it, and by its first edge still on what is before that: steps may be as deep as they like.
      And there is no corner at either end of it for anybody's head to go round. */
-  const long = (end + 0.26) / n; const soft = Math.min(1, 0.26 / long); const from = (k) => (k < -soft ? 0 : k < soft ? (k + soft) ** 2 / (4 * soft) : k);
+  const long = (end + 0.26) / n; const soft = Math.min(n > 1 ? 1 : 0.5, 0.26 / long); const from = (k) => (k < -soft ? 0 : k < soft ? (k + soft) ** 2 / (4 * soft) : k);
   return {
     end, run, rise, up: (s) => { const k = (s + 0.13) / long; return top - rise * (k < n / 2 ? from(k) : n - from(n - k)); },
     /** `way`: with the toes down it (1) or up it (-1). It is the ankle that is asked for, and there is more of a foot before that than behind. */

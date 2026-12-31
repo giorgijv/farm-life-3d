@@ -32,8 +32,10 @@
  *
  * `n` is what neighbours.js says there is to know, and `t` how far a house has
  * got: { part, on, at, want, away }, on which day it got there, and on which each
- * question was last answered.
+ * question was last answered. How far it has got, for whoever does not want to hear about
+ * it, is howfar.js's.
  */
+import { callsRound, isAway, missing } from './howfar.js';
 
 const NAMED = {
   wheat: 'wheat', greens: 'greens', corn: 'corn', cucumber: 'cucumbers', carrot: 'carrots', tomato: 'tomatoes',
@@ -45,9 +47,6 @@ const inWords = (want) => Object.entries(want)
   .map(([k, q]) => `${NUMBERS[q] ?? q} ${k === 'milk' ? 'of milk' : NAMED[k] ?? k}`).join(' and ');
 const big = (s) => s[0].toUpperCase() + s.slice(1);
 
-/** Out of town, on that day. */
-export const isAway = (t, day) => !!t?.away && day >= t.away.from && day <= t.away.to;
-
 /* What Nestan could do with: two things, and only what there is on this farm. */
 const FOR_THE_CHILDREN = [['milk', 2], ['egg', 3], ['tomato', 3], ['carrot', 4]];
 const couldDoWith = (n) => Object.fromEntries(FOR_THE_CHILDREN.filter(([k]) => n.farm.can?.includes(k)).slice(0, 2));
@@ -56,10 +55,6 @@ const couldDoWith = (n) => Object.fromEntries(FOR_THE_CHILDREN.filter(([k]) => n
 /* The stories                                                           */
 /* -------------------------------------------------------------------- */
 
-
-/* The three things for the car under the sheet, and who has them. */
-export const PIECES = { belt: 'the belt', hinge: 'the hinge', plug: 'the plug' };
-const missing = (t) => Object.keys(PIECES).filter((k) => !t?.seek?.[k]);
 /** One, two, and three. */
 const inTurn = (all) => (all.length > 1 ? `${all.slice(0, -1).join(', ')}, and ${all.at(-1)}` : all[0] ?? '');
 const wantsPiece = (n, k) => !!n.tales?.gela?.seek && !n.tales.gela.seek[k];
@@ -227,11 +222,6 @@ const SUNDAY = {
 export const untold = (feast) => (feast?.at === 'coming' ? Object.keys(SUNDAY).filter((home) => !feast.told[home]) : []);
 /** How far each house's own story has to be, before there is a letter. */
 export const FAR_ENOUGH = { merab: 4, zhuzhuna: 2, gela: 3, shalva: 2 };
-/** The evening of it, and whether they are all there. */
-export const TABLE_FROM = 17;
-export const TABLE_TO = 23;
-export const atTable = (n) => !!n.feast && (n.feast.at === 'laid' || n.feast.at === 'over') && n.feast.day === n.day && n.hour >= TABLE_FROM && n.hour < TABLE_TO;
-
 /* What there is to say when there is a chair, and what each of it comes to. Nobody
    minds which of them it is; and there is one that costs a morning. */
 function SITS_DOWN(more = {}) {
@@ -241,13 +231,6 @@ function SITS_DOWN(more = {}) {
     not: ['👋 Not tonight', 'Not tonight! Then tonight we’ll drink to you, and tomorrow you can hear what was said.', {}],
   };
 }
-/** The mornings that he has been going to look in for long enough, one in two of
-    them: he is at the gate of number 7 with it, and not at his own. */
-export const callsRound = (n) => {
-  const t = n.tales?.shalva;
-  return !!t && t.part === 1 && n.day >= t.on + 2 && (n.day - t.on) % 2 === 0 && n.hour >= 9 && n.hour < 12 && t.at.bottle !== n.day && !(n.rain > 0.4);
-};
-
 /* -------------------------------------------------------------------- */
 /* What comes up again and again                                         */
 /* -------------------------------------------------------------------- */
@@ -357,13 +340,3 @@ export function toAsk(id, home, n) {
 /** One of the questions of a house, by its name. */
 export const question = (id, home, ask) => (ask === 'sunday' ? SUNDAY[id]
   : TALES[home]?.find((p) => p.by === id && p.ask === ask) ?? TURNS[id]?.find((q) => q.ask === ask)) ?? null;
-
-/** What is still to be got for the car under the sheet, and at whose house: a name of
-    one of the four, or null for what is not in Khoni. */
-export const sought = (tales) => (tales?.gela?.seek && partOf('gela', tales.gela)?.ask === 'pieces'
-  ? { have: 3 - missing(tales.gela).length, at: [...missing(tales.gela).map((k) => ({ belt: 'merab', hinge: 'shalva', plug: null })[k]), ...(missing(tales.gela).length ? [] : ['gela'])] } : null);
-
-/** Everything that somebody is waiting for: [{ home, by, want }]. */
-export const wanted = (tales) => Object.entries(tales ?? {})
-  .filter(([home, t]) => t.want && partOf(home, t)?.thanks)
-  .map(([home, t]) => ({ home, by: partOf(home, t).by, want: t.want }));

@@ -84,7 +84,7 @@ A kitchen with everything in it that belongs there, on a sheet of its own, and i
 | Long room | a table for guests, the good china, **books in the top left corner**, a black piano, a couch by the bedrooms' wall; no fire of any kind | **the living room**, right through to the back door: the television on the wall to the right with a window right of it, a round table in the middle, a couch along the wall over against it |
 | Back room | the second bedroom, with two beds | **the kitchen, and the only one**: after the drawing |
 | Front room | her bed | **what is put by**: compotes and jams on shelves, wine in the floor and in a barrel, flour, corn |
-| Front hall | the front door, coats | the door to the street side, three steps down; firewood |
+| Front hall | the front door, coats | the door to the street side, by a half balcony two steps below the ground; firewood |
 | Back hall | the back door, a bed under a window, books | there is none |
 
 It has been asked for four times by now, and this is the fourth. First the kitchen was upstairs, and below were the wine,
@@ -97,6 +97,23 @@ What was read into the drawing, since it does not say:
 - Between the cupboard and the sink there is a worktop, with a small refrigerator under one end of it. And by the wall to
   the front there is a table to work at, with two stools. Neither is on the drawing.
 - The third bedroom is gone, since its room is where the preserves are now. There are two upstairs.
+
+## Half a balcony below each entrance
+
+"In the house, the basement area, entrance below the entrance of the second floor has to be half balcony. With 1-2 steps, below ground. Do this for front and also for back entrance."
+
+              up:   +------------ landing ------------+        +-- landing --+
+                    |  balcony     |   front door     |        |  back door  |
+                    +--------------+-------[ stair ]--+        +--[ stair ]--+
+           below:   | bench  (door)|  stone under     |        |   (door)    | step
+                    | low wall [ ] |  the stair       |        | low wall   [ ]
+                    +---------steps+                           +-------------+
+
+- What was a landing just as wide as the stair is a balcony now, and the half cellar's door is **under it**, in front and behind. In front the door was beside the stair until now, out in the rain; behind it was
+  under the landing already, but one could not get to it past the stair.
+- Under each there is a floor **two steps down, 37 cm below the ground**, open to the yard, with a low wall round it that one can look over and white posts on that which carry the landing. The third step is
+  the sill, inside the door.
+- In front one goes down from the path, between the stair and the wall; behind, from the side of the drive.
 
 Three things that are not on the drawing, and what was done about them:
 

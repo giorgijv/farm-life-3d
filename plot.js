@@ -81,11 +81,11 @@ export const PLAN = {
   /* Where the car stands: up the drive, in front of the garage, with its nose to
      the gate; and the way from the one to the other. */
   drive: { x: 0.1, z: 2.4 },
-  track: [[-4.3, 12.1], [-4.15, 10.6], [-2.8, 8.7], [-1.5, 7.1], [-0.6, 5.4], [-0.1, 3.4], [-0.1, -2.2]],
+  track: [[-4.3, 12.1], [-3.95, 10.6], [-2.8, 8.7], [-1.5, 7.1], [-0.6, 5.4], [-0.1, 3.4], [-0.1, -2.2]],
   /* The yard in front is full of trees and roses. What fruits, on the lawn, in no
      particular rows; the hazels along the wire; and the roses: bushes behind the
      wall, under the windows, down the side of the drive and round in a bed by
-     themselves, two on stems by the path, and those that climb, with the way
+     themselves, two on stems, not before the cellar's door, and those that climb, with the way
      the wall they are on looks. */
   fruit: [
     ['apple', 2.6, 8.4, 3.9], ['cherry', 9.6, 7.1, 4.5], ['plum', 11.3, 10.3, 4.1],
@@ -99,17 +99,17 @@ export const PLAN = {
   roses: [
     ['red', -1.2, 12.9, 1.65], ['white', -0.1, 12.95, 1.5], ['pink', 1, 12.9, 1.75], ['red', 2.05, 12.95, 1.55], ['gold', 4.8, 12.9, 1.65], ['red', 5.9, 12.95, 1.75], ['pink', 7.8, 12.9, 1.6],
     ['pink', -8.5, 12.9, 1.65], ['red', -9.6, 12.95, 1.5],
-    ['white', -11.4, 7.2, 1.05], ['red', -10.3, 7.15, 1.15], ['pink', -9.45, 7.2, 1.05], ['red', -8.6, 7.15, 1.1], ['gold', -3.65, 7.1, 1],
+    ['white', -11.4, 7.2, 1.05], ['red', -10.5, 7.15, 1.15], ['pink', -9.6, 7.2, 1.05], ['red', -9.75, 8.15, 1.1], ['gold', -3.65, 7.1, 1],
     ['red', -1.8, 10.15, 1.05], ['pink', -1.05, 9.15, 1.1], ['white', -0.1, 8, 1], ['red', 0.9, 6.9, 1.1], ['gold', 1.5, 5.8, 1.05], ['pink', 1.8, 4.7, 1.1],
     ['red', 7.5, 5.45, 1.15], ['white', 8.6, 5.5, 1.05], ['pink', 10.8, 5.5, 1.15],
     // The round bed.
     ['white', 3, 2.1, 1.05], ['red', 3.75, 1.95, 1.2], ['pink', 3.6, 1.2, 1.1], ['gold', 2.75, 1.3, 1],
   ],
-  standards: [['red', -7.25, 10.4, 1.5], ['white', -7.05, 9.2, 1.45]],
+  standards: [['red', -9.2, 10.95, 1.5], ['white', -9.35, 9.05, 1.45]],
   /* And four beds along the left of the path that are dug and have nothing in them.
      What is bought in the flower shop goes there, and it is out after a week: a
      sort that has never heard of winter. */
-  bought: { beds: [['red', -8.2, 11.2, 1.15], ['pink', -8.35, 10.1, 1.1], ['gold', -8.5, 9, 1.15], ['white', -8.65, 7.9, 1.1]], out: 7 },
+  bought: { beds: [['red', -8.2, 11.35, 1.15], ['pink', -8.4, 10.4, 1.1], ['gold', -8.6, 9.45, 1.15], ['white', -8.7, 8.5, 1.1]], out: 7 },
   hive: { x: 9.7, z: 10.7, yaw: -Math.PI / 2 - 0.5 }, // for the bees, once there are any (hive.js): its door to the drive
   scarecrow: { x: -6.55, z: -12.6, yaw: 0.35 }, // at the far corner of the beds, for as long as there is one (scarecrow.js)
   climbers: [['pink', -2.72, 2.25, Math.PI / 2, 2.5], ['red', -11.9, 6.68, 0, 2.6], ['white', 8.2, 4.93, 0, 2.2]],
@@ -241,8 +241,8 @@ export const HOUSE = {
   doors: {
     front: { floor: 'up', u: PLAN.door, side: 1, w: 1.1, off: 0.5 },
     back: { floor: 'up', u: 3.5, side: -1, w: 0.94, off: 0.48 },
-    cellar: { floor: 'low', u: 0.15, side: 1, w: 0.94, off: 0.55 },
-    under: { floor: 'low', u: 3.5, side: -1, w: 0.94, off: 1.35 }, // below the back door's landing
+    cellar: { floor: 'low', u: 0.15, side: 1, w: 0.94, off: 0.5 }, // each below the landing of the one above it
+    under: { floor: 'low', u: 3.5, side: -1, w: 0.94, off: 0.48 },
   },
   /* The beds: on which floor, where one stands beside it, where the crown of her
      head is on the pillow, and which way she lies from there (nought: to the
@@ -263,34 +263,81 @@ export const HOUSE = {
      down from it, and `n` rises of `run`. The one in front comes straight down
      towards the street; the one behind goes along the wall, to the left. */
   stairs: {
-    front: { u: PLAN.door, w: 1.7, deck: 0.92, run: 0.26, n: 10 },
-    back: { u0: 2.95, u1: 4.1, w: 0.9, run: 0.27, n: 10 },
+    front: { u: PLAN.door, w: 1.7, deck: 1.3, run: 0.26, n: 10 },
+    back: { u0: 2.3, u1: 4.1, w: 1, run: 0.27, n: 10 },
+  },
+  /* The landings, each a balcony, wider than its stair: and under each of them half of
+     one, two steps down in the open, out of which the door goes into the half cellar.
+     All as [u0, u1, v0, v1]: the floor above; what is dug out below it, and the step
+     down into that; and the edge one goes down from, and which way that is. */
+  landings: { front: [-1.3, 2.95, HF, HF + 1.3], back: [2.3, 4.1, HK - 1, HK] },
+  porches: {
+    front: { door: 'cellar', area: [-1.3, 0.9, HF, HF + 1.3], step: [-0.1, 0.9, HF + 1.3, HF + 1.6], from: [0.4, HF + 1.6], way: [0, -1] },
+    back: { door: 'under', area: [2.3, 4.1, HK - 1, HK], step: [4.1, 4.4, HK - 0.92, HK], from: [4.4, HK - 0.46], way: [-1, 0] },
   },
 };
 /** How far the stair in front comes out, and where the one behind ends. */
 export const STAIR_OUT = HOUSE.stairs.front.deck + (HOUSE.stairs.front.n - 1) * HOUSE.stairs.front.run;
 export const STAIR_END = HOUSE.stairs.back.u0 - (HOUSE.stairs.back.n - 1) * HOUSE.stairs.back.run;
-const [FRONT, BACK] = [HOUSE.stairs.front, HOUSE.stairs.back].map(({ n, run }) => flight(HOUSE.up - GROUND, n, run)); // from where she walks up to the floor inside
+const ALOFT = HOUSE.up - GROUND;
+const [FRONT, BACK] = [HOUSE.stairs.front, HOUSE.stairs.back].map(({ n, run }) => flight(ALOFT, n, run)); // from where she walks up to the floor inside
+/* From there to the half cellar's floor it is three steps, all alike: two of them
+   outside, and the last over the sill. */
+export const RISE = (GROUND + DOWN) / 3;
+export const SUNK = 2 * RISE;
+const DIP = flight(SUNK, 2, 0.3);
+export const SILL = flight(RISE, 1, 0.3);
+const within = ([a, b, c, d], u, v) => u >= a && u <= b && v >= c && v <= d;
+/** Which of the two is under that, if there is one: there one can be as high as the
+    upper floor or lower than the ground, and it takes a `high` to say. */
+export const porchAt = (u, v) => Object.keys(HOUSE.porches).find((id) => within(HOUSE.porches[id].area, u, v)) ?? null;
+/** Where one is out of it again: down the stair, or up the two steps. */
+export const wayOut = (id, high) => {
+  const { front, back } = HOUSE.stairs; const { from: [u, v], way: [a, b] } = HOUSE.porches[id];
+  return high ? (id === 'front' ? [front.u, HF + STAIR_OUT + 0.5] : [STAIR_END - 0.5, HK - back.w / 2]) : [u - 0.45 * a, v - 0.45 * b];
+};
 /** The one that somebody is on who stands there, or a step away from: how far down along it, which way
-    that goes, and what it is like (legs.js, `flight`). None where there is no stair. */
-export function stairBy(u, v) {
+    that goes, and what it is like (legs.js, `flight`). None where there is no stair. `low` is how far
+    under the ground the foot of it is. */
+export function stairBy(u, v, high = true) {
   const { front, back } = HOUSE.stairs;
+  const id = porchAt(u, v);
+  if (!id || !high) {
+    for (const { area, step, from, way } of Object.values(HOUSE.porches)) {
+      const s = (u - from[0]) * way[0] + (v - from[1]) * way[1];
+      const [a, b] = [u - from[0] - s * way[0], v - from[1] - s * way[1]].map(Math.abs);
+      if (within(area, u, v) || within(step, u, v) || (s > -0.9 && s < 0 && Math.max(a, b) < 0.5)) return { s, u: way[0], v: way[1], f: DIP, low: SUNK };
+    }
+  }
   if (Math.abs(u - front.u) < front.w / 2 && v > HF - 0.01 && v < HF + STAIR_OUT + 0.9) return { s: v - HF - front.deck, u: 0, v: 1, f: FRONT };
   if (v < HK + 0.01 && v > HK - back.w && u > STAIR_END - 0.9 && u < back.u1) return { s: back.u0 - u, u: -1, v: 0, f: BACK };
   return null;
 }
-/** And how far above the street they are there. */
-export const stairAt = (u, v) => { const q = stairBy(u, v); return q ? q.f.up(q.s) : 0; };
+/** And how far above the street they are there, or below it. */
+export const stairAt = (u, v, high = true) => {
+  const q = stairBy(u, v, high); if (q) return q.f.up(q.s) - (q.low ?? 0);
+  return (high || !porchAt(u, v)) && Object.values(HOUSE.landings).some((l) => within(l, u, v)) ? ALOFT : 0;
+};
 /** From the house's own frame to the plot's, and to the town's. */
 export const houseToTown = (u, v) => lotToTown(NOUGHT.x + u, NOUGHT.z + v);
 export const townToHouse = (x, z) => { const [a, b] = townToLot(x, z); return [a - NOUGHT.x, b - NOUGHT.z]; };
+/** Where the great tree has a bough, from its foot, `s` big: and it is cut back where it would hang into the
+    way to the cellar's door or on to the balcony. */
+export function cutBack(x, y, z, s) {
+  const [near, low] = [s + 0.25, y - s * 0.8];
+  if (low < 3.2) x = Math.min(x, 2.5 - near);
+  if (low < 4.4 && x + near > 1.7) z = Math.max(z, near - 1.7);
+  return [x, y, z];
+}
+/** What is dug out of the ground for the half cellar's doors, by its corners in the town, and `more` than that all round. */
+export const pits = (more = 0) => Object.values(HOUSE.porches).flatMap(({ area, step }) => [area, step]).map(([a, b, c, d]) => [[a - more, c - more], [b + more, c - more], [b + more, d + more], [a - more, d + more]].map((p) => houseToTown(...p)));
 /** Which way a stair of the house goes, in the town. */
 export function facingTown(q) { if (q) { const [[a, b], [c, d]] = [houseToTown(q.u, q.v), houseToTown(0, 0)]; q.x = a - c; q.z = b - d; } return q; }
 /** Where a door is, and where one stands outside and just inside it, in the house's frame. */
 export function doorSteps(id) {
   const { floor, u, side, off } = HOUSE.doors[id];
-  // In the cellar there are three steps down first.
-  const within = floor === 'low' ? 1.1 : 0.55;
+  // In the cellar it is a step down first.
+  const far = floor === 'low' ? 0.8 : 0.55;
   const wall = side > 0 ? HF : HK;
-  return { at: [u, wall], out: [u, wall + side * off], in: [u, wall - side * within] };
+  return { at: [u, wall], out: [u, wall + side * off], in: [u, wall - side * far] };
 }
