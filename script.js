@@ -3969,7 +3969,7 @@ window.Farm3DBridge = {
     show: (at) => counterReady().then((c) => { atList = at; c.show(at); armBack(); }, () => showToast('📶 The list did not come. Once more, please.')),
     shut: () => counter?.shut(),
     spot: () => counter?.spot(), // where one stands for it, if that is not the counter
-    saw: (place, look) => { if (look === 'chonguri') window.Farm3DScene?.cry(look); const n = deeds.saw(place, look); if (n) { saveState(); checkAchievements(); } return n; },
+    saw: (place, look) => { if (look === 'yarn') { heardOne(place === 'k-merab' ? 'army' : 'toast'); saveState(); } if (look === 'chonguri') window.Farm3DScene?.cry(look); const n = deeds.saw(place, look); if (n) { saveState(); checkAchievements(); } return n; },
   },
   /** How much quicker than usual they are on their feet. */
   pace: () => 1 + Math.max(state.quick && hoursSoFar() < state.quick.until ? state.quick.by : 0, upFresh()) + (state.kept.boots?.until >= state.day ? BOOTS_BY : 0),
@@ -3982,7 +3982,7 @@ window.Farm3DBridge = {
     table: tableNow,
     /** All of it; and `carIsBy`, for what the farmer has along. */
     now: (carIsBy) => ({
-      ...window.Farm3DBridge.neighbours.about(), farm: farmSeen(), bag: { ...state.bag },
+      ...window.Farm3DBridge.neighbours.about(), farm: farmSeen(), bag: { ...state.bag }, heard: heardNow(),
       has: Object.fromEntries(broughtTo(carIsBy).map((g) => [g.key, g.qty])),
     }),
     memory: (id) => state.neighbours[id] ?? null,
@@ -3996,6 +3996,7 @@ window.Farm3DBridge = {
     /** An answer to something: whose house it is, and what comes of it. */
     told(id, ask, key, home = id, deed = {}) {
       if (!WHO_IS_BY.includes(id)) return;
+      if (ask.includes('/')) { carryOut(home, deed); saveState(); render(); return; } // one step further in something that has been asked already
       const m = state.neighbours[id] ??= { met: state.day, last: state.day, told: {} };
       m.told[ask] = key;
       if (id === home) state.tales[home] ??= { ...taleFrom(state.day), at: { fault: state.day } };
@@ -5164,7 +5165,7 @@ const bazaarWish = (day = state.day) => {
 // And a tenth less all round on a day when it has been told something about her.
 const TALKED_OF = 0.9;
 const talkedOf = () => state.tales.zhuzhuna?.gossip === state.day;
-/* And a tenth more, for as long as Shalva goes on about a certain bottle there. */
+/* And a tenth more, for as long as Zurab goes on about a certain bottle there. */
 const WELL_SPOKEN_OF = 1.1;
 const OWN_STALL = 1.1; // for good (the town hall)
 const wellSpokenOf = () => state.tales.shalva?.praise >= state.day;
@@ -5394,7 +5395,7 @@ function cleanFeast(f, today) {
   if ((f.at === 'laid' || f.at === 'over') && that === null) return { at: 'coming', on, told };
   return { at: f.at, on, told, ...(that !== null && { day: that }), ...(day(f.put) !== null && { put: day(f.put) }), ...(day(f.horn) !== null && { horn: day(f.horn) }) };
 }
-const NAMES = { merab: 'Merab', zhuzhuna: 'Zhuzhuna', gela: 'Gela', shalva: 'Shalva' };
+const NAMES = { merab: 'Merab', zhuzhuna: 'Zhuzhuna', gela: 'Gela', shalva: 'Zurab' };
 const notTold = () => (state.feast?.at === 'coming' ? TALES_OF.filter((h) => !state.feast.told[h]) : []);
 const inWords = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? '');
 /** Whether they are all sitting there now. */
@@ -5420,7 +5421,7 @@ function feastMoves() {
     if (!left.length) say('🍇 There is a long table under the grapes. It was not there yesterday.', { at: 'laid', day });
     else say(`🚐 She was not on the minibus, but a card was. Next Sunday, then. ${inWords(left.map((h) => NAMES[h]))} ${left.length > 1 ? 'have' : 'has'} not been told yet.`, { put: day });
   } else if (f.at === 'laid') {
-    if (day !== f.day || hour >= TABLE_TO) say('🌙 They sat there until eleven, with one place free. Next Sunday again, says Shalva, and he is not taking that table away.', { at: 'coming', on: f.day, horn: 0 });
+    if (day !== f.day || hour >= TABLE_TO) say('🌙 They sat there until eleven, with one place free. Next Sunday again, says Zurab, and he is not taking that table away.', { at: 'coming', on: f.day, horn: 0 });
     else if (hour >= TABLE_FROM && f.horn !== day) say('🚗 There is a horn in St. Nino Street, and it does not stop. Gela is back from the bus station, with somebody in the front seat.', { horn: day });
   }
 }
@@ -5435,9 +5436,14 @@ function feastTask() {
   return null;
 }
 
+/* How many of Merab’s tales they have heard, and of the toasts next door to him (yarns.js). */
+const heardOne = (as) => { state.kept[as] = (+state.kept[as] || 0) + 1; };
+const heardNow = () => ({ army: state.kept.army, toast: state.kept.toast });
+
 /* What an answer does (tales.js says what, beside the answer). */
 function carryOut(home, deed = {}) {
   if (deed.with && state.feast) state.feast.told[home] = 1;
+  if (deed.heard) heardOne(deed.heard);
   if (deed.over && state.feast?.at === 'laid') {
     state.feast.at = 'over';
     sitAWhile(TABLE_TO - state.hour, { until: TABLE_TO, says: '. There were seventeen toasts, and the last of them was to you' });
@@ -5453,7 +5459,7 @@ function carryOut(home, deed = {}) {
   // Something out of the bag, for them; and something back, for that.
   if (deed.gift && state.bag[deed.gift]) { state.bag[deed.gift] -= 1; if (!state.bag[deed.gift]) delete state.bag[deed.gift]; }
   if (deed.unsaid && t.gossip === day) delete t.gossip;
-  if (deed.praise) { t.praise = day + deed.praise - 1; showToast(`🍾 Shalva is telling the whole bazaar about you. They pay a tenth more there${deed.praise > 1 ? `, for ${deed.praise} days` : ' today'}.`); }
+  if (deed.praise) { t.praise = day + deed.praise - 1; showToast(`🍾 Zurab is telling the whole bazaar about you. They pay a tenth more there${deed.praise > 1 ? `, for ${deed.praise} days` : ' today'}.`); }
   if (deed.give?.bag) {
     for (const [key, n] of Object.entries(deed.give.bag)) state.bag[key] = Math.min(BAG_HOLDS, (state.bag[key] ?? 0) + n);
     SFX.buy();
@@ -5482,7 +5488,7 @@ function carryOut(home, deed = {}) {
   if (deed.wine) state.sober = Math.max(hoursSoFar(), day * DAY_HOURS + (deed.until ?? 0)) + deed.wine;
   if (deed.wine && deed.until) t.late = day;
   if (deed.until || deed.spend) {
-    t.table = day;
+    if (home !== 'shalva' || deed.until) t.table = day; // a glass by day is not the evening
     sitAWhile(deed.until ? Math.max(0, deed.until - state.hour) : deed.spend, deed);
   }
   if (deed.pick) helping = { by: home, since: Date.now(), row: 0, got: {} };
@@ -5525,7 +5531,7 @@ function gelaIsAtIt() {
 const hoursSoFar = () => state.day * DAY_HOURS + state.hour;
 /** Nobody drives after a glass (`wine`, in tales.js: for how many hours). */
 const notDriving = () => hoursSoFar() < state.sober;
-function sitAWhile(hours, { until = 0, says = null }) {
+function sitAWhile(hours, { until = 0, says = null, after = 2600 }) {
   if (state.clock !== 'quick' || !(hours > 0) || asleep) return;
   asleep = true;
   const veil = document.getElementById('sleepVeil');
@@ -5538,7 +5544,7 @@ function sitAWhile(hours, { until = 0, says = null }) {
       veil.classList.remove('down');
       showToast(`${until ? '🌙' : '🕰️'} It is ${clockText()}${says ?? (until ? ', and it is not far home' : ' already')}.${finished ? ` ${finished[0].toUpperCase()}${finished.slice(1)}.` : ''}`);
     }, reducedMotion() ? 0 : NIGHT_FADE_MS);
-  }, reducedMotion() ? 0 : 2600); // when they have said what there is to say to it
+  }, reducedMotion() ? 0 : after); // when they have said what there is to say to it
 }
 
 /** The picture goes dark, `work` is done, for as long as that takes, and the light comes
@@ -5667,6 +5673,8 @@ const DOES = {
   },
   /** And that is so many hours gone. */
   sit: { now: (hours) => { sitAWhile(hours, {}); } },
+  /** And for so many hours nobody drives. */
+  wine: { now: (hours) => { state.sober = Math.max(hoursSoFar(), state.sober) + hours; } },
 };
 /** Why it would be for nothing, or ''. Of several things that it does, one is enough: but
     not that one sits down to it. */
@@ -5695,7 +5703,7 @@ const atCounterNow = () => ({
   fodder: waitingToEat().reduce((sum, { def }) => sum + def.feed.amount * GOODS[def.feed.good].sellPrice, 0),
   seed: (key) => ({ key, ...CROPS[key] }), seeds: CROP_ORDER,
   bag: Object.entries(state.bag).map(([key, n]) => ({ ...BAG[key], n })),
-  ...deeds?.now(),
+  ...deeds?.now(), heard: heardNow(), // in that order: what is kept is looked through first
 });
 /* The list itself comes with the first shop that is gone into, and is not there before. */
 let counter = null;

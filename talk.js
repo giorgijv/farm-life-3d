@@ -17,7 +17,7 @@ import { asked, called, directions, wayTo } from './arrival.js';
 
 const NAMES = {
   woman: [['Nino', 'ნინო'], ['Ana', 'ანა'], ['Eka', 'ეკა'], ['Lela', 'ლელა'], ['Salome', 'სალომე'], ['Keti', 'ქეთი'], ['Maka', 'მაკა'], ['Tea', 'თეა'], ['Irma', 'ირმა'], ['Khatuna', 'ხათუნა']],
-  man: [['Levan', 'ლევანი'], ['Davit', 'დავითი'], ['Irakli', 'ირაკლი'], ['Zurab', 'ზურაბი'], ['Luka', 'ლუკა'], ['Nika', 'ნიკა'], ['Lasha', 'ლაშა'], ['Beka', 'ბექა'], ['Temur', 'თემური'], ['Mamuka', 'მამუკა']],
+  man: [['Levan', 'ლევანი'], ['Davit', 'დავითი'], ['Irakli', 'ირაკლი'], ['Archil', 'არჩილი'], ['Luka', 'ლუკა'], ['Nika', 'ნიკა'], ['Lasha', 'ლაშა'], ['Beka', 'ბექა'], ['Temur', 'თემური'], ['Mamuka', 'მამუკა']],
   bebia: [['Liana', 'ლიანა'], ['Lamara', 'ლამარა'], ['Eteri', 'ეთერი'], ['Manana', 'მანანა'], ['Nana', 'ნანა'], ['Guliko', 'გულიკო'], ['Venera', 'ვენერა'], ['Dodo', 'დოდო']],
   papa: [['Otar', 'ოთარი'], ['Shota', 'შოთა'], ['Vakhtang', 'ვახტანგი'], ['Guram', 'გურამი'], ['Omar', 'ომარი'], ['Valiko', 'ვალიკო'], ['Tengiz', 'თენგიზი'], ['Vazha', 'ვაჟა']],
   girl: [['Elene', 'ელენე'], ['Barbare', 'ბარბარე'], ['Lizi', 'ლიზი'], ['Nini', 'ნინი'], ['Anano', 'ანანო']],

@@ -48,11 +48,12 @@ test('she is in the middle of it, facing as she faces, with where she has been b
   // Along St. Nino Street, north and then back again.
   const at = await page.evaluate(() => window.Farm3DScene.nino7At(0, 17));
   const go = (way) => page.evaluate(async ([[x, z], w]) => {
-    const { MAP: { north } } = await import('./khonimap.js'); const s = window.Farm3DScene; const yaw = Math.atan2(north.x * w, north.z * w);
-    for (let i = 0; i < 12; i += 1) { s.putHerAt(x + Math.sin(yaw) * i * 2.2, z + Math.cos(yaw) * i * 2.2, yaw); await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => requestAnimationFrame(r)); }
+    const { MAP: { north } } = await import('./khonimap.js'); const s = window.Farm3DScene; const yaw = Math.atan2(north.x * w, north.z * w); let stood = 0; // somebody's house may be in the way
+    for (let i = 0; i < 12; i += 1) { stood += s.putHerAt(x + Math.sin(yaw) * i * 2.2, z + Math.cos(yaw) * i * 2.2, yaw); await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => requestAnimationFrame(r)); }
+    return stood;
   }, [at, way]);
-  await go(1); let m = await written(page); const b = await page.locator('#townMap canvas').boundingBox(); const mid = b.width / 2;
-  expect(m.wind).toBe('north'); expect(m.here[0]).toBe('St. Nino Street'); expect(m.here[1]).toMatch(/^north( · car \d+ m)?$/); expect(m.been).toBeGreaterThan(8);
+  const stood = await go(1); expect(stood).toBeGreaterThan(6); let m = await written(page); const b = await page.locator('#townMap canvas').boundingBox(); const mid = b.width / 2;
+  expect(m.wind).toBe('north'); expect(m.here[0]).toBe('St. Nino Street'); expect(m.here[1]).toMatch(/^north( · car \d+ m)?$/); expect(m.been).toBeGreaterThanOrEqual(stood);
   await expect(page.locator('.where-now')).toBeVisible(); await expect(page.locator('.where-now b')).toHaveText('St. Nino Street');
   expect(red(await ink(page, mid, mid)), 'she is in the middle').toBe(true);
   // In front of her it is lit, and to the side of her it is not. North is to the right.

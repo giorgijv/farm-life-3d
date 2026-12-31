@@ -54,7 +54,7 @@ something. She does not get nicer. She is right now and then, which is worse.
 **A: Gela.** Sorry about the noise, and he means it, and goes on. There is a car in his
 yard that he has been at for eleven years.
 
-**D: Shalva.** A long table under his vines, and always one more chair. He has a toast
+**D: Zurab.** A long table under his vines, and always one more chair. He has a toast
 for everything, and has never been known to finish a story or a day's work.
 
 ## What they do on an ordinary day
@@ -66,11 +66,11 @@ This is the point of them: they are not only to be listened to.
 | Merab | once a day, when asked: he comes over and picks everything that is ripe; after a storm he is there without being asked | is away on duty some days, and is missed |
 | Zhuzhuna | sees everything: what is at the hens at night is shouted at from her window | finds something wrong with whatever is there: the pig, the hens, the light. Turned down, she tells the bazaar, and it pays a little less for a day |
 | Gela | does the farm's car, for nothing: it goes better | hammers, grinds and tries engines at night and on Sundays. Whoever goes to bed next door to that sleeps badly, unless they go over and ask him to stop, which he does. For that night |
-| Shalva | knows how to make wine of the grapes; keeps a table where everybody is | comes to the gate with a bottle at the worst moment. An evening with him is an evening gone, and after wine the morning is slow as well |
+| Zurab | knows how to make wine of the grapes; keeps a table where everybody is | comes to the gate with a bottle at the worst moment. An evening with him is an evening gone, and after wine the morning is slow as well |
 
 **About the drinking.** It is always asked and never assumed. There are three answers,
 every time: a glass; a lemonade, with which one sits at the table just the same and hears
-everything; and not tonight. None of them is ever punished by Shalva, and only the first
+everything; and not tonight. None of them is ever punished by Zurab, and only the first
 one costs a morning. No child is ever at that table with a glass, and nobody drives home
 from it.
 
@@ -90,10 +90,10 @@ away.*
 
 **Gela.** Sorry about the noise. — The grandmother's old car, ten minutes, no trouble. —
 Three parts for the one under the sheet: one is in Farm City, one has been on Merab's
-shelf since spring, and Shalva has been using the third to hold his gate open. — It
+shelf since spring, and Zurab has been using the third to hold his gate open. — It
 starts. On a Sunday, at six in the morning. — *He fetches somebody from the bus station.*
 
-**Shalva.** A neighbour, and nothing in their hand! — An evening at the table. — He
+**Zurab.** A neighbour, and nothing in their hand! — An evening at the table. — He
 turns up. — The grapes, which nobody has pressed since she left. — *He leads the toasts.*
 
 **And the end of it.** When all four have got so far, there is another letter. The
@@ -109,7 +109,7 @@ After it they are all still there, every day.
 Each is finished, tested and put up before the next is begun.
 
 1. ✓ **Four houses.** Each to be told from the street: the soldier's, tidy, with a swing;
-   Zhuzhuna's, shut; Gela's yard, open to St. Nino Street, with the cars in it; Shalva's
+   Zhuzhuna's, shut; Gela's yard, open to St. Nino Street, with the cars in it; Zurab's
    table under the vines.
    *Done: only Gela's house was moved, and the other 115 stand where they stood. The
    street takes no more draws than before, and at its worst 5 % fewer triangles: what
@@ -123,7 +123,7 @@ Each is finished, tested and put up before the next is begun.
    needing nothing, comes over when there is plenty ripe and picks it, bed after bed, and
    gets hold of half of what a storm would have had. She finds fault, and what is not seen
    to is heard of at the bazaar, for a day; and has not been asleep since, at night.*
-4. ✓ **Gela and Shalva.** The noise, the car, the table, the bottle, the morning after.
+4. ✓ **Gela and Zurab.** The noise, the car, the table, the bottle, the morning after.
    *Done: his hammer is heard over the fence on Sundays and three nights of the week, and
    costs an hour and a half of the morning, unless he is asked to stop; the farm's car goes a
    seventh better for his ten minutes. An evening at the table is over at eleven, a glass
@@ -139,6 +139,12 @@ Each is finished, tested and put up before the next is begun.
    upright and on its side. What stands in that stretch of the street takes as many
    triangles as before to within 2 %: the neighbours' houses are paid for by the grapes,
    which nobody draws any more while there are none.*
+
+7. ✓ **Two houses after photographs, and what is told in them.** Merab's and Zurab's rebuilt inside and
+   out, to be entered up their own stairs; tales of the army, and something to drink to.
+   *Done: ten tales and eight toasts, a bit at a time out of doors and on a card in the room. Both
+   call out to whoever goes past, once a day. A glass by day is an hour and three without driving, a
+   lemonade is an hour, and no is no. He was called Shalva until then.*
 
 ## What to be careful of
 

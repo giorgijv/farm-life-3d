@@ -88,7 +88,7 @@ test.describe('Merab over the road', () => {
 
     // One part of it at a time: not on the day after, but on the one after that.
     await itIs(page, { hour: 18, day: 10 });
-    expect((await talk(page, 'merab')).text).not.toContain('into the hills');
+    expect((await talk(page, 'merab')).text).toContain('the goat'); await answer(page, 'not'); // he has time for that one, then
     await itIs(page, { hour: 18, day: 11 });
     expect((await talk(page, 'merab')).text).toContain('Would you look in on them?');
     await answer(page, 'course');
@@ -326,7 +326,7 @@ test.describe('Gela, next door', () => {
     const note = page.locator('#errandNote');
     await expect(note).toContainText('0/3');
     await expect(note).toContainText('Gela');
-    expect((await talk(page, 'gela')).text).toBe('No hurry! It’s only been eleven years. The belt’s at Merab’s, the hinge is on Shalva’s gate, and the plug’s in Farm City, at the hardware.');
+    expect((await talk(page, 'gela')).text).toBe('No hurry! It’s only been eleven years. The belt’s at Merab’s, the hinge is on Zurab’s gate, and the plug’s in Farm City, at the hardware.');
     expect((await talk(page, 'merab')).text).toContain('A belt? On my shelf');
     await answer(page, 'take');
     expect(await toast(page)).toContain('2 to go');
@@ -398,7 +398,7 @@ test.describe('Gela, next door', () => {
   });
 });
 
-test.describe('Shalva, and his table', () => {
+test.describe('Zurab, and his table', () => {
   test('always asks; and a lemonade costs an evening, and a glass the morning as well', async ({ page }) => {
     await inTheStreet(page, { hour: 19.5, day: 9, neighbours: met('shalva'), tales: { shalva: tale(0) } });
     expect((await talk(page, 'shalva')).text).toContain('What’ll you have with it?');
@@ -449,7 +449,7 @@ test.describe('Shalva, and his table', () => {
     await standAt(page, -2, -9); expect(await where(9, 10)).toBeNull(); // the day after, he is still thinking about it
     expect(await where(10, 10)).toEqual([-8.1, 15.3]);
     await expect.poll(async () => (await state(page)).tales.shalva.called).toBe(10); // and it is said, once
-    expect(await toldOf(page, 'It is Shalva, and he has something behind his back')).toBe(1);
+    expect(await toldOf(page, 'It is Zurab, and he has something behind his back')).toBe(1);
     expect(await where(11, 10)).toBeNull();
     // Nobody comes out of a house while somebody is watching its door.
     await standAt(page, -4, 17); expect(await where(12, 10)).toBeNull();
@@ -469,12 +469,81 @@ test.describe('Shalva, and his table', () => {
       const n = { hour: 14, weekday: 5, rain: 0, day: 12, farm: { can: [] }, tales: { shalva: { part: 2, on: 8, at: {} } } };
       return { speaks: ['spring', 'summer', 'autumn', 'winter'].map((season) => speak('shalva', { ...n, season }, { met: 8, last: 8, told: {} }).ask ?? null), coins: window.Farm3DBridge.getState().coins };
     });
-    expect(speaks).toEqual([null, null, 'grapes', null]);
+    expect(speaks).toEqual(['drink', 'drink', 'grapes', 'drink']); // what there is to do comes before what there is to drink
     await letGo(page, 14);
     await page.evaluate(async () => { const { reply } = await import('./sayings.js'); const { deed } = reply('shalva', 'grapes', 'yes', { tales: {} }); window.Farm3DBridge.neighbours.told('shalva', 'grapes', 'yes', 'shalva', deed); });
     await over(page, 18);
     const now = await state(page);
     expect([now.coins - coins, now.tales.shalva.part, now.tales.shalva.jar]).toEqual([90, 3, 12]);
+  });
+});
+
+test.describe('What Merab tells of the army, and what Zurab drinks to', () => {
+  test('goes on for as long as somebody says something to it, and nobody hears one twice before they have heard them all', async ({ page }) => {
+    await load(page);
+    const r = await page.evaluate(async () => {
+      const { ARMY, CALLS, TOASTS, onCard, turnOf } = await import('./yarns.js'); const { reply, speak } = await import('./sayings.js');
+      const wrong = []; const heard = { army: 0, toast: 0 }; const n = () => ({ hour: 14, weekday: 0, rain: 0, season: 'summer', day: 20, bag: {}, farm: { ripe: 0, can: [] }, has: {}, heard: { ...heard }, tales: { merab: { part: 99, on: 9, at: {} }, shalva: { part: 99, on: 9, at: {} } } });
+      const look = (w, where) => { if (!w?.en || w.en.length > 215 || /undefined|null|NaN/.test(w.en)) wrong.push(`${where}: ${w?.en?.length} ${w?.en}`); if (w?.answers && !(w.answers.length >= 2 && w.answers.length <= 3)) wrong.push(`${where}: ${w.answers.length} answers`); for (const a of w?.answers ?? []) if (a.label.length > 30) wrong.push(`${where}: ${a.label}`); };
+      const say = (who, ask, key, where) => { const w = reply(who, ask, key, n()); look(w, where); if (w?.deed.heard) heard[w.deed.heard] += 1; return w; };
+      // All of his, one after another, without going away in between: and the eleventh is the first.
+      const told = []; let w = speak('merab', n(), { met: 1, last: 20, told: {} }); look(w, 'he begins'); const asks = w.ask; let key = 'go';
+      for (let k = 0; k <= ARMY.length; k += 1) {
+        const all = [w.en]; w = say('merab', w.ask, key, `tale ${k}`); all.push(w.en); const off = reply('merab', w.ask, 'off', n()); if (!off || off.answers || off.deed.heard) wrong.push(`tale ${k} does not let one go`);
+        while (Object.hasOwn(Object.fromEntries(w.answers.map((a) => [a.key, 1])), 'then')) { w = say('merab', w.ask, 'then', `tale ${k}`); all.push(w.en); }
+        told.push(all); w = say('merab', w.ask, 'more', `after tale ${k}`);
+      }
+      // And his toasts, with either of the two in the glass.
+      const toasts = []; for (let k = 0; k <= TOASTS.length; k += 1) { const what = k % 2 ? 'glass' : 'lemonade'; let t = speak('shalva', n(), { met: 1, last: 20, told: {} }); if (t.answers.map((a) => a.key).join() !== 'glass,lemonade,not') wrong.push('he does not ask'); t = say('shalva', t.ask, what, what); const all = []; let deed = {}; while (t.answers) { t = say('shalva', t.ask, 'then', what); all.push(t.en); deed = t.deed; } toasts.push([all, deed.wine ?? 0, deed.spend]); }
+      return { wrong, asks, told, all: ARMY.map(([, a, more]) => [a, ...more]), toasts, drinks: TOASTS.map(([, , more]) => more), heard, when: [[10.9, 0], [11, 0], [17.9, 0], [18, 0], [21, 0], [14, 0.8]].map(([hour, rain]) => CALLS.shalva.ask.when({ ...n(), hour, rain }, { at: {} })), junk: ['x', -3, 1.5, null].map((v) => turnOf('merab', { army: v })[0]), card: onCard('merab', { army: 1 }), text: JSON.stringify([ARMY, TOASTS]) };
+    });
+    expect(r.wrong).toEqual([]); expect(r.asks).toBe('yarn');
+    expect(r.told).toEqual([...r.all, r.all[0]]); expect(r.all.length).toBe(10); expect(r.toasts.map(([t]) => t)).toEqual([...r.drinks, r.drinks[0]]); for (const [i, [all, wine, spend]] of r.toasts.entries()) { expect(all.at(-1)).toMatch(/Gaumarjos[!.]$/); expect([wine, spend]).toEqual([i % 2 ? 3 : 0, 1]); }
+    expect(r.heard).toEqual({ army: 11, toast: 9 }); expect(r.when).toEqual([false, true, true, false, false, false]); // from eleven to six, when it is dry
+    expect(new Set(r.junk).size).toBe(1); expect(r.card.length).toBe(5); expect(r.card[1]).toBe(`“${r.all[1][0]}”`);
+    expect(r.text).not.toMatch(/\b(gun|rifle|shoot|shot|kill|enem|weapon|bomb|war)\b/i); // it is about the rain, and about a goat
+  });
+
+  test('is told in his yard, bit by bit, and is counted when it has been told to the end', async ({ page }) => {
+    await inTheStreet(page, { hour: 12, day: 13, neighbours: met('merab'), tales: { merab: tale(5) } });
+    const { ask, first } = await page.evaluate(async () => { const { ARMY } = await import('./yarns.js'); return { ask: ARMY.map(([, a]) => a), first: ARMY[0][2] }; });
+    expect((await talk(page, 'merab')).text).toBe(ask[0]); await expect(page.locator('#answers button')).toHaveText(['1🎖️ Tell me!', '2🙂 Another time']);
+    expect(await answer(page, 'go')).toBe(first[0]); await expect(page.locator('#answers button')).toHaveCount(2); expect(await answer(page, 'then')).toBe(first[1]); expect((await state(page)).kept.army ?? 0).toBe(0);
+    await expect(page.locator('#answers button')).toHaveCount(2); expect(await answer(page, 'then')).toBe(first[2]); expect((await state(page)).kept.army).toBe(1);
+    await expect(page.locator('#answers button')).toHaveText(['1😄 Have you got another?', '2👏 That was a good one']); expect(await answer(page, 'more')).toBe(ask[1]); expect(await answer(page, 'not')).toContain('It’ll keep'); await expect(page.locator('#answers button')).toHaveCount(0);
+    // He does not begin again the same day; and the next day it is with the next one. What he was told in between is not in the save as an answer.
+    expect((await talk(page, 'merab')).text).not.toBe(ask[1]); await itIs(page, { hour: 12, day: 14 }); expect((await talk(page, 'merab')).text).toBe(ask[1]);
+    const { neighbours, tales } = await state(page); expect(neighbours.merab.told).toEqual({ first: 'thanks', yarn: 'go' }); expect(Object.keys(tales.merab.at).sort()).toEqual(['fault', 'yarn']);
+  });
+
+  test('goes with a glass, or with a lemonade, or not now; and by day it is an hour, and no evening', async ({ page }) => {
+    await inTheStreet(page, { hour: 14, day: 9, neighbours: met('shalva'), tales: { shalva: tale(3) } });
+    expect((await talk(page, 'shalva')).text).toMatch(/What|What’ll/); await expect(page.locator('#answers button')).toHaveText(['1🍷 A small glass, then', '2🍋 A lemonade, please', '3👋 Not now, thank you']);
+    expect(await answer(page, 'not')).toContain('Not now!'); expect(await state(page)).toMatchObject({ hour: 14, sober: 0 }); await expect(page.locator('#answers button')).toHaveCount(0);
+    // Once a day; and a lemonade costs the hour, and nothing else.
+    expect((await talk(page, 'shalva')).text).not.toMatch(/What’ll you have|pour you|put in it/); await itIs(page, { hour: 14, day: 10 }); await talk(page, 'shalva'); await letGo(page, 14);
+    await answer(page, 'lemonade'); await answer(page, 'then'); await answer(page, 'then'); expect((await state(page)).hour).toBeLessThan(14.4); expect(await answer(page, 'then')).toMatch(/Gaumarjos!$/); await over(page, 15);
+    let now = await state(page); expect([now.kept.toast, now.sober, now.tales.shalva.table ?? null, now.tales.shalva.late ?? null]).toEqual([1, 0, null, null]);
+    // And with a glass nobody drives for three hours; but there is a chair in the evening all the same.
+    await itIs(page, { hour: 14, day: 11 }); await talk(page, 'shalva'); await letGo(page, 14); await answer(page, 'glass'); expect(await answer(page, 'cheers')).toContain('Gela’s'); await over(page, 15);
+    now = await state(page); expect(now.kept.toast).toBe(1); expect(now.sober).toBeGreaterThan(11 * 24 + 16.9); expect(now.sober).toBeLessThan(11 * 24 + 17.6); expect(await page.evaluate(() => notDriving())).toBe(true);
+    await itIs(page, { hour: 19, day: 11 }); expect((await talk(page, 'shalva')).text).toMatch(/What’ll you have|What can I give you/); expect(await page.evaluate(() => notDriving())).toBe(false);
+  });
+
+  test('and both call out to whoever goes past on foot, once a day', async ({ page }) => {
+    await load(page, { hour: 12, day: 13, neighbours: met('merab', 'shalva'), tales: { merab: tale(5), shalva: tale(3) } });
+    // Everything that is called to her in passing, from the first on: she may be near enough to one of them before she has gone anywhere.
+    await page.evaluate(() => { const s = window.Farm3DScene; window.calls = []; s.board(); s.travel('khoni'); s.alight(); new MutationObserver((all) => { for (const m of all) if (m.target.classList?.contains('speech-passing') && m.addedNodes.length) window.calls.push(m.target.lastElementChild.textContent); }).observe(document.body, { childList: true, subtree: true }); s.putHerAt(...s.nino7At(-4, 17)); });
+    await itIs(page, { hour: 12, day: 13 });
+    /* Stands for two seconds somewhere five to eight metres off: how often he has called by then. */
+    const past = (id) => page.evaluate(async (k) => {
+      const s = window.Farm3DScene; const p = s.khoniPeopleRun(0.05).find((q) => q.own === k); if (!p) return 'nobody'; let there = false;
+      for (let r = 4.5; r < 8 && !there; r += 0.7) for (let i = 0; i < 16 && !there; i += 1) { const [x, z] = [p.x + Math.sin(i * 0.39) * r, p.z + Math.cos(i * 0.39) * r]; there = !s.khoniHit(x, z, 0.3) && s.putHerAt(x, z, Math.atan2(p.x - x, p.z - z)); }
+      const until = performance.now() + 2500; while (performance.now() < until) await new Promise((d) => requestAnimationFrame(d)); return there ? window.calls.filter((c) => c === { shalva: 'Neighbour! Come in, a small one!', merab: 'Have I told you the one about …?' }[k]).length : 'nowhere to stand';
+    }, id);
+    expect([await past('shalva'), await past('merab'), await past('shalva'), await past('merab')]).toEqual([1, 1, 1, 1]);
+    // The next day again; but not to somebody who has been asked in already.
+    await standAt(page, -2, -9); await page.evaluate(() => { window.calls.length = 0; }); await itIs(page, { hour: 12, day: 14 }); await talk(page, 'shalva'); await answer(page, 'not'); expect([await past('shalva'), await past('merab')]).toEqual([0, 1]);
   });
 });
 
@@ -620,7 +689,7 @@ test.describe('What somebody is waiting for', () => {
       ];
       // What there has to be for each of them to come up at all.
       const pieces = { tales: { gela: { part: 1, on: 10, at: {}, seek: { belt: 0, hinge: 0, plug: 0 } } } };
-      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, gifthoney: { bag: { honey: 1 } }, giftsocks: { bag: { socks: 1 } }, giftball: { bag: { ball: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
+      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, gifthoney: { bag: { honey: 1 } }, giftsocks: { bag: { socks: 1 } }, giftball: { bag: { ball: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, yarn: { tales: { merab: { part: 99, on: 10, at: { help: 20 } } } }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
       const say = (id, now, ask) => {
         const w = speak(id, now, { met: 1, last: now.day, told: {} });
         const at = `${id} ${ask}`;
@@ -646,6 +715,6 @@ test.describe('What somebody is waiting for', () => {
     expect(r.n).toBeGreaterThan(30);
     expect(r.faults).toEqual(['rot', 'pig', 'hens', 'dog', 'light']);
     // Everything an answer can do is something script.js knows how to.
-    for (const deed of r.deeds) expect(['part', 'want', 'give', 'take', 'guard', 'away', 'gossip', 'pick', 'quiet', 'tune', 'seek', 'found', 'hush', 'spend', 'until', 'wine', 'jar', 'gift', 'unsaid', 'praise']).toContain(deed);
+    for (const deed of r.deeds) expect(['part', 'want', 'give', 'take', 'guard', 'away', 'gossip', 'pick', 'quiet', 'tune', 'seek', 'found', 'hush', 'spend', 'until', 'wine', 'jar', 'gift', 'unsaid', 'praise', 'heard', 'after']).toContain(deed);
   });
 });

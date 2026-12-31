@@ -114,17 +114,35 @@ test.describe('The neighbours: their houses', () => {
       }
       return out;
     });
-    expect(r.merab.found).toEqual(expect.arrayContaining(['swing', 'line', 'tub', 'parked']));
-    expect(r.shalva.found).toEqual(expect.arrayContaining(['table', 'bench', 'barrel', 'bottles', 'jar', 'grill']));
+    expect(r.merab.found).toEqual(expect.arrayContaining(['swing', 'line', 'flowers', 'arch', 'parked', 'stair']));
+    expect(r.shalva.found).toEqual(expect.arrayContaining(['table', 'bench', 'barrel', 'jar', 'grill', 'stair', 'parked']));
     expect(r.gela.found).toEqual(expect.arrayContaining(['workbench', 'engine', 'covered', 'tyres', 'parked']));
     expect(r.zhuzhuna.found).toEqual(expect.arrayContaining(['woodpile', 'pots']));
     // One table with room at it for the whole street; two lamps to work and to sit under.
     expect(r.shalva.seats).toBe(9);
     expect([r.shalva.lamps, r.gela.lamps, r.zhuzhuna.lamps]).toEqual([1, 1, 0]);
-    // The soldier's is a jeep. Of the other two, one has its front wheels up on something.
-    expect(r.merab.cars.map((c) => c.kind)).toEqual(['jeep']);
+    // The soldier's and Zurab's are white, both of them; of Gela's two one has its front wheels up on something.
+    for (const who of ['merab', 'shalva']) expect(r[who].cars.map((c) => c.kind), who).toEqual(['saloon']);
     expect(r.gela.cars.length).toBe(2);
     expect(r.gela.cars.filter((c) => c.pitch > 0.05).length).toBe(1);
+  });
+
+  test('the soldier’s and Zurab’s are gone in at up their stairs, and not from under them', async ({ page }) => {
+    test.setTimeout(240_000); await load(page); await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('khoni'); s.alight(); s.khoniTrafficOut(true); });
+    for (const [who, high] of [['merab', 1.64], ['shalva', 1.99]]) {
+      const r = await page.evaluate(async ([k, name]) => {
+        const s = window.Farm3DScene; const h = s.khoniHomes().find((q) => q.who === k); const { knock, up } = h.room; const near = () => { const p = s.farmerAt(); return Math.hypot(p.x - knock.x, p.z - knock.z); }; const frame = () => new Promise((d) => requestAnimationFrame(d));
+        // Under it, by the wall, there is nothing to knock at; and if she is put up there it is the floor that she is on.
+        const [a, b] = [Math.sin(h.yaw), Math.cos(h.yaw)]; s.putHerAt(h.gate.x + a * 1.2, h.gate.z + b * 1.2, h.yaw + Math.PI); await frame(); const below = [s.house().up, s.reachable()?.type ?? null];
+        // Sent to the door from the street she takes the stair, a step at a time, and is let in there.
+        s.goTo(knock.x, knock.z); const heights = [0]; const until = performance.now() + 90_000; while (near() > 0.35 && performance.now() < until) { s.walkOn(0.1); await frame(); const u = s.house().up; if (u !== heights.at(-1)) heights.push(u); }
+        for (let i = 0; i < 20; i += 1) { s.walkOn(0.05); await frame(); } const at = { near: near(), up: s.house().up, label: s.reachable()?.label ?? s.reachable()?.name, type: s.reachable()?.type, id: s.reachable()?.id };
+        await s.roomsReady(); const went = s.enter(`k-${k}`); const { room } = { room: s.interior()?.id }; s.leave(); await frame(); await frame();
+        return { below, up, at, steps: heights.length, most: Math.max(...heights.slice(1).map((v, i) => Math.abs(v - heights[i]))), went, room, out: [near(), s.house().up], name };
+      }, [who, who]);
+      expect(r.below[0], who).toBe(0); expect(r.up, who).toBeCloseTo(high, 2); expect(r.at, who).toMatchObject({ type: 'enter', id: `k-${who}` }); expect(r.at.up, who).toBeCloseTo(high, 2); expect(r.at.near, who).toBeLessThan(0.5);
+      expect(r.steps, who).toBeGreaterThan(6); expect(r.most, who).toBeLessThan(0.6); expect([r.went, r.room], who).toEqual([true, `k-${who}`]); expect(r.out[0], who).toBeLessThan(1); expect(r.out[1], who).toBeCloseTo(high, 2);
+    }
   });
 
   test('are theirs: no stranger goes in, or waits at the gate with an errand', async ({ page }) => {
@@ -232,12 +250,12 @@ test.describe('The neighbours: the people in them', () => {
     const swings = { tako: 'merab.yellow', vato: 'merab.red' };
     // He is at work on a Tuesday, and the children at school; and on a Sunday the hammering goes on.
     expect(found['tuesday morning']).toEqual({ ...line, gela: 'gela.under', zhuzhuna: 'zhuzhuna.balcony' });
-    expect(found['sunday morning']).toEqual({ ...line, merab: 'merab.jeep', gela: 'gela.under', zhuzhuna: 'zhuzhuna.balcony' });
+    expect(found['sunday morning']).toEqual({ ...line, merab: 'merab.boot', gela: 'gela.under', zhuzhuna: 'zhuzhuna.balcony' });
     expect(found['tuesday noon']).toEqual({ tsiala: 'merab.bench', gela: 'gela.hoist', zhuzhuna: 'zhuzhuna.balcony', shalva: 'shalva.gate' });
     expect(found['sunday noon']).toEqual({ ...found['tuesday noon'], merab: 'merab.path', ...swings });
     // Somebody is looking in over the fence.
     expect(found['tuesday afternoon']).toEqual({ ...swings, tsiala: 'merab.bench', gela: 'gela.under', zhuzhuna: 'zhuzhuna.fence', shalva: 'shalva.head' });
-    expect(found['tuesday evening']).toMatchObject({ merab: 'merab.jeep', nestan: 'merab.lawn', shalva: 'shalva.grill', gela: 'gela.bench' });
+    expect(found['tuesday evening']).toMatchObject({ merab: 'merab.boot', nestan: 'merab.lawn', shalva: 'shalva.grill', gela: 'gela.bench' });
     for (const d of ['tuesday', 'sunday']) expect(found[`${d} late`]).toEqual({});
   });
 
@@ -465,7 +483,7 @@ test.describe('The neighbours: the people in them', () => {
     await page.locator('.town-map').click();
     const before = await written();
     expect(before).toEqual(expect.arrayContaining(['Farm house', 'Gela']));
-    for (const name of ['Merab', 'Shalva', 'Zhuzhuna']) expect(before).not.toContain(name);
+    for (const name of ['Merab', 'Zurab', 'Zhuzhuna']) expect(before).not.toContain(name);
     // Whoever is told by one of a family knows the house, and it has one name.
     await page.keyboard.press('Escape');
     await page.evaluate(() => { window.Farm3DBridge.neighbours.told('tsiala', 'first', 'thanks'); });
@@ -473,7 +491,7 @@ test.describe('The neighbours: the people in them', () => {
     const after = await written();
     expect(after).toContain('Merab');
     expect(after).not.toContain('Tsiala');
-    expect(after).not.toContain('Shalva');
+    expect(after).not.toContain('Zurab');
   });
 
   test('a save cannot make them remember what nobody could have said', async ({ page }) => {

@@ -2875,13 +2875,14 @@ export function buildInterior(spec, { anisotropy = 1, shadows = false, rich = fa
   update(0, 0);
 
   /* And what there is to be looked at, from where one stands to look at it. */
-  const looks = (design.looks ?? []).map(({ id, name, at: [x, y, z], from: [a, b], wide = 0.8 }) => ({ id, name, ...toWorld(x, z), y, wide, stand: toWorld(a, b) }));
+  const looks = (design.looks ?? []).map(({ id, name, ask, there, at: [x, y, z], from: [a, b], wide = 0.8 }) => ({ id, name, ask, there, ...toWorld(x, z), y, wide, stand: toWorld(a, b) }));
 
   // Where whoever has slept here is standing in the morning.
   const rest = design.rest && { ...toWorld(...design.rest.at), yaw: spec.yaw + design.rest.yaw };
 
   return {
-    scene, solids, walk, door, toLocal, update, atCounter, stock, looks, show, rest, undo,
+    scene, solids, walk, door, toLocal, update, atCounter, stock, show, rest, undo,
+    get looks() { return looks.filter((l) => !l.there || l.there(company)); }, // and one that is somebody, while they are in
     // The window display's extent in the room's frame, or null.
     display: displayBox.isEmpty() ? null : { min: displayBox.min.toArray(), max: displayBox.max.toArray() },
     /* The room as its shop window shows it: without the street wall and

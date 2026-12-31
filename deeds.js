@@ -42,6 +42,7 @@
  *   major    the day that he came
  *   fuel     the last day that there is any of the good one in the tank
  *   blood    the day that they last gave some
+ *   army     how many of Merab's tales they have heard, and toast, how many of Zurab's
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -97,7 +98,7 @@ export function clean(kept) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const out = {};
   const put = (name, v) => { if (v) out[name] = v; };
-  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids', 'insured', 'claim', 'form', 'forms', 'bench', 'patrol', 'coat', 'major', 'fuel', 'blood']) put(name, whole(k[name]));
+  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids', 'insured', 'claim', 'form', 'forms', 'bench', 'patrol', 'coat', 'major', 'fuel', 'blood', 'army', 'toast']) put(name, whole(k[name]));
   put('cases', whole(k.cases, 2 ** CASES.length - 1)); put('plays', whole(k.plays, 2 ** PLAYS.length - 1)); put('name', nameOf(k.name));
   if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };

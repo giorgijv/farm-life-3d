@@ -399,7 +399,7 @@ and somebody who writes down what the farm is called: it is on a board over the 
 and walnuts, and a hive to take home; at the bus station four kiosks, and a ticket office with a day in Kutaisi, where the
 harvest fetches a third more and one comes back with a postcard; and there is a guest house for a night that nobody hammers in.
 **And one can knock at the neighbours'.** At Merab's somebody is always just about to eat, at Zhuzhuna's one walks on newspaper,
-at Gela's there is an engine on the table, and at Shalva's there is one chair too many, on purpose. Who is in is whoever is not
+at Gela's there is an engine on the table, and at Zurab's there is one chair too many, on purpose. Who is in is whoever is not
 out in the street; and what they have there is not to be had in any shop.
 **And at everybody else's**: some three hundred and fifty houses and six flats, each with somebody else's name on the door, a photograph on the wall that
 there is something to be said about, and the one thing that is made there: honey, stockings, a handle for one's spade, tea to sleep on.
@@ -416,13 +416,15 @@ way, or wave for the minibus. Then comes the first day, one thing at a time, fro
 the first bed to the first hen. A game that was going already is offered it once,
 keeps everything it has, and can have it later from the Market tab.
 
-**The four houses round it are somebody's**: a soldier's over the road, with a swing in the yard;
-beside it one with a long table under the vines; next door on the left a yard full of cars; and over the side street a gate that is shut.
+**The four houses round it are somebody's**: a soldier's over the road, with a white car in the yard, its boot open, and a stair up to the balcony;
+beside it Zurab's, over a garage, with a long table under the vines; next door on the left a yard full of cars; and over the side street a gate that is shut.
 Eight people live in them, always the same ones, each where they would be at that hour of that day. They ask, you choose what to say, and they remember it.
 **And they have stories.** The soldier sees to the fence, goes away for three days and leaves his
 wife saying that they need nothing, and comes over to pick when there is plenty ripe; she over the
 side street finds fault, and what is not seen to is all over the bazaar by noon, at a tenth less
 that day. What somebody could do with is in the note and on the map, and can be put off (`tales.js`).
+**Or they just tell something.** Merab has ten tales of the army, one bit at a time, none of them about anything worse than rain;
+and Zurab has a small one for whoever goes past, wine or lemonade, and something to drink to with it. Up their stairs they go on with it indoors (`yarns.js`).
 
 `docs/STORY.md` is the story of the game looked at from end to end, and `docs/NEIGHBOURS_PLAN.md` what the neighbours are for, one step at a time.
 `docs/NINO7_PLAN.md` is the plan it was moved to, one step at a time.
@@ -661,7 +663,7 @@ under Market → The clock without anything on the farm noticing:
 
 **The neighbours.** Round number 7 live the same people every day. Merab, a soldier,
 across the street, with his family; Zhuzhuna over the side street, who does not like it;
-Gela next door, who mends cars, on Sundays and at night too; and Shalva, whose table is
+Gela next door, who mends cars, on Sundays and at night too; and Zurab, whose table is
 never empty. They remember what is said to them. Each has a story of a few parts, and each
 is of some use on the farm, or in the way. A glass of wine is always asked and never
 assumed, a lemonade will do, and nobody drives after one. When all four know the farmer
@@ -803,11 +805,12 @@ offline once loaded.
 - `khonihomes.js` — Khoni's plots, houses, yards, gardens, fences and trees
 - `yards.js` — which of those are drawn: the ones that can be seen, a square of the
   town at a time
-- `nextdoor.js` — the four houses round number 7, and what is in their yards
+- `nextdoor.js` — the four houses round number 7, and what is in their yards; `across.js` is the soldier's and Zurab's, with their stairs
 - `neighbours.js` — whoever lives in them: how they look and where they are when
 - `sayings.js` — and what they say
 - `tales.js` — what comes of knowing them: the parts of each story, what comes round again, and
   what each answer does, for `script.js` to do
+- `yarns.js` — what the soldier tells about the army, and what Zurab drinks to
 - `howfar.js` — and how far each house has got, without a word of it, for the map and for who is where
 - `feast.js` — the long table under the grapes, for the evening they are all at it
 - `nino7.js` — number 7, St. Nino Street: its wall, gates, house, grapes and trees
@@ -1272,8 +1275,8 @@ phone both ways up.
 
 `tests/neighbours.spec.js` covers the four houses round number 7 and who lives in them: that
 everybody is where they would be at that hour and can get there on foot, that they remember
-what was said to them, and that what they say fits on a phone. `tests/tales.spec.js` plays the
-story of each of them, and what it does to the farm and to the night; `tests/feast.spec.js` the
+what was said to them, that the soldier's and Zurab's are gone in at up their stairs, and that what they say fits on a phone. `tests/tales.spec.js` plays the
+story of each of them, and what it does to the farm and to the night, and has every tale and toast told; `tests/feast.spec.js` the
 other letter, telling all four of them, and the evening under the grapes, missed and not missed.
 
 `tests/dogs.spec.js` pets a dog in the street: that her hand is on its head and not in it, that

@@ -1497,6 +1497,7 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
         who is out already is one of them. */
     resident: (id) => { const r = living.find((k) => k.id === id); return r?.p && !r.p.gone ? r.p : null; },
     /** Whether they are at one of their places, by its name: 'nino7.bed0'. */
+    ownOf: (id) => { const p = living.find((k) => k.id === id)?.p; return p && !p.gone ? p : null; },
     isAt: (id, place) => { const r = living.find((k) => k.id === id); return !!r?.p && !r.p.gone && r.p.do === 'own' && r.p.spot === own[place]; },
     /** Those of them who are over at somebody else's, or on their way there or back. */
     /** Whether a seat of somebody's is one that she may sit down on, just now. */

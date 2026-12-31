@@ -114,7 +114,7 @@ test.describe('The arrival', () => {
     // How far from the gate, and whether the camera is on it.
     const got = await page.evaluate(async () => {
       const s = window.Farm3DScene; const { x, z } = s.nino7().wicket; const [a, b] = s.nino7At(0, 60); const n = Math.hypot(a - x, b - z); const [u, v] = [(a - x) / n, (b - z) / n]; const out = [];
-      for (const [far, back] of [[6.8, true], [11, false], [11, true]]) {
+      for (const [far, back] of [[6.8, true], [12, false], [12, true]]) { // between the trees in the yard over the road
         const [p, q] = [x + u * far, z + v * far]; const yaw = Math.atan2(u, v) + (back ? 0 : Math.PI);
         const stood = s.putHerAt(p, q, yaw); s.khoniStandBehind(p, q, yaw); for (let k = 0; k < 3; k += 1) await new Promise((r) => requestAnimationFrame(r));
         out.push([stood, s.khoniLife().said?.name ?? null]);

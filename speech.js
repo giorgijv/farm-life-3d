@@ -135,12 +135,12 @@ export function buildSpeech({ host, onDrop, onGo }) {
       heard.textContent = `${name}: ${en}`;
     },
     /** A word from somebody she is walking past. */
-    pass({ ka, en, at, now }) {
+    pass({ ka, en, at, now, ms = 1900 }) {
       const b = passing.find((k) => !k.at);
       if (!b) return;
       b.el.replaceChildren(line('span', ka, 'ka', 'ka'), line('span', en));
       b.el.hidden = false;
-      Object.assign(b, { at, until: now + 1900, w: 0 });
+      Object.assign(b, { at, until: now + ms, w: 0 });
     },
     /** What she is bringing, over the head of whoever is waiting for it. */
     waiting(emoji, at) {

@@ -52,7 +52,7 @@ const knock = (page, id, hour = null, day = null, rain = 0) => page.evaluate(([k
 
 test('one knocks, and not at any hour; and nobody opens who is somewhere else', async ({ page }) => {
   await inTheStreet(page);
-  for (const [id, name, from, to] of [['k-merab', 'Merab’s', 7.5, 21.5], ['k-zhuzhuna', 'Zhuzhuna’s', 8, 21], ['k-gela', 'Gela’s', 8, 23], ['k-shalva', 'Shalva’s', 9, 23.5]]) {
+  for (const [id, name, from, to] of [['k-merab', 'Merab’s', 7.5, 21.5], ['k-zhuzhuna', 'Zhuzhuna’s', 8, 21], ['k-gela', 'Gela’s', 8, 23], ['k-shalva', 'Zurab’s', 9, 23.5]]) {
     const opens = `${String(Math.floor(from)).padStart(2, '0')}:${from % 1 ? '30' : '00'}`;
     for (const h of [from - 0.1, to + 0.1]) { const r = await knock(page, id, h % 24); expect(r, `${name} at ${h}`).toMatchObject({ went: false, in: null, label: expect.stringContaining(`🌙 Not before ${opens}, at ${name}`) }); if (h < 12) expect(r.says).toBe(`🌙 There is no light on. One does not knock at ${name} before ${opens}.`); await page.waitForTimeout(h < 12 ? 100 : 4100); }
     for (const h of [from + 0.1, to - 0.1]) expect(await knock(page, id, h), `${name} at ${h}`).toMatchObject({ went: true, in: id, label: expect.stringContaining(`🚪 Knock at ${name}`), says: expect.stringMatching(/“.{12,}”/) });
@@ -63,7 +63,7 @@ test('one knocks, and not at any hour; and nobody opens who is somewhere else', 
   for (const id of ['k-merab', 'k-shalva']) expect(await out(id, 18)).toBe('🍇 Nobody is in. They are all at your table, and there is a place free.');
   expect(await out('k-gela', 16.5)).toContain('Gela is at the bus station'); expect((await knock(page, 'k-gela', 15.5)).in).toBe('k-gela');
   await page.evaluate(() => { window.st.feast = null; Object.assign(window.st.tales.shalva, { part: 1, on: window.st.day - 2 }); });
-  expect(await out('k-shalva', 9.5)).toContain('Shalva is at your gate'); expect((await knock(page, 'k-shalva', 13)).in).toBe('k-shalva');
+  expect(await out('k-shalva', 9.5)).toContain('Zurab is at your gate'); expect((await knock(page, 'k-shalva', 13)).in).toBe('k-shalva');
   expect(page.broke).toEqual([]);
 });
 
@@ -72,9 +72,9 @@ test('who is not out in the street is in, and nobody is in both places', async (
   // The day of the week is the day by seven: 10 is a Wednesday, and 13 a Saturday.
   for (const [day, hour, rain, n, who] of [
     [10, 12, 0, 0, 'school, work, and the bench'], [10, 13, 0, 1, 'Tsiala has come in'], [10, 14.35, 0, 3, 'and two are back from school'], [10, 17, 0, 0, 'all of them are out'],
-    [10, 20.5, 0, 3, 'Merab is still at the jeep'], [10, 21.2, 0, 2, 'and now the little ones are in bed'], [13, 13.5, 0, 4, 'on a Saturday'], [10, 12, 1, 1, 'rain'], [10, 16, 1, 3, 'rain, after school'], [13, 11, 1, 4, 'rain, on a Saturday'],
+    [10, 20.5, 0, 3, 'Merab is still at his car'], [10, 21.2, 0, 2, 'and now the little ones are in bed'], [13, 13.5, 0, 4, 'on a Saturday'], [10, 12, 1, 1, 'rain'], [10, 16, 1, 3, 'rain, after school'], [13, 11, 1, 4, 'rain, on a Saturday'],
   ]) expect((await knock(page, 'k-merab', hour, day, rain)).guests, who).toBe(n);
-  // The other three live alone. At Shalva's there is somebody all the same, if they can not sit outside.
+  // The other three live alone. At Zurab's there is somebody all the same, if they can not sit outside.
   for (const id of ['k-zhuzhuna', 'k-gela']) expect((await knock(page, id, 16, 10, 1)).guests, id).toBe(0);
   expect((await knock(page, 'k-shalva', 15, 10, 0)).guests).toBe(0); expect((await knock(page, 'k-shalva', 15, 10, 1)).guests).toBeGreaterThan(1);
   // Whoever opens was outside a moment ago, and comes in with her: out there nobody is left standing who is in here as well.
@@ -87,6 +87,23 @@ test('who is not out in the street is in, and nobody is in both places', async (
   expect(r).toEqual({ outside: true, while: false, in: 'k-gela', after: true }); expect(page.broke).toEqual([]);
 });
 
+test('indoors Merab tells one while he is in, and Zurab says what he is drinking to; and each time it is the next', async ({ page }) => {
+  await inTheStreet(page, { hour: 13.5 });
+  /* Walked up to whatever it is, and the button pressed: what it said, and what is on the card then. */
+  const ask = (id, look) => page.evaluate(async ([id2, l]) => {
+    const s = window.Farm3DScene; const t = s.interior().looks.find((q) => q.id === l); if (!t) return null; s.goTo(t.stand.x, t.stand.z); const far = () => { const p = s.interior().at; return Math.hypot(p.x - t.stand.x, p.z - t.stand.z); }; for (let i = 0; i < 200 && far() > 0.15; i += 1) { s.walkOn(0.1); await window.pictures(1); } await window.pictures(3); const label = document.getElementById('actionPrompt').textContent; 
+    window.runPrompt(); const box = document.getElementById('counter'); for (let i = 0; i < 300 && box.hidden; i += 1) await window.pictures(1); const r = { got: far() < 0.2, label, open: !box.hidden, title: box.querySelector('h2').textContent, card: [...box.querySelectorAll('.counter-card p')].map((p) => p.textContent) }; box.querySelector('.counter-shut').click(); return { ...r, id2 };
+  }, [id, look]);
+  const { army, toasts } = await page.evaluate(async () => { const { ARMY, TOASTS } = await import('./yarns.js'); return { army: ARMY.map(([a]) => a), toasts: TOASTS.map(([a]) => a) }; });
+  // On a Wednesday at noon he is at work, and his chair is empty; on a Saturday he is in it.
+  await knock(page, 'k-merab', 13.5, 10); expect(await ask('k-merab', 'yarn')).toBeNull(); expect((await ask('k-merab', 'chest')).title).toBe('His box from the army');
+  await knock(page, 'k-merab', 13.5, 13); for (const name of army.slice(0, 3)) { const r = await ask('k-merab', 'yarn'); expect(r).toMatchObject({ open: true, title: name }); expect(r.label).toContain('Ask Merab about the army'); expect(r.card.length).toBe(4); }
+  await knock(page, 'k-shalva', 13.5, 13); for (const name of toasts.slice(0, 2)) { const r = await ask('k-shalva', 'yarn'); expect(r).toMatchObject({ open: true, title: name }); expect(r.card.at(-1)).toMatch(/Gaumarjos[!.]”$/); }
+  // And whatever else there is to look at in the two rooms is walked up to round the furniture, the hatch and the horns at the back too.
+  for (const [id, all] of [['k-shalva', ['toasts', 'horns', 'hatch', 'clock']], ['k-merab', ['chest', 'trail', 'duties', 'heights']]]) { await knock(page, id, 13.5, 13); for (const look of all) expect(await ask(id, look), look).toMatchObject({ got: true, open: true, label: expect.stringContaining('Look at') }); }
+  expect(await page.evaluate(() => [window.st.kept.army, window.st.kept.toast])).toEqual([3, 2]); expect(page.broke).toEqual([]);
+});
+
 test('what they have there is had once a day, whatever it is, and tomorrow again; and that is kept', async ({ page }) => {
   await inTheStreet(page, { hour: 13 });
   await page.evaluate(() => window.knock('k-gela'));
@@ -97,7 +114,7 @@ test('what they have there is had once a day, whatever it is, and tomorrow again
   expect(await page.evaluate(() => { window.st.quick = null; const r = window.buy('k-gela', 'flask'); window.saveState?.(); return [r.done, window.st.coins]; })).toEqual([false, 894]);
   const again = await page.evaluate((k) => { const kept = JSON.parse(localStorage.getItem(k)).kept; return kept.had; }, SAVE_KEY); expect(again).toEqual({ day: 10, of: ['flask'] });
   // And it goes by the name: no two houses have the same. (Gela's coffee was once the end of Zhuzhuna's.)
-  expect(await page.evaluate(() => { const all = []; for (const h of [9, 14, 20]) { window.itIs = h; for (const id of ['k-merab', 'k-zhuzhuna', 'k-gela', 'k-shalva']) for (const l of window.lines(id)) if (l.does.daily) all.push(`${id} ${l.does.daily[0]}`); } window.itIs = 13; const names = [...new Set(all)].map((n) => n.split(' ')[1]); return { n: names.length, one: new Set(names).size }; })).toEqual({ n: 14, one: 14 });
+  expect(await page.evaluate(() => { const all = []; for (const h of [9, 14, 20]) { window.itIs = h; for (const id of ['k-merab', 'k-zhuzhuna', 'k-gela', 'k-shalva']) for (const l of window.lines(id)) if (l.does.daily) all.push(`${id} ${l.does.daily[0]}`); } window.itIs = 13; const names = [...new Set(all)].map((n) => n.split(' ')[1]); return { n: names.length, one: new Set(names).size }; })).toEqual({ n: 16, one: 16 });
   // Potatoes are another matter, and so is somebody else's coffee.
   const r = await page.evaluate(() => { window.st.farmerFedUntil = Date.now() + 1000; const o = { potatoes: window.buy('k-gela', 'potatoes').done }; o.hers = window.buy('k-zhuzhuna', 'cup').done; window.st.day += 1; window.st.quick = null; o.tomorrow = window.buy('k-gela', 'flask').done; o.kept = window.st.kept.had; return o; });
   expect(r.potatoes).toBe(true); expect(r.tomorrow).toBe(true); expect(r.kept).toEqual({ day: 11, of: ['flask'] }); expect(r.hers).toBe(true);

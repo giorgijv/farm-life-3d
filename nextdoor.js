@@ -13,8 +13,9 @@
  */
 import { KIND } from './blocks.js';
 import { LONG, LOT, lotToTown } from './plot.js';
-import { cottage, dice, frontFence, oda, railFence, standing, tree, twoStorey, vines } from './khonihomes.js';
-import { dropAt, fitOut, gasPipe, tube, washing } from './fittings.js';
+import { cottage, dice, frontFence, railFence, standing, tree, twoStorey, vines } from './khonihomes.js';
+import { IRONWORK, ring, smallHouse, soldiers, zurabs } from './across.js';
+import { dish, downpipe, dropAt, fitOut, gasPipe, gutter, tube, washing } from './fittings.js';
 import { madeOf } from './surfaces.js';
 
 const OLD = '#8b8f8c';
@@ -25,7 +26,7 @@ const RUST = '#6f4335';
 madeOf('iron', '#6d7378', '#c4502f', '#2f5f8a', RUST);
 madeOf('cloth', CANVAS, '#f1ece0', '#b8433a');
 madeOf('painted', RUBBER, GLASS, '#e8e4d8', '#7a1f24');
-madeOf('concrete', '#a59d8f');
+madeOf('concrete', '#a59d8f', '#8c887c');
 madeOf('earth', '#b39f80');
 madeOf('wood', '#7a5636', '#9a7148');
 
@@ -165,26 +166,30 @@ function put(blocks, solids, views, pen, near, make, x, z, o, seed, h = null) {
   views.box(...house.world(0, 0), o.w + 1, o.d + 0.9, pen.yaw, built.top, 'house').y0 = built.built.eaves - 0.1;
   if (blocks.grained) fitOut(house, nearHouse, seed * 131 + 17, built.built);
   if (built.out > 0.4) {
-    const wide = make === oda ? 1.5 : 1.1;
-    solids.box(...house.world(built.sx, o.d / 2 + built.out / 2), wide, built.out, pen.yaw, 1, 'stair');
-    views.box(...house.world(built.sx, o.d / 2 + built.out / 2), wide, built.out, pen.yaw, Math.max(1.9, (built.built.floor ?? 1) + 0.95), 'stair').y0 = 0.8;
+    solids.box(...house.world(built.sx, o.d / 2 + built.out / 2), 1.1, built.out, pen.yaw, 1, 'stair');
+    views.box(...house.world(built.sx, o.d / 2 + built.out / 2), 1.1, built.out, pen.yaw, Math.max(1.9, (built.built.floor ?? 1) + 0.95), 'stair').y0 = 0.8;
   }
   return { ...built, house, doorX: x + built.sx, foot: z + o.d / 2 + built.out, h };
 }
 
-/** What the rest of the town knows a home by: see buildPlot in khonihomes.js. */
-function known(blocks, plot, pen, o, { house, built, top, doorX, foot, out, sx, door = sx }, gate, more) {
-  const [gx, gz] = pen.world(...gate);
-  const [dx, dz] = pen.world(doorX, foot + 0.35);
-  const [kx, kz] = more.shut ? pen.world(gate[0] - 0.62, gate[1] + 0.2) : [dx, dz]; const [ix, iz] = house.world(door, built.wallFront + 0.5);
+/** What the rest of the town knows a home by: see buildPlot in khonihomes.js. And of the two that are lived
+    in upstairs (across.js), what is climbed to be let in there; `more.door` is where their own go in, on the ground. */
+function known(blocks, plot, pen, { house, pen: raised, built, top, doorX, foot, out, sx, door = sx, o, inside, climb }, gate, more) {
+  const at = house ?? raised.from(built.body.x, built.body.z); const [gx, gz] = pen.world(...gate);
+  const [dx, dz] = pen.world(...(more.door ?? [doorX, foot + 0.35]));
+  const [kx, kz] = more.shut ? pen.world(gate[0] - 0.62, gate[1] + 0.2) : [dx, dz];
+  const spot = ([x, z]) => ({ x, z }); const { w, d } = o ?? built;
   return {
-    id: plot.id, who: plot.who, kind: o.kind, x: plot.x, z: plot.z, yaw: plot.yaw, w: plot.w, d: plot.d, street: plot.street,
-    house: { x: house.x, z: house.z, w: o.w, d: o.d, yaw: plot.yaw, h: top },
+    id: plot.id, who: plot.who, kind: o?.kind ?? 'brick', x: plot.x, z: plot.z, yaw: plot.yaw, w: plot.w, d: plot.d, street: plot.street,
+    house: { x: at.x, z: at.z, w, d, yaw: plot.yaw, h: top },
     gate: { x: gx, z: gz }, // Through a door on the ground they can be seen to go; up a flight of steps they are not.
-    door: { x: dx, z: dz, deep: o.kind === 'cottage' ? out + 0.8 : 0 }, bench: null,
+    door: { x: dx, z: dz, deep: more.deep ?? (o?.kind === 'cottage' ? out + 0.8 : 0) }, bench: null,
     // For whoever is let in: the house alone, its own front door, and where one stands to knock.
-    room: { id: plot.who, x: house.x, z: house.z, yaw: plot.yaw, w: o.w, d: o.d, face: built.wallFront, door: { x: ix, z: iz }, knock: { x: kx, z: kz } },
-    ...(blocks.grained && { drop: (() => { const [x, y, z] = dropAt(built, 1); const [a, b] = house.world(x, z); return [a, y, b]; })() }),
+    room: { id: plot.who, x: at.x, z: at.z, ...(inside
+      ? { yaw: plot.yaw + inside.turn, w: inside.w, d: inside.d, face: inside.face, door: spot(raised.world(...inside.door)), knock: spot(raised.world(...inside.knock)), up: inside.high }
+      : { yaw: plot.yaw, w, d, face: built.wallFront, door: spot(house.world(door, built.wallFront + 0.5)), knock: { x: kx, z: kz }, up: 0 }) },
+    climb: climb ?? null,
+    ...(blocks.grained && { drop: (() => { const [x, y, z] = dropAt(built, 1); const [a, b] = (house ?? raised).world(x + built.body.x, z); return [a, y, b]; })() }),
     // Nobody but their own goes in and out of it, and this is how far it goes.
     often: 0, yard: (more.ring ?? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [(a * plot.w) / 2, (b * plot.d) / 2])).map(([x, z]) => pen.world(x, z)),
     cars: more.cars ?? [], lamps: more.lamps ?? [], places: more.places, shut: !!more.shut,
@@ -201,16 +206,9 @@ function post(pen, x, z, turn = 0, { stand = null, ...more } = {}) {
   return { x: a, z: b, yaw: pen.yaw + turn, how: more.high ? 'sit' : 'stand', ...more, stand: { x: u, z: v } };
 }
 
-/** The bench by a gate, on the street. */
-function roadside(pen, solids, x, z) {
-  pen.box(x, 0.36, z, 1.5, 0.07, 0.36, '#a07448', 'B');
-  for (const s of [-1, 1]) pen.box(x + s * 0.6, 0, z, 0.1, 0.36, 0.3, '#8a8f92', 't');
-  solids.box(...pen.world(x, z), 1.5, 0.36, pen.yaw, 0.45, 'bench');
-}
-
-/** Grapes over a frame of iron, from corner to corner. */
-function arbour(blocks, pen, solids, views, x0, z0, x1, z1, h, seed) {
-  for (const x of [x0, x1]) {
+/** Grapes over a frame of iron, from corner to corner; or from the wall of the house, on the left. */
+function arbour(blocks, pen, solids, views, x0, z0, x1, z1, h, seed, wall = false) {
+  for (const x of wall ? [x1] : [x0, x1]) {
     for (let i = 0; i < 3; i += 1) {
       const z = z0 + ((z1 - z0) * i) / 2;
       pen.box(x, 0, z, 0.08, h, 0.08, OLD, 't');
@@ -228,57 +226,90 @@ function arbour(blocks, pen, solids, views, x0, z0, x1, z1, h, seed) {
 /* Across the street: Merab's, with a family in it                        */
 /* -------------------------------------------------------------------- */
 
-/* Everything where it belongs. A white fence, white stones along the path, two
-   old tyres painted and planted, the jeep with its nose to the road; and a swing,
-   a ball and a small bicycle, which are not where they belong. */
+/** What is fixed to a house that is in two pieces: the gutters, and a pipe down where there is a corner for it. */
+function drained(near, { eaves, half, front, back }, pipes) {
+  gutter(near, -half, half, eaves + 0.075, front, 1); gutter(near, -half, half, eaves + 0.075, back, -1);
+  for (const [x, wall, way] of pipes) downpipe(near, x, eaves + 0.075, way > 0 ? front : back, way, wall);
+}
+
+/** One leaf of a gate that a smith has made: bars, twice as many below as above so that no hen gets through,
+    and rings along it. It is hung at the pen's own spot, and goes `w` along its x. */
+function scrolled(pen, near, w, h, hex) {
+  const s = Math.sign(w); const m = w / 2; const l = Math.abs(w); pen.made('iron'); near.made('iron');
+  for (const x of [0, w]) pen.box(x + (x ? -s : s) * 0.025, 0.08, 0, 0.05, h - 0.08, 0.05, hex, ''); for (const [y, t] of [[0.1, 0.05], [0.66, 0.04], [h - 0.3, 0.035], [h - 0.05, 0.05]]) pen.box(m, y, 0, l, t, 0.045, hex, 'B');
+  const n = Math.round(l / 0.15); for (let i = 1; i < 2 * n; i += 1) near.box((w * i) / n / 2, i % 2 ? 0.13 : 0.1, 0, 0.034, i % 2 ? 0.55 : h - 0.4, 0.034, hex, i % 2 ? 'B' : 'tB'); // a thinner one is gone from the picture before one is over the road
+  const k = Math.round(l / 0.3); for (let i = 0; i < k; i += 1) ring(near, (w * (i + 0.5)) / k, h - 0.17, 0, 0.11, 'z', hex); for (let i = 0; i < k; i += 1) { ring(near, (w * (i + 0.5)) / k, 0.98 + (h - 1.5) / 2, 0, 0.1, 'z', hex); near.ball((w * (i + 0.5)) / k, h + 0.03, 0, 0.022, 0.07, 0.022, hex); }
+  pen.made(); near.made();
+}
+
+/** The lid of a car's boot, up; what is under it, which is dark; and what is in that. Where the car is, and as it stands. */
+function openBoot(pen, near, x, z, turn, hex) {
+  const p = pen.from(x, z, turn); const [y, front, rear, w] = [0.885, -1.3, -1.9, 0.62];
+  p.made('painted'); p.box(0, y - 0.03, (front + rear) / 2, 2 * w, 0.07, front - rear, '#1d1c1b', '');
+  // Hinged at the front of it, and a little past upright. There is a hand's breadth of rim round it, and that is white inside too.
+  const lid = [[-w, y + 0.02, front], [w, y + 0.02, front], [w, y + 0.6, front - 0.2], [-w, y + 0.6, front - 0.2]]; p.quad(...lid.map(([a, b, c]) => [a, b, c - 0.025]).reverse(), hex).quad(...lid, hex);
+  p.quad([-w, y + 0.6, front - 0.225], [w, y + 0.6, front - 0.225], [w, y + 0.6, front - 0.2], [-w, y + 0.6, front - 0.2], hex); for (const s of [-1, 1]) tube(p, [s * 0.52, y, front - 0.05], [s * 0.52, y + 0.42, front - 0.16], 0.012, OLD, 4);
+  // A sack of something, a box, and the end of a tool with a red handle: he has been to the bazaar, or he is going.
+  const n = near.from(x, z, turn); n.made('cloth').ball(-0.3, y + 0.06, -1.6, 0.24, 0.13, 0.2, '#cdbb93', 0.12, 3); n.made('wood').box(0.24, y + 0.03, -1.62, 0.42, 0.16, 0.3, '#a07448'); for (let i = 0; i < 5; i += 1) n.made('leaf').ball(0.12 + (i % 3) * 0.12, y + 0.2, -1.68 + (i % 2) * 0.12, 0.06, 0.06, 0.06, i % 2 ? '#5f9147' : '#c94f4f', 0.1, i); plain(n);
+  tube(n, [-0.05, y + 0.02, -1.86], [0.02, y + 0.1, -1.4], 0.016, '#b8433a', 5); plain(p);
+}
+
+/** An old wall of cement along the street, with a coping, and the wet up the bottom of it. */
+function cement(pen, near, solids, xa, xb, z, h, hex) {
+  const [m, l] = [(xa + xb) / 2, xb - xa]; pen.box(m, 0, z, l, h, 0.2, hex).box(m, h, z, l + 0.06, 0.08, 0.3, hex, 'B'); const n = Math.max(1, Math.round(l / 2.2));
+  for (let i = 0; i <= n; i += 1) near.box(xa + (l * i) / n, 0, z, 0.26, h - 0.01, 0.26, hex, 't'); solids.wall(...pen.world(xa, z), ...pen.world(xb, z), 0.2, h);
+}
+
+/* Everything where it belongs: the yard is laid with slabs and swept, there are roses, and the boot of the
+   car is open, because he has either just come or is just going. The swing, a ball and a small bicycle
+   are not where they belong. */
 function merabs(blocks, solids, views, plot) {
   const [hw, hd] = [plot.w / 2, plot.d / 2];
   const pen = blocks.at(plot.x, plot.z, plot.yaw).on('solid');
   const near = blocks.at(plot.x, plot.z, plot.yaw).on('near');
   ground(blocks, pen, [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], 0.012, '#8fb761', 0.35);
-  const o = { kind: 'cottage', w: 7, d: 5.6, wall: '#f4ead4', roof: '#b0533f', trim: '#f7f3e8', sx: 0 };
-  const home = put(blocks, solids, views, pen, near, cottage, -0.7, -3.3, o, 7401);
-  const gx = home.doorX;
+  const home = soldiers(pen, near, solids, views, dice(7401)); const { built } = home;
+  if (blocks.grained) { drained(home.near, built, [[built.body.x - built.w / 2 + 0.12, built.wallFront, 1], [built.body.x - built.w / 2 + 0.12, built.wallBack, -1], [built.body.x + built.w / 2 - 0.12, built.wallBack, -1]]); dish(home.near.from(built.body.x - built.w / 2, 0, -Math.PI / 2), 0.6, built.eaves - 0.7, 0.5, 0.36); }
+  const back = smallHouse(pen, near, solids, views, dice(7402), { x: 4.75, z: -4.6, w: 3.4, d: 3.2 });
 
-  ground(blocks, pen, [[gx - 0.6, hd + 0.5], [gx + 0.6, hd + 0.5], [gx + 0.6, home.foot], [gx - 0.6, home.foot]], 0.024, '#c9bfa8', 0.1, 0.5);
-  for (let z = home.foot + 0.5; z < hd - 0.4; z += 0.86) for (const s of [-1, 1]) pen.made('painted').ball(gx + s * 0.76, 0.06, z, 0.15, 0.11, 0.17, '#f1ece0', 0.22, z * 7 + s);
-  plain(pen);
-  // Where the jeep stands, and its gate.
-  const drive = 4.55;
-  ground(blocks, pen, [[drive - 1.15, hd + 0.5], [drive + 1.15, hd + 0.5], [drive + 1.15, -1.4], [drive - 1.15, -1.4]], 0.02, '#c9c2b2', 0.15, 0.6);
+  // Slabs, as far as the grass on the right; and out through the gate, tar.
+  const SLABS = '#b9af9c'; const [gl, gr, gx] = [0.9, 3.9, 3.05];
+  ground(blocks, pen, [[-hw + 0.1, hd - 0.12], [4.15, hd - 0.12], [4.15, 1.4], [-hw + 0.1, 1.4]], 0.02, SLABS, 0.06, 0.6); ground(blocks, pen, [[1.95, 1.45], [4.15, 1.45], [6.3, -1.95], [1.95, -4.4]], 0.0204, SLABS, 0.1, 0.6);
+  ground(blocks, pen, [[gl - 0.25, hd + 0.75], [gr + 0.25, hd + 0.75], [gr, hd - 0.15], [gl, hd - 0.15]], 0.024, '#8f8c84', 0.12, 0.5);
 
-  const WHITE = '#f2ede0';
-  frontFence(pen, near, solids, -hw, gx - 0.8, hd, 'picket', WHITE);
-  frontFence(pen, near, solids, gx + 0.8, drive - 1.45, hd, 'picket', WHITE);
-  frontFence(pen, near, solids, drive + 1.45, hw, hd, 'picket', WHITE);
-  for (const x of [gx - 0.85, gx + 0.85, drive - 1.5, drive + 1.5]) { pen.box(x, 0, hd, 0.2, 1.6, 0.2, WHITE); solids.post(...pen.world(x, hd), 0.14, 1.6); }
-  pen.box(gx - 0.72, 0.1, hd - 0.7, 0.06, 1.15, 1.3, '#35608a');
-  for (const s of [-1, 1]) {
-    pen.box(drive + s * 0.71, 0.14, hd, 1.36, 1.2, 0.06, '#35608a');
-    for (const f of ['f', 'k']) pen.tone(1.25).panel(f, 0, hd * 2 * (f === 'f' ? 1 : -1), (f === 'f' ? 1 : -1) * (drive + s * 0.71), 0.5, 0.44, 0.44, 0.04, '#35608a').tone(1);
-  }
-  solids.wall(...pen.world(drive - 1.5, hd), ...pen.world(drive + 1.5, hd), 0.2, 1.4, 'gates');
-  gas(blocks, pen, hw, hd + 0.14, [[gx - 1, gx + 1], [drive - 1.75, drive + 1.75]], plot.shares);
+  /* The gate is white, and one half of it is open. It has been since Vato was old enough to swing on it. */
+  const WHITE = '#f2ede0'; const WALL = '#8c887c'; const H = 1.62;
+  for (const x of [gl - 0.14, gr + 0.14]) { pen.box(x, 0, hd, 0.26, 1.72, 0.26, WHITE).box(x, 1.72, hd, 0.36, 0.07, 0.36, '#c9c2b2', 'B'); solids.post(...pen.world(x, hd), 0.18, 1.72); }
+  scrolled(pen.from(gl, hd), near.from(gl, hd), 1.48, H, WHITE); { const [a, b] = [pen, near].map((q) => q.from(gr, hd - 0.02, -1.42)); scrolled(a, b, -1.48, H, WHITE); }
+  solids.wall(...pen.world(gl, hd), ...pen.world(gl + 1.48, hd), 0.12, 1.6, 'gates'); solids.wall(...pen.world(gr - 0.2, hd - 1.46), ...pen.world(gr, hd - 0.1), 0.1, 1.6, 'gates');
+  cement(pen, near, solids, -hw, gl - 0.28, hd, 0.82, WALL); cement(pen, near, solids, gr + 0.28, hw, hd, 0.82, WALL);
+  gas(blocks, pen, hw, hd + 0.17, [[gl - 0.3, gr + 0.3]], plot.shares);
   if (plot.shares !== 'l') railFence(pen, solids, -hw, hd, -hw, -hd, '#a99c84');
   if (plot.shares !== 'r') railFence(pen, solids, hw, hd, hw, -hd, '#a99c84');
   railFence(pen, solids, -hw, -hd, hw, -hd, '#a99c84');
 
-  // Two tyres by the porch, painted, with something in flower in each.
-  for (const [s, hex] of [[-1, '#c94f4f'], [1, '#e3b23c']]) {
-    const [x, z] = [gx + s * 1.75, home.foot + 0.25];
-    tyre(pen, x, 0, z, { wide: 0.17 });
-    pen.made('soil').drum(x, 0, z, 0.17, 0.17, 0.15, '#8c6a48', 8);
-    pen.made('leaf').ball(x, 0.27, z, 0.24, 0.16, 0.24, '#5c8a40', 0.25, 5 + s);
-    near.made('painted').of(KIND.blooms());
-    for (let i = 0; i < 9; i += 1) near.ball(x + Math.cos(i * 2.4) * 0.17, 0.33 + (i % 3) * 0.04, z + Math.sin(i * 2.4) * 0.17, 0.05, 0.045, 0.05, hex, 0.2, i);
-    plain(near); plain(pen);
-    solids.post(...pen.world(x, z), 0.32, 0.4, 'tub');
-  }
+  /* Along under the windows a bed with an edge of bricks to it: two round bushes, a pink one that is
+     nearly a tree, and roses. */
+  const [bx, bz, bw, bd] = [-1.95, 1.98, 3.9, 0.72];
+  pen.made('soil').box(bx, 0, bz, bw, 0.13, bd, '#8c6a48'); pen.made('brick'); for (const s of [-1, 1]) pen.box(bx, 0, bz + (s * bd) / 2, bw + 0.1, 0.17, 0.1, '#a8553f'); for (const s of [-1, 1]) pen.box(bx + (s * bw) / 2, 0, bz, 0.1, 0.17, bd, '#a8553f');
+  pen.made('leaf').ball(-3.4, 0.72, bz, 0.36, 0.7, 0.34, '#4b7a45', 0.06, 2).ball(-0.5, 0.76, bz, 0.37, 0.74, 0.34, '#4b7a45', 0.06, 4).ball(-2.0, 0.82, bz, 0.42, 0.62, 0.34, '#5f9147', 0.25, 6).ball(-2.75, 0.33, bz + 0.1, 0.22, 0.2, 0.2, '#5c8a40', 0.3, 8).ball(-1.25, 0.33, bz + 0.08, 0.24, 0.2, 0.2, '#5c8a40', 0.3, 9);
+  near.made('painted').of(KIND.blooms()); for (let i = 0; i < 26; i += 1) { const t = i * 2.4; const u = 0.5 + 0.5 * Math.sin(i * 1.7); near.ball(-2.0 + Math.cos(t) * 0.42, 0.66 + u * 0.72, bz + 0.12 + Math.abs(Math.sin(t)) * 0.24, 0.055, 0.05, 0.055, '#e58aa6', 0.2, i); }
+  for (let i = 0; i < 12; i += 1) near.ball((i % 2 ? -2.75 : -1.25) + Math.cos(i * 2.1) * 0.17, 0.42 + (i % 3) * 0.05, bz + 0.12 + Math.sin(i * 2.1) * 0.13, 0.05, 0.045, 0.05, i % 2 ? '#c94f4f' : '#e3b23c', 0.2, i);
+  plain(near); plain(pen); solids.box(...pen.world(bx, bz), bw, bd, plot.yaw, 0.7, 'flowers');
+
+  /* The car stands before the garage and along the house, away from the gate; its boot is the end that one comes to. */
+  const car = [-4.2, 3.5]; const nose = -Math.PI / 2; openBoot(pen, near, ...car, nose, '#f1f0ea');
+
+  // An arch of wire where the path goes through to the back, with something climbing up it that will be white in May.
+  const AX = 2.47; for (const z of [-2.55, -2.1]) for (let i = 0; i < 8; i += 1) { const [a, b] = [i, i + 1].map((k) => (k / 8) * Math.PI); tube(pen, [AX - Math.cos(a) * 0.48, 1.6 + Math.sin(a) * 0.48, z], [AX - Math.cos(b) * 0.48, 1.6 + Math.sin(b) * 0.48, z], 0.02, WHITE, 4); }
+  for (const x of [AX - 0.48, AX + 0.48]) for (const z of [-2.55, -2.1]) tube(pen, [x, 0, z], [x, 1.6, z], 0.02, WHITE, 4); solids.wall(...pen.world(AX - 0.48, -2.32), ...pen.world(AX + 0.48, -2.32), 0.1, 0.9, 'arch');
+  scrolled(pen.from(AX - 0.45, -2.12), near.from(AX - 0.45, -2.12), 0.9, 0.95, WHITE); // and a gate in it, for the hens
+  if (blocks.grove) vines(pen, AX - 0.55, -2.65, AX + 0.55, -2, 2.06, 7403, false); else pen.of(KIND.leaf(0.3)).box(AX, 2.04, -2.32, 1.1, 0.16, 0.6, '#5f9147', 'B').of(1);
 
   /* The swing: two legs at each end, a bar, two seats, one of them lower. Of square tube,
      which has wider sides than a round one: it is to be seen from the corner, and what
      is too thin to see is not drawn. */
-  const sw = pen.from(-4.55, 2.5, 0.12);
+  const sw = pen.from(5.45, 2.55, -Math.PI / 2 + 0.08);
   const IRON = '#2f5f8a';
   for (const s of [-1, 1]) for (const f of [-1, 1]) tube(sw, [s * 1.3, 0, f * 0.75], [s * 1.12, 2, 0], 0.05, IRON, 4);
   tube(sw, [-1.2, 2, 0], [1.2, 2, 0], 0.05, IRON, 4);
@@ -288,85 +319,81 @@ function merabs(blocks, solids, views, plot) {
   }
   for (const s of [-1, 1]) solids.wall(...sw.world(s * 1.25, -0.7), ...sw.world(s * 1.25, 0.7), 0.1, 1.9, 'swing');
   // A ball, and a bicycle lying where somebody got off it.
-  pen.made('painted').globe(-2.3, 0.12, 4.5, 0.12, 0.12, 0.12, '#e8e4d8', { sides: 10, rings: 7 });
+  pen.made('painted').globe(0.1, 0.13, 4.7, 0.12, 0.12, 0.12, '#e8e4d8', { sides: 10, rings: 7 });
   plain(pen);
-  const bike = near.from(-3.4, 5.3, 0.9);
+  const bike = near.from(-0.9, 5.55, 0.9);
   for (const x of [-0.36, 0.36]) {
     let was = null;
     for (let i = 0; i <= 14; i += 1) { const a = (i / 14) * Math.PI * 2; const p = [x + Math.sin(a) * 0.2, 0.05, Math.cos(a) * 0.2]; if (was) tube(bike, was, p, 0.014, RUBBER, 4); was = p; }
   }
   for (const [a, b] of [[[-0.36, 0.05, 0], [-0.08, 0.08, 0.26]], [[-0.08, 0.08, 0.26], [0.3, 0.08, 0.24]], [[0.3, 0.08, 0.24], [0.36, 0.05, 0]], [[-0.08, 0.08, 0.26], [0.02, 0.07, 0]], [[0.02, 0.07, 0], [0.3, 0.08, 0.24]], [[-0.36, 0.05, 0], [0.02, 0.07, 0]], [[0.3, 0.08, 0.24], [0.27, 0.1, 0.4]]]) tube(bike, a, b, 0.016, '#c4502f', 5);
 
-  // The washing, down the side of the house: a great deal of it is small, and one lot is green.
-  const line = pen.from(-5.75, -2.6, Math.PI / 2);
-  for (const s of [-1, 1]) { line.box(s * 1.9, 0, 0, 0.07, 1.75, 0.07, OLD); solids.post(...line.world(s * 1.9, 0), 0.08, 1.7, 'line'); }
-  const wet = near.from(-5.75, -2.6, Math.PI / 2);
-  if (blocks.grained) washing(wet, -1.85, 1.85, 1.68, 0, 743);
-  else for (let i = 0; i < 6; i += 1) for (const f of ['f', 'k']) wet.panel(f, 0, 0, (f === 'f' ? 1 : -1) * (-1.5 + i * 0.6), 1.1, 0.42, 0.56, 0, ['#f4f4f0', '#c9574b', '#6c7350', '#e6c65a', '#6c7350', '#5b84b1'][i]);
+  // The washing, down the side as far as the kitchen: a great deal of it is small, and one lot is green.
+  const [wx, wz, long] = [6.2, -0.25, 1.35]; const line = pen.from(wx, wz, Math.PI / 2);
+  for (const s of [-1, 1]) { line.box(s * long, 0, 0, 0.07, 1.75, 0.07, OLD); solids.post(...line.world(s * long, 0), 0.08, 1.7, 'line'); }
+  const wet = near.from(wx, wz, Math.PI / 2);
+  if (blocks.grained) washing(wet, -long + 0.05, long - 0.05, 1.68, 0, 743);
+  else for (let i = 0; i < 4; i += 1) for (const f of ['f', 'k']) wet.panel(f, 0, 0, (f === 'f' ? 1 : -1) * (-0.95 + i * 0.62), 1.1, 0.42, 0.56, 0, ['#f4f4f0', '#c9574b', '#6c7350', '#e6c65a'][i]);
 
-  for (const [x, z, kind, h] of [[5.7, -5.2, 'fruit', 3.5], [-5.7, 5.2, 'fruit', 3]]) standing(solids, views, ...pen.world(x, z), tree(pen.from(x, z, x), kind, h, 7400 + h * 10), kind, h);
-  roadside(pen, solids, gx + 2.1, hd + 0.36);
-  const [cx, cz] = pen.world(drive, 1.7);
-  return known(blocks, plot, pen, o, home, [gx, hd + 0.7], {
-    cars: [{ kind: 'jeep', x: cx, z: cz, yaw: plot.yaw, paint: '#4b5345' }],
+  for (const [x, z, kind, h] of [[5.9, 5.55, 'magnolia', 4.4], [2.5, -5.7, 'fruit', 3.3]]) standing(solids, views, ...pen.world(x, z), tree(pen.from(x, z, x), kind, h, 7400 + h * 10), kind, h);
+  // The bench is of the same cement as the wall, and has been warmed by the same people for forty years.
+  const seat = [-0.45, hd + 0.4]; pen.box(seat[0], 0, seat[1], 1.5, 0.37, 0.34, WALL, 't').box(seat[0], 0.37, seat[1], 1.62, 0.08, 0.42, '#a59d8f', 'B'); solids.box(...pen.world(...seat), 1.6, 0.4, plot.yaw, 0.45, 'bench');
+  const [cx, cz] = pen.world(...car);
+  return known(blocks, plot, pen, home, [gx, hd + 0.75], {
+    ...back, cars: [{ kind: 'saloon', x: cx, z: cz, yaw: plot.yaw + nose, paint: '#f1f0ea' }],
     places: {
-      gate: post(pen, gx - 0.95, hd + 0.62, 0.35), path: post(pen, gx + 1.5, 1.6, -0.4), jeep: post(pen, drive - 1.35, 1.9, 1.57, { how: 'work' }),
-      line: post(pen, -5.2, -2.2, -1.57, { how: 'hang' }), lawn: post(pen, -2.7, 3.5, -1.1),
+      gate: post(pen, 4.75, hd + 0.62, -0.35), path: post(pen, 0.6, 5.05, -0.4), boot: post(pen, -1.62, 3.5, -Math.PI / 2, { how: 'work' }),
+      line: post(pen, wx - 0.55, wz + 0.3, 1.57, { how: 'hang' }), lawn: post(pen, 4.3, 4.55, 2.2),
       red: post(sw, -0.55, 0, 0, { high: 0.5, stand: [-0.55, 0.8] }), yellow: post(sw, 0.55, 0, 0, { high: 0.38, stand: [0.55, 0.8] }),
       // On the bench by the gate: hers is the end from which both ways can be seen.
-      bench: post(pen, gx + 1.79, hd + 0.42, 0, { high: 0.43, stand: [gx + 1.79, hd + 1.14] }), beside: post(pen, gx + 2.41, hd + 0.42, 0, { high: 0.43, guest: true, stand: [gx + 2.41, hd + 1.14] }),
+      bench: post(pen, seat[0] - 0.34, hd + 0.46, 0, { high: 0.45, stand: [seat[0] - 0.34, hd + 1.18] }), beside: post(pen, seat[0] + 0.32, hd + 0.46, 0, { high: 0.45, guest: true, stand: [seat[0] + 0.32, hd + 1.18] }),
     },
   });
 }
 
 /* -------------------------------------------------------------------- */
-/* Beside them: Shalva's, with the table                                  */
+/* Beside them: Zurab's, with the table                                   */
 /* -------------------------------------------------------------------- */
 
-/* The fence is low and has pickets missing, so that nobody can get by without
-   being seen from the table. The gate is held open, for good, with a piece of
-   somebody's car. */
+/* Nobody gets by without being seen from the table: there is nothing along the front but
+   bars. The gate is held open, for good, with a piece of somebody's car. (To the rest of
+   the game he is `shalva`, which was his name before; every farm that has been saved knows him by it.) */
 function shalvas(blocks, solids, views, plot) {
   const [hw, hd] = [plot.w / 2, plot.d / 2];
   const pen = blocks.at(plot.x, plot.z, plot.yaw).on('solid');
   const near = blocks.at(plot.x, plot.z, plot.yaw).on('near');
   ground(blocks, pen, [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], 0.012, '#7dac54', 0.35);
-  const o = { kind: 'oda', w: 8.6, d: 6.2, wall: '#6f9ba0', roof: '#c26646', trim: '#f2ede0', sx: -3.2 };
-  const home = put(blocks, solids, views, pen, near, oda, 0.6, -5, o, 7502);
-  const gx = home.doorX - 0.6;
-  ground(blocks, pen, [[gx - 0.6, hd + 0.5], [gx + 0.6, hd + 0.5], [home.doorX + 0.6, home.foot], [home.doorX - 0.6, home.foot]], 0.024, '#c9bfa8', 0.22, 0.6);
-  // Trodden bare, under the table and round it.
-  ground(blocks, pen, [[-0.9, 0.6], [-1.1, 7.6], [5.7, 7.7], [5.8, 0.5]], 0.02, '#b39f80', 0.5, 0.7);
+  const home = zurabs(pen, near, solids, views, dice(7502)); const { built, hole } = home;
+  if (blocks.grained) { drained(home.near, built, [[built.w / 2 - 0.12, built.wallFront, 1], [-built.w / 2 + 0.12, built.wallBack, -1]]); dish(home.near.from(built.w / 2, 0, Math.PI / 2), -0.1, built.eaves - 0.75, -0.5, 0.38); }
 
-  /* The fence, less what has been burned under the meat. */
-  const WOOD = '#b98f63';
-  const low = (a, b) => {
-    const n = Math.round((b - a) / 0.24);
-    for (let i = 0; i <= Math.round((b - a) / 2); i += 1) pen.box(a + ((b - a) * i) / Math.round((b - a) / 2), 0, hd, 0.11, 1.05, 0.11, WOOD);
-    for (const y of [0.22, 0.74]) pen.box((a + b) / 2, y, hd, b - a, 0.07, 0.05, WOOD);
-    for (let i = 1; i < n; i += 1) {
-      const v = Math.sin(i * 12.9898 + a) * 43758.5; if (v - Math.floor(v) < 0.22) continue;
-      const x = a + ((b - a) * i) / n; const h = 0.9 + ((v * 7) - Math.floor(v * 7)) * 0.12;
-      near.panel('f', 0, hd * 2, x, 0.04, 0.12, h, 0.03, WOOD); near.panel('k', 0, -hd * 2, -x, 0.04, 0.12, h, 0.03, WOOD);
-    }
-    solids.wall(...pen.world(a, hd), ...pen.world(b, hd), 0.16, 1.05);
-  };
-  low(-hw, gx - 0.8); low(gx + 0.8, hw);
-  for (const s of [-1, 1]) { pen.box(gx + s * 0.86, 0, hd, 0.18, 1.55, 0.18, '#7a5636'); solids.post(...pen.world(gx + s * 0.86, hd), 0.14, 1.55); }
-  // Open, off its top hinge, and what holds it: round, of iron, with teeth.
-  const leaf = pen.from(gx - 0.75, hd - 0.05, -1.35);
-  leaf.quad([0, 0.02, 0], [1.35, 0.12, 0], [1.35, 1.12, 0], [0, 1.02, 0], '#7c3f31').quad([1.35, 0.12, 0], [0, 0.02, 0], [0, 1.02, 0], [1.35, 1.12, 0], '#7c3f31');
-  const [px, pz] = [gx - 0.55, hd - 1.45];
-  pen.drum(px, 0, pz, 0.2, 0.2, 0.09, '#6d7378', 14).drum(px, 0.09, pz, 0.12, 0.1, 0.16, '#6d7378', 10);
+  // From the gate to the garage it is laid with cement, and there is a car on that which goes on Sundays; under the table it is trodden bare.
+  const [gl, gr, gx] = [-1.1, 2.1, -0.32]; const T = { x: 3.56, z: -2.75, long: 4.6 };
+  ground(blocks, pen, [[gl + 0.05, hd + 0.75], [gr - 0.05, hd + 0.75], [1.3, -2.2], [-1.35, -2.2]], 0.024, '#b7b0a2', 0.16, 0.6);
+  ground(blocks, pen, [[1.35, -6.4], [1.4, 1.1], [5.9, 1.2], [5.9, -6.5]], 0.02, '#b39f80', 0.4, 0.7);
+  const car = [1.32, 4.5];
+
+  /* The gate: grey, of bars and rings, on two round posts. One half is shut, since there is the car behind it. The other
+     has been open for years, and what holds it is round, of iron, with teeth. */
+  const GREY = IRONWORK; const H = 1.75; pen.made('concrete');
+  const posts = [-hw + 0.12, -3.5, gl - 0.16, gr + 0.16]; for (const x of posts) { pen.drum(x, 0, hd, 0.15, 0.15, 1.8, '#b9b3a6', 9, false).drum(x, 1.8, hd, 0.2, 0.05, 0.16, '#b9b3a6', 9); solids.post(...pen.world(x, hd), 0.17, 1.8); } pen.made();
+  scrolled(pen.from(gr, hd), near.from(gr, hd), -1.58, H, GREY); { const [a, b] = [pen, near].map((q) => q.from(gl, hd - 0.03, 1.3)); scrolled(a, b, 1.58, H, GREY); }
+  solids.wall(...pen.world(gr, hd), ...pen.world(gr - 1.58, hd), 0.12, 1.7, 'gates'); solids.wall(...pen.world(gl + 0.4, hd - 1.52), ...pen.world(gl, hd - 0.1), 0.1, 1.7, 'gates');
+  const [px, pz] = [gl + 0.62, hd - 1.52]; pen.drum(px, 0, pz, 0.2, 0.2, 0.09, '#6d7378', 14).drum(px, 0.09, pz, 0.12, 0.1, 0.16, '#6d7378', 10);
   for (let i = 0; i < 14; i += 1) near.box(px + Math.sin(i * 0.449) * 0.21, 0.01, pz + Math.cos(i * 0.449) * 0.21, 0.05, 0.07, 0.05, '#6d7378');
-  gas(blocks, pen, hw, hd + 0.14, [[gx - 1, gx + 1]], plot.shares);
-  if (plot.shares !== 'l') railFence(pen, solids, -hw, hd, -hw, -hd, '#8e8d86');
-  if (plot.shares !== 'r') railFence(pen, solids, hw, hd, hw, -hd, '#8e8d86');
+  // To the left of it the same bars go on, over a foot of cement; to the right it is a wall of river stones, with brick at the end of it.
+  for (const [a, b] of [[posts[0], posts[1]], [posts[1], posts[2]]]) { pen.box((a + b) / 2, 0, hd, b - a, 0.34, 0.2, '#b7b0a2'); scrolled(pen.from(a + 0.15, hd, 0, 0.26), near.from(a + 0.15, hd, 0, 0.26), b - a - 0.3, 1.42, GREY); }
+  solids.wall(...pen.world(posts[0], hd), ...pen.world(posts[2], hd), 0.18, 1.6);
+  { const [a, b] = [gr + 0.8, hw]; pen.made('rubble').box((a + b) / 2, 0, hd, b - a, 1.12, 0.34, '#b5aea0').made().box((a + b) / 2, 1.12, hd, b - a, 0.09, 0.46, '#8c887c', 'B'); pen.made('brick').box(a - 0.22, 0, hd, 0.46, 1.2, 0.4, '#a8553f').made().box(a - 0.22, 1.2, hd, 0.52, 0.07, 0.5, '#8c887c', 'B'); solids.wall(...pen.world(a - 0.45, hd), ...pen.world(b, hd), 0.36, 1.25); }
+  // And before that the stones that were left over, or that the grass has not got round to yet.
+  pen.made('rock'); [[2.75, 0.62, 0.24], [3.3, 0.5, 0.17], [4.3, 0.66, 0.28], [4.85, 0.52, 0.18], [5.5, 0.6, 0.22]].forEach(([x, z, r], i) => { pen.ball(x, r * 0.45, hd + z, r * 1.2, r * 0.75, r, i % 2 ? '#a5a196' : '#96938a', 0.28, i + 3); solids.post(...pen.world(x, hd + z), r, 0.3, 'rock'); }); pen.made();
+  gas(blocks, pen, hw, hd + 0.24, [[gl - 0.35, gr + 0.35]], plot.shares);
+  // Between him and next door sheets of green iron, which are the only thing here that he has ever painted.
+  { const [a, b] = [pen, near].map((q) => q.from(-hw, 0, Math.PI / 2)); frontFence(a, b, solids, -hd + 0.1, hd - 0.1, 0, 'sheet', '#4f7a55'); }
+  if (plot.shares !== 'r') railFence(pen, solids, hw, hd - 0.3, hw, -hd, '#8e8d86');
   railFence(pen, solids, -hw, -hd, hw, -hd, '#8e8d86');
 
   /* The table under the vines. */
-  const T = { x: 2.5, z: 4.1, long: 4.6 };
-  arbour(blocks, pen, solids, views, -0.3, 0.9, 5.3, 7.3, 2.4, 751);
+  arbour(blocks, pen, solids, views, 1.36, -6.3, 5.86, 0.75, 2.45, 751, true);
   const top = 0.76;
   for (const z of [-1, 1]) for (const s of [-1, 1]) pen.box(T.x + s * 0.34, 0, T.z + z * (T.long / 2 - 0.3), 0.08, top - 0.05, 0.08, '#7a5636');
   pen.box(T.x, top - 0.05, T.z, 0.95, 0.05, T.long, '#9a7148', 'B');
@@ -402,35 +429,35 @@ function shalvas(blocks, solids, views, plot) {
   plain(near);
   // A string of bulbs, from post to post under the leaves.
   const bulbs = [];
-  for (const x of [-0.15, 5.15]) for (let i = 0; i < 6; i += 1) bulbs.push([x, 2.16 - Math.sin((((i * 1.27) % 3.2) / 3.2) * Math.PI) * 0.12, 1 + i * 1.24]);
-  for (const x of [-0.15, 5.15]) { const p = bulbs.filter((b) => b[0] === x); for (let i = 1; i < p.length; i += 1) tube(near, [x, p[i - 1][1] + 0.07, p[i - 1][2]], [x, p[i][1] + 0.07, p[i][2]], 0.007, '#2b2d30', 3); }
+  for (const x of [1.6, 5.7]) for (let i = 0; i < 6; i += 1) bulbs.push([x, 2.2 - Math.sin((((i * 1.27) % 3.2) / 3.2) * Math.PI) * 0.12, -6 + i * 1.3]);
+  for (const x of [1.6, 5.7]) { const p = bulbs.filter((b) => b[0] === x); for (let i = 1; i < p.length; i += 1) tube(near, [x, p[i - 1][1] + 0.07, p[i - 1][2]], [x, p[i][1] + 0.07, p[i][2]], 0.007, '#2b2d30', 3); }
   near.of(KIND.lamp()).made('painted');
   for (const b of bulbs) near.ball(...b, 0.045, 0.06, 0.045, '#ffe2a0');
   plain(near);
 
-  /* What it comes out of. Barrels by the wall; big bottles on the way to being
+  /* What it comes out of. Barrels at the end of the table; under the stair big bottles on the way to being
      empty; and in the ground, under lids, the jars that it is made in. */
-  barrel(pen, solids, 4.9, -0.75); barrel(pen, solids, 4.15, -0.7); barrel(pen, solids, 5.35, 0.05);
-  [[-1.0, -0.9, 1], [-0.5, -1.0, 1.15], [0.1, -0.85, 0.9], [-0.7, -0.45, 0.85]].forEach(([x, z, k]) => demijohn(pen, x, 0, z, k));
-  solids.box(...pen.world(-0.45, -0.75), 1.5, 0.8, plot.yaw, 0.6, 'bottles');
-  for (const [x, z] of [[-1.9, 2.2], [-2.0, 3.4], [-1.75, 4.6]]) {
+  barrel(pen, solids, 2.4, -7.75); barrel(pen, solids, 3.15, -7.85); barrel(pen, solids, 3.9, -7.75);
+  [[-5.1, -1.8, 1], [-4.65, -1.95, 1.15], [-4.2, -1.75, 0.9], [-4.85, -1.45, 0.85]].forEach(([x, z, k]) => demijohn(pen, x, 0, z, k));
+  for (const [x, z] of [[3.05, 2.3], [4.25, 2.15], [5.3, 2.5]]) {
     pen.made('concrete').drum(x, 0, z, 0.42, 0.38, 0.1, '#bdb7aa', 9).drum(x, 0.1, z, 0.27, 0.27, 0.06, '#8f8a7e', 8);
     plain(pen);
     solids.post(...pen.world(x, z), 0.42, 0.18, 'jar');
   }
   // The iron box the meat is done over.
-  const g = pen.from(-1.85, 6.7, 0.2);
+  const spit = [-2.85, 3.5, 0.2]; const g = pen.from(...spit); const gn = near.from(...spit);
   for (const s of [-1, 1]) for (const f of [-1, 1]) g.box(s * 0.42, 0, f * 0.13, 0.035, 0.66, 0.035, '#5a5f66');
   g.box(0, 0.62, 0, 0.95, 0.18, 0.34, RUST, 'tB').box(0, 0.66, 0, 0.9, 0.06, 0.29, '#2b2826');
-  for (let i = 0; i < 5; i += 1) { tube(near.from(-1.85, 6.7, 0.2), [-0.36 + i * 0.18, 0.82, -0.3], [-0.36 + i * 0.18, 0.82, 0.3], 0.006, OLD, 4); near.from(-1.85, 6.7, 0.2).made('soil').box(-0.36 + i * 0.18, 0.79, 0, 0.05, 0.05, 0.24, '#7b3f26', 'B'); }
+  for (let i = 0; i < 5; i += 1) { tube(gn, [-0.36 + i * 0.18, 0.82, -0.3], [-0.36 + i * 0.18, 0.82, 0.3], 0.006, OLD, 4); gn.made('soil').box(-0.36 + i * 0.18, 0.79, 0, 0.05, 0.05, 0.24, '#7b3f26', 'B').made(); }
   solids.box(...g.world(0, 0), 1, 0.4, g.yaw, 0.85, 'grill');
 
-  for (const [x, z, kind, h] of [[-4.9, -6.9, 'round', 6.2], [-5.1, 1.6, 'fruit', 3.6]]) standing(solids, views, ...pen.world(x, z), tree(pen.from(x, z, x), kind, h, 7500 + h * 10), kind, h);
-  const [lx, lz] = pen.world(T.x, T.z);
-  return known(blocks, plot, pen, o, home, [gx, hd + 0.7], {
-    lamps: [{ x: lx, z: lz, y: 2.2, r: 4.4, home: true }],
+  // Two palms that his father planted, for a bet; and to the right of the gate what gives the shade.
+  for (const [x, z, kind, h] of [[-4.6, 5.9, 'palm', 5.4], [-4.75, 1.9, 'palm', 4.6], [4.3, 5.6, 'round', 8.6]]) standing(solids, views, ...pen.world(x, z), tree(pen.from(x, z, x), kind, h, 7500 + h * 10), kind, h);
+  const [lx, lz] = pen.world(T.x, T.z); const [cx, cz] = pen.world(...car);
+  return known(blocks, plot, pen, home, [gx, hd + 0.75], {
+    door: hole, deep: 0.9, lamps: [{ x: lx, z: lz, y: 2.2, r: 4.4, home: true }], cars: [{ kind: 'saloon', x: cx, z: cz, yaw: plot.yaw, paint: '#e9e6dc' }],
     places: {
-      gate: post(pen, gx + 0.95, hd + 0.62, -0.3), grill: post(pen, -1.72, 7.35, Math.PI + 0.2, { how: 'work' }),
+      gate: post(pen, gl - 0.75, hd + 0.66, 0.3), grill: post(pen, -2.74, 4.15, Math.PI + 0.2, { how: 'work' }),
       head: post(pen, T.x, T.z - T.long / 2 - 0.4, 0, { high: 0.46, stand: [T.x + 0.2, T.z - T.long / 2 - 1.15] }),
       free: post(pen, T.x + 0.1, T.z + T.long / 2 + 0.48, Math.PI - 0.3, { high: 0.46, guest: true, stand: [T.x + 0.1, T.z + T.long / 2 + 1.15] }),
       ...Object.fromEntries(seats.map((s, i) => [`seat${i}`, s])),
@@ -543,7 +570,7 @@ function gelas(blocks, solids, views, plot) {
   const car = (kind, x, z, turn, paint, more = {}) => { const [a, b] = pen.world(x, z); return { kind, x: a, z: b, yaw: plot.yaw + turn, paint, ...more }; };
   for (const [x, z, kind, h] of [[-0.9, -7, 'round', 5.6]]) standing(solids, views, ...pen.world(x, z), tree(pen.from(x, z, x), kind, h, 6300 + h * 10), kind, h);
   const [lx, lz] = pen.world(-6.4, 4.9);
-  return known(blocks, plot, pen, o, home, [0.4, 9.6], {
+  return known(blocks, plot, pen, { ...home, o }, [0.4, 9.6], {
     ring: [...ROUND, [9, 8.8]],
     cars: [car('saloon', -6.05, 2.75, 0, '#5f6a44', { pitch: 0.085 }), car('hatch', 3.4, 4.4, 0.22, '#6e7f95')],
     lamps: [{ x: lx, z: lz, y: 2.1, r: 4.6, home: true, works: true }],
@@ -634,7 +661,7 @@ function zhuzhunas(blocks, solids, views, plot) {
   /* Upstairs is not to be walked to by anybody: she comes out of the door up
      there, along the balcony, and that is all the way there is. */
   const deck = home.built.wallFront - 0.75;
-  return known(blocks, plot, pen, o, home, [gx, hd + 0.7], {
+  return known(blocks, plot, pen, { ...home, o }, [gx, hd + 0.7], {
     shut: true,
     places: {
       gate: post(pen, gx + 0.1, hd + 0.62, 0, { how: 'cross' }),

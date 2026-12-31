@@ -54,7 +54,7 @@ const PRESENTS = {
   gift('wine', 'I know that jug! That’s Badri’s, from the corner of the cellar where it’s cool. Now where would you be taking that, on such a day?',
     ['🏺 To you', 'To me! Then it’s come home! … Wait. Nobody goes away from my gate with empty hands. There’s walnuts in these, and the sun of a whole October.'], [NO, 'Then to somebody else’s health! I can do that from here.'], { give: { bag: { churchkhela: 3 } } }),
   gift('flowers', 'Flowers! Who’s getting married? And why was I not asked to speak?',
-    [FOR, 'To me! Nobody has given me a flower since the army! That one goes in my buttonhole, and the rest go in the jug, and this goes to you!'], [NO, 'Then tell them that Shalva wishes them eleven children! One of them will be good at something!'], { give: { bag: { churchkhela: 2 } } }),
+    [FOR, 'To me! Nobody has given me a flower since the army! That one goes in my buttonhole, and the rest go in the jug, and this goes to you!'], [NO, 'Then tell them that Zurab wishes them eleven children! One of them will be good at something!'], { give: { bag: { churchkhela: 2 } } }),
   gift('honey', 'Wait. Stand there, in the sun, and hold it up. … Look at that! That’s a whole summer, with a lid on!',
     [HONEY, 'To me! Then I’ll tell you who made it: nobody. It was given, and given, and given again, and now by you! And so this goes to you.'], [NO, 'Then let them eat it slowly! One spoon, and one good word, and one spoon!'], { give: { bag: { churchkhela: 3 } } })],
   zhuzhuna: [gift('socks', 'Wool. … Hers. She drops one in the second row, she always has.',

@@ -12,6 +12,7 @@ import { NEIGHBOURS, atWork, hasAll, inTheHills } from './neighbours.js';
 import { atTable } from './howfar.js';
 import { partOf, question, toAsk } from './tales.js';
 import './presents.js'; // which are asked about before anything else
+import { step } from './yarns.js'; // and those after everything else
 
 /* The first time. Each is a question in its way, and what is answered is
    remembered. The first answer is always one that costs nobody anything. */
@@ -77,7 +78,7 @@ const FIRST = {
   },
   shalva: {
     ka: 'მობრძანდი!',
-    en: 'A neighbour, and nothing in their hand! Shalva. There’s always one more chair here, I count them every morning. What will you have?',
+    en: 'A neighbour, and nothing in their hand! Zurab. There’s always one more chair here, I count them every morning. What will you have?',
     answers: {
       lemonade: ['🍋 A lemonade', 'Pear lemonade! My own brother drinks it. And look: still my brother. To number 7, and the light in its window!'],
       glass: ['🍷 One small glass', 'Small! There is no small, there is only not yet full. To number 7, and the light in its window!', { wine: 2 }],
@@ -173,7 +174,7 @@ const SAYS = {
     { en: 'Three days he’s gone, and I cook for him all the same. The hens have never been so fat.', if: inTheHills },
     { en: 'My son’s a good boy. He’s thirty-eight. I’m allowed to say it.' },
     { en: 'Don’t mind Zhuzhuna. No, do mind her. But don’t let it spoil your appetite.' },
-    { en: 'Shalva once drank to every house in this street. We found him at number 3.' },
+    { en: 'Zurab once drank to every house in this street. We found him at number 3.' },
     { en: 'The grapes want looking at. She always said, look at them every day and touch them once a week.', if: (n) => n.season === 'summer' },
     { en: 'You can smell it, can’t you? Grapes. She never could stay indoors in this weather.', if: (n) => n.season === 'autumn' },
     { en: 'Put a scarf on. I don’t care how old you are.', if: (n) => n.season === 'winter' },
@@ -202,7 +203,7 @@ const SAYS = {
   gela: [
     { en: 'Ring me if there’s anybody to fetch! From anywhere! I go past the bus station twice a day now, in case.', if: (n) => n.feast?.at === 'over' },
     { en: 'Listen to that. No, listen! … It’s gone. It does that when somebody comes.' },
-    { en: 'If I had the one spanner I lent Shalva in the spring, I’d be done by now.' },
+    { en: 'If I had the one spanner I lent Zurab in the spring, I’d be done by now.' },
     { en: 'It’s Sunday? Is it? Well, she doesn’t know that.', if: (n) => n.weekday === 0 },
     { en: 'I’d stop, honestly, but if I stop now I’ll forget which way round it was.', if: (n) => n.hour > 19 },
     { en: 'You can’t hurry an engine. I’ve told all of them that, everybody who’s waiting for one.' },
@@ -276,9 +277,12 @@ export function speak(id, n, m, random = Math.random) {
   return { ka, en: said(line.en, n) };
 }
 
-/** What they say to that, and what it does (tales.js). */
+/** What they say to that, and what it does (tales.js); and where that is not the end of it, what
+    there is to be said to it in its turn (yarns.js). */
 export function reply(id, ask, key, n) {
-  const answers = ask === 'first' ? FIRST[id]?.answers : question(id, NEIGHBOURS[id].home, ask)?.answers(n);
+  const answers = ask === 'first' ? FIRST[id]?.answers : (step(ask) ?? question(id, NEIGHBOURS[id].home, ask))?.answers(n);
   const answer = answers && Object.hasOwn(answers, key) ? answers[key] : null;
-  return answer ? { ka: null, en: answer[1], deed: answer[2] ?? {} } : null;
+  if (!answer) return null;
+  const [, en, deed = {}, next = null] = answer;
+  return { ka: null, en, deed, ...(next && { ask: next, answers: offered(step(next).answers(n)) }) };
 }

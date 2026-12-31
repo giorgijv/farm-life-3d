@@ -142,7 +142,7 @@ export async function buildCounter(bridge) {
     if (done && line.write !== undefined) { written = linesNow(bridge.counter.now()).find((l) => l.id === id)?.write ?? ''; const field = list.querySelector('input'); if (field) field.value = written; } // as it is in her book now
     /* What is sat over takes its time, and that is not spent in front of a list. But
        there is time to read what they said first (sitAWhile in script.js). */
-    if (done && ['sit', 'seat', 'journey', 'night', 'roof'].some((k) => line.does[k])) setTimeout(shut, 2200);
+    if (done && ['sit', 'seat', 'journey', 'night', 'roof'].some((k) => (line.does.daily?.[1] ?? line.does)[k])) setTimeout(shut, 2200);
     // What it was wanted for is there to be read.
     if (done && at?.card) { show(where); return; }
     if (at) draw();
@@ -163,12 +163,12 @@ export async function buildCounter(bridge) {
     box.classList.toggle('card', !!look);
     if (look) box.setAttribute('aria-describedby', card.id); else box.removeAttribute('aria-describedby');
     shutBtn.setAttribute('aria-label', look ? 'Enough of that' : 'Leave the counter');
-    name.textContent = look ? thing.name : called;
     const word = typeof theirs.says === 'function' ? theirs.says(now) : theirs.says;
     says.textContent = !look ? `${theirs.who}: “${word}”` : first ? `${theirs.who}: “${LOOKS[id].asks}”` : '';
     says.hidden = !!look && !first;
     says.classList.remove('no');
-    const text = look && !first ? (typeof thing.says === 'function' ? thing.says(now) : thing.says) : [];
+    let text = look && !first ? (typeof thing.says === 'function' ? thing.says(now) : thing.says) : [];
+    name.textContent = look ? thing.name ?? text[0] : called; if (look && !thing.name) text = text.slice(1); // each of them has its own
     card.replaceChildren(...text.map((t) => make('p', '', t)));
     card.hidden = !text.length;
     card.scrollTop = 0;

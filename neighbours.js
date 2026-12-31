@@ -43,8 +43,8 @@ export const NEIGHBOURS = {
       ? looks({ height: 1.07, girth: 1.04, beat: 2.1, skin: '#d9a47c', hair: '#33271f', top: '#5d6448', bottom: '#4c523a', extra: '#50573e', style: wear('cap') })
       : looks({ height: 1.07, girth: 1.04, beat: 2.1, skin: '#d9a47c', hair: '#33271f', top: '#e4e0d4', bottom: '#3c4636', extra: '#50573e' })),
     where: (n) => (n.helping ? `nino7.bed${n.helping.row}` : wet(n) || inTheHills(n) ? null : atWork(n)
-      ? at(n, [7, 8, 'gate'], [17.4, 18.4, 'gate'], [18.4, 20.8, 'jeep'])
-      : at(n, [9, 11.5, 'jeep'], [11.5, 13, 'path'], [15, 17, 'gate'], [17, 20.8, 'path'])),
+      ? at(n, [7, 8, 'gate'], [17.4, 18.4, 'gate'], [18.4, 20.8, 'boot'])
+      : at(n, [9, 11.5, 'boot'], [11.5, 13, 'path'], [15, 17, 'gate'], [17, 20.8, 'path'])),
   },
   nestan: {
     home: 'merab', sort: 'woman', name: ['Nestan', 'ნესტანი'],
@@ -79,7 +79,7 @@ export const NEIGHBOURS = {
     where: (n) => at(n, [8, 10.5, 'under'], [10.5, 13, wet(n) ? 'bench' : 'hoist'], [13.8, 17, 'under'], [17, 22.4, 'bench']),
   },
   shalva: {
-    home: 'shalva', sort: 'papa', name: ['Shalva', 'შალვა'],
+    home: 'shalva', sort: 'papa', name: ['Zurab', 'ზურაბი'],
     look: () => looks({ height: 1.0, girth: 1.22, pace: 0.95, stoop: 0.03, beat: 3.9, skin: '#d8937a', hair: '#b9b3aa', top: '#8c3b35', bottom: '#3f3a34', extra: '#4a4238', style: wear('moustache', 'cap') }),
     where: (n) => (wet(n) ? null : callsRound(n) ? 'nino7.gate' : at(n, [11, 12.6, 'gate'], [12.6, 18, 'head'], [18, 19.3, 'grill'], [19.3, 23.6, 'head'])),
   },

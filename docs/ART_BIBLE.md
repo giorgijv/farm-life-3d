@@ -9721,7 +9721,7 @@ The grass and the rain had the same thing to learn. Which ground is grass was on
 | | What is in front of it | Who is in there | What there is |
 | --- | --- | --- | --- |
 | School No. 1 | trees, a flag, two benches | Lia, and five of the class until two | the weather book, leaves for the beds, a place in the dining room |
-| School No. 2 | a yard with one hoop | Zurab, in the hall with the wall bars | twenty minutes on those, a hot shower, a ball |
+| School No. 2 | a yard with one hoop | Tamaz, in the hall with the wall bars | twenty minutes on those, a hot shower, a ball |
 | Hospital | a drive, and an ambulance | Dr. Natela | vitamins, something to sleep on; and one can give blood |
 | Police | a car with a blue light | Tengiz, and a dog on the mat | that they drive past, and what they have heard |
 | Petrol station | four pumps under a roof, a drive to either street | Jumber | a full tank, coffee, a sausage in a roll |
@@ -10059,6 +10059,31 @@ ground: a stone floor 37 cm down, a low wall with geraniums on it, white posts, 
 
 What was wrong on the way there: the camera stood on the far side of the stair with her hidden behind it. With the stairs in its way it turned to the one side where there was room, and that was the inside of the
 tree. And the first test of the floor behind the house measured sixty metres down: what is not in the picture is not drawn, and a floor that is not drawn is not there.
+
+## 146. The soldier's and Zurab's, after two photographs
+
+Two photographs, and: "Rebuild their houses, make it possible to enter their houses and add stories." The photographs were looked at for how the two places are laid out and are not in the game. Nor is
+anybody's number plate, and the people are the same made-up ones as before. The neighbour with the long table is called Zurab since then, because that is what he was asked to be called. Further up in this book he is
+still Shalva, and in a saved game he goes on under his old key, so that nobody has to get to know him again.
+
+- **Outside** (`across.js`). The soldier's: brick over white blocks with a slate hip roof, a yard paved in pale slabs, a white iron stair up to a white balcony and the front door on it, the small yellow house at the
+  back, an arch of vine between the two, and beside the bed of box and roses the white car with its boot open and a crate in it, away from the gate. Zurab's: a concrete drive with a car on it, a house on a
+  garage, a stair along the wall to a landing with a small tin gable over the door, a tall palm, and what one would expect under the vines.
+- **One gets in upstairs.** The stair is walked, tread by tread, and there is nothing to knock at from under it. What was built for the half balconies did for that: which of two heights is hers depends on how she
+  came. She finds the way herself when she is sent.
+- **Inside** (`athome.js`). Both rooms are half as large again as they were, with windows on two sides. At Merab's there are the box from the army, a map with a red thread on it, a list of who does what, the heights of
+  two children on the wall, and boots by size, toes to the wall. At Zurab's, a table for as many as come, horns, jugs, a list of toasts, and a hatch in the floor. What can be looked at says something, and all of it can be got to.
+- **What they tell** (`yarns.js`). Ten tales of the army, in none of which is anybody hurt or anybody against anybody: they are about rain, fog, boots, soup and a goat. And eight toasts. A tale comes in three bits, and
+  after each whoever is listening says something, as one does; then there is another, or there is not. Indoors, where one sits, it is on a card in one piece. Nobody hears one twice who has not heard them all.
+- **Zurab asks, and does not press.** From eleven till six, when it is dry, once a day: a glass, a lemonade, or not now, and he is as pleased with each. The first two cost an hour. After a glass nobody drives for
+  three. In the evening there is a chair at his table as before.
+- **They call out** to whoever goes past on foot, once a day each, and not to somebody who has been asked already.
+
+What was wrong on the way there: the curtains hung over the map and the list of duties, and Zurab's table had an eleventh chair at the end nobody could get past, so that the horns, the clock and the hatch were
+out of reach. A test that puts her in front of a thing does not notice that she could never have walked there; it walks now. And the screen went dark for the hour with him in the middle of a toast. It waits until one has read it. And the bars of Zurab's stair and of both gates were as thin as such bars are, 2.2 cm, and so were gone from the picture of a plain telephone before one had got across the road. They are 3.4 now.
+
+The two houses are in the first picture, and with them what has to come before it was over its limit of 1,030,000 bytes by four thousand. How animals go about on four legs was in there as well (`beasts.js`,
+`paces.js`), though the animals themselves only ever came afterwards. That is fetched with them now, and it is 1,017,520.
 
 ## Verified, not assumed
 

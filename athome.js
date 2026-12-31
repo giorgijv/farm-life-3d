@@ -1,6 +1,6 @@
 /* athome.js — the four neighbours at home: Merab's, where there are five of them and
  * everything has its hook; Zhuzhuna's, where nothing has been sat on since it was bought;
- * Gela's, where the car is still going on indoors; and Shalva's, which is one long table.
+ * Gela's, where the car is still going on indoors; and Zurab's, which is one long table.
  *
  * Nobody is gone in to who has not opened the door. Who does that is always the same one in
  * each house, and comes in behind her if they were outside; and whoever else is in the room
@@ -32,7 +32,7 @@ export const OPENS = {
   'k-merab': { who: 'nestan', out: NOBODY },
   'k-zhuzhuna': { who: 'zhuzhuna', out: NOBODY },
   'k-gela': { who: 'gela', out: (n) => NOBODY(n) ?? (n.feast?.at === 'laid' && n.feast.day === n.day && n.hour >= 16 ? '🚗 Nobody is in. Gela is at the bus station, with a clean shirt on.' : null) },
-  'k-shalva': { who: 'shalva', out: (n) => NOBODY(n) ?? (callsRound(n) ? '🍷 Nobody is in. Shalva is at your gate, with something behind his back.' : null) },
+  'k-shalva': { who: 'shalva', out: (n) => NOBODY(n) ?? (callsRound(n) ? '🍷 Nobody is in. Zurab is at your gate, with something behind his back.' : null) },
 };
 
 /* -------------------------------------------------------------------- */
@@ -56,6 +56,14 @@ const DRAWS = {
   },
   /* How tall everybody was, and when. One of them stood on his toes. */
   heights(g, c) { const { x, y, w, h } = c; ink(g, '#e9dcc0'); g.fillRect(x, y, w, h); for (let i = 0; i < 24; i += 1) { ink(g, '#7a6a50'); g.fillRect(x, y + h * (1 - i / 24), i % 4 ? w * 0.22 : w * 0.42, 1.5); } [[0.42, '#b8452f'], [0.5, '#b8452f'], [0.585, '#b8452f'], [0.6, '#3f6fa8'], [0.69, '#3f6fa8'], [0.76, '#3f6fa8'], [0.665, '#b8452f']].forEach(([v, col], i) => { ink(g, col); g.fillRect(x + w * 0.4, y + h * (1 - v), w * 0.6, 3); write(g, String(2 + i), x + w * 0.78, y + h * (1 - v) - 9, 13, w * 0.4); }); },
+  /* The hills, by how high they are, and a red thread on them that comes back to where it has been. */
+  trail(g, c) {
+    const { x, y, w, h } = c; ink(g, '#e4dfc2'); g.fillRect(x, y, w, h); const at = (a, b) => [x + a * w, y + b * h];
+    for (const [a, b, n, s] of [[0.3, 0.36, 6, 1], [0.7, 0.62, 5, 0.9], [0.78, 0.16, 3, 0.6]]) for (let k = 0; k < n; k += 1) { ink(g, ['#d3d6ad', '#c4ca98', '#b9b886', '#b39f70', '#a8875d', '#efece2'][k]); g.strokeStyle = 'rgba(110,80,40,0.55)'; g.lineWidth = 1.2; g.beginPath(); for (let i = 0; i <= 40; i += 1) { const t = (i / 40) * PI * 2; const r = (0.27 - k * 0.045) * s * (1 + 0.16 * Math.sin(t * 3 + a * 9) + 0.08 * Math.sin(t * 5 + k * 0.4)); const p = at(a + Math.cos(t) * r * 0.86, b + Math.sin(t) * r * 1.15); g[i ? 'lineTo' : 'moveTo'](...[Math.max(x, Math.min(x + w, p[0])), Math.max(y, Math.min(y + h, p[1]))]); } g.fill(); g.stroke(); }
+    g.lineCap = 'round'; g.strokeStyle = '#5d8fb0'; g.lineWidth = 3; g.beginPath(); g.moveTo(...at(0.02, 0.86)); g.bezierCurveTo(...at(0.25, 0.7), ...at(0.42, 0.98), ...at(0.98, 0.93)); g.stroke();
+    g.strokeStyle = '#c0241c'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(...at(0.1, 0.78)); g.bezierCurveTo(...at(0.16, 0.4), ...at(0.3, 0.3), ...at(0.5, 0.42)); for (let i = 0; i <= 44; i += 1) { const t = -PI * 0.75 + (i / 44) * PI * 4.2; g.lineTo(...at(0.62 + Math.cos(t) * (0.15 + i * 0.0008), 0.52 + Math.sin(t) * (0.2 + i * 0.001))); } g.stroke();
+    for (const [a, b, col] of [[0.1, 0.78, '#2f6fae'], [0.86, 0.3, '#e0b030'], [0.62, 0.3, '#c0241c']]) { ink(g, 'rgba(0,0,0,0.25)'); g.beginPath(); g.arc(at(a, b)[0] + 2, at(a, b)[1] + 3, 6, 0, PI * 2); g.fill(); ink(g, col); g.beginPath(); g.arc(...at(a, b), 6, 0, PI * 2); g.fill(); }
+  },
   /* Volume fourteen: left is when, right is who, and nothing is said of why. */
   notes(g, c) { const { x, y, w, h } = c; ink(g, '#f6efd9'); g.fillRect(x, y, w, h); ink(g, 'rgba(80,50,30,0.3)'); g.fillRect(x + w / 2 - 2, y, 4, h); for (let i = 0; i < 10; i += 1) for (const s of [0, 1]) { const a = x + 9 + s * (w / 2); const b = y + 12 + i * ((h - 18) / 10); ink(g, '#8a2f2a'); write(g, `${7 + i + s * 5}.${String(Math.floor(noise(i * 3 + s) * 59)).padStart(2, '0')}`, a, b, 9, 30, { align: 'left' }); g.strokeStyle = '#2f3a52'; g.lineWidth = 1.5; g.beginPath(); for (let u = 34; u < w / 2 - 16; u += 5) g[u === 34 ? 'moveTo' : 'lineTo'](a + u, b + Math.sin(u * 1.7 + i) * 2.4); g.stroke(); } },
   /* On a white card, in capitals. */
@@ -80,46 +88,56 @@ export const lino = (a, b) => { const [c, g] = canvasOf(256, 256); for (let i = 
 const wetDay = (n) => n.rain > 0.4;
 function merabs(kit, spec) {
   const { minX, maxX, back } = spec.room; const h = household(kit); const { block, solid, at } = h;
-  // Along the back: cold, wet, hot, and a door that is shut, because behind it nobody has made their bed.
-  const fridge = h.fridge(-3.0, back, 0); fridge.sign('drawing', 0.4, 0.28, -0.03, 0.92, 0.6, 'linen'); fridge.sign('drawing:1', 0.4, 0.28, 0.02, 1.27, 0.6, 'linen');
-  h.worktop(-2.03, back, 0, 1.24, { sink: -0.24, ink: 'mint' }); h.stove(-1.08, back, 0, { pot: 'tomato' }); h.light(-2.03, back, 0, 1.06, [1.2, 2.0], { cloth: ['tomato', 'linen'] });
-  for (let i = 0; i < 5; i += 1) at(-1.52 + (i % 3) * 0.07, back, 0).drum(['china', 'tomato', 'sky'][i % 3], 0.034, 0.028, 0.08, 0, 0.88 + Math.floor(i / 3) * 0.08, 0.2, 9);
-  h.fire(0.45, back, 0); h.shut(2.75, back, 0); at(2.18, back, 0).sign('heights', 0.16, 1.44, 0, 0.98, 0.02, 'wood');
+  // Along the back: a door that is shut, because behind it nobody has made their bed; what one looks at, what one sits by, and what is cold.
+  h.shut(minX + 0.62, back, 0); h.telly(-0.84, back, 0); h.fire(0.38, back, 0);
+  const fridge = h.fridge(1.72, back, 0); fridge.sign('drawing', 0.4, 0.28, -0.03, 0.92, 0.6, 'linen'); fridge.sign('drawing:1', 0.4, 0.28, 0.02, 1.27, 0.6, 'linen'); h.plant(2.42, 0, back + 0.26, 0.9, 'tomato'); solid('plant', [2.24, 2.6], [back, back + 0.42], 0.9);
+  // On both sides the windows that the house has there: those on the left look at the street.
+  const panes = { cloth: null }; for (const z of [-1.18, -2.75, -4.72]) h.light(minX, z, 1, 0.86, [1.0, 2.05], panes); for (const z of [-1.55, -3.5]) h.light(maxX, z, 3, 0.86, [1.0, 2.05], panes);
 
-  // The table, and five chairs to it, one with a cushion for whoever is still too short.
-  const [tx, tz] = [-1.05, -2.02]; const top = h.table(tx, tz, 1.7, 0.86, { cloth: 'oilcloth', edge: 'checkRed' }); solid('table', [tx - 0.87, tx + 0.87], [tz - 0.45, tz + 0.45], 0.8);
-  for (const [x, z, turn] of [[-1.6, tz - 0.62, 0], [-0.5, tz - 0.62, 0], [tx - 1.1, tz, 1], [tx + 1.1, tz, 3]]) h.chair(x, z, turn, { ink: 'wood', seat: 'woodLight' }); solid('chair', [tx - 1.32, tx - 0.87], [tz - 0.22, tz + 0.22], 0.9); solid('chair', [tx + 0.87, tx + 1.32], [tz - 0.22, tz + 0.22], 0.9);
-  block('tomato', [-0.67, -0.33], [0.46, 0.53], [tz - 0.8, tz - 0.46]);
+  // The table, and four chairs to it, one with a cushion for whoever is still too short.
+  const [tx, tz] = [-0.3, -3.12]; const top = h.table(tx, tz, 1.7, 0.86, { cloth: 'oilcloth', edge: 'checkRed' }); solid('table', [tx - 0.87, tx + 0.87], [tz - 0.45, tz + 0.45], 0.8);
+  for (const [x, z, turn] of [[tx - 0.5, tz - 0.62, 0], [tx + 0.5, tz - 0.62, 0], [tx - 1.1, tz, 1], [tx + 1.1, tz, 3]]) h.chair(x, z, turn, { ink: 'wood', seat: 'woodLight' }); solid('chair', [tx - 1.32, tx - 0.87], [tz - 0.22, tz + 0.22], 0.9); solid('chair', [tx + 0.87, tx + 1.32], [tz - 0.22, tz + 0.22], 0.9);
+  block('tomato', [tx + 0.33, tx + 0.67], [0.46, 0.53], [tz - 0.8, tz - 0.46]);
   h.cylinder('wood', 0.17, 0.12, 0.08, tx + 0.12, top, tz - 0.02, 14); for (let i = 0; i < 7; i += 1) h.ball(i % 3 ? 'apple' : 'appleGreen', 0.05, tx + 0.12 + Math.cos(i * 1.05) * (i ? 0.08 : 0), top + 0.09 + (i ? 0 : 0.05), tz - 0.02 + Math.sin(i * 1.05) * (i ? 0.08 : 0));
   h.plate(tx - 0.42, top, tz + 0.16, 0.15); for (let i = 0; i < 3; i += 1) h.ball('goldDark', 0.075, tx - 0.42 + (i - 1) * 0.08, top + 0.035, tz + 0.16, [1, 0.35, 1.3], 0.3); h.jug(tx + 0.5, top, tz + 0.1, 1.1, 'chinaBlue'); block('newsprint', [tx + 0.5, tx + 0.78], [top, top + 0.008], [tz - 0.36, tz - 0.1]);
 
-  // On the left, a desk for two, and over it who does what this week.
-  const desk = at(minX, -2.72, 1); desk.box('wood', [-0.55, 0.55], [0.68, 0.72], [0, 0.5]).box('wood', [-0.53, -0.49], [0, 0.68], [0.02, 0.48]).box('wood', [0.49, 0.53], [0, 0.68], [0.02, 0.48]).stands('desk', [-0.56, 0.56], [0, 0.52], 0.75);
+  // On the left, between two windows, a desk for two, and over it who does what this week.
+  const desk = at(minX, -3.73, 1); desk.box('wood', [-0.52, 0.52], [0.68, 0.72], [0, 0.5]).box('wood', [-0.5, -0.46], [0, 0.68], [0.02, 0.48]).box('wood', [0.46, 0.5], [0, 0.68], [0.02, 0.48]).stands('desk', [-0.53, 0.53], [0, 0.52], 0.75);
   desk.box('linen', [-0.36, -0.12], [0.72, 0.73], [0.16, 0.42]).box('linen', [0.1, 0.36], [0.72, 0.74], [0.18, 0.44]).drum('chinaBlue', 0.04, 0.035, 0.09, 0.45, 0.72, 0.12, 9).sign('duties', 0.92, 0.6, 0, 1.52, 0.02); for (let i = 0; i < 4; i += 1) desk.drum(['tomato', 'yellow', 'greenDark', 'chinaBlue'][i], 0.006, 0.006, 0.17, 0.43 + i * 0.013, 0.74, 0.12 + (i % 2) * 0.02, 5);
-  h.books(desk, [-0.5, -0.24], 0.72, 0.09, 3); h.chair(minX + 0.72, -2.72, 3, { ink: 'wood', seat: 'sky' });
-  // By the door: a hook for everybody, and the boots by size. That is an order, and the only one that is kept.
-  h.hooks(minX, -0.98, 1, ['moss', 'tomato', 'chinaBlue', 'mustard']); h.shoes(minX + 0.05, -0.62, 1, [['soot', 1.25], ['walnutBrown', 1.05], ['soot', 1], ['tomato', 0.85], ['chinaBlue', 0.7]]); at(minX, -0.98, 1).box('coir', [-0.75, 0.62], [0, 0.012], [0.02, 0.36]);
+  h.books(desk, [-0.48, -0.24], 0.72, 0.09, 3); h.chair(minX + 0.72, -3.73, 3, { ink: 'wood', seat: 'sky' });
+  /* Nearer to the door, his: the box that he came home with, that has been up every hill there is and on
+     two carts. His cap is on it, with nothing on that, and the lamp, and what he eats out of when it rains. */
+  const box = at(minX, -1.96, 1); box.box('olive', [-0.44, 0.44], [0.05, 0.4], [0.04, 0.46]).box('greenDark', [-0.46, 0.46], [0.4, 0.45], [0.02, 0.48]).stands('chest', [-0.47, 0.47], [0, 0.5], 0.46); for (const u of [-0.3, 0.3]) box.box('woodDark', [u - 0.025, u + 0.025], [0.05, 0.452], [0.035, 0.484]).box('brass', [u - 0.03, u + 0.03], [0.31, 0.38], [0.484, 0.492]); for (const u of [-0.44, 0.44]) for (const v of [0.05, 0.45]) box.box('iron', [u - 0.02, u + 0.02], [0.05, 0.452], [v - 0.02, v + 0.02]);
+  box.drum('moss', 0.115, 0.1, 0.075, -0.24, 0.45, 0.25, 14).box('moss', [-0.33, -0.15], [0.452, 0.462], [0.32, 0.42]).drum('steel', 0.075, 0.07, 0.11, 0.08, 0.45, 0.2, 12).drum('steelDark', 0.078, 0.078, 0.014, 0.08, 0.56, 0.2, 12).drum('tomato', 0.055, 0.065, 0.05, 0.31, 0.45, 0.26, 10).drum('glass', 0.045, 0.05, 0.1, 0.31, 0.5, 0.26, 10).drum('tomato', 0.03, 0.05, 0.04, 0.31, 0.6, 0.26, 10).sign('photo:hills', 0.5, 0.37, 0, 1.6, 0.02, 'wood');
+  // By the door: how tall they were, a hook for everybody, and the boots by size. That is an order, and the only one that is kept.
+  at(minX, -0.42, 1).sign('heights', 0.16, 1.44, 0, 0.98, 0.02, 'wood');
+  h.hooks(maxX, -0.62, 3, ['moss', 'tomato', 'chinaBlue', 'mustard']); h.shoes(maxX - 0.05, -0.2, 3, [['soot', 1.25], ['walnutBrown', 1.05], ['soot', 1], ['tomato', 0.85]]); at(maxX, -0.62, 3).box('coir', [-0.5, 0.5], [0, 0.012], [0.02, 0.36]);
 
   // On the right it is Tsiala's: the warm side, a chair that nobody else sits in, and what it is going to be this time.
-  h.armchair(maxX, -2.95, 3, { ink: 'jamRed', dark: 'woodDark', cloth: 'lace' }); h.cylinder('wicker', 0.2, 0.15, 0.18, 2.28, 0, -2.62, 14, true); for (const [i, c] of ['rose', 'chinaBlue', 'mustard', 'cream', 'tomato'].entries()) h.ball(c, 0.075, 2.28 + Math.cos(i * 1.26) * 0.09, 0.17 + (i % 2) * 0.04, -2.62 + Math.sin(i * 1.26) * 0.09, [1, 1, 1], i, 1); solid('wool', [2.08, 2.48], [-2.82, -2.42], 0.3);
-  h.sofa(maxX, -1.34, 3, { w: 1.72, ink: 'denim', dark: 'chinaBlue', cushions: ['mustard', 'rose'] }); h.top('rug', 1.5, 0.9, 1.55, 0, -1.3, 0.012, 'olive');
-  const shelf = at(maxX, -1.34, 3); shelf.box('wood', [-0.7, 0.7], [1.5, 1.53], [0, 0.22]); h.books(shelf, [-0.66, 0.08], 1.53, 0.1, 11); shelf.box('walnutBrown', [0.2, 0.62], [1.53, 1.77], [0.03, 0.2]).box('linen', [0.23, 0.42], [1.56, 1.74], [0.2, 0.205]); for (const u of [0.48, 0.56]) shelf.ball('brass', 0.022, u, 1.62, 0.21, [1, 1, 0.5], 0, 0); shelf.sign('photo:family', 0.5, 0.36, 0, 2.05, 0.02).sign('photo:hills', 0.36, 0.27, -0.62, 2.02, 0.02);
-  at(maxX, -2.95, 3).sign('photo:street', 0.44, 0.32, 0, 1.6, 0.02);
+  h.armchair(maxX, -4.36, 3, { ink: 'jamRed', dark: 'woodDark', cloth: 'lace' }); h.cylinder('wicker', 0.2, 0.15, 0.18, 1.66, 0, -4.14, 14, true); for (const [i, c] of ['rose', 'chinaBlue', 'mustard', 'cream', 'tomato'].entries()) h.ball(c, 0.075, 1.66 + Math.cos(i * 1.26) * 0.09, 0.17 + (i % 2) * 0.04, -4.14 + Math.sin(i * 1.26) * 0.09, [1, 1, 1], i, 1); solid('wool', [1.46, 1.86], [-4.34, -3.94], 0.3);
+  at(maxX, -4.36, 3).sign('photo:street', 0.44, 0.32, 0, 1.6, 0.02);
+  // And for everybody the sofa. Over it, where one can see it from the table, the hills, and how he once went round them.
+  h.sofa(maxX, -2.72, 3, { w: 1.72, ink: 'denim', dark: 'chinaBlue', cushions: ['mustard', 'rose'] }); h.top('rug', 1.5, 0.9, 1.35, 0, -1.62, 0.012, 'olive'); at(maxX, -2.52, 3).sign('trail', 0.94, 0.7, 0, 1.62, 0.02, 'wood');
   // What Vato has been told to put away, and has put away as far as here.
-  for (const [i, c] of ['tomato', 'yellow', 'chinaBlue', 'green'].entries()) block(c, [1.0 + (i % 2) * 0.11 + (i > 1 ? 0.05 : 0), 1.09 + (i % 2) * 0.11 + (i > 1 ? 0.05 : 0)], [Math.floor(i / 2) * 0.09 + 0.012, Math.floor(i / 2) * 0.09 + 0.1], [-0.82, -0.73]); h.ball('tomato', 0.11, 0.98, 0.12, -1.42, [1, 1, 1], 0, 2);
-  h.plant(1.64, 0, back + 0.26, 0.9, 'tomato'); solid('plant', [1.46, 1.82], [back, back + 0.42], 0.9);
-  h.lamp(tx - 0.35, 1.98, tz + 0.3, 'tomato'); h.lamp(1.7, 2.24, -1.9, 'linen');
-  const child = { does: 'sit', seat: 0.46, talks: 0.1 };
+  for (const [i, c] of ['tomato', 'yellow', 'chinaBlue', 'green'].entries()) block(c, [1.0 + (i % 2) * 0.11 + (i > 1 ? 0.05 : 0), 1.09 + (i % 2) * 0.11 + (i > 1 ? 0.05 : 0)], [Math.floor(i / 2) * 0.09 + 0.012, Math.floor(i / 2) * 0.09 + 0.1], [-1.42, -1.33]); h.ball('tomato', 0.11, 1.66, 0.12, -1.86, [1, 1, 1], 0, 2);
+  h.lamp(tx - 0.35, 1.98, tz + 0.3, 'tomato'); h.lamp(1.5, 2.24, -1.9, 'linen');
+  const child = { does: 'sit', seat: 0.46, talks: 0.1 }; const he = isIn('merab', 6.5, 23, (n) => inTheHills(n) || !!n.helping || (n.weekday >= 1 && n.weekday <= 5 && n.hour >= 8 && n.hour < 17.4));
   return {
-    keeper: { x: -1.05, z: back + 0.98, figure: 'female', who: as('nestan'), look: { shirt: 0xb9553f, trousers: 0x2f3c52, hair: 0x4a2f22 } },
+    keeper: { x: tx, z: tz - 1.08, figure: 'female', who: as('nestan'), look: { shirt: 0xb9553f, trousers: 0x2f3c52, hair: 0x4a2f22 } },
     guests: [
-      { at: [tx + 1.1, tz], yaw: -PI / 2, does: 'sit', seat: 0.46, talks: 0.3, ...as('merab'), there: isIn('merab', 6.5, 23, (n) => inTheHills(n) || !!n.helping || (n.weekday >= 1 && n.weekday <= 5 && n.hour >= 8 && n.hour < 17.4)) },
-      { at: [maxX - 0.42, -2.95], yaw: -PI / 2, does: 'sit', seat: 0.44, talks: 0.7, ...as('tsiala'), there: isIn('tsiala', 6, 21.6) },
-      { at: [minX + 0.72, -2.72], yaw: -PI / 2, ...child, talks: 2, ...as('tako'), there: isIn('tako', 7, 21, school) },
-      { at: [-0.5, tz - 0.62], yaw: 0, ...child, seat: 0.53, ...as('vato'), there: isIn('vato', 7, 20.6, school) },
+      { at: [tx + 1.1, tz], yaw: -PI / 2, does: 'sit', seat: 0.46, talks: 0.3, ...as('merab'), there: he },
+      { at: [maxX - 0.42, -4.36], yaw: -PI / 2, does: 'sit', seat: 0.44, talks: 0.7, ...as('tsiala'), there: isIn('tsiala', 6, 21.6) },
+      { at: [minX + 0.72, -3.73], yaw: -PI / 2, ...child, talks: 2, ...as('tako'), there: isIn('tako', 7, 21, school) },
+      { at: [tx + 0.5, tz - 0.62], yaw: 0, ...child, seat: 0.53, ...as('vato'), there: isIn('vato', 7, 20.6, school) },
     ],
-    lamps: h.lamps, lampPower: 0.72, lampColour: 0xffd9a6, steam: [-1.21, 1.06, back + 0.18], counter: { x: tx, z: tz + 0.85 }, counterZone: { x: [tx - 0.95, tx + 0.95], z: [tz + 0.45, tz + 1.15] },
-    looks: [{ id: 'duties', name: 'who does what', at: [minX + 0.03, 1.5, -2.72], from: [minX + 0.72, -2.0], wide: 0.8 }, { id: 'heights', name: 'how tall they were', at: [2.18, 1.0, back + 0.03], from: [2.0, back + 0.62], wide: 0.6 }],
+    lamps: h.lamps, lampPower: 0.72, lampColour: 0xffd9a6, counter: { x: tx, z: tz + 0.85 }, counterZone: { x: [tx - 0.95, tx + 0.95], z: [tz + 0.45, tz + 1.15] },
+    looks: [
+      { id: 'yarn', ask: '🎖️ Ask Merab about the army', at: [tx + 1.1, 1.0, tz], from: [tx + 1.5, tz + 0.62], wide: 0.6, there: he },
+      { id: 'chest', name: 'his box from the army', at: [minX + 0.3, 0.4, -1.96], from: [minX + 1.05, -1.9], wide: 0.6 },
+      { id: 'trail', name: 'the map of the hills', at: [maxX - 0.03, 1.62, -2.52], from: [maxX - 1.14, -1.5], wide: 0.6 },
+      { id: 'duties', name: 'who does what', at: [minX + 0.03, 1.5, -3.73], from: [minX + 0.86, -2.86], wide: 0.6 },
+      { id: 'heights', name: 'how tall they were', at: [minX + 0.03, 1.0, -0.42], from: [minX + 0.72, -0.62], wide: 0.6 },
+    ],
     moves: darkness(h.panes),
     greeting: (hour, n) => (n && inTheHills(n) ? '🧒 “Come in, come in! He’s up in the hills until they send him home, and the house is so quiet that one can hear Vato.”'
       : hour < 11 ? '🧒 “Come in! Mind the boots. There’s tea, and there’s one chair that nobody has spilled anything on yet.”'
@@ -225,43 +243,52 @@ function gelas(kit, spec) {
 }
 
 /* -------------------------------------------------------------------- */
-/* Shalva's: over the road, to the left                                  */
+/* Zurab's: over the road, to the left                                  */
 /* -------------------------------------------------------------------- */
 
 function shalvas(kit, spec) {
   const { minX, maxX, back } = spec.room; const h = household(kit); const { block, cylinder, solid, at } = h;
-  // One long table, and round it eleven chairs, no two of which have ever met before.
-  const [tx, tz] = [0.0, -2.35]; const top = h.table(tx, tz, 3.7, 0.92, { ink: 'walnutBrown' }); block('checkRed', [tx - 1.86, tx + 1.86], [top, top + 0.003], [tz - 0.17, tz + 0.17]); solid('table', [tx - 1.88, tx + 1.88], [tz - 0.48, tz + 0.48], 0.8);
-  const seats = [-1.5, -0.75, 0, 0.75, 1.5]; seats.forEach((u, i) => { if (i !== 2) h.chair(u, tz - 0.66, 0, { ink: ['wood', 'woodDark', 'wood', 'olive', 'woodLight'][i], seat: ['wood', 'tomato', 'wood', 'woodLight', 'mustard'][i] }); }); h.chair(tx + 2.14, tz, 3, { ink: 'woodDark', seat: 'velvet' }); h.chair(tx - 2.14, tz, 1, { ink: 'chinaBlue', seat: 'woodLight' }); solid('chair', [tx + 1.9, tx + 2.36], [tz - 0.22, tz + 0.22], 0.9); solid('chair', [tx - 2.36, tx - 1.9], [tz - 0.22, tz + 0.22], 0.9);
-  for (const [i, u] of [-1.5, -0.75, 0.75, 1.5].entries()) { h.plate(u, top, tz - 0.29, 0.12); h.glass(u + 0.17, top, tz - 0.24, i % 2 ? 'grape' : 'glass'); } for (const u of [-1.1, 0.1, 1.2]) { h.plate(u, top, tz + 0.27, 0.12); h.glass(u - 0.17, top, tz + 0.25, 'glass'); }
+  // One long table, and round it chairs of which no two have ever met before. He says there are eleven. At the near end there is none: somebody has to be able to get round to him.
+  const [tx, tz] = [-0.22, -2.62]; const top = h.table(tx, tz, 3.7, 0.92, { ink: 'walnutBrown' }); block('checkRed', [tx - 1.86, tx + 1.86], [top, top + 0.003], [tz - 0.17, tz + 0.17]); solid('table', [tx - 1.88, tx + 1.88], [tz - 0.48, tz + 0.48], 0.8);
+  const seats = [-1.5, -0.75, 0, 0.75, 1.5]; seats.forEach((u, i) => { if (i !== 2) h.chair(tx + u, tz - 0.66, 0, { ink: ['wood', 'woodDark', 'wood', 'olive', 'woodLight'][i], seat: ['wood', 'tomato', 'wood', 'woodLight', 'mustard'][i] }); }); h.chair(tx + 2.14, tz, 3, { ink: 'woodDark', seat: 'velvet' }); solid('chair', [tx + 1.9, tx + 2.36], [tz - 0.22, tz + 0.22], 0.9);
+  for (const [i, u] of [-1.5, -0.75, 0.75, 1.5].entries()) { h.plate(tx + u, top, tz - 0.29, 0.12); h.glass(tx + u + 0.17, top, tz - 0.24, i % 2 ? 'grape' : 'glass'); } for (const u of [-1.1, 0.1, 1.2]) { h.plate(tx + u, top, tz + 0.27, 0.12); h.glass(tx + u - 0.17, top, tz + 0.25, 'glass'); }
   h.jug(tx - 0.42, top, tz + 0.02, 1.5); h.jug(tx + 1.05, top, tz - 0.03, 1.3, 'clayDark'); cylinder('wood', 0.2, 0.15, 0.06, tx + 0.35, top, tz, 16); for (let i = 0; i < 5; i += 1) h.ball(i % 2 ? 'gold' : 'crust', 0.1, tx + 0.3 + (i % 3) * 0.06, top + 0.08 + Math.floor(i / 3) * 0.05, tz - 0.03 + (i % 2) * 0.07, [1.5, 0.45, 0.8], i * 0.7); h.plate(tx - 1.1, top + 0.002, tz, 0.15, 'clayPale'); for (let i = 0; i < 6; i += 1) h.ball(['herb', 'tomato', 'aubergine'][i % 3], 0.045, tx - 1.1 + Math.cos(i) * 0.07, top + 0.04, tz + Math.sin(i) * 0.07, [1, 0.8, 1], 0, 0);
 
-  // On the right the hearth, and what hangs in the smoke of it.
-  const fire = at(maxX, -2.75, 3); fire.box('stoneDark', [-0.86, -0.5], [0, 1.22], [0, 0.56]).box('stoneDark', [0.5, 0.86], [0, 1.22], [0, 0.56]).box('stone', [-0.92, 0.92], [1.2, 1.36], [0, 0.66]).box('soot', [-0.5, 0.5], [0, 1.2], [0, 0.08]).box('stone', [-0.9, 0.9], [0, 0.09], [0.1, 0.84]).box('stoneDark', [-0.52, 0.52], [1.36, 2.7], [0, 0.46]); for (let i = 0; i < 9; i += 1) fire.box('stone', [-0.84 + (i % 3) * 0.02, -0.54 - (i % 2) * 0.03], [0.06 + i * 0.125, 0.15 + i * 0.125], [0.56, 0.58]).box('stone', [0.54 + (i % 2) * 0.03, 0.84 - (i % 3) * 0.02], [0.06 + i * 0.125, 0.15 + i * 0.125], [0.56, 0.58]);
+  // On the right the hearth, between the two windows of that side, and what hangs in the smoke of it.
+  const high = spec.tall ?? 2.6; const fire = at(maxX, -3.1, 3); fire.box('stoneDark', [-0.86, -0.5], [0, 1.22], [0, 0.56]).box('stoneDark', [0.5, 0.86], [0, 1.22], [0, 0.56]).box('stone', [-0.92, 0.92], [1.2, 1.36], [0, 0.66]).box('soot', [-0.5, 0.5], [0, 1.2], [0, 0.08]).box('stone', [-0.9, 0.9], [0, 0.09], [0.1, 0.84]).box('stoneDark', [-0.52, 0.52], [1.36, high], [0, 0.46]); for (let i = 0; i < 9; i += 1) fire.box('stone', [-0.84 + (i % 3) * 0.02, -0.54 - (i % 2) * 0.03], [0.06 + i * 0.125, 0.15 + i * 0.125], [0.56, 0.58]).box('stone', [0.54 + (i % 2) * 0.03, 0.84 - (i % 3) * 0.02], [0.06 + i * 0.125, 0.15 + i * 0.125], [0.56, 0.58]);
   for (const [u, v, a] of [[-0.12, 0.34, true], [0.14, 0.3, true], [0, 0.42, true]]) fire.roll('woodDark', 0.055, 0.5, u, 0.15 + v * 0.1, v, a, 8); { const [a, b] = fire.go(0, 0.36); kit.glowBox([a - 0.12, a + 0.12], [0.1, 0.17], [b - 0.2, b + 0.2]); h.ball('ember', 0.07, a, 0.24, b, [1, 1.7, 1], 0, 1); h.lamps.push([a - 0.35, 0.55, b]); } fire.box('iron', [-0.006, 0.006], [0.62, 1.2], [0.33, 0.342]).drum('iron', 0.15, 0.12, 0.2, 0, 0.42, 0.336, 14).stands('hearth', [-0.94, 0.94], [0, 0.86], 1.3);
   fire.drum('copper', 0.06, 0.08, 0.13, -0.66, 1.36, 0.3, 12).sign('photo:family', 0.44, 0.32, 0.06, 1.56, 0.5, 'brass').drum('brass', 0.03, 0.05, 0.2, 0.66, 1.36, 0.32, 10);
 
-  // Along the back: the horns that one cannot put down until they are empty; a cupboard for jugs; and what is hung up to dry.
-  h.shut(-3.55, back, 0, { ink: 'wood', trim: 'woodDark' }); h.light(-2.35, back, 0, 0.98, [1.02, 1.9], { cloth: ['checkRed', 'linen'], trim: 'woodLight' }); h.light(2.3, back, 0, 0.98, [1.02, 1.9], { cloth: ['checkRed', 'linen'], trim: 'woodLight' });
+  /* Along the back: the horns that one cannot put down until they are empty; a cupboard for jugs; and what is
+     hung up to dry. No other door: he sleeps where he falls asleep. Down to the barrels goes a hatch, and one
+     does not shut it on him. */
+  const cloth = { cloth: ['checkRed', 'linen'], trim: 'woodLight' }; for (const x of [-2.3, 2.3]) h.light(x, back, 0, 1.02, [0.95, 2.05], cloth); for (const [x, turn] of [[minX, 1], [maxX, 3]]) for (const z of [-1.55, -4.65]) h.light(x, z, turn, 1.02, [0.95, 2.05], cloth);
   const horns = at(0, back, 0); horns.box('woodDark', [-1.25, 1.25], [1.96, 2.04], [0, 0.05]); for (let i = 0; i < 7; i += 1) { const u = -1.02 + i * 0.34; const s = 1.15 + noise(i * 2.1) * 0.45; const g = new THREE.TorusGeometry(0.16 * s, 0.044 * s, 8, 14, 2.5); const p = g.getAttribute('position'); for (let k = 0; k < p.count; k += 1) { const t = Math.atan2(p.getY(k), p.getX(k)); const f = 0.35 + 0.85 * Math.max(0, Math.min(1, t / 2.5)); const r = Math.hypot(p.getX(k), p.getY(k)); const m = 0.16 * s + (r - 0.16 * s) * f; p.setXYZ(k, Math.cos(t) * m, Math.sin(t) * m, p.getZ(k) * f); } const [x, z] = horns.go(u, 0.08); h.add(g.rotateZ(-0.5 + (i % 2) * 0.1).translate(x, 1.7, z), i % 3 ? 'horn' : 'waxDark'); h.add(new THREE.TorusGeometry(0.05 * s, 0.012, 5, 12).rotateX(PI / 2).rotateZ(-0.6).translate(x + Math.cos(2.02) * 0.16 * s, 1.7 + Math.sin(2.02) * 0.16 * s, z), 'steel'); horns.box('iron', [u - 0.005, u + 0.005], [1.8, 1.96], [0.05, 0.06]); }
   const board = at(0, back, 0); board.box('walnutBrown', [-1.1, 1.1], [0.06, 0.88], [0.02, 0.46]).box('woodDark', [-1.14, 1.14], [0.88, 0.93], [0, 0.5]); for (let i = 0; i < 4; i += 1) board.box('wood', [-1.05 + i * 0.53, -0.57 + i * 0.53], [0.14, 0.8], [0.46, 0.475]).ball('brass', 0.018, -0.63 + i * 0.53 - (i % 2) * 0.36, 0.5, 0.49, [1, 1, 1], 0, 0); board.stands('sideboard', [-1.14, 1.14], [0, 0.5], 1.1); for (let i = 0; i < 6; i += 1) h.jug(-0.92 + i * 0.33, 0.93, back + 0.24 + (i % 2) * 0.05, [1.5, 1.1, 1.3, 0.9, 1.6, 1.2][i], ['clay', 'clayDark', 'clayPale', 'clay', 'clayDark', 'clay'][i]);
   { const f = at(1.0, back, 0); f.ball('walnutBrown', 0.13, 0.45, 1.24, 0.08, [1, 1.35, 0.42], 0, 2).box('wood', [0.43, 0.47], [1.38, 1.94], [0.07, 0.1]).ball('soot', 0.03, 0.45, 1.26, 0.135, [1, 1, 0.3], 0, 1); } // three strings, and he can play it on two
-  block('woodDark', [1.62, 3.4], [2.3, 2.35], [back + 0.3, back + 0.35]); for (let i = 0; i < 11; i += 1) { const x = 1.72 + i * 0.155; if (i % 3 === 0) { for (let k = 0; k < 6; k += 1) h.ball(k % 2 ? 'garlic' : 'cream', 0.035, x + (k % 2 ? 0.02 : -0.02), 2.24 - k * 0.05, back + 0.32, [1, 1, 1], 0, 0); } else if (i % 3 === 1) cylinder(['grape', 'walnutBrown'][i % 2], 0.022, 0.026, 0.3, x, 1.96, back + 0.32, 7); else for (let k = 0; k < 7; k += 1) h.ball(k % 3 ? 'tomato' : 'torchRed', 0.026, x + Math.sin(k * 2) * 0.025, 2.22 - k * 0.045, back + 0.32, [0.7, 1.5, 0.7], 0, 0); }
+  block('woodDark', [1.5, 3.2], [2.3, 2.35], [back + 0.3, back + 0.35]); for (let i = 0; i < 11; i += 1) { const x = 1.58 + i * 0.152; if (i % 3 === 0) { for (let k = 0; k < 6; k += 1) h.ball(k % 2 ? 'garlic' : 'cream', 0.035, x + (k % 2 ? 0.02 : -0.02), 2.24 - k * 0.05, back + 0.32, [1, 1, 1], 0, 0); } else if (i % 3 === 1) cylinder(['grape', 'walnutBrown'][i % 2], 0.022, 0.026, 0.3, x, 1.96, back + 0.32, 7); else for (let k = 0; k < 7; k += 1) h.ball(k % 3 ? 'tomato' : 'torchRed', 0.026, x + Math.sin(k * 2) * 0.025, 2.22 - k * 0.045, back + 0.32, [0.7, 1.5, 0.7], 0, 0); }
+  { const [a, b] = [-2.3, back + 1.02]; block('woodDark', [a - 0.5, a + 0.5], [0, 0.014], [b - 0.44, b + 0.44]); for (let i = 0; i < 5; i += 1) block(i % 2 ? 'wood' : 'woodLight', [a - 0.46 + i * 0.186, a - 0.29 + i * 0.186], [0.014, 0.03], [b - 0.4, b + 0.4]); for (const u of [-0.3, 0.3]) block('iron', [a + u - 0.03, a + u + 0.03], [0.03, 0.038], [b - 0.38, b + 0.1]); h.add(new THREE.TorusGeometry(0.07, 0.013, 6, 14).rotateX(PI / 2).translate(a, 0.045, b + 0.28), 'iron'); }
 
-  // On the left, under the picture of who it is who watches over it, everything that is still to be drunk.
+  // And what has come up out of it, and is still to be drunk.
   const demijohn = (x, z, s = 1) => { cylinder('wicker', 0.21 * s, 0.24 * s, 0.34 * s, x, 0, z, 14); cylinder('greenDark', 0.13 * s, 0.215 * s, 0.13 * s, x, 0.34 * s, z, 14); cylinder('greenDark', 0.045 * s, 0.1 * s, 0.08 * s, x, 0.47 * s, z, 10); cylinder('wood', 0.03 * s, 0.03 * s, 0.06 * s, x, 0.55 * s, z, 8); };
-  demijohn(minX + 0.32, -3.32); demijohn(minX + 0.34, -2.8, 1.1); demijohn(minX + 0.8, -3.05, 0.9); solid('demijohns', [minX, minX + 1.02], [-3.56, -2.54], 0.6); { const b = at(minX, -1.95, 1); b.roll('wood', 0.3, 0.72, 0, 0.4, 0.4, false, 16); for (const v of [0.12, 0.4, 0.66]) b.roll('iron', 0.31, 0.035, 0, 0.4, v, false, 16); b.box('woodDark', [-0.24, 0.24], [0, 0.12], [0.14, 0.24]).box('woodDark', [-0.24, 0.24], [0, 0.12], [0.56, 0.66]).roll('brass', 0.014, 0.1, 0, 0.24, 0.8, false, 7).stands('barrel', [-0.34, 0.34], [0, 0.82], 0.75); }
-  at(minX, -2.75, 1).sign('toasts', 0.62, 0.86, 0, 1.6, 0.02, 'woodDark'); at(minX, -1.72, 1).sign('photo:hills', 0.46, 0.34, 0, 1.64, 0.02).sign('clock', 0.27, 0.27, 0.62, 1.86, 0.02, 'brass');
+  demijohn(maxX - 0.3, back + 0.34); demijohn(maxX - 0.8, back + 0.3, 1.1); demijohn(maxX - 0.42, back + 0.8, 0.9); solid('demijohns', [maxX - 1.06, maxX], [back, back + 1.04], 0.6); { const b = at(1.62, back, 0); b.roll('wood', 0.3, 0.72, 0, 0.4, 0.4, false, 16); for (const v of [0.12, 0.4, 0.66]) b.roll('iron', 0.31, 0.035, 0, 0.4, v, false, 16); b.box('woodDark', [-0.24, 0.24], [0, 0.12], [0.14, 0.24]).box('woodDark', [-0.24, 0.24], [0, 0.12], [0.56, 0.66]).roll('brass', 0.014, 0.1, 0, 0.24, 0.8, false, 7).stands('barrel', [-0.34, 0.34], [0, 0.82], 0.75); }
+  at(minX, -2.72, 1).sign('toasts', 0.62, 0.86, 0, 1.6, 0.02, 'woodDark'); at(minX, -3.62, 1).sign('photo:hills', 0.46, 0.34, 0, 1.4, 0.02).sign('clock', 0.27, 0.27, 0, 1.86, 0.02, 'brass');
   // Where one lies down for a moment.
   h.sofa(maxX, -0.98, 3, { w: 1.5, ink: 'walnutBrown', dark: 'woodDark', cushions: ['checkRed', 'mustard'] }); { const f = at(maxX, -0.98, 3); f.box('quilt', [-0.5, 0.42], [0.47, 0.5], [0.28, 0.84]).box('quilt', [-0.5, 0.42], [0.2, 0.5], [0.82, 0.85]).box('quiltPale', [-0.34, -0.26], [0.2, 0.502], [0.28, 0.852]).box('quiltPale', [0.18, 0.26], [0.2, 0.502], [0.28, 0.852]); }
-  h.top('rug', 1.9, 1.1, 1.3, 0, -1.0, 0.012, 'wine');
+  h.top('rug', 1.9, 1.1, 0.9, 0, -1.05, 0.012, 'wine');
   h.lamp(tx - 1.0, 1.96, tz + 0.42, 'copper'); h.lamp(tx + 1.0, 1.96, tz + 0.42, 'copper');
-  const round = (u, front, more) => ({ at: [u, front ? tz + 0.66 : tz - 0.66], yaw: front ? PI : 0, does: 'sit', seat: 0.46, talks: 0.15, ...more, there: (n) => !!n && wetDay(n) && !atTable(n) && n.hour >= 13 && n.hour < 23 }); // when it is not a day for the vines
+  const round = (u, front, more) => ({ at: [tx + u, front ? tz + 0.66 : tz - 0.66], yaw: front ? PI : 0, does: 'sit', seat: 0.46, talks: 0.15, ...more, there: (n) => !!n && wetDay(n) && !atTable(n) && n.hour >= 13 && n.hour < 23 }); // when it is not a day for the vines
   return {
-    keeper: { x: 0, z: tz - 1.0, who: as('shalva'), look: { shirt: 0x8c3b35, trousers: 0x3f3a34, hair: 0xb9b3aa } },
+    keeper: { x: tx, z: tz - 1.0, who: as('shalva'), look: { shirt: 0x8c3b35, trousers: 0x3f3a34, hair: 0xb9b3aa } },
     guests: [round(-1.5, false, { sort: 'man', style: { figure: 'zaza', top: 0x4a5f7a, bottom: 0x3a3630, hair: 0x5a4a3a, moustache: true } }), round(0.75, false, { sort: 'papa', style: { figure: 'papa', top: 0x6f7a4a, bottom: 0x33333a, hair: 0xd8d4cc } }), round(1.5, false, { sort: 'man', style: { figure: 'levan', top: 0x7a3f2f, bottom: 0x2f2c38, hair: 0x2a1a14, beard: true } })],
-    lamps: h.lamps, lampPower: 0.7, lampColour: 0xffcf96, counter: { x: 0, z: tz + 0.85 }, counterZone: { x: [-1.5, 1.5], z: [tz + 0.48, tz + 1.25] },
-    looks: [{ id: 'toasts', name: 'the list on the wall', at: [minX + 0.03, 1.6, -2.75], from: [minX + 1.2, -2.35], wide: 0.8 }, { id: 'horns', name: 'the horns', at: [0, 1.7, back + 0.08], from: [1.35, tz - 1.05], wide: 0.7 }, { id: 'clock', name: 'the clock', at: [minX + 0.03, 1.86, -1.1], from: [minX + 0.75, -0.95], wide: 0.7 }],
+    lamps: h.lamps, lampPower: 0.7, lampColour: 0xffcf96, counter: { x: tx, z: tz + 0.85 }, counterZone: { x: [tx - 1.4, tx + 1.05], z: [tz + 0.48, tz + 1.25] },
+    looks: [
+      { id: 'yarn', ask: '🥂 Ask what he is drinking to', at: [tx + 1.3, 1.0, tz], from: [tx + 1.62, tz + 0.8], wide: 0.55 },
+      { id: 'toasts', name: 'the list on the wall', at: [minX + 0.03, 1.6, -2.72], from: [minX + 0.62, -2.72], wide: 0.55 },
+      { id: 'horns', name: 'the horns', at: [0, 1.7, back + 0.08], from: [0.75, back + 1.0], wide: 0.7 },
+      { id: 'hatch', name: 'the hatch', at: [-2.3, 0.3, back + 1.1], from: [-1.52, back + 1.3], wide: 0.5 },
+      { id: 'clock', name: 'the clock', at: [minX + 0.03, 1.86, -3.62], from: [minX + 0.62, -3.66], wide: 0.45 },
+    ],
     moves: darkness(h.panes),
     greeting: (hour, n) => (n && wetDay(n) && hour >= 13 ? '🍷 “Come in, come in! It’s raining on the vines, so they’re drinking as well! There is a chair. There is always a chair!”' : hour < 11 ? '🍷 “Is it day? … Then good morning! Come in, sit, not so loud. There’s cold khachapuri, and that is the best sort.”' : '🍷 “A neighbour! At my own door! Come in, that chair is yours, it has always been yours, it only didn’t know it!”'),
   };
@@ -273,8 +300,8 @@ const pic = (kind, w, h, more = {}) => ({ kind, w, h, ...more });
 const RUG = (...arg) => ({ kind: 'rug', w: 256, h: 154, arg });
 export const HOMES = {
   merab: {
-    design: merabs, deep: 4.24, underfoot: 'wood', wall: () => limewash({ wall: '#f3e7cc', foot: '#b9c4a0' }), floor: () => parquet('#b88c5a', 'rgba(70,42,18,0.4)'), colours: { paint: '#e9dcc0', trim: '#7f8a5a' },
-    cells: [pic('duties', 320, 208), pic('drawing', 144, 100, { arg: 0 }), pic('drawing', 144, 100, { key: 'drawing:1', arg: 1 }), pic('heights', 48, 432), photo('family'), photo('hills'), photo('street'), RUG('#5e6b3a', '#efe2bf', '#8a4a30')], draw: DRAWS, more: { ...HOUSEHOLD, mustard: '#d1a03a' },
+    design: merabs, deep: 5.4, tall: 2.7, underfoot: 'wood', wall: () => limewash({ wall: '#f3e7cc', foot: '#b9c4a0' }), floor: () => parquet('#b88c5a', 'rgba(70,42,18,0.4)'), colours: { paint: '#e9dcc0', trim: '#7f8a5a' },
+    cells: [pic('duties', 320, 208), pic('drawing', 144, 100, { arg: 0 }), pic('drawing', 144, 100, { key: 'drawing:1', arg: 1 }), pic('heights', 48, 432), pic('trail', 288, 216), photo('hills'), photo('street'), RUG('#5e6b3a', '#efe2bf', '#8a4a30')], draw: DRAWS, more: { ...HOUSEHOLD, mustard: '#d1a03a' },
   },
   zhuzhuna: {
     design: zhuzhunas, deep: 5.14, underfoot: 'wood', floor: () => parquet('#8f6238', 'rgba(50,28,12,0.5)'), colours: { wall: '#e6dcc6', dado: '#b7a98c', rail: '#5d4630', pattern: 'floral', bloom: '#a8868a', bloom2: '#b59a6a', leaf: '#8d967a', paint: '#cfc6b4', trim: '#6b5a4a' },
@@ -285,7 +312,7 @@ export const HOMES = {
     cells: [pic('calendar', 160, 220), pic('sheet', 288, 190), photo('street')], draw: DRAWS, more: { ...HOUSEHOLD, mustard: '#d1a03a' },
   },
   shalva: {
-    design: shalvas, deep: 4.59, tall: 2.6, underfoot: 'wood', wall: planks, floor: () => clayFloor('#9a6a48', '#6f4a30'), colours: { paint: '#6f9ba0', trim: '#5d3b20' },
+    design: shalvas, deep: 5.6, tall: 2.6, underfoot: 'wood', wall: planks, floor: () => clayFloor('#9a6a48', '#6f4a30'), colours: { paint: '#6f9ba0', trim: '#5d3b20' },
     cells: [pic('toasts', 192, 264), photo('family'), photo('hills'), RUG('#8f2f35', '#e3c98f', '#2f3a52')], draw: DRAWS, more: { ...HOUSEHOLD, wine: '#6e1c26', mustard: '#d1a03a' },
   },
 };

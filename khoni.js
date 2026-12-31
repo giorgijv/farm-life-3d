@@ -962,6 +962,11 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   /** And behind a house, or in a garden: the street that is nearest. */
   const streetBy = (x, z) => { const n = streets.nearest(x, z, 60, (e) => !e.name); return n && streetName(n.edge.name); };
 
+  /* What she can go up: the stairs of her own house, and of the two over the way who live upstairs
+     (across.js). How far up that is where somebody is, and the stair that is there. */
+  const climbs = nextDoor.map((h) => h.climb).filter(Boolean);
+  const climbBy = (x, z) => climbs.find((c) => Math.abs(c.x - x) < c.r && Math.abs(c.z - z) < c.r);
+
   const town = {
     id: 'khoni',
     name: 'Khoni',
@@ -976,6 +981,8 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     bounds,
     homes,
     nino7,
+    rise: (x, z, up) => climbBy(x, z)?.rise(x, z) || nino7.rise(x, z, up),
+    stair: (x, z) => climbBy(x, z)?.stair(x, z) ?? nino7.stair(x, z),
     centre,
     walks,
     gate,

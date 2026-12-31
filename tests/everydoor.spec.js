@@ -69,7 +69,7 @@ async function anAfternoonIn(page, town) {
       if (!await touch((q) => q.is === 'counter', list)) o.bad = 'not got to the counter'; else {
         const { c, lines, shut } = list(); const free = lines.filter((l) => !l.classList.contains('no') && !l.disabled && !does(l).some((k) => AWAY.includes(k)));
         // Of what is on every list there has to be something that anybody can use who walks in tired, hungry and with money.
-        const line = free[0] ?? null; o.has = lines.length; o.bought = line && (line.dataset.id ?? line.textContent.trim()); if (line) { line.click(); await pictures(1); o.paid = 90_000 - st.coins; } else o.why = lines.map((l) => l.textContent.trim().slice(0, 160));
+        const line = free.find((l) => /^\d/.test(l.querySelector('.counter-price')?.textContent ?? '')) ?? free[0] ?? null; o.has = lines.length; o.bought = line && (line.dataset.id ?? line.textContent.trim()); if (line) { line.click(); await pictures(1); o.paid = 90_000 - st.coins; } else o.why = lines.map((l) => l.textContent.trim().slice(0, 160));
         const thumb = [...lines, shut].map((l) => { const r = l.getBoundingClientRect(); return Math.min(r.width, r.height); }); o.thumb = Math.round(Math.min(...thumb)); o.wide = c.scrollWidth - c.clientWidth;
         shut.click(); await pictures(1);
       }

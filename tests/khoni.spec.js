@@ -1177,7 +1177,7 @@ test.describe('Khoni: the people', () => {
       const out = { looked: 0, missed: [], angles: 0, asked: 0, hello: 0, least: 9, pushed: 0 };
       for (let k = 0; k < 25; k += 1) {
         // Up to somebody who is standing talking, from in front of them.
-        const p = s.khoniPeople().who.filter((q) => q.do === 'talk' && !q.fright)[k % 8];
+        const p = s.khoniPeople().who.filter((q) => q.do === 'talk' && !q.fright && q.speed < 0.02)[k % 8]; // and not still on the last step to there
         if (!p) { s.khoniPeopleRun(5); continue; }
         const [dx, dz] = [Math.sin(p.yaw + 0.8), Math.cos(p.yaw + 0.8)];
         if (!s.putHerAt(p.x + dx * 1.6, p.z + dz * 1.6)) { s.khoniPeopleRun(1); continue; }

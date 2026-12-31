@@ -41,7 +41,6 @@ import { loadModel, loadMeshes, preload, overrideKitColor, overrideKitFinish } f
 import { buildFarmer, FARMER_HEIGHT, SEAT_HIGH } from './farmer.js';
 import { asTheyAre, atEase, buildCrowd, buildFigure, dress as clothe, FARMERS, fetchBodies } from './bodies.js';
 import { AT_HOME, SHOULDER, focused, held as handsOf, lookAt as aimFor, lowest, nearness, settle, wide as takenIn } from './shoulder.js';
-import { atGrass, buildHerd, coat, fetchBeasts } from './beasts.js';
 import { strideOf } from './gait.js';
 import { CAR_STOPS, buildGarage } from './garage.js';
 import { buildCrops, PLOT_LONG, PLOT_WIDE } from './crops.js';
@@ -4128,9 +4127,10 @@ ${lit}`;
   let pens = null;
   const DUSK = (kind, i) => BEDDED_AT - (i % 4) * 0.7 - (kind === 'chicken' ? 0 : 1.5);
   async function beasts() {
+    await mapOpened;
+    const { atGrass, buildHerd, coat, fetchBeasts } = outThere;
     const stock = await fetchBeasts();
     if (!stock) return false;
-    await mapOpened;
     const place = khoniBuilt();
     const [inTown, atNino] = [buildHerd(stock, { most: 11, name: 'khoni-beasts' }), buildHerd(stock, { most: PEN_ROWS.length * 6, name: 'pen-beasts' })];
     await breath();
@@ -4328,7 +4328,7 @@ ${lit}`;
      in the order they are wanted in. */
   const sentFor = level.people ? fetchBodies(level.people) : Promise.resolve(null);
   sentFor.then((stock) => stock?.send());
-  if (rich) sentFor.then(() => fetchBeasts());
+  if (rich) sentFor.then(() => mapOpened).then(() => outThere.fetchBeasts()).catch(() => {}); // if that did not come, it has been said already
   /* Its materials seen to before it is let into the picture: beside the game,
      on a card that can do that, and all at once on one that cannot, which
      three.js would do as well, but not without a word in the console. */
@@ -4580,10 +4580,10 @@ ${lit}`;
   function raised({ x, z } = at, high) {
     if (inCar) return 0;
     if (!town) return inside ? 0 : onRoof?.high ?? civicBuilt?.rise(x, z) ?? 0;
-    return inside ? inside.height?.(x, z) ?? 0 : town.nino7.rise(x, z, high);
+    return inside ? inside.height?.(x, z) ?? 0 : town.rise(x, z, high);
   }
   /** The stair she is on or a step away from, if there is one. */
-  const stairHere = () => (inCar || onRoof ? null : (inside ? inside.stair : town ? town.nino7.stair : civicBuilt?.stair)?.(at.x, at.z) ?? null);
+  const stairHere = () => (inCar || onRoof ? null : (inside ? inside.stair : town ? town.stair : civicBuilt?.stair)?.(at.x, at.z) ?? null);
   /** `want` metres a second, the way `to`: or as fast as one goes on that, and nobody runs up to one going down. */
   function onStairs(want, to) {
     const q = stairHere(); if (!q) return want;
@@ -5467,7 +5467,7 @@ ${lit}`;
     const floor = town || inside ? (inside ? 0 : GROUND) : groundAt(at.x, at.z) + raised();
     const down = way.y < -0.004 ? (floor - camera.position.y) / way.y : Infinity;
     // Up on a balcony it is that, as far as it goes.
-    if (town && raised() > 1) { const p = camera.position.clone().addScaledVector(way, down + raised() / way.y); if (town.nino7.over(p.x, p.z)) return { x: p.x, z: p.z }; }
+    if (town && raised() > 1) { const p = camera.position.clone().addScaledVector(way, down + raised() / way.y); if (town.nino7.over(p.x, p.z) || (!atHome() && town.rise(p.x, p.z) > 1)) return { x: p.x, z: p.z }; }
     const end = camera.position.clone().addScaledVector(way, Math.min(down, 70));
     const share = town ? town.view(camera.position, end) : 1;
     if (share > 0.985) return down < 70 ? { x: end.x, z: end.z } : null;
@@ -6452,7 +6452,7 @@ ${lit}`;
       let best = null;
       for (const l of inside.looks ?? []) {
         const far = Math.hypot(l.stand.x - at.x, l.stand.z - at.z);
-        if (far < Math.min(l.wide, best?.distance ?? 9)) best = { type: 'look', id: inside.report.id, name: inside.report.name, look: l.id, label: `🔎 Look at ${l.name}`, spot: l.stand, distance: far };
+        if (far < Math.min(l.wide, best?.distance ?? 9)) best = { type: 'look', id: inside.report.id, name: inside.report.name, look: l.id, label: l.ask ?? `🔎 Look at ${l.name}`, spot: l.stand, distance: far };
       }
       return best;
     }
@@ -7084,7 +7084,7 @@ ${lit}`;
     'k-station': 'Ticket Office', 'k-guesthouse': 'Guest House',
     'k-school1': 'School No. 1', 'k-school2': 'School No. 2', 'k-hospital': 'Hospital', 'k-police': 'Police', 'k-petrol': 'Petrol Station',
     // And the four in St. Nino Street, where one knocks (nextdoor.js has put their doors up).
-    'k-merab': 'Merab’s', 'k-zhuzhuna': 'Zhuzhuna’s', 'k-gela': 'Gela’s', 'k-shalva': 'Shalva’s',
+    'k-merab': 'Merab’s', 'k-zhuzhuna': 'Zhuzhuna’s', 'k-gela': 'Gela’s', 'k-shalva': 'Zurab’s',
   };
   /* As khonicentre.js says it. The front of a shop is the front of its plot; of the
      others it is known how far out from the middle it is (`face`). */
@@ -7106,7 +7106,7 @@ ${lit}`;
     if (!shop) return null;
     const out = { x: Math.sin(shop.yaw), z: Math.cos(shop.yaw) };
     const [x, z] = shop.knock ? [shop.knock.x - out.x * 0.5, shop.knock.z - out.z * 0.5] : shop.face ? [shop.x + out.x * shop.face + out.z * shop.along, shop.z + out.z * shop.face - out.x * shop.along] : [shop.door.x - out.x * 0.5, shop.door.z - out.z * 0.5];
-    const door = { get name() { return KHONI_NAMES[id] ?? khoniRooms?.doorName(id) ?? 'the door'; }, x, z, outside: { x: x + out.x * 0.75, z: z + out.z * 0.75 }, out, half: 0.43, home: !!shop.knock };
+    const door = { get name() { return KHONI_NAMES[id] ?? khoniRooms?.doorName(id) ?? 'the door'; }, x, z, outside: { x: x + out.x * 0.75, z: z + out.z * 0.75 }, out, half: 0.43, home: !!shop.knock, up: shop.up ?? 0 };
     doorCache.set(id, door);
     return door;
   }
@@ -7128,7 +7128,7 @@ ${lit}`;
     for (const id of doorsHere()) {
       const d = doorOf(id);
       if (!d) continue;
-      const far = Math.hypot(d.outside.x - at.x, d.outside.z - at.z);
+      const far = Math.hypot(d.outside.x - at.x, d.outside.z - at.z, (raised() - d.up) * 3); // at the top of a stair, and not under it
       if (far < (d.home ? 5 : 14) && !khoniRooms) roomsReady(); // there is hardly a place without somebody's door within fourteen
       if (far <= reach && (!best || far < best.distance)) best = { type: 'enter', id, name: d.name, home: d.home, distance: far };
     }
@@ -8289,7 +8289,10 @@ ${lit}`;
     // What they say to it depends on how things were, and not on what comes of it.
     const words = outThere.reply(p.own, ask, key, { ...townNow(), ...bridge.neighbours.now(carIsBy(at.x, at.z)) });
     bridge.neighbours.told(p.own, ask, key, NEIGHBOURS[p.own].home, words?.deed);
-    if (words) { heard[p.own] = [words.en, ...(heard[p.own] ?? [])].slice(0, 3); says(p, words); }
+    if (words) {
+      heard[p.own] = [words.en, ...(heard[p.own] ?? [])].slice(0, 3); const seconds = says(p, words, words.answers ? ANSWER_IN : 0);
+      if (words.answers) asked = { p, ask: words.ask, answers: words.answers, at: performance.now(), until: performance.now() + seconds * 1000 }; // and it goes on
+    }
     return true;
   }
 
@@ -8695,6 +8698,18 @@ ${lit}`;
       else parcel.position.set(0, armsFull() ? 0.98 + 0.21 * armful.children.length : 1.02, 0.34);
     }
   }
+  /* Two of the neighbours have something to tell, or to pour (yarns.js), and call it out to whoever goes past
+     on foot: once a day each, and only as long as it has not been asked about. */
+  const calledOut = {}; let callsAt = 0;
+  function neighboursCall(people, now) {
+    if (now < callsAt || !town || inCar || seat || inside || asked || offer || !outThere || shutOut() || bridge.story?.on()) return;
+    callsAt = now + 500; const n = bridge.neighbours.now(false);
+    for (const [id, { ask, ka, en }] of Object.entries(outThere.CALLS)) {
+      const p = calledOut[id] !== n.day && people.ownOf(id); const far = p ? awayFrom(p) : 99;
+      if (far < 3 || far > 9 || p.held > 0 || !n.tales[id] || !ask.when({ ...townNow(), ...n }, n.tales[id])) continue;
+      calledOut[id] = n.day; speech.pass({ ka, en, at: people.headOf(p), now, ms: 4200 }); return;
+    }
+  }
   /* And in Khoni, whatever is being said: once the camera is where this
      frame is drawn from, so that a bubble stays over its own head. */
   function syncSpeech(now) {
@@ -8705,6 +8720,7 @@ ${lit}`;
       const [ka, en] = talk.hello(townHour());
       if (!inCar && !(p.held > 0)) speech.pass({ ka, en, at: people.headOf(p), now });
     }
+    neighboursCall(people, now);
     const w = wanted && people.waiting();
     speech.waiting(w && awayFrom(w) < 26 ? wanted : null, w && people.headOf(w));
     camera.updateMatrixWorld();
@@ -8990,7 +9006,7 @@ ${lit}`;
       camera,
     };
     // Whoever is waiting at her gate does not ring.
-    if (!shutOut() && callsRound(now) && town.people.isAt('shalva', 'nino7.gate')) bridge.neighbours.called('shalva', '🍷 There is somebody at your gate. It is Shalva, and he has something behind his back.');
+    if (!shutOut() && callsRound(now) && town.people.isAt('shalva', 'nino7.gate')) bridge.neighbours.called('shalva', '🍷 There is somebody at your gate. It is Zurab, and he has something behind his back.');
     return now;
   };
   /** The one at the bazaar that is theirs, if they have one: of those with nobody else's
@@ -9616,7 +9632,7 @@ ${lit}`;
       return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, counters, park, stop, corner, station: { ...station, board: board.shows() } }));
     },
     /* What stands at a point, if anything does, for something `r` across. */
-    khoniHit: (x, z, r = BODY_RADIUS) => khoniBuilt().solids.hit(x, z, r) || null,
+    khoniHit: (x, z, r = BODY_RADIUS, up = false) => khoniBuilt().solids.hit(x, z, r, up ? UP_THERE : null) || null, // `up`: for somebody on a balcony, whom what holds it up is not in the way of
     /* How much of the way from her to the camera can be seen along, 0 to 1,
        and how far out the camera is on its arm. */
     khoniView: () => ({
@@ -9847,7 +9863,7 @@ ${lit}`;
       lying.in = on && inside?.house ? inside.beds.filter((b) => far(b) < 1.6).sort((a, b) => far(a) - far(b))[0] ?? null : null; lying.on = !!lying.in;
       return lying.on;
     },
-    interior: () => (inside ? { ...inside.report, at: { ...at }, stage: inside.show?.heads } : null),
+    interior: () => (inside ? { ...inside.report, at: { ...at }, stage: inside.show?.heads, looks: inside.looks?.map(({ id, name, x, y, z, stand }) => ({ id, name, x, y, z, stand })) } : null),
     /* The shop windows that show their rooms: what each has photographed,
        and whether its glass is being drawn this frame. */
     shopWindows: () => [...shopWindows.values()].map(({ win, holder, shaders }) => ({

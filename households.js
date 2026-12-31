@@ -181,7 +181,7 @@ export const MAKES = {
     paint: '#3f4a6b', stripe: '#8a94b8', thanks: 'I shall ask you about it. Not today.',
     says: ['Forty years I’ve taught here. You’ve a comma missing, by the way.', 'I had half of this street in my class. The other half I had twice.'],
     line: () => once('h-books', { emoji: '📖', name: 'A novel, lent', price: 5, does: { book: 1 }, tells: 'For this evening: who reads until the candle is down sleeps twice as well for it. There are two flowers in it, and they stay where they are.' }),
-    card: ['The shelf', ['By the size of them, by the alphabet, and then by who may stand beside whom: {she|he} had to separate two poets.', 'In between are exercise books. {She|He} has kept one from every year. In one of them somebody has written “I will not throw chestnuts” ninety times, and further down, “at Shalva”.']],
+    card: ['The shelf', ['By the size of them, by the alphabet, and then by who may stand beside whom: {she|he} had to separate two poets.', 'In between are exercise books. {She|He} has kept one from every year. In one of them somebody has written “I will not throw chestnuts” ninety times, and further down, “at Zurab”.']],
   },
 };
 const SORTS = Object.keys(MAKES);

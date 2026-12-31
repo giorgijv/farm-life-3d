@@ -10,8 +10,8 @@ const SAVE_KEY = 'farmLife3dSave_v1';
 const EATS = { 'k-bread': 'Murtaz', 'k-khachapuri': 'Tsiuri', 'k-cafe': 'Nutsa', 'k-sweets': 'Marekhi', 'k-meat': 'Avto', 'k-wine': 'Badri', 'k-shop': 'Nunu' };
 const DONE = { 'k-pharmacy': 'Ketevan', 'k-salon': 'Makvala', 'k-shoes': 'Vakhtang', 'k-flowers': 'Darejan', 'k-books': 'Omar', 'k-post': 'Lamzira', 'k-bank': 'Jemal' };
 const TOWN = { 'k-church': 'Elene', 'k-museum': 'Eteri', 'k-theatre': 'Irma', 'k-townhall': 'Guranda', 'k-station': 'Nodar', 'k-guesthouse': 'Tamriko' };
-const ALL = { 'k-school1': 'Lia', 'k-school2': 'Zurab', 'k-hospital': 'Dr. Natela', 'k-police': 'Tengiz', 'k-petrol': 'Jumber' };
-const HOME = { 'k-merab': 'Nestan', 'k-zhuzhuna': 'Zhuzhuna', 'k-gela': 'Gela', 'k-shalva': 'Shalva' };
+const ALL = { 'k-school1': 'Lia', 'k-school2': 'Tamaz', 'k-hospital': 'Dr. Natela', 'k-police': 'Tengiz', 'k-petrol': 'Jumber' };
+const HOME = { 'k-merab': 'Nestan', 'k-zhuzhuna': 'Zhuzhuna', 'k-gela': 'Gela', 'k-shalva': 'Zurab' };
 /* The two halves of the main road by themselves, and what belongs to the town or is for
    whoever comes to it (khonitown.js, khoniway.js and khonipublic.js; more of that is in townrooms.spec.js
    and passing.spec.js); and the neighbours at home, who have athome.spec.js besides: each goes through every one of its rooms. */
@@ -58,7 +58,7 @@ for (const [half, SHOPS] of HALVES) test(`${half}: gone in at with a touch on th
       // The door again, from the inside; and what is out there is where it was.
       const l = s.touchable().find((k) => k.is === 'leave'); if (l) s.touchAt(l.x, l.y);
       for (let k = 0; k < 80 && s.interior(); k += 1) { s.walkOn(0.1); await window.pictures(1); }
-      const at = s.farmerAt(); o.out = !s.interior(); o.off = Math.hypot(at.x - d.outside.x, at.z - d.outside.z); o.faces = Math.cos(at.facing - Math.atan2(d.out.x, d.out.z)); o.free = s.khoniHit(at.x, at.z, 0.2) === null; out.push(o);
+      const at = s.farmerAt(); o.out = !s.interior(); o.off = Math.hypot(at.x - d.outside.x, at.z - d.outside.z); o.faces = Math.cos(at.facing - Math.atan2(d.out.x, d.out.z)); o.free = s.khoniHit(at.x, at.z, 0.2, s.house().up > 1) === null; out.push(o);
     }
     return out;
   }, Object.keys(SHOPS));
@@ -104,7 +104,8 @@ for (const [half, SHOPS] of HALVES) test(`${half}: there is somebody behind ever
     expect(r, id).toEqual({ near: true, in: true });
     const list = page.locator('#counter'); await expect(list).toBeVisible(); await expect(list.locator('.counter-says')).toContainText(`${who}: “`);
     // A line of it bought, there and then. (After a seat at the theatre there is a play, and after a ticket to Kutaisi one is not here.)
-    if (id !== 'k-theatre') { const before = await page.evaluate(() => window.Farm3DBridge.getState().coins); const line = list.locator(`.counter-line:not(.no)${id === 'k-station' ? ':not([data-id=kutaisi])' : ''}`).first(); const price = parseInt(await line.locator('.counter-price').textContent(), 10); await line.tap();
+    if (id !== 'k-theatre') { const before = await page.evaluate(() => window.Farm3DBridge.getState().coins); const line = list.locator(`.counter-line:not(.no)${id === 'k-station' ? ':not([data-id=kutaisi])' : ''}`).filter({ has: page.locator('.counter-price', { hasText: /^\d/ }) }).first(); // at Zurab's the first of all is his treat
+     const price = parseInt(await line.locator('.counter-price').textContent(), 10); await line.tap();
     await expect.poll(() => page.evaluate(() => window.Farm3DBridge.getState().coins)).toBe(before - price); }
     await list.getByRole('button', { name: 'Leave the counter' }).tap(); await expect(list).toBeHidden(); await page.evaluate(() => window.Farm3DScene.leave());
   }

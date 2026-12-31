@@ -17,6 +17,7 @@
  * in the town's own rooms (khonitown.js), and pays nothing for. What is said there of the
  * country is so, or it says that it is only told.
  */
+import { onCard } from './yarns.js';
 
 /** So many meals, said as how long nobody is hungry after it. */
 export function lasts(meals, { mealDays }) {
@@ -135,7 +136,7 @@ export const COUNTERS = {
     ],
   },
   grocer: {
-    who: 'Zurab', says: 'Pick it up, smell it, put it down again. That is what it is there for.',
+    who: 'Vazha', says: 'Pick it up, smell it, put it down again. That is what it is there for.',
     paint: '#2f5d3a', stripe: '#3d7a45',
     has: (now) => [
       { id: 'apples', emoji: '🍎', name: 'Two apples for your pocket', price: 22, does: { bag: { apple: 2 } }, tells: `Into the bag. Each of them is good for ${lasts(0.4, now)}.` },
@@ -201,8 +202,8 @@ export const COUNTERS = {
       { id: 'jug', emoji: '🏺', name: 'A jug of the red', price: 32, does: { bag: { wine: 1 } }, tells: 'A present. There is somebody in St. Nino Street who would know what to say to it.' },
       // There were six of them, and he was at the christening where five were drunk. So he says.
       now.sixth
-        ? { id: 'old', emoji: '🍾', name: 'A seventh, as it turns out', price: 110, does: { bag: { oldwine: 1 } }, tells: 'It was behind the sixth. Shalva will be beside himself, and the bazaar will hear of it for three days.' }
-        : { id: 'old', emoji: '🍾', name: 'The bottle that Shalva talks about', price: 110, does: { bag: { oldwine: 1 } }, tells: 'The last of six. Take it to him, and the whole bazaar will hear of it for three days.' },
+        ? { id: 'old', emoji: '🍾', name: 'A seventh, as it turns out', price: 110, does: { bag: { oldwine: 1 } }, tells: 'It was behind the sixth. Zurab will be beside himself, and the bazaar will hear of it for three days.' }
+        : { id: 'old', emoji: '🍾', name: 'The bottle that Zurab talks about', price: 110, does: { bag: { oldwine: 1 } }, tells: 'The last of six. Take it to him, and the whole bazaar will hear of it for three days.' },
       { id: 'must', emoji: '🍇', name: 'A glass of it before it is wine', price: 12, does: { feed: 0.4 }, tells: `Pressed this morning. Whoever drives may have it, and it is good for ${lasts(0.4, now)}.` },
     ],
   },
@@ -489,7 +490,7 @@ export const COUNTERS = {
     ],
   },
   'k-school2': {
-    who: 'Zurab', says: 'You walk like somebody who carries things on one side. Stand here. No. Straight.',
+    who: 'Tamaz', says: 'You walk like somebody who carries things on one side. Stand here. No. Straight.',
     paint: '#2f5f8a', stripe: '#6f9cc4', thanks: 'And breathe. That one is for nothing.',
     has: () => [
       { id: 'bars', emoji: '🤸', name: 'Twenty minutes on the wall bars', price: 14, does: { quick: { by: 0.15, hours: 8 } }, tells: 'Up, hang, and down again slowly. Quicker by a seventh for eight hours, once you can feel your arms.' },
@@ -558,9 +559,11 @@ export const COUNTERS = {
     ],
   },
   'k-shalva': {
-    who: 'Shalva', says: ({ hour }) => (hour < 12 ? 'Sit down and don’t say how it was. I was there. I think I was there.' : 'Pay? One does not pay at a table! … One may put something under the jug, because it does not stand straight.'),
+    who: 'Zurab', says: ({ hour }) => (hour < 12 ? 'Sit down and don’t say how it was. I was there. I think I was there.' : 'Pay? One does not pay at a table! … One may put something under the jug, because it does not stand straight.'),
     paint: '#8c3b35', stripe: '#a86a4a', thanks: 'Gaumarjos! To the hand that gives, and to the hand that has finally put its money away!',
     has: (now) => [
+      once('glass', { emoji: '🍷', name: 'A small glass, sitting down', price: 0, costs: 'his treat', does: { sit: 1, wine: 3 }, tells: `First somebody has to say what to. ${now.real ? '' : 'An hour, and '}${now.real ? 'F' : 'f'}or three hours after it nobody drives.` }),
+      once('pear', { emoji: '🍋', name: 'A pear lemonade, sitting down', price: 0, costs: 'his treat', does: { sit: 0.5, quick: { by: 0.1, hours: 3 } }, tells: 'Out of the cold water, and it squeaks. He is as pleased with that as with the other. Quicker for three hours.' }),
       once('supper', now.hour < 13 ? { emoji: '🫓', name: 'Khachapuri from yesterday', price: 14, does: { feed: 0.9 }, tells: `Cold, with a pickle. He swears by it. Good for ${lasts(0.9, now)}.` }
         : { emoji: '🍢', name: 'Everything on the table, once round', price: 26, does: { feed: 1.6 }, tells: `Meat off the fire, aubergines, beans, bread, and it is all pushed towards you. Good for ${lasts(1.6, now)}.` }),
       once('jug', { emoji: '🏺', name: 'A jug of his, to take along', price: 20, does: { bag: { wine: 1 } }, tells: 'A present, and not for whoever is driving. It is not Badri’s; but it is from the garden behind this wall.' }),
@@ -705,7 +708,7 @@ export const LOOKS = {
     },
     bars: {
       name: 'The wall bars',
-      says: ['Fourteen of them. On the top one there are two initials, a heart and a date. Zurab knows whose they are, and he was at the wedding.', '“One hand for yourself, one for the bar.” That is not a rule of the school’s. It is just so.'],
+      says: ['Fourteen of them. On the top one there are two initials, a heart and a date. Tamaz knows whose they are, and he was at the wedding.', '“One hand for yourself, one for the bar.” That is not a rule of the school’s. It is just so.'],
     },
   },
   'k-hospital': {
@@ -749,6 +752,15 @@ export const LOOKS = {
     },
   },
   'k-merab': {
+    yarn: { says: (n) => onCard('merab', n.heard) }, // and the next time another
+    chest: {
+      name: 'His box from the army',
+      says: ['Green, with iron corners, and a name painted on the lid by somebody who had run out of room: “MERA”. It has been up every hill that there is, and on two carts, and once down a river, by itself.', 'In it: a blanket, a torch, a tin of buttons, eleven letters with a string round them, and a goat’s number on a tag. On it stands what he ate out of. The dent in it is from a mule.', 'Vato may lift the lid when he has tidied up under his bed. So nobody knows when it was last open.'],
+    },
+    trail: {
+      name: 'The map of the hills',
+      says: ['Blue is where they set out, and yellow is where they were going. The thread in between is Tsiala’s, off the red wool, and she has had to join it twice.', 'It goes round the one hill two and a half times. The little red pin is where he found the footprints.'],
+    },
     duties: {
       name: 'Who does what',
       says: ['Five names down the side, and seven days across. Merab ruled the lines, and Nestan has filled it in, in pencil, because of him.', 'On Saturday it says that Vato is to tidy up under his bed. It said so last Saturday as well. Somebody has added, in green: “It is tidy under there, one just can’t see it.”'],
@@ -787,9 +799,14 @@ export const LOOKS = {
     },
   },
   'k-shalva': {
+    yarn: { says: (n) => onCard('shalva', n.heard) },
+    hatch: {
+      name: 'The hatch',
+      says: ['It goes down into the garage. There was to be a car in there, once. Then there was a barrel, only until the car came; and then the barrel was lonely.', 'If one puts an ear to it in the autumn one can hear it talking. He says good night to it. It has been known to answer.'],
+    },
     toasts: {
       name: 'The list on the wall',
-      says: ['What he drinks to, and in what order: to peace, to Georgia, to neighbours, to mothers, to the vine, to the guest. Every table has an order of its own, and this one is his. It goes on on the back, and after that on the door.', 'Whoever leads a table here is called the tamada, and it is he who says when. That is why Shalva has never yet been made to stop.'],
+      says: ['What he drinks to, and in what order: to peace, to Georgia, to neighbours, to mothers, to the vine, to the guest. Every table has an order of its own, and this one is his. It goes on on the back, and after that on the door.', 'Whoever leads a table here is called the tamada, and it is he who says when. That is why Zurab has never yet been made to stop.'],
     },
     horns: {
       name: 'The horns',

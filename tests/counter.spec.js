@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
    and what each thing on it does (DOES in script.js). */
 
 const SAVE_KEY = 'farmLife3dSave_v1';
-const SHOPS = { bakery: 'Nana', cafe: 'Lia', restaurant: 'Tornike', pharmacy: 'Manana', grocer: 'Zurab' };
+const SHOPS = { bakery: 'Nana', cafe: 'Lia', restaurant: 'Tornike', pharmacy: 'Manana', grocer: 'Vazha' };
 const makeSave = (more = {}) => ({
   coins: 5000, day: 10, hour: 11, clock: 'quick', clockAsked: true, story: { at: 'told' }, selectedSeed: null, unlockedPlots: 8,
   plots: Array.from({ length: 16 }, () => ({ crop: null, plantedAt: null, spoilsAt: null, rotten: false })), hurricanesSeen: 9,

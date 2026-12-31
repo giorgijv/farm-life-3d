@@ -61,7 +61,7 @@ test('a letter comes when all four have got far enough, and it is read once', as
   await expect(letter).toBeHidden();
   expect((await feast(page)).at).toBe('coming');
   await expect(note).toContainText('She’s coming on Sunday');
-  await expect(note).toContainText('Tell Merab, Zhuzhuna, Gela and Shalva');
+  await expect(note).toContainText('Tell Merab, Zhuzhuna, Gela and Zurab');
   // And it can be read again, and is the same one.
   await page.evaluate(() => window.openLetter());
   await expect(letter.locator('.letter-second')).toBeVisible();
@@ -95,7 +95,7 @@ test('she waits for a Sunday, and for all of them to have been told; and nobody 
   await itIs(page, 21, 9); expect((await feast(page)).at).toBe('coming'); expect(await toldOf(page, 'not on the minibus')).toBe(0);
   await itIs(page, 27, 9); expect((await feast(page)).at).toBe('coming');
   await itIs(page, 28, 9); await page.evaluate(() => window.feastMoves());
-  expect(await toldOf(page, 'Next Sunday, then. Zhuzhuna and Shalva have not been told yet.')).toBe(1);
+  expect(await toldOf(page, 'Next Sunday, then. Zhuzhuna and Zurab have not been told yet.')).toBe(1);
   await page.evaluate(() => Object.assign(window.Farm3DBridge.getState().feast.told, { zhuzhuna: 1, shalva: 1 }));
   await itIs(page, 28, 11); expect((await feast(page)).at).toBe('coming'); // a card is a card, whoever is told that same day
   await itIs(page, 35, 9); expect(await feast(page)).toMatchObject({ at: 'laid', day: 35 });

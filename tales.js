@@ -58,7 +58,7 @@ const couldDoWith = (n) => Object.fromEntries(FOR_THE_CHILDREN.filter(([k]) => n
 /** One, two, and three. */
 const inTurn = (all) => (all.length > 1 ? `${all.slice(0, -1).join(', ')}, and ${all.at(-1)}` : all[0] ?? '');
 const wantsPiece = (n, k) => !!n.tales?.gela?.seek && !n.tales.gela.seek[k];
-const WHERE_IT_IS = { belt: 'the belt’s at Merab’s', hinge: 'the hinge is on Shalva’s gate', plug: 'the plug’s in Farm City, at the hardware' };
+const WHERE_IT_IS = { belt: 'the belt’s at Merab’s', hinge: 'the hinge is on Zurab’s gate', plug: 'the plug’s in Farm City, at the hardware' };
 
 /* In order. `by` is who asks, `after` how many days since the last part. */
 export const TALES = {
@@ -137,7 +137,7 @@ export const TALES = {
     },
     {
       by: 'gela', ask: 'pieces', after: 2,
-      en: 'She’d go, you know, the one under the sheet. She only wants three things. A belt, and that’s been on Merab’s shelf since spring. A hinge, and Shalva’s holding his gate open with it. And a plug, and for that you’d have to go to Farm City. I can’t go. I’m in the middle of it.',
+      en: 'She’d go, you know, the one under the sheet. She only wants three things. A belt, and that’s been on Merab’s shelf since spring. A hinge, and Zurab’s holding his gate open with it. And a plug, and for that you’d have to go to Farm City. I can’t go. I’m in the middle of it.',
       answers: () => ({
         look: ['🔍 I’ll get them for you', 'You will? … No, stop. Say it again, so that I can hear it.', { seek: { belt: 0, hinge: 0, plug: 0 } }],
         not: ['😅 That’s a lot of walking', 'It is. That’s what the eleven years are.', {}],

@@ -50,7 +50,7 @@ other sort; and what is done there for a living can be bought there, and is of s
 | Shoes | good boots; a mend for the old ones | walks faster, for a season; the pair is seen on the feet |
 | Salon | a cut; another colour; washed and set | the farmer's hair, there and then |
 | Flowers | a bunch; a rose in a pot | a present; a rose that is planted in the yard of number 7, and grows there |
-| Wine | a jar; the bottle that Shalva talks of | a present; and it is he who knows what to say to it |
+| Wine | a jar; the bottle that Zurab talks of | a present; and it is he who knows what to say to it |
 | Books | the almanac; a book for the evening | tomorrow's weather and the next storm; an evening that rests twice |
 | Post office | a parcel to the sea; a line in the paper | she writes back; the bazaar pays a little more tomorrow |
 | Bank | put by; fetch; borrow | it grows by a little every day; it has to be paid back |
@@ -110,7 +110,7 @@ Each is finished, tested and put up before the next is begun.
      and a jar from it every four days. A day in Kutaisi with whatever there is to sell, and a postcard of it; or a
      crate that goes there without one. Something else every day out of the lost property. A night in the guest house,
      where nobody hammers.*
-5. ✓ **The neighbours at home.** Merab's, Zhuzhuna's, Gela's and Shalva's: four rooms that could only be theirs.
+5. ✓ **The neighbours at home.** Merab's, Zhuzhuna's, Gela's and Zurab's: four rooms that could only be theirs.
    *Done: one knocks, and it is always the same one who opens, unless they are somewhere else, and then it says where.
    Whoever else is in is whoever is not out in the street just then. What they have is there once a day and costs less
    than in a shop: socks out of one's own wool, what is in a coffee cup about tomorrow, two children who feed the
@@ -143,4 +143,4 @@ Each is finished, tested and put up before the next is begun.
   the way to play it: the bank's interest and the trip to Kutaisi are measured against a day in the beds.
 - **Old saves** know none of it, and lose nothing.
 - **The church** is a church. Nothing in it is a joke, and nothing in it is for sale but a candle.
-- **Wine** is a present, or it is Shalva's. It is asked for, never pressed on anybody, and nobody drives after it.
+- **Wine** is a present, or it is Zurab's. It is asked for, never pressed on anybody, and nobody drives after it.
