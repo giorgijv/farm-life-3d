@@ -9964,6 +9964,16 @@ Seen on the first picture of the park that was sharp enough: a dog came by with 
   called, set out for the seeds on foot, and got stuck on the way. Now only those that saw it come down come for it (`birds.js`), and when there is none left they are
   home inside half a minute. The test for it had passed because usually somebody did walk in among them; now nobody does in it.
 
+## 140. A picture a second
+
+GitHub's check of v133 failed in one place, twice running: `tests/shoulder.spec.js`, where the camera is to come down behind her when she first walks. Here it never failed.
+
+- **More than three metres between two pictures was taken for a jump**, off a bus or out at a door, and not for walking. On a machine that draws one picture a second she goes four and
+  more, so by that rule she never walked at all, and the camera stayed up over the garden for good. How far may be on foot is now worked out from how long ago the last picture was
+  (`comeDown` in `scene.js`). With pictures 1.1 seconds apart it failed four times out of four before, and does not now.
+- The same slowness had a test of the stick measure nought metres in eight tenths of a second, in which there had been no picture. It waits for two.
+- What a failed part of GitHub's check leaves behind (the page as it was, and a trace of the second try) is kept now. It had been looked for in a folder that is never made.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

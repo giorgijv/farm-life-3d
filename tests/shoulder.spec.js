@@ -161,6 +161,16 @@ test('it comes down when she walks, and stays where it is put', async ({ page })
   expect((await held()).want.away).toBeCloseTo(want.away, 5);
 });
 
+test('where there is hardly a picture a second it comes down all the same', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 360, height: 420 });
+  await load(page, '/?graphics=medium');
+  await page.evaluate(() => { window.pictures = 0; window.requestAnimationFrame = (f) => setTimeout(() => { window.pictures += 1; f(performance.now()); }, 1100); });
+  await page.evaluate(() => { const s = window.Farm3DScene; s.putHerAt(-85.1, -12.9, 0.5); s.drive(0, -1); });
+  await expect.poll(() => page.evaluate(() => window.pictures), { timeout: 60_000 }).toBeGreaterThan(3); // she goes four metres and more from one to the next
+  expect(await page.evaluate(() => window.Farm3DScene.handheld().on)).toBe(true);
+});
+
 const SIZES = [['held up', 390, 780], ['small', 360, 640], ['smallest', 320, 568], ['on its side', 844, 390], ['small, on its side', 640, 340], ['a computer', 1280, 800]];
 for (const [name, width, height] of SIZES) {
   test(`the picture on the whole of the screen: ${name}`, async ({ page }) => {

@@ -6667,8 +6667,10 @@ ${lit}`;
     if (!hands.want) return;
     const went = Math.hypot(at.x - hands.was[0], at.z - hands.was[1]);
     hands.was = [at.x, at.z];
-    if (went < 3) { hands.walked += went; hands.pace += (went / Math.max(dt, 0.01) - hands.pace) * (1 - Math.exp(-6 * dt)); }
-    if (!hands.on && went > 0.01 && went < 3 && hands.walked > 0.6) hands.on = true;
+    // Further than legs go between two pictures, and she was put there. That may be a second.
+    const onFeet = went < 3 + legs(true) * frameDt;
+    if (onFeet) { hands.walked += went; hands.pace += (went / Math.max(frameDt, 0.01) - hands.pace) * (1 - Math.exp(-6 * dt)); }
+    if (!hands.on && went > 0.01 && onFeet && hands.walked > 0.6) hands.on = true;
     if (!hands.theirs) Object.assign(hands.want, atHome(at) ? AT_HOME : SHOULDER);
     if (hands.on && !hands.took && !seat) {
       const to = settle(reach3(), hands.want, Math.min(dt, 0.2));

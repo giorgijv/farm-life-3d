@@ -8666,7 +8666,7 @@ test.describe('moving her is comfortable', () => {
       last = now;
     }
     const from = s.farmerAt();
-    await wait(t);
+    await wait(t); for (let n = 0; n < 2; n += 1) await new Promise((r) => requestAnimationFrame(r)); // there may have been no picture in all that time
     s.drive(0, 0);
     const to = s.farmerAt();
     return {

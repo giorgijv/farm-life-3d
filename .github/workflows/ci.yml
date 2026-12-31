@@ -119,5 +119,5 @@ jobs:
           # Per shard, or three jobs race to upload one artifact name and
           # only the first survives.
           name: playwright-report-shard-${{ matrix.shard }}
-          path: playwright-report/
+          path: test-results/
           retention-days: 7
