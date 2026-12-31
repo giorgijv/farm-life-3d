@@ -7775,7 +7775,7 @@ ${lit}`;
      scene of its own the first time she drives out there, and kept. (More:
      docs/SCENE_NOTES.md, 124.) */
   let khoni = null;
-  let townMap = null; let outsideMap = null;
+  let townMap = null; let outsideMap = null; let onMap = null; // the house and the bazaar
   const khoniRoad = routeById('khoni').samples;
   const khoniRoadEnd = khoniRoad[khoniRoad.length - 1];
 
@@ -7832,7 +7832,7 @@ ${lit}`;
     if (town) { khoni.strays.arrive(); khoni.birds.arrive(); }
     if (canvas.parentElement) {
       townMap = outThere.buildTownMap({
-        host: canvas.parentElement, streets: khoni.streets, labels: outThere.mapLabels(khoni.streets, [...khoni.centre.landmarks, ...khoni.homes.filter((h) => h.who).map((h) => ({ label: NEIGHBOURS[h.who].name[0], x: h.house.x, z: h.house.z, when: () => Object.keys(NEIGHBOURS).some((k) => NEIGHBOURS[k].home === h.who && bridge.neighbours.memory(k)) })), { label: 'No. 7', x: khoni.nino7.house.x, z: khoni.nino7.house.z }]),
+        host: canvas.parentElement, streets: khoni.streets, labels: outThere.mapLabels(khoni.streets, [...khoni.centre.landmarks.filter((l) => l.label !== 'Bazaar'), ...khoni.homes.filter((h) => h.who).map((h) => ({ label: NEIGHBOURS[h.who].name[0], x: h.house.x, z: h.house.z, when: () => Object.keys(NEIGHBOURS).some((k) => NEIGHBOURS[k].home === h.who && bridge.neighbours.memory(k)) }))]),
         north: KHONI_NORTH, onPlace: (x, z) => { outOfTheShop(); return goTo(x, z); },
         country: outsideMap = outThere.countryMap({ routes: ROUTES, half: ROAD_WIDTH / 2, boxes: () => SOLIDS.boxes, places: SIGN_PLACES, north: FARM_NORTHWARD, squares: [{ ...MARKET, r: MARKET_RADIUS, name: 'Market' }, { ...CITY, r: CITY_RADIUS, name: 'Town Square' }] }),
       });
@@ -9029,7 +9029,7 @@ ${lit}`;
     const her = { x: who.x, z: who.z, heading: inCar ? carHeading : facing + (who.turn ?? 0), car: inCar || shutOut() ? null : carAt };
     if (town) townMap.name(street, now);
     townMap.where({ ...her, now, place: town ? (street ?? town.streetBy(who.x, who.z))?.en : outsideMap.nameOf(who.x, who.z, nearestOnAnyRoad(who.x, who.z).route) });
-    townMap.draw({ ...her, wheels: inCar, marks: town ? errandMark() : [] });
+    townMap.draw({ ...her, wheels: inCar, marks: town ? errandMark() : [], spots: town ? (onMap ??= [['home', town.nino7.house, 0], ['bazaar', town.centre.places.find((p) => p.id === 'market'), 1]].map(([kind, p, side]) => ({ kind, x: p.x, z: p.z, side }))) : [] });
   }
 
   /* Drawing time, not simulation time: the walk is stepped by advanceFarmer on
@@ -9475,8 +9475,8 @@ ${lit}`;
       return {
         bounds, core, west, exits, greens,
         nodes: Object.values(nodes).map(({ id, x, z, edges: e }) => ({ id, x, z, edges: e.map((k) => k.id) })),
-        edges: edges.map(({ id, a, b, cls, name, half, pave, length, guess, beyond, west, yard, samples }) => ({
-          id, a, b, cls, name, half, pave, length, guess, beyond, west, yard, pts: samples.map((q) => [q.x, q.z]),
+        edges: edges.map(({ id, a, b, cls, name, half, pave, length, beyond, west, yard, samples }) => ({
+          id, a, b, cls, name, half, pave, length, beyond, west, yard, pts: samples.map((q) => [q.x, q.z]),
         })),
       };
     },

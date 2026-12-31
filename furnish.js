@@ -68,6 +68,23 @@ export function furnish(h, floor) {
     for (const [key, list] of Object.entries(kit.parts)) for (const g of list.slice(from[key] ?? 0)) g.translate(x, 0, z);
     for (const s of kit.solids.slice(n)) { s.x0 += x; s.x1 += x; s.z0 += z; s.z1 += z; }
   };
+  /** Books, with their back to a wall: the middle of that and which way they look, how wide it is and
+      how deep, how high each board of it is and the top, in how many bays, and which books. */
+  const bookcase = (x, z, yaw, wide, deep, rows, high, bays, seed) => {
+    const put = turned(x, z, yaw); const w = wide / 2; const bay = (wide - 0.035) / bays;
+    put('walnutDark', [-w, w], [0, high], [0, 0.015]); put('walnut', [-w, w], [0, rows[0]], [0.015, deep - 0.03]); put('walnutDark', [-w - 0.02, w + 0.02], [high, high + 0.04], [0, deep]);
+    for (let k = 0; k <= bays; k += 1) put('walnut', [k * bay - w, k * bay - w + 0.035], [rows[0], high], [0.015, deep - 0.02]);
+    for (const y of rows.slice(1)) put('walnut', [0.035 - w, w - 0.035], [y - 0.025, y], [0.015, deep - 0.03]);
+    rows.forEach((y, row) => { for (let side = 0; side < bays; side += 1) {
+      const from = side * bay - w + 0.045; const n = seed + row * 40 + side * 20; const till = from + bay - 0.055 - 0.2 * noise(n + 5); let a = from;
+      for (let k = 0; a < till; k += 1) {
+        const [thick, tall] = [0.024 + noise(n + k * 3) * 0.026, 0.19 + noise(n + k * 7) * 0.085];
+        put(BOUND[Math.floor(noise(n + k * 11) * BOUND.length)], [a, a + thick - 0.003], [y, y + tall], [0.05, deep - 0.11 + noise(n + k) * 0.03]); a += thick;
+      }
+      // The last of a row leans on the others.
+      if (a < from + bay - 0.14) add(new THREE.BoxGeometry(0.032, 0.23, deep - 0.17).rotateZ(0.26).translate(a + 0.05, y + 0.118, deep / 2 - 0.025).rotateY(yaw).translate(x, 0, z), BOUND[n % BOUND.length]);
+    } });
+  };
   /** An upright piano, black, with its back to the wall behind: the middle of that, and where the wall is. */
   const piano = (x, z) => {
     const black = ([x0, x1], [y0, y1], [z0, z1]) => kit.parts.lacquer.push(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed().translate(x + (x0 + x1) / 2, (y0 + y1) / 2, z + (z0 + z1) / 2));
@@ -102,8 +119,8 @@ export function furnish(h, floor) {
 
   if (floor === 'up') {
     /* ---- The long room, where a table can be laid for as many as come ---- */
-    // Nearer to the books than to the couch, so that there is a way round it to the piano.
-    moved(-0.2, -0.16, () => {
+    // In the middle of it, so that there is a way round it: to the piano, and to all three doors.
+    moved(0, 0.3, () => {
       mat('carpet2', 2.62, -0.2, 2.5, 1.55);
       const [tx, tz] = [[2.02, 3.22], [-0.6, 0.2]];
       legs('walnut', tx, 0.72, tz, 0.035);
@@ -118,28 +135,21 @@ export function furnish(h, floor) {
     });
     /* Books, in the corner by the door. As high as her shoulder and no higher: she is to
        be seen over it when she is in the hall behind. */
-    block('walnutDark', [0.7, 1.94], [0, 1.44], [-1.79, -1.775]); block('walnut', [0.7, 1.94], [0, 0.07], [-1.775, -1.48]); block('walnutDark', [0.68, 1.96], [1.44, 1.48], [-1.79, -1.45]);
-    for (const x of [0.7, 1.3, 1.905]) block('walnut', [x, x + 0.035], [0.07, 1.44], [-1.775, -1.47]);
-    for (const y of [0.43, 0.78, 1.12]) block('walnut', [0.735, 1.905], [y - 0.025, y], [-1.775, -1.48]);
-    [0.07, 0.43, 0.78, 1.12].forEach((y, row) => [0.745, 1.345].forEach((from, side) => {
-      let x = from; const n = row * 40 + side * 20; const till = from + 0.545 - 0.2 * noise(n + 5);
-      for (let k = 0; x < till; k += 1) {
-        const [wide, tall] = [0.024 + noise(n + k * 3) * 0.026, 0.19 + noise(n + k * 7) * 0.085];
-        block(BOUND[Math.floor(noise(n + k * 11) * BOUND.length)], [x, x + wide - 0.003], [y, y + tall], [-1.74, -1.56 + noise(n + k) * 0.03]); x += wide;
-      }
-      // The last of a row leans on the others.
-      if (x < from + 0.46) add(new THREE.BoxGeometry(0.032, 0.23, 0.17).rotateZ(0.26).translate(x + 0.05, y + 0.118, -1.645), BOUND[n % BOUND.length]);
-    }));
+    bookcase(1.32, -1.79, 0, 1.24, 0.34, [0.07, 0.43, 0.78, 1.12], 1.44, 2, 0);
     for (const [k, c] of [[0, 'quiltDark'], [1, 'enamelBlue'], [2, 'cream']]) block(c, [0.8 + k * 0.015, 1.06 - k * 0.02], [1.48 + k * 0.035, 1.515 + k * 0.035], [-1.72, -1.53]);
     cylinder('brass', 0.025, 0.07, 0.05, 1.6, 1.48, -1.62, 10); ball('quiltBlue', 0.1, 1.6, 1.64, -1.62); ring('brass', 0.115, 0.007, 1.6, 1.64, -1.62, false, 0.5, 18);
     solid('bookcase', [0.66, 1.96], [-1.79, -1.45], 1.48);
-    // Right up against it a sideboard, with what is listened to.
-    block('walnut', [1.94, 2.76], [0.08, 0.8], [-1.79, -1.38]); block('walnutDark', [1.94, 2.78], [0.8, 0.84], [-1.79, -1.35]);
-    for (let k = 0; k < 2; k += 1) { block('oak', [2 + k * 0.37, 2.33 + k * 0.37], [0.14, 0.74], [-1.38, -1.37]); block('brass', [2.27 + k * 0.37, 2.3 + k * 0.37], [0.44, 0.48], [-1.37, -1.35]); }
-    block('oak', [2.06, 2.42], [0.84, 1.04], [-1.72, -1.55]); block('cream', [2.09, 2.26], [0.87, 1.01], [-1.55, -1.545]); for (const x of [2.31, 2.38]) cylinder('brass', 0.016, 0.016, 0.02, x, 0.92, -1.54, 6);
-    pot(2.6, 0.84, -1.58);
-    solid('sideboard', [1.96, 2.78], [-1.79, -1.35], 0.84);
-    piano(3.61, -1.79);
+    // Then the door to the hall behind, and on the other side of it what is played on.
+    piano(3.71, -1.79);
+    // Under the window on the right a sideboard, with what is listened to.
+    {
+      const [x, z] = [4.56, 1.2]; const put = turned(x, z, -PI / 2);
+      put('walnut', [-0.41, 0.41], [0.08, 0.8], [0, 0.38]); put('walnutDark', [-0.42, 0.42], [0.8, 0.84], [0, 0.41]);
+      for (const s of [-1, 1]) { put('oak', [s * 0.185 - 0.165, s * 0.185 + 0.165], [0.14, 0.74], [0.38, 0.39]); put('brass', [s * 0.05 - 0.015, s * 0.05 + 0.015], [0.44, 0.48], [0.39, 0.41]); }
+      put('oak', [-0.31, 0.05], [0.84, 1.04], [0.07, 0.24]); put('cream', [-0.28, -0.11], [0.87, 1.01], [0.24, 0.245]); for (const a of [-0.06, 0.01]) put('brass', [a - 0.014, a + 0.014], [0.92, 0.948], [0.24, 0.255]);
+      pot(x - 0.2, 0.84, z + 0.25);
+      solid('sideboard', [4.15, 4.56], [z - 0.42, z + 0.42], 0.84);
+    }
     // The cupboard for the good china, between the two windows.
     moved(0.4, 0, () => {
       block('walnut', [3.78, 4.16], [0, 0.85], [-0.6, 0.6]); block('walnut', [3.86, 4.16], [0.85, 1.9], [-0.6, 0.6]); block('walnutDark', [3.74, 4.16], [1.9, 1.96], [-0.64, 0.64]);
@@ -147,13 +157,16 @@ export function furnish(h, floor) {
       solid('cupboard', [3.76, 4.16], [-0.62, 0.62], 1.96);
     });
     h.hang('r', 0, 2.24, 0.3, 0.3, kit.A.uv.clock);
-    // And the couch, with its back to whoever is looking in.
-    moved(0.25, 0, () => {
-      block('sofa', [2.15, 3.95], [0.1, 0.42], [1.22, 1.74]); block('sofaDark', [2.15, 3.95], [0.42, 0.82], [1.62, 1.79]);
-      for (const x of [2.15, 3.77]) block('sofaDark', [x, x + 0.18], [0.1, 0.6], [1.22, 1.7]);
-      for (const [x, c] of [[2.5, 'cushion'], [3.55, 'redCloth']]) { const put = turned(x, 1.52, PI); put(c, [-0.18, 0.18], [0.42, 0.74], [-0.09, 0.02]); }
-      solid('couch', [2.12, 3.98], [1.2, 1.79], 0.82);
-    });
+    /* And the couch, with its back to the bedrooms: from the door there as far as leaves
+       room to come round it from the door in front. */
+    {
+      const [mid, half] = [0.43, 0.76]; const put = turned(0.66, mid, PI / 2);
+      put('sofaDark', [-half, half], [0.1, 0.3], [0, 0.55]); put('sofaDark', [-half, half], [0.3, 0.82], [0, 0.16]);
+      for (const s of [-1, 1]) { put('sofaDark', [s * (half - 0.08) - 0.08, s * (half - 0.08) + 0.08], [0.1, 0.58], [0, 0.57]); put('sofa', [s * 0.3 - 0.295, s * 0.3 + 0.295], [0.3, 0.43], [0.15, 0.56]); put('sofa', [s * 0.3 - 0.285, s * 0.3 + 0.285], [0.43, 0.79], [0.14, 0.23]); }
+      for (const [a, c, k] of [[-0.42, 'cushion', 0.22], [0.4, 'redCloth', -0.18]]) add(new THREE.BoxGeometry(0.34, 0.32, 0.09).rotateX(-0.28).rotateY(PI / 2 + k).translate(0.66 + 0.31, 0.58, mid - a), c);
+      for (const a of [-half + 0.07, half - 0.07]) for (const c of [0.06, 0.49]) put('walnutDark', [a - 0.025, a + 0.025], [0, 0.1], [c - 0.025, c + 0.025]);
+      solid('couch', [0.66, 1.24], [mid - half - 0.02, mid + half + 0.02], 0.82);
+    }
 
     /* ---- The other bedroom, for whoever comes to stay: two beds in it ------- */
     mat('carpet', -1.95, -1.12, 1.7, 0.85);
@@ -204,12 +217,16 @@ export function furnish(h, floor) {
     /* The hall behind is wide enough for one more to sleep in: a bed along the wall under the
        window, and past it still the way from the door to the bedroom. */
     bedstead(-0.84, -3.1, PI / 2, 0.9, 2, 'quilt', 'cushion'); solid('bed in the hall', [-0.86, 1.18], [-3.56, -2.64], 0.6);
-    block('oak', [4.24, 4.54], [0.4, 0.44], [-3.3, -2.2]); legs('oak', [4.24, 4.54], 0.4, [-3.3, -2.2]); kit.basket(4.39, 0.44, -3, 0.14, 'tomato'); kit.basket(4.39, 0.44, -2.52, 0.15, 'cabbage'); solid('back bench', [4.22, 4.56], [-3.32, -2.18], 0.5);
+    /* More books, right of the door behind: a tall one between it and the corner, and a low one
+       along the wall, with what has just come in from the garden put down on it. */
+    bookcase(4.32, -3.56, 0, 0.44, 0.3, [0.07, 0.4, 0.73, 1.06, 1.39], 1.72, 1, 300); solid('books in the hall', [4.08, 4.56], [-3.56, -3.26], 1.76);
+    bookcase(4.56, -2.46, -PI / 2, 0.98, 0.28, [0.07, 0.4], 0.72, 2, 600); solid('low books in the hall', [4.28, 4.56], [-2.97, -1.95], 0.76);
+    kit.basket(4.42, 0.76, -2.7, 0.13, 'tomato'); kit.basket(4.42, 0.76, -2.24, 0.13, 'cabbage');
     for (const z of [2.45, 2.57]) { block('hose', [z - 0.04, z + 0.04], [0, 0.07], [-3.52, -3.36]); block('hose', [z - 0.04, z + 0.04], [0.07, 0.3], [-3.52, -3.44]); }
     block('rakeWood', [2.2, 2.225], [0.1, 1.5], [-3.54, -3.515]); block('broom', [2.1, 2.325], [0, 0.26], [-3.55, -3.5]);
-    h.hang('k', -1.4, 1.55, 0.5, 0.38, kit.A.uv['photo:all']); h.hang('k', 4.31, 1.6, 0.3, 0.38, kit.A.uv['photo:two']); h.hang('k', 2.35, 1.72, 0.46, 0.34, kit.A.uv['photo:hills']);
+    h.hang('k', -1.4, 1.55, 0.5, 0.38, kit.A.uv['photo:all']); h.hang('k', 2.35, 1.72, 0.46, 0.34, kit.A.uv['photo:hills']);
     for (const [side, along] of HOUSE.panes) h.window(side, along);
-    lamp(2.42, 1.98, -0.36, 'redCloth', 0.62); lamp(-2.7, 2.02, -1.3); lamp(-2.3, 2.02, 1.5); lamp(-0.4, 2.1, 2.46);
+    lamp(2.62, 1.98, 0.1, 'redCloth', 0.62); lamp(-2.7, 2.02, -1.3); lamp(-2.3, 2.02, 1.5); lamp(-0.4, 2.1, 2.46);
     return { lamps, power: 0.8 };
   }
 
@@ -296,9 +313,12 @@ export function furnish(h, floor) {
     solid('log basket', [0.13, 0.54], [-1.38, -1.0], 0.48);
   }
   // Along the wall to the front where dough is rolled out, and two things to sit on by it.
-  block('oak', [-2.72, -1.32], [0.72, 0.76], [-0.44, 0.12]); legs('oak', [-2.72, -1.32], 0.72, [-0.44, 0.12], 0.03); block('flour', [-2.36, -1.86], [0.76, 0.762], [-0.36, 0.04]); cylinder('flour', 0.16, 0.17, 0.03, -2.12, 0.762, -0.16, 14); lying('rakeWood', 0.024, 0.3, -2.12, 0.81, -0.14, 'x', 8);
-  cylinder('cream', 0.13, 0.08, 0.09, -1.62, 0.76, -0.16, 12); cylinder('flour', 0.11, 0.11, 0.01, -1.62, 0.84, -0.16, 12); cylinder('crust', 0.15, 0.15, 0.025, -2.55, 0.76, -0.12, 14); cylinder('honey', 0.115, 0.115, 0.01, -2.55, 0.785, -0.12, 14); for (const [x, z] of [[-1.42, -0.3], [-1.4, -0.2]]) ball('cream', 0.034, x, 0.79, z, 1.25);
-  solid('kitchen table', [-2.74, -1.3], [-0.46, 0.14], 0.76); stool(-2.42, -0.72); stool(-1.62, -0.7);
+  // As far to the left as leaves the door clear that goes through there to the store.
+  moved(-0.14, 0, () => {
+    block('oak', [-2.72, -1.32], [0.72, 0.76], [-0.44, 0.12]); legs('oak', [-2.72, -1.32], 0.72, [-0.44, 0.12], 0.03); block('flour', [-2.36, -1.86], [0.76, 0.762], [-0.36, 0.04]); cylinder('flour', 0.16, 0.17, 0.03, -2.12, 0.762, -0.16, 14); lying('rakeWood', 0.024, 0.3, -2.12, 0.81, -0.14, 'x', 8);
+    cylinder('cream', 0.13, 0.08, 0.09, -1.62, 0.76, -0.16, 12); cylinder('flour', 0.11, 0.11, 0.01, -1.62, 0.84, -0.16, 12); cylinder('crust', 0.15, 0.15, 0.025, -2.55, 0.76, -0.12, 14); cylinder('honey', 0.115, 0.115, 0.01, -2.55, 0.785, -0.12, 14); for (const [x, z] of [[-1.42, -0.3], [-1.4, -0.2]]) ball('cream', 0.034, x, 0.79, z, 1.25);
+    solid('kitchen table', [-2.74, -1.3], [-0.46, 0.14], 0.76); stool(-2.42, -0.72); stool(-1.62, -0.7);
+  });
 
   /* ---- The living room: from the door behind to the hall, and nothing between --- */
   mat('carpet2', 2.8, -0.4, 2.1, 1.7);
@@ -362,27 +382,27 @@ export function furnish(h, floor) {
   });
 
   /* ---- The store: what is put by for the winter -------------------------------- */
-  /* Along the wall to the kitchen: compotes in three-litre jars, and nearer to the
-     door jam, and what was pickled. */
-  for (const [x0, x1, id] of [[-4.12, -1.98, 'compotes'], [-1.9, -0.26, 'jams']]) {
-    for (const y of [0.05, 0.35, 0.65]) block('oak', [x0, x1], [y, y + 0.03], [0.27, 0.6]);
-    for (const x of [x0 + 0.03, (x0 + x1) / 2, x1 - 0.03]) for (const z of [0.29, 0.58]) block('barrelDark', [x - 0.025, x + 0.025], [0, 0.68], [z - 0.02, z + 0.02]);
-    solid(id, [x0 - 0.02, x1 + 0.02], [0.26, 0.61], 0.9);
+  /* Along the wall in front, across the room from the kitchen, compotes in three-litre
+     jars; and jam, and what was pickled, beside the door to the kitchen. */
+  for (const [x0, x1, z0, n, id] of [[-4.12, -2.19, 2.71, 4, 'compotes'], [-0.4, 0.5, 0.26, 3, 'jams']]) { // one more in front, where the lower ones are behind the wall
+    for (let k = 0; k < n; k += 1) block('oak', [x0, x1], [0.05 + k * 0.3, 0.08 + k * 0.3], [z0 + 0.01, z0 + 0.34]);
+    for (const x of [x0 + 0.03, (x0 + x1) / 2, x1 - 0.03]) for (const z of [z0 + 0.03, z0 + 0.32]) block('barrelDark', [x - 0.025, x + 0.025], [0, n * 0.3 - 0.22], [z - 0.02, z + 0.02]);
+    solid(id, [x0 - 0.02, x1 + 0.02], [z0, z0 + 0.35], n * 0.3);
   }
   const fruit = ['jamRed', 'marmalade', 'wineRed', 'honey', 'berry', 'grape', 'lemon', 'fig'];
-  [0.08, 0.38, 0.68].forEach((y, i) => { for (let k = 0; k < 11; k += 1) { if (noise(k * 5 + i * 31) < 0.08) continue; compote(-4.02 + k * 0.192, y, 0.49, fruit[(Math.floor(k / 2) + i * 3) % 8]); if (i === 2 && k % 4 !== 3) compote(-3.93 + k * 0.192, y, 0.345, fruit[(k + 5) % 8]); } });
+  [0.08, 0.38, 0.68, 0.98].forEach((y, i) => { for (let k = 0; k < 10; k += 1) { if (i < 3 && noise(k * 5 + i * 31) < 0.08) continue; compote(-4.02 + k * 0.192, y, i === 3 ? 2.82 : 2.95, fruit[(Math.floor(k / 2) + i * 3) % 8]); if (i === 3 && k !== 4 && k < 9) compote(-3.93 + k * 0.192, y, 2.965, fruit[(k + 5) % 8]); } });
   const put = ['pickle', 'jamRed', 'tomato', 'honeyJar', 'marmalade', 'wineRed', 'cabbage'];
-  [0.08, 0.38, 0.68].forEach((y, i) => { for (let k = 0; k < 12; k += 1) { if (noise(k * 3 + i * 41) < 0.07) continue; const c = put[(Math.floor(k / 3) + i * 2) % 7]; for (const z of i === 2 ? [0.34, 0.45, 0.55] : [0.44, 0.54]) kit.jar(-1.8 + k * 0.133, y, z, c, ['tin', 'gingham', 'cream'][(i + Math.floor(k / 3)) % 3]); } });
-  // The wine: three jars as big as a child, sunk to the neck in sand. One is open, and two are shut with a slab of slate and clay round it.
-  block('sand', [-4.12, -2.5], [0, 0.04], [1.62, 2.98]);
-  [[-3.68, 2.02], [-2.94, 2.02], [-3.32, 2.62]].forEach(([x, z], i) => {
+  [0.08, 0.38, 0.68].forEach((y, i) => { for (let k = 0; k < 7; k += 1) { if (noise(k * 3 + i * 41) < 0.07) continue; const c = put[(Math.floor(k / 2) + i * 2) % 7]; for (const z of i === 2 ? [0.34, 0.45, 0.55] : [0.44, 0.54]) kit.jar(-0.35 + k * 0.133, y, z, c, ['tin', 'gingham', 'cream'][(i + Math.floor(k / 3)) % 3]); } });
+  // The wine, over against it by the kitchen's wall: three jars as big as a child, sunk to the neck in sand. One is open, and two are shut with a slab of slate and clay round it.
+  block('sand', [-4.12, -2.5], [0, 0.04], [0.28, 1.6]);
+  [[-3.68, 0.66], [-2.94, 0.66], [-3.32, 1.24]].forEach(([x, z], i) => {
     ring('clay', 0.27, 0.055, x, 0.06, z, true, 0, 18); cylinder(i ? 'slate' : 'wineRed', i ? 0.29 : 0.23, i ? 0.29 : 0.23, i ? 0.05 : 0.02, x, i ? 0.08 : 0.03, z, 16);
     if (i) { ring('clayDark', 0.29, 0.03, x, 0.08, z, true, 0, 18); ball('stone', 0.09, x + 0.03, 0.17, z + 0.02, 0.7); }
   });
-  solid('wine jars', [-4.02, -2.6], [1.68, 2.94], 0.2); block('rakeWood', [-4.12, -4.09], [0.02, 1.5], [2.88, 2.91]); cylinder('clayDark', 0.09, 0.05, 0.12, -4.08, 0, 2.86, 8);
-  // Up the wall beside them corn, garlic and peppers; and in front of the shelves what is in crates.
+  solid('wine jars', [-4.02, -2.6], [0.3, 1.56], 0.2); block('rakeWood', [-4.12, -4.09], [0.02, 1.5], [0.3, 0.33]); cylinder('clayDark', 0.09, 0.05, 0.12, -4.05, 0.04, 1.44, 8);
+  // Up the wall between the two corn, garlic and peppers; and under them what is in crates.
   for (const [z, kind] of [[2.18, 'corn'], [2.4, 'garlic'], [2.62, 'berry'], [2.84, 'corn']]) { block('cord', [-4.12, -4.112], [1.0, 1.8], [z - 0.004, z + 0.004]); for (let k = 0; k < 7; k += 1) ball(kind, kind === 'corn' ? 0.045 : 0.038, -4.1, 1.72 - k * 0.1, z + (k % 2 ? 0.035 : -0.035), kind === 'garlic' ? 0.9 : 1.6); }
-  kit.crate([-4.12, -3.62], 0, [0.72, 1.06], 'potato', 0.26); kit.crate([-4.12, -3.62], 0, [1.1, 1.44], 'onion', 0.26); solid('crates', [-4.16, -3.6], [0.7, 1.46], 0.35);
+  kit.crate([-4.12, -3.62], 0, [1.86, 2.2], 'potato', 0.26); kit.crate([-4.12, -3.62], 0, [2.24, 2.58], 'onion', 0.26); solid('crates', [-4.16, -3.6], [1.84, 2.6], 0.35);
   // A barrel lying on its beam against the wall to the living room, as there has always been; and sacks.
   for (const x of [-0.12, 0.38]) block('barrelDark', [x - 0.05, x + 0.05], [0, 0.14], [1.06, 1.72]);
   lying('barrel', 0.29, 0.8, 0.13, 0.46, 1.39, 'x', 14, 0.13); for (const x of [-0.16, 0, 0.26, 0.42]) { const g = new THREE.TorusGeometry(x === -0.16 || x === 0.42 ? 0.305 : 0.328, 0.013, 4, 16).rotateY(PI / 2); add(g.translate(x, 0.46, 1.39), 'hoop'); }
@@ -399,6 +419,6 @@ export function furnish(h, floor) {
   cylinder('galv', 0.14, 0.1, 0.24, 2.2, 0, 2.1, 12, true); cylinder('galvDark', 0.1, 0.1, 0.01, 2.2, 0.01, 2.1, 12); solid('pail', [2.04, 2.36], [1.92, 2.26], 0.25);
   for (const [side, along] of HOUSE.slits) if (side !== 'f') h.window(side, along);
   // It is low down here: each of them hangs over something that is not walked under.
-  lamp(2.8, 1.72, -0.4, 'redCloth', 0.9); lamp(-1.7, 1.9, -2.7, 'cream', 1.05); lamp(-3.3, 1.76, 2.2, 'galv', 1.05); lamp(-0.6, 1.76, 1.97, 'galv', 0.8);
-  return { lamps, power: 0.8, candles: [[0.12, 0.75, -0.42]], shelves: { by: [-1.5, 1.0], at: [-1.5, 0.44] } };
+  lamp(2.8, 1.72, -0.4, 'redCloth', 0.9); lamp(-1.7, 1.9, -2.7, 'cream', 1.05); lamp(-3.1, 1.9, 2.84, 'galv', 1.05); lamp(-0.6, 1.76, 1.97, 'galv', 0.8);
+  return { lamps, power: 0.8, candles: [[0.12, 0.75, -0.42]], shelves: { by: [-2.8, 2.24], at: [-2.8, 2.88] } };
 }

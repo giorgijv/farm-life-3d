@@ -215,8 +215,10 @@ test('leaves turn, fall, and come after the flowers', async ({ page }) => {
       const near = new Image();
       near.src = s.khoniPicture([bush.x + 1.5, 2.1, bush.z], [bush.x, 0.7, bush.z], 45);
       await near.decode();
-      g.drawImage(near, 0, 0, 80, 60);
-      const close = g.getImageData(0, 0, 80, 60).data;
+      // All of its dots: of fewer there were a third more flowers or a third less, as the wind had it.
+      const whole = new OffscreenCanvas(near.width, near.height).getContext('2d');
+      whole.drawImage(near, 0, 0);
+      const close = whole.getImageData(0, 0, near.width, near.height).data;
       n.leafy = 0;
       n.flowers = 0;
       for (let i = 0; i < close.length; i += 4) {
@@ -224,6 +226,7 @@ test('leaves turn, fall, and come after the flowers', async ({ page }) => {
         if (r > 90 && r > v * 1.5) n.flowers += 1;
         if (v > r * 1.04 && v > b * 1.15) n.leafy += 1;
       }
+      for (const k of ['flowers', 'leafy']) n[k] *= 19200 / close.length; // of 80 by 60
       return n;
     }, day);
     expect(seen[season].season).toBe(season);

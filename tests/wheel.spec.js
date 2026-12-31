@@ -132,7 +132,13 @@ test('from number 7 to the bazaar and back, with a hand that is out by as much a
 test('whoever is in the way of her car is not in it for ever: somebody on foot, a cow, a dog, a car nose to nose with a queue behind it, and two that are in one another\'s', async ({ page }) => {
   const lend = async (file, from, to) => page.route(`**/${file}`, async (r) => { const res = await r.fetch(); const was = await res.text(); if (was.split(from).length !== 2) throw new Error(`${file}: ${from}`); await r.fulfill({ response: res, body: was.replace(from, to) }); });
   await lend('people.js', 'const people = [];', 'const people = []; (window.folk ??= []).push(people);'); await lend('strays.js', 'const list = [];', 'const list = window.herd = [];');
-  await lend('traffic.js', 'const cars = [];', 'const cars = window.town = []; window.put = (...a) => put(...a); window.claim = (...a) => claim(...a); window.lanes = () => lanes;');
+  /* One parked at the side of St. Nino Street, of the test's own: whether the town leaves one
+     there is by the dice, and they fall differently with every house that is built. */
+  const own = "((e, k) => { const q = e.samples.find((n) => n.s > 41); const o = e.half + k.wide + 0.08; return { kind: 'saloon', x: q.x + q.nx * o, z: q.z + q.nz * o, yaw: Math.atan2(q.nz, -q.nx), paint: PAINT.saloon[0] }; })(streets.edges.find((e) => e.id === 'NIN-Y'), KINDS.saloon)";
+  await page.route('**/traffic.js', async (r) => { const res = await r.fetch(); let text = await res.text();
+    for (const [from, to] of [['const out = [...centre.station.parked, ...besides];', `const out = [...centre.station.parked, ...besides, ${own}];`],
+      ['const cars = [];', 'const cars = window.town = []; window.put = (...a) => put(...a); window.claim = (...a) => claim(...a); window.lanes = () => lanes;']]) { if (text.split(from).length !== 2) throw new Error(`traffic.js: ${from}`); text = text.replace(from, () => to); }
+    await r.fulfill({ response: res, body: text }); });
   await load(page, { empty: false });
   const got = await page.evaluate(() => {
     const S = window.Farm3DScene; const { town, put, herd } = window; const folk = window.folk.find((l) => l.length === S.khoniPeople().who.length); const out = {};
@@ -157,7 +163,7 @@ test('whoever is in the way of her car is not in it for ever: somebody on foot, 
     /* A cow standing there; one bent on going through under her car, whatever it is told; a dog,
        that gets out on the open side of the road and not at the parked one; and one that
        does not stop half way because she moves. */
-    for (const [name, b, d, o, on] of [['cow', cow, 2.4, 0.9], ['bent', cow, 1.75, 0.75, true], ['dog', dog, 1.4, 1.2], ['half', dog, 2.6, 1.2]]) {
+    for (const [name, b, d, o, on] of [['cow', cow, 2.4, 0.9], ['bent', cow, 1.75, 0.75, true], ['dog', dog, 1.4, 0.3], ['half', dog, 2.6, 1.2]]) {
       const { put1, spot } = beside(); alone(); herd.push(Object.assign(b, spot(d, o), { do: on ? 'walk' : 'stand', until: 1e9, way: null, leg: 0, lie: 0, mate: 0, goes: 0, pinned: 0, v: 0, yaw: S.car().heading }));
       const c0 = S.car(); let over = 0; out[name] = { put1, ...drive(5, [], 60, () => { if (on && !b.goes) { b.do = 'walk'; b.way = [spot(-9, 0)]; b.leg = 0; } over = Math.max(over, (c0.x - b.x) * Math.cos(c0.heading) - (c0.z - b.z) * Math.sin(c0.heading) - o); }) }; out[name].over = over;
     }

@@ -193,7 +193,7 @@ test.describe('Number 7, St. Nino Street', () => {
       return hits;
     });
     expect(way).toEqual([]);
-    // And it is on the map of the town, by its number.
+    // And it is on the map of the town, by the name it has for her: the mark of it has a test in map.spec.js.
     await page.evaluate(() => {
       window.lettered = [];
       const write = CanvasRenderingContext2D.prototype.fillText;
@@ -203,7 +203,7 @@ test.describe('Number 7, St. Nino Street', () => {
     });
     await page.locator('#townMap').focus();
     await page.keyboard.press('Enter');
-    await expect.poll(() => page.evaluate(() => window.lettered)).toContain('No. 7');
+    await expect.poll(() => page.evaluate(() => window.lettered)).toContain('Farm house');
   });
 
   test('the narrow gate opens for somebody on foot and shuts behind them; the wide one is not for them', async ({ page }) => {
@@ -273,6 +273,8 @@ test.describe('Number 7, St. Nino Street', () => {
   test('from the street it is the place in the photograph', async ({ page }) => {
     await atNumberSeven(page, 4, 18);
     await stopClock(page, 12);
+    // Nobody drives by or is about; and nobody has left a car before the wall.
+    expect(await page.evaluate(() => { const s = window.Farm3DScene; s.khoniTrafficOut(true); s.khoniFolkOut(true); const [[x, z], [a, b]] = [s.nino7At(0, 15), s.nino7At(1, 15)]; return s.khoniTraffic().parkedAt.filter((c) => { const [u, v] = [(c.x - x) * (a - x) + (c.z - z) * (b - z), (c.z - z) * (a - x) - (c.x - x) * (b - z)]; return Math.abs(u) < 14 && Math.abs(v) < 2.5; }).length; })).toBe(0);
     /* From over the road: how much of each half of the picture is what. The
        roof's rust and the doors' pink are the only reds there are; the tree is
        on the left of the gate and the palm on the right of everything, taller

@@ -1,5 +1,5 @@
 /* The map in the corner (townmap.js): where she stands, which way she is going, where she
-   has come from, and where her car is. */
+   has come from, where her car is, and where the farm house and the bazaar are. */
 import { test, expect } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
@@ -11,9 +11,10 @@ const save = {
   stats: { totalHarvested: 0, totalCoinsEarned: 0 }, unlockedAchievements: ['first_harvest', 'green_thumb'],
   upgrades: { sprinkler: 0, feed: 0, fertiliser: 0, contacts: 0 }, muted: true, musicOn: false, volume: 0.7, onboarded: true, farmer: 'female', farmerFedUntil: Date.now() + 9e8, lastSeenAt: Date.now(),
 };
-async function load(page, more = {}) {
+/** `dots`: how many to a pixel of the page. Few are quick; but the colours of something small are to be told by more. */
+async function load(page, more = {}, dots = 0.4) {
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, [SAVE_KEY, { ...save, ...more, lastSeenAt: Date.now() }]);
-  await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.4 }));
+  await page.addInitScript((d) => Object.defineProperty(window, 'devicePixelRatio', { get: () => d }), dots);
   await page.goto('/');
   await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60_000 });
   await page.evaluate(() => window.Farm3DScene.solidsReady());
@@ -84,6 +85,62 @@ test('her car has a pin with its point on the spot; from further off it is at th
   expect(Math.hypot(open.car.x - on[0], open.car.y - on[1])).toBeLessThan(0.6); expect(open.car.held).toBe(false); await expect(page.locator('.where-now')).toBeHidden(); await page.keyboard.press('Escape');
   // At the wheel of it there is nothing to look for.
   await page.evaluate(() => window.Farm3DScene.board()); const drives = await written(page); expect(drives.car).toBe(null); expect(drives.here[1]).toMatch(/^[a-z-]+$/);
+});
+
+test('the farm house and the bazaar have a mark each: on the spot when it is near, at the edge on the side to go to when it is not', async ({ page }) => {
+  await load(page, {}, 2);
+  const where = await page.evaluate(() => { const { places, station } = window.Farm3DScene.khoniCentre(); window.bazaar = places.find((p) => p.id === 'market'); return { market: window.bazaar, station }; });
+  const see = async ([x, z]) => {
+    await page.evaluate(([a, b]) => window.Farm3DScene.putHerAt(a, b, 0), [x, z]); const m = await written(page);
+    const on = await page.evaluate(async () => { const s = window.Farm3DScene; const { houseToTown } = await import('./plot.js'); const market = window.bazaar; const c = document.querySelector('#townMap canvas'); return { home: s.onTownMap(...houseToTown(0, 0)), bazaar: s.onTownMap(market.x, market.z), mid: c.clientWidth / 2, size: c.clientWidth < 115 ? 7.5 : 9 }; });
+    return { ...m, on, home: m.spots.find((q) => q.kind === 'home'), bazaar: m.spots.find((q) => q.kind === 'bazaar') };
+  };
+  const orange = ([r, g, b]) => r > 180 && g > 80 && g < 150 && b < 90; const green = ([r, g, b]) => g > 110 && r < 90 && b < 120;
+  /** What is under one of them, on its disc and below what is drawn on it. */
+  const under = async (m, q) => ink(page, q.x, q.y + m.on.size * 0.74);
+  /** And in the lower middle of it: there a house has its door, and a stall what is sold across. */
+  const within = async (m, q) => { const all = []; for (const d of [-0.5, 0, 0.5]) all.push(Math.min(...await ink(page, q.x, q.y + m.on.size * 0.36 + d))); return Math.max(...all) > 185; };
+  // Before her own gate the house is where it is, and the bazaar at the edge.
+  const home = await see(await page.evaluate(() => window.Farm3DScene.nino7At(0, 17)));
+  expect(home.spots.map((q) => q.kind)).toEqual(['home', 'bazaar']); expect(home.home.held).toBe(false); expect(Math.hypot(home.home.x - home.on.home[0], home.home.y - home.on.home[1])).toBeLessThan(2);
+  expect(orange(await under(home, home.home)), 'the house').toBe(true); expect(home.bazaar.held).toBe(true); expect(green(await under(home, home.bazaar)), 'the stall').toBe(true); expect([await within(home, home.home), await within(home, home.bazaar)]).toEqual([false, true]);
+  // At the bazaar it is the other way about.
+  const there = await see([where.market.x + 12, where.market.z]);
+  expect(there.bazaar.held).toBe(false); expect(Math.hypot(there.bazaar.x - there.on.bazaar[0], there.bazaar.y - there.on.bazaar[1])).toBeLessThan(2); expect(there.home.held).toBe(true); expect(orange(await under(there, there.home))).toBe(true);
+  // From wherever it is, what is at the edge is on the side to go to, within the map, and clear of the car's pin, of the other and of the letter for north.
+  for (const [x, z] of [[where.station.x - 14, where.station.z], [where.market.x + 12, where.market.z], await page.evaluate(() => window.Farm3DScene.nino7At(0, 17))]) {
+    const m = await see([x, z]); const { mid, size } = m.on; const clear = [[m.car.x + Math.sin(m.car.lean) * 14, m.car.y - Math.cos(m.car.lean) * 14, 7]];
+    for (const kind of ['home', 'bazaar']) {
+      const q = m[kind]; if (!q.held) continue;
+      const out = Math.hypot(q.x - mid, q.y - mid); expect(out).toBeLessThan(mid - size); expect(out).toBeGreaterThan(mid - size - 6);
+      let off = Math.atan2(q.y - mid, q.x - mid) - Math.atan2(m.on[kind][1] - mid, m.on[kind][0] - mid); off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))); expect(off, `${kind} is on that side`).toBeLessThan(1.45);
+      for (const [a, b, r] of clear) expect(Math.hypot(q.x - a, q.y - b), `${kind} is clear of what is there`).toBeGreaterThan(size + r - 1);
+    }
+    expect(Math.hypot(m.home.x - m.bazaar.x, m.home.y - m.bazaar.y)).toBeGreaterThan(size * 2);
+  }
+  // On the big one both are where they are, and it says in words what they are, once each.
+  await page.evaluate(() => { const p = CanvasRenderingContext2D.prototype; const was = p.fillText; window.wrote = []; p.fillText = function wrote(t, ...a) { window.wrote.push(t); return was.call(this, t, ...a); }; });
+  await page.locator('#townMap').tap(); await expect(page.locator('#townMap')).toHaveClass(/open/); await page.evaluate(() => { window.wrote = []; }); const open = await written(page);
+  const on = await page.evaluate(async () => { const s = window.Farm3DScene; const { houseToTown } = await import('./plot.js'); const market = window.bazaar; return [s.onTownMap(...houseToTown(0, 0)), s.onTownMap(market.x, market.z)]; });
+  open.spots.forEach((q, i) => { expect(q.held).toBe(false); expect(Math.hypot(q.x - on[i][0], q.y - on[i][1])).toBeLessThan(3); });
+  const words = await page.evaluate(() => [...new Set(window.wrote)]); expect(words).toContain('Farm house'); expect(words).toContain('Bazaar'); expect(words).not.toContain('No. 7'); expect(open.names).not.toContain('Bazaar');
+  // Each is said over what it is about, the house's over the car's where that stands at home; and none of the names is under any of them.
+  const over = Object.fromEntries(open.signs.map((q) => [q.text, q])); expect(Object.keys(over).sort()).toEqual(['Bazaar', 'Farm house', 'Your car']);
+  expect(over['Your car'].y).toBeLessThan(open.car.y); expect(over['Farm house'].y).toBeLessThan(over['Your car'].y - 15); expect(Math.abs(over['Farm house'].x - over['Your car'].x)).toBeLessThan(30);
+  const hidden = open.written.flatMap((l) => open.signs.filter((q) => l.spots.some(([a, b]) => Math.abs(a / open.dots - q.x) < q.long - 3 && Math.abs(b / open.dots - q.y) < q.high)).map((q) => `${l.text} under ${q.text}`)); expect(hidden).toEqual([]);
+  expect(open.names).toContain('I. Gogebashvili Street'); expect(open.names).toContain('Bus stop');
+  await page.keyboard.press('Escape');
+  // There is neither of them in the country.
+  await page.evaluate(() => { const s = window.Farm3DScene; s.board(); s.travel('country'); }); expect((await written(page)).spots).toEqual([]);
+});
+
+test('whoever is sent home is shown the house with a ring round it, and no second mark on it', async ({ page }) => {
+  await load(page, { story: { at: 'way', first: true, picked: 0, earned: 0 } }, 1);
+  const m = await written(page); const home = m.spots.find((q) => q.kind === 'home'); expect(home.ring).toBeTruthy(); expect(m.spots.find((q) => q.kind === 'bazaar').ring).toBe(null);
+  const size = await page.locator('#townMap canvas').evaluate((c) => (c.clientWidth < 115 ? 7.5 : 9)); const [r, g, b] = [1, 3, 5].map((i) => parseInt(home.ring.slice(i, i + 2), 16));
+  // The ring is of the colour that the errand's mark has: all round it, but for where something else lies on it.
+  const off = []; for (let k = 0; k < 8; k += 1) { const got = await ink(page, home.x + Math.cos(k * 0.785) * (size + 2.9), home.y + Math.sin(k * 0.785) * (size + 2.9)); off.push(Math.round(Math.hypot(got[0] - r, got[1] - g, got[2] - b))); }
+  console.log(off.join()); expect(off.filter((d) => d < 60).length).toBeGreaterThan(3);
 });
 
 test('nobody is shown a car before they have been let in at their own gate', async ({ page }) => {

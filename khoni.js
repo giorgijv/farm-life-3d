@@ -29,7 +29,7 @@ import { layPlots, buildGarden, buildPlot, gutters, plantGaps } from './khonihom
 import { behind, buildNextDoor, neighbours, VISITS } from './nextdoor.js';
 import { NEIGHBOURS } from './neighbours.js';
 import { buildNino7 } from './nino7.js';
-import { LOT } from './plot.js';
+import { LOT, townToLot } from './plot.js';
 import { layShops, buildCentre } from './khonicentre.js';
 import { BAZAAR, SITES, YARD } from './khonisites.js';
 import { layWalks } from './walks.js';
@@ -832,7 +832,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const homes = [...round7.map((plot) => buildNextDoor(blocks, solids, views, plot)), ...plots.map((plot) => yards.put(plot, buildPlot))];
   const nextDoor = homes.filter((h) => h.who);
   for (const garden of [...back7, ...plots.gardens]) yards.put(garden, buildGarden);
-  const planted = plantGaps(yards.put, streets, [...plots, ...plots.gardens], boards, spoken);
+  const planted = plantGaps(yards.put, streets, [...plots, ...plots.gardens, ...plots.open], boards, spoken);
 
   const nino7 = buildNino7({ blocks, solids, views, materials: townLook.materials });
   scene.add(nino7.swing);
@@ -848,7 +848,9 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   const gutter = gutters(blocks, streets, solids, [...wide(homes.map((h) => h.gate), 1.8), ...wide(solids.all.filter((q) => q.id === 'gates'), 3.5), ...nino7.doorsteps.map((g, i) => ({ ...g, wide: i ? 1.8 : 3.8 }))]);
   const lights = air?.lamps ? air.lamps.plan([...centre.lamps.map(lampOf), ...centre.shops.map((s) => windowLamp(s.window))]) : null;
   if (lights) scene.getObjectByName('lamplight').visible = false; // which is only painted on
-  const parked = parkCars({ streets, solids, views, homes: gates, centre, besides: [...centre.vans, ...nextDoor.flatMap((h) => h.cars)] });
+  // Before her own wall nobody leaves theirs.
+  const free = (x, z) => { const [u, v] = townToLot(x, z); return Math.abs(u) < LOT.w / 2 + 2 && v > LOT.d / 2 && v < LOT.d / 2 + 4; };
+  const parked = parkCars({ streets, solids, views, homes: gates, centre, free, besides: [...centre.vans, ...nextDoor.flatMap((h) => h.cars)] });
   // Laid last, since what is in the way is everything above.
   const walks = layWalks({ streets, solids, homes, centre: { ...centre, square: BAZAAR, yard: YARD }, visits: { nino7: VISITS } });
   const inThem = { coming: null, now: null, at: 0 }; // the kiosks

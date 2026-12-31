@@ -59,6 +59,36 @@ export const HIGH_STREET = ['WS-C', 'C-LP1', 'LP1-D', 'D-LP2', 'LP2-G1'];
    short of the corner, on the side that goes to the bazaar. */
 export const CORNER = { x: 125.5, z: 241.1, w: 4.4, d: 2.4, yaw: -0.52 };
 
+/* Gegia Street, which begins across the main road from the petrol station and is as it is
+   there: house by house along both sides, each in its garden, behind a low wall of river
+   stones or a fence of iron. `s` is how far along it; side 1 is the right, going out of town.
+   To the left it begins with an open corner under some big trees, and the ground where the
+   boys play. Nobody's own house or fence is one of them: there are about as many, and of
+   those sorts. */
+const own = (side, s, w, d, kind, fence, trees, look) => ({ side, s, w, d, as: { kind, fence, trees, look } });
+export const GEGIA = {
+  street: 'RD-rlE',
+  open: [{ side: -1, s: 30.5, w: 14, d: 9 }, { side: -1, s: 15, w: 12, d: 4 }],
+  wall: { side: -1, s: 45.4, w: 18, d: 0.4 }, // and behind it the end of a garden of the main road's
+  crossing: 46.5,
+  homes: [
+    own(1, 22, 13.6, 14.6, 'brick', 'stone', ['persimmon', 'plum', 'apple', 'fig'], { white: false }),
+    own(1, 35.6, 14.6, 18, 'twoStorey', 'stone', ['walnut', 'plum', 'fig'], { wall: '#e6d3ae' }),
+    own(1, 50.4, 13.4, 19, 'brick', 'panel', ['apple', 'walnut', 'persimmon'], { white: false, wall: '#b5694c', lower: '#b5694c' }),
+    own(1, 64, 13.4, 26, 'brick', 'stone', ['pine', 'pine', 'pine', 'cypress'], { white: true }),
+    own(1, 77.6, 13, 26, 'cottage', 'iron', ['pine', 'persimmon', 'pine', 'hazel'], { roof: '#b0533f' }),
+    own(1, 90.7, 12.8, 26, 'brick', 'stone', ['magnolia', 'apple', 'walnut'], { white: false }),
+    own(1, 124, 15.4, 26, 'twoStorey', 'wall', ['palm', 'persimmon', 'plum'], { wall: '#f5f1e6' }),
+    own(1, 139.5, 14, 22, 'oda', 'stone', ['walnut', 'apple', 'persimmon'], {}),
+    own(-1, 64.4, 13, 20, 'oda', 'picket', ['walnut', 'fig', 'apple'], {}),
+    own(-1, 77.5, 13.6, 26, 'cottage', 'iron', ['persimmon', 'plum', 'magnolia'], { wall: '#b5694c', roof: '#a3a9ae' }),
+    own(-1, 91.2, 15, 26, 'brick', 'stone', ['apple', 'walnut'], { white: false, wall: '#dcb06c', lower: '#e6d3ae' }),
+    own(-1, 106.3, 14, 24, 'brick', 'iron', ['plum', 'fig', 'persimmon'], { white: false }),
+    own(-1, 120.4, 14.4, 18, 'twoStorey', 'stone', ['persimmon', 'walnut'], { wall: '#c98a6b' }),
+    own(-1, 135, 13, 13.4, 'brick', 'sheet', ['apple', 'plum'], { white: false }),
+  ],
+};
+
 /* What must be left free: the ground each of them stands on, and as far as the street in
    front of those that have paving to it. */
 export const KEPT = Object.values(SITES).flatMap((s) => {

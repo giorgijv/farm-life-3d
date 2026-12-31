@@ -17,7 +17,7 @@ The street is at the bottom. This is the upper floor; the lower one was the same
     +-----------+------------------------[ ]--+
     |           |  back hall                  |
     |          [ ]                            |
-    |           +----------+------------------+
+    |           +----------+---[ ]------------+
     |                      |                  |
     |  back room          [ ]                 |
     |                      |   long room      |
@@ -29,7 +29,7 @@ The street is at the bottom. This is the upper floor; the lower one was the same
     |           |                             |
     +-----------+-----------------[ ]---------+
 
-The door between the two bedrooms was not on the drawing. It was asked for later, with what is in the next part.
+The door between the two bedrooms was not on the drawing, nor the one from the long room to the back hall. They were asked for later, with what is in the next two parts.
 
 ## A little larger, and four things in it
 
@@ -40,13 +40,27 @@ Marked on a photograph of the upper floor, and asked for in words:
   To the left there is a metre to the fence, and behind there is less than one between the stair and the garage, and
   so it did not go there. What was gained is in the hall behind, which was too narrow for a bed, in the back
   bedroom, the long room, the kitchen and the living room.
-- **A door between the bedrooms**, where the chest of drawers stood, which has moved to the left of it. Upstairs only: in the
-  half basement that wall has the preserves along it.
-- **A black piano** in the long room, against the wall to the hall behind, between the radio and the corner. (It was
+- **A door between the bedrooms**, where the chest of drawers stood, which has moved to the left of it. Upstairs only, to begin with: in the
+  half basement that wall had the preserves along it.
+- **A black piano** in the long room, against the wall to the hall behind, between the radio and the corner; where the radio was there is a door now. (It was
   written "blank".) It is as low as such a one can be, so that whoever is in the hall can be seen over it. It is
   not played yet.
 - **A bed of 90 by 200 centimetres** in the hall behind, along the wall, **and a window over it**, inside and outside. She
-  can sleep in it. The bench with the baskets has gone to the other side of the door.
+  can sleep in it. The bench with the baskets went to the other side of the door, and has since made room for books.
+
+## Two doors more, and what stood in the way of them
+
+Drawn on two pictures of it, one of each floor, in blue where a door is to be and in other colours where something is to stand.
+
+| | Asked for | What was done |
+| --- | --- | --- |
+| Half basement | a door from the kitchen to the room with the barrel (blue) | 86 centimetres wide, between the table and the fire |
+| Half basement | the shelves with the compotes to the other side of that room (yellow) | four shelves along the wall in front, under the lamp. The wine in the floor went to where they were, the jam stands beside the new door |
+| Upstairs | a door between the books and the piano (blue) | 86 centimetres, into the back hall. The sideboard with the radio stood there: it is under the window on the right now. The piano went ten centimetres to the right |
+| Upstairs | the couch to the wall by the bedrooms (green) | with its back to it, from the bedroom's door towards the front. It is a metre and a half long and not one eighty: whoever comes in from the front hall has to get round it. The table went to the middle of the room |
+| Upstairs | bookshelves right of the back door (purple) | a tall one between the door and the corner, and a low one on along the wall, with the two baskets on it |
+
+From the back door to the front one it is straight through the long room now, and no longer round by the bedroom.
 
 ## The half basement, as it was drawn again
 
@@ -59,19 +73,19 @@ A kitchen with everything in it that belongs there, on a sheet of its own, and i
     |                           | (couch)  vision)|
     | gas             fireplace |     (table)     |
     | oven                      |           window|
-    +---------------------------+                 |
-    |  compotes, jams           |                 |
-    |  wine      +-----------+--+--[ ]------------+
-    |           [ ]  front hall, firewood         |
+    +---------------[ ]---------+                 |
+    |  wine             jam     |                 |
+    |            +-----------+--+--[ ]------------+
+    |  compotes [ ]  front hall, firewood         |
     +------------+-----------------[ ]------------+
 
 | | Upstairs | In the half basement |
 | --- | --- | --- |
-| Long room | a table for guests, the good china, **books in the top left corner**, a black piano; no fire of any kind | **the living room**, right through to the back door: the television on the wall to the right with a window right of it, a round table in the middle, a couch along the wall over against it |
+| Long room | a table for guests, the good china, **books in the top left corner**, a black piano, a couch by the bedrooms' wall; no fire of any kind | **the living room**, right through to the back door: the television on the wall to the right with a window right of it, a round table in the middle, a couch along the wall over against it |
 | Back room | the second bedroom, with two beds | **the kitchen, and the only one**: after the drawing |
 | Front room | her bed | **what is put by**: compotes and jams on shelves, wine in the floor and in a barrel, flour, corn |
 | Front hall | the front door, coats | the door to the street side, three steps down; firewood |
-| Back hall | the back door, a bed under a window | there is none |
+| Back hall | the back door, a bed under a window, books | there is none |
 
 It has been asked for four times by now, and this is the fourth. First the kitchen was upstairs, and below were the wine,
 the winter stores and a workbench. Then the lower floor was lived in as the upper one is, room for room, with the kitchen

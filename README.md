@@ -27,8 +27,8 @@ building goes down the right-hand side, in four parts. The town is all round, an
 below): the game opens in the yard, and the gate is open.
 
 **The house can be gone into.** Up the stair and in at the front door, or by the one behind: a
-long room with a table for guests and a black piano, her bedroom, another for whoever stays with a door from the one to the
-other, and a hall at each end, the one behind with a bed under its window. Under it is
+long room with a table for guests, a couch and a black piano, her bedroom, another for whoever stays with a door from the one to the
+other, and a hall at each end, the one behind with a bed under its window and shelves of books by the door. Under it is
 a half basement, 50 cm in the ground, with a door of its own at the front and one at the back: the kitchen,
 which is the only one and has the only fire in the house; a room to sit in with a television, straight in from the
 garden; what is put by for the winter, and the wine in the floor before it; and the firewood in the hall. There is
@@ -347,12 +347,14 @@ to St. Nino Street, where number 7 is, and half as far from one to the other as 
 life. You can drive or walk all of it. The highway goes out to the country road, a little way past the villa's
 turning. A map in the corner
 shows where you stand and which way you are going, where you have just been, and a pin where
-your car is parked, with the street and the distance written under it. It
+your car is parked, with the street and the distance written under it. The farm house has a mark on it and so has the bazaar,
+and when they are too far off for it, at the edge on the side to go to. It
 opens to show the whole town with its streets by name, and turning into a street
 shows what it is called, in Georgian and English, as the plate at the corner does.
 The names are the real ones where a map has one, part of them ©
-[OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; small lanes
-that no map names are called after the street they leave (docs/STREETS_PLAN.md). The snow of the Caucasus stands
+[OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, seven looked up on Google Maps;
+eleven small lanes and seven dead ends that no map names are called after the street they leave (docs/STREETS_PLAN.md). Gegia Street,
+round the corner from number 7, is laid out house by house as it is in life, from the ground where the boys play to the last garden. The snow of the Caucasus stands
 along the north. Along the streets are some three hundred and fifty houses of the
 kinds that stand there: brick over a rendered ground floor, with white stones up the
 corners and a roof of grey slate; the same in white; low ones; and wooden ones with a
@@ -398,7 +400,7 @@ harvest fetches a third more and one comes back with a postcard; and there is a 
 **And one can knock at the neighbours'.** At Merab's somebody is always just about to eat, at Zhuzhuna's one walks on newspaper,
 at Gela's there is an engine on the table, and at Shalva's there is one chair too many, on purpose. Who is in is whoever is not
 out in the street; and what they have there is not to be had in any shop.
-**And at everybody else's**: 345 houses and six flats, each with somebody else's name on the door, a photograph on the wall that
+**And at everybody else's**: some three hundred and fifty houses and six flats, each with somebody else's name on the door, a photograph on the wall that
 there is something to be said about, and the one thing that is made there: honey, stockings, a handle for one's spade, tea to sleep on.
 Whoever works is out until half past five.
 That makes 388 doors, and at every one of them a finger is all it takes: in, over to whoever sells, something bought, and out.
@@ -861,7 +863,7 @@ offline once loaded.
 - `land.js` — what it stands on: the roads as they are laid, the fields beyond
   the last of them, and the hedgerows
 - `townmap.js` — the map in the corner, of Khoni and of the country round Farm City: where she
-  is, which way she is going, where the car stands, and the name of the street
+  is, which way she is going, where the car, the farm house and the bazaar are, and the name of the street
 - `plates.js` — the posts at the corners, with what the streets are called
 - `thumbs.js` — what fingers do: the ring that walks her, the wheel and the pedals,
   the camera, and a touch on something
@@ -1196,7 +1198,7 @@ map, none over another; and how many people there are about.
 
 `tests/map.spec.js` covers the map in the corner: that it says which way she is going and shows it, where she has been,
 and her car by a pin with its point on the spot or, from further off, at the edge on the side to go to;
-and that there is one of the country as well. `tests/park.spec.js` covers Khoni Park: what stands in it, that
+the same of the farm house and the bazaar, and that none of these covers another; and that there is one of the country as well. `tests/park.spec.js` covers Khoni Park: what stands in it, that
 everybody in it can be reached and nobody walks into anybody, the birds, and what is sold at the gate.
 
 `tests/khoni.spec.js` covers the second town: that it is the size of the map it

@@ -43,9 +43,10 @@ for (const [name, width, height, safe] of PHONES) {
       await expect.poll(async () => (await here()) === (await page.evaluate(() => window.Farm3DScene.arrival().mark.near)), { timeout: 15_000 }).toBe(true);
       if (await here()) return;
       await page.locator('#storyGo').tap();
-      await expect.poll(() => page.evaluate(() => { const s = window.Farm3DScene; for (let k = 0; k < 4; k += 1) { s.walkOn(0.5); s.khoniPeopleRun(0.5, 0.1); } return s.going().on; }), { timeout: 60_000, intervals: [30] }).toBe(false);
-      // And then it says so, and is no button any more; or it is about the next thing.
-      await expect.poll(async () => !(await slip.isVisible()) || (await here()) || !(await slip.innerText()).includes(says), { timeout: 15_000 }).toBe(true);
+      /* And then it says so, and is no button any more; or it is about the next thing. That
+         she goes no more is not enough: a slow machine may not have come to the touch yet, and
+         then somebody who has not set out looks like somebody who is there. */
+      await expect.poll(async () => { const goes = await page.evaluate(() => { const s = window.Farm3DScene; for (let k = 0; k < 4; k += 1) { s.walkOn(0.5); s.khoniPeopleRun(0.5, 0.1); } return s.going().on; }); return goes ? false : !(await slip.isVisible()) || (await here()) || !(await slip.innerText()).includes(says); }, { timeout: 75_000, intervals: [30] }).toBe(true);
     };
     const press = async (says) => { await expect(button).toContainText(says, { timeout: 15_000 }); await button.tap(); };
 

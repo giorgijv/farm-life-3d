@@ -9974,6 +9974,57 @@ GitHub's check of v133 failed in one place, twice running: `tests/shoulder.spec.
 - The same slowness had a test of the stick measure nought metres in eight tenths of a second, in which there had been no picture. It waits for two.
 - What a failed part of GitHub's check leaves behind (the page as it was, and a trace of the second try) is kept now. It had been looked for in a folder that is never made.
 
+## 141. Two doors more, and two marks on the map
+
+Three things asked for with a coloured finger on a picture: a door and the compotes in the half basement, a door, a couch and books upstairs, and on the map where the house and the bazaar are.
+
+- **A door is drawn where something stands.** Both were: in the kitchen's wall behind the shelves, and upstairs behind the sideboard with the radio. So the plan is the wall first
+  (`HOUSE.walls` in `plot.js`, which the walls, what she walks into, the way she finds and the tests are all made from) and then the furniture, piece by piece, with room for somebody
+  before each door measured and not guessed (`docs/HOUSE_PLAN.md` has the whole list).
+- **The couch is shorter than it was.** Along the wall it was asked for there are 2.2 metres between the bedroom's door and the wall to the front hall, and the way in from there comes in right behind it.
+  At its old length she would have had forty centimetres to get by. At 1.52 metres she has sixty.
+- **One bookcase had been built by hand, plank by plank.** Now it is something that can be put up anywhere, as wide and as high as there is room, and no two have the same books (`bookcase` in `furnish.js`).
+- **The two marks are drawn, and not written.** An orange disc with a house on it, a green one with a stall. The little map is ninety pixels across, and a word would cover what it is about.
+  Opened out there is room, and it says "Farm house" and "Bazaar". What was written there before, "No. 7" and "Bazaar", is gone.
+- **At the edge there is a crowd.** From the station the house, the bazaar and the car are all the same way, one behind the other. Each mark goes round the rim until it is clear of the pin of the car, the letter for
+  north and the other one. The first try gave up after 16 steps of a tenth of a radian, and at the station the bazaar was under the car. It has 28.
+- **Where an errand is at one of the two it is not marked twice**: there is a ring in the errand's red round the disc.
+
+## 142. What the streets are called
+
+"Add real street names instead of lane one, two, three." Seven streets had a number for a name because neither the first pictures of the map nor the open street map has one for them. Google's has.
+Where each name is from is in `docs/STREETS_PLAN.md`.
+
+- **A name on a map is a point.** The nearest street to it is not always the one that is meant: Pushkin Street, which this town does not have, is nearest to a cross road that has no name. So the points were
+  laid on the open street map, by the number of the way there, and only then on this town's.
+- **More names, and the signs got in their way.** The one street that nobody would want to miss, the one behind the farm house, was the one that did not get its name on the map: "Farm house" was written
+  across it. What is said of the house, the car and the bazaar now is over what it is about, one over the other when the car is at home, and the names keep clear of all three
+  (`signs` in `townmap.js`). Hers is written first, then the one behind it, then the main road, and then everything else.
+- **Eighteen are ours still**, and are called after the street that they leave.
+
+## 143. Gegia Street
+
+"Noticed that there are no houses on Gegia Street." There were six, among maize. The plots of the town are laid by a rule, and the rule says that on three plots in ten nobody lives. On most streets
+that is right, and on this one it fell so that four of the ten large ones were fields, two of them side by side just past the first house. What it is like there is in `docs/PARK_PLAN.md`.
+
+- **By hand, and last.** Its houses are written down one by one, what they are built of, what fence and which trees (`GEGIA` in `khonisites.js`). They are put in after everything else has been laid. The rule
+  throws dice, and one plot more on this street would have moved every garden that is laid after it, all over the town.
+- **Inside of a bend gardens meet at the back.** Square plots side by side along a curve overlap behind. They were made less deep where it bends most, and the houses there stand nearer to the middle of theirs.
+- **The edge of the town cuts the last ones.** At the far end the street runs out at a slant, and behind the last house on the left there are two and a half metres. It is the smallest plot, and its door
+  is still on this side of the edge.
+- **The boys came in through the fence.** And whoever sat down on the bench there came through the back of it. A place belongs to the nearest point of the walks, and from there one goes straight to it.
+  That is right for a bench by a pavement. The ground here has a fence round it and one narrow gate, so it has a way of its own now, in at the gate and as far as the middle (`ways`, laid in `walks.js`
+  as the one through the covered bazaar is). A test about the bazaar found it, because it asks for every place in town whether the way to it is free.
+- **A stranger's car before her wall.** Cars at the kerb are left there by dice too, and with other gardens the dice fell so that a red one stood in the middle of the view of number 7. Along her own wall
+  nobody leaves one now (`free` in `khoni.js`). The dice are thrown all the same, and all the others stand where they stood.
+
+Three tests had asked for the wrong thing. One counted red dots for the roof, and a red car is red. One took a wall for spotted because the couch that stands along it now shades it (§116): it asks for dots
+as pale as the sides are. And one counted the roses in a picture of 80 dots by 60, where the wind alone made 122 of them or 147. It counts in the whole picture.
+
+And a fourth lived on that luck. The test of who is in the way of her car (§133) wants one parked in St. Nino Street, and took whichever the dice had left there. Now they leave none, and it had nothing
+to stand her beside. It brings its own. With that, every fault it is there for was put back once more, and one of the twelve went by unseen: a dog that gets out on the side where the parked car is. It had
+been put so close to that car that it could not go there if it wanted to. It stands nearer the middle now, and all twelve are noticed.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

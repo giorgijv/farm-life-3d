@@ -66,8 +66,8 @@ test('the plan of it is the one that was drawn: a half cellar, and a floor over 
   const by = (floor, side) => Object.values(got.doors).filter((d) => d.floor === floor && d.side === side);
   for (const floor of ['up', 'low']) for (const side of [1, -1]) expect(by(floor, side), `${floor} ${side}`).toHaveLength(1);
   expect(got.doors.front.u).toBeGreaterThan(1); expect(got.doors.back.u).toBeGreaterThan(2); expect(got.doors.under.u).toBeGreaterThan(2);
-  // One bedroom is gone into from the other, too; below, a wall is all there is there.
-  expect(got.inner).toEqual({ up: ['back hall', 'before', 'between', 'front hall', 'middle'], low: ['before', 'front hall', 'middle'] });
+  // One bedroom is gone into from the other, too; and below, the store from the kitchen.
+  expect(got.inner).toEqual({ up: ['back hall', 'before', 'behind', 'between', 'front hall', 'middle'], low: ['before', 'between', 'front hall', 'middle'] });
   expect(page.broke).toEqual([]);
 });
 
@@ -105,9 +105,9 @@ test('by the back: along the wall, up, and in, and there is a way through to the
   await settled(page); await page.evaluate(() => window.push(0, 1, 0.45)); await frames(page);
   now = await at(page); expect([now.floor, now.room]).toEqual(['up', 'back hall']);
   await expect(prompt(page)).toContainText('Out at the back');
-  // Sent to the front hall, and through three doors to it.
+  // Sent to the front hall, and straight through the long room to it, by the door there is behind it now.
   const rooms = await page.evaluate(() => { window.go(1.75, 2.6); const seen = [window.at().room]; for (let t = 0; t < 20 && window.Farm3DScene.going().on; t += 0.1) { window.Farm3DScene.walkOn(0.1); const { room } = window.at(); if (room && room !== seen.at(-1)) seen.push(room); } return seen; });
-  expect(rooms).toEqual(['back hall', 'back', 'long', 'front hall']);
+  expect(rooms).toEqual(['back hall', 'long', 'front hall']);
   expect(page.broke).toEqual([]);
 });
 
@@ -139,9 +139,9 @@ test('every room is to be got to from every other, by herself, and never through
       under: { 'front hall': [0, 2.5], long: [3.2, 0.9], back: [-2.3, -1.6], front: [-1.5, 1.05] },
     };
     // Which two rooms have a door between them, as it was drawn.
-    const doors = ['back hall|back', 'back|long', 'front hall|long', 'front hall|front']; const both = (all) => new Set(all.flatMap((k) => [k, k.split('|').reverse().join('|')]));
+    const doors = ['back hall|back', 'back|long', 'front hall|long', 'front hall|front', 'back|front']; const both = (all) => new Set(all.flatMap((k) => [k, k.split('|').reverse().join('|')]));
     for (const door of ['front', 'under']) {
-      const next = both(door === 'front' ? [...doors, 'back|front'] : doors);
+      const next = both(door === 'front' ? [...doors, 'back hall|long'] : doors);
       const mids = all[door]; s.enter(door);
       for (const a in mids) for (const b in mids) {
         if (a === b) continue;
@@ -183,7 +183,9 @@ test('with a finger: in at the door, over to a room, and out by touching the law
   await load(page);
   await page.evaluate(() => { window.put(1.3, 8.5, Math.PI); const [x, z] = window.plan.houseToTown(1.3, 8.5); window.Farm3DScene.khoniStandBehind(x, z, window.plan.LOT.yaw + Math.PI); });
   await expect.poll(() => page.evaluate(() => { const t = window.Farm3DScene.touchable().find((k) => k.is === 'enter' && k.id === 'front'); return t.seen && t.x > 20 && t.x < 370 && t.y > 60 && t.y < 600; })).toBe(true);
-  const finger = async (find, arg) => { const [x, y] = await page.evaluate(find, arg); await page.touchscreen.tap(x, y); await expect.poll(() => page.evaluate(() => { window.Farm3DScene.walkOn(0.5); return window.Farm3DScene.going().on; }), { timeout: 20_000 }).toBe(false); };
+  // Whether she goes is asked when the touch has been heard, which on a slow machine may be a while.
+  await page.evaluate(() => { window.heard = 0; window.addEventListener('pointerup', () => { window.heard += 1; }); });
+  const finger = async (find, arg) => { const [x, y] = await page.evaluate(find, arg); const was = await page.evaluate(() => window.heard); await page.touchscreen.tap(x, y); await page.waitForFunction((n) => window.heard > n, was); await expect.poll(() => page.evaluate(() => { window.Farm3DScene.walkOn(0.5); return window.Farm3DScene.going().on; }), { timeout: 20_000 }).toBe(false); };
   // The camera has a look round first, and where the door is then is asked in the same breath.
   await page.waitForTimeout(2500);
   await finger(() => { const t = window.Farm3DScene.touchable().find((k) => k.is === 'enter' && k.id === 'front'); return [t.x, t.y]; });
@@ -292,7 +294,7 @@ test('upstairs: a door between the bedrooms, a black piano at the wall to the ha
   await load(page, { hour: 11 }); await stopClock(page, 11);
   const got = await page.evaluate(() => {
     const s = window.Farm3DScene; const { HOUSE } = window.plan; s.enter('front'); const { stands, windows } = s.interior(); const out = { stands, windows, panes: HOUSE.panes };
-    const way = HOUSE.walls.up.find((w) => w.id === 'between'); const mid = way.a[0] + way.door[0]; out.door = [mid, way.door[1], way.a[1]]; out.below = HOUSE.walls.low.find((w) => w.id === 'between').door ?? null;
+    const way = HOUSE.walls.up.find((w) => w.id === 'between'); const mid = way.a[0] + way.door[0]; out.door = [mid, way.door[1], way.a[1]]; out.below = HOUSE.walls.low.find((w) => w.id === 'between').door[0]; { const w = HOUSE.walls.up.find((q) => q.id === 'behind'); out.behind = w.a[0] + w.door[0] + w.door[1] / 2; }
     // Straight through it, from the one bedroom to the other and back.
     const through = (from, to) => { window.put(mid, from); const seen = [window.at().room]; window.go(mid, to); for (let t = 0; t < 6 && s.going().on; t += 0.05) { s.walkOn(0.05); const { room } = window.at(); if (room && room !== seen.at(-1)) seen.push(room); } return seen; };
     out.ways = [through(1.1, -0.9), through(-0.9, 1.1)];
@@ -301,8 +303,8 @@ test('upstairs: a door between the bedrooms, a black piano at the wall to the ha
     const [a, b, , d] = stands['piano stool']; window.go((a + b) / 2, d + 0.46); for (let t = 0; t < 12 && s.going().on; t += 0.05) s.walkOn(0.05); out.at = window.at(); out.stool = [(a + b) / 2, d];
     return out;
   });
-  // In the wall between the two, where the chest of drawers stood; and only up here.
-  expect(got.door[0]).toBeGreaterThan(-1.3); expect(got.door[0]).toBeLessThan(-0.2); expect(got.door[1]).toBeGreaterThan(0.8); expect(got.door[2]).toBe(0.2); expect(got.below).toBeNull();
+  // In the wall between the two, where the chest of drawers stood; there is one below as well, a little to the left of it.
+  expect(got.door[0]).toBeGreaterThan(-1.3); expect(got.door[0]).toBeLessThan(-0.2); expect(got.door[1]).toBeGreaterThan(0.8); expect(got.door[2]).toBe(0.2); expect(got.below).toBeLessThan(3.6);
   expect(got.ways).toEqual([['front', 'back'], ['back', 'front']]);
   for (const what of ['drawers', 'bookshelf']) expect(got.stands[what][1], what).toBeLessThan(got.door[0] - got.door[1] / 2);
   // Ninety centimetres by two metres, along the wall behind, and a window in that wall over the middle of it.
@@ -312,8 +314,8 @@ test('upstairs: a door between the bedrooms, a black piano at the wall to the ha
   // What is a window inside is one outside: the same list builds both, and there is one more behind than there was.
   expect(got.windows.map(String).sort()).toEqual(got.panes.map(String).sort()); expect(got.panes.filter(([side]) => side === 'k')).toHaveLength(3);
   expect(got.past.room).toBe('back'); expect(Math.hypot(got.at.u - got.stool[0], got.at.v - got.stool[1])).toBeLessThan(0.6);
-  // The piano: its back to that wall, between what the radio stands on and the corner, and low enough to look over.
-  const [p0, p1, p2, , high] = got.stands.piano; expect(p2).toBeCloseTo(-1.79, 2); expect(p0).toBeGreaterThanOrEqual(got.stands.sideboard[1]); expect(p1).toBeLessThan(4.56); expect(p1 - p0).toBeGreaterThan(1.4); expect(high).toBeGreaterThan(1.1); expect(high).toBeLessThan(1.3);
+  // The piano: its back to that wall, between the door in it and the corner, and low enough to look over.
+  const [p0, p1, p2, , high] = got.stands.piano; expect(p2).toBeCloseTo(-1.79, 2); expect(p0).toBeGreaterThan(got.behind); expect(p1).toBeLessThan(4.56); expect(p1 - p0).toBeGreaterThan(1.4); expect(high).toBeGreaterThan(1.1); expect(high).toBeLessThan(1.3);
   // And black: in the picture, what is right over the keys (higher up there is music on it, and a cloth), and the keys not.
   await page.setViewportSize({ width: 1000, height: 640 }); await page.evaluate(() => window.put(3.6, 0));
   // When the picture has come to rest: where a thing is in it is asked after it has been taken.
@@ -327,6 +329,38 @@ test('upstairs: a door between the bedrooms, a black piano at the wall to the ha
   }, [shot, [[0.76, p2 + 0.337, p0 + 0.1, p1 - 0.1], [0.668, p2 + 0.55, p0 + 0.12, p1 - 0.12]]]);
   console.log(JSON.stringify(tone));
   expect(tone[0].light).toBeLessThan(0.2); expect(tone[0].brown).toBeLessThan(0.05); expect(tone[1].light).toBeGreaterThan(tone[0].light + 0.35);
+  expect(page.broke).toEqual([]);
+});
+
+test('upstairs: a couch with its back to the bedrooms, a door between the books and the piano, and more books by the door behind', async ({ page }) => {
+  await load(page, {}, false);
+  const got = await page.evaluate(() => {
+    const s = window.Farm3DScene; const { HOUSE } = window.plan; s.enter('front'); const { stands, furniture } = s.interior(); const wall = (id) => HOUSE.walls.up.find((w) => w.id === id);
+    const doorIn = (id) => { const w = wall(id); const k = w.a[1] === w.b[1] ? 0 : 1; const mid = w.a[k] + w.door[0]; return [mid - w.door[1] / 2, mid + w.door[1] / 2]; };
+    const out = { stands, furniture, behind: doorIn('behind'), middle: doorIn('middle'), before: doorIn('before'), out: HOUSE.doors.back, side: HOUSE.side };
+    const walk = (from, to) => { window.put(...from); const seen = [window.at().room]; const ok = window.go(...to); let long = 0; for (let t = 0; t < 12 && s.going().on; t += 0.05) { s.walkOn(0.05); const now = window.at(); long = t; if (now.room && now.room !== seen.at(-1)) seen.push(now.room); } const e = window.at(); return { ok, seen, off: Math.hypot(e.u - to[0], e.v - to[1]), long }; };
+    const mid = (out.behind[0] + out.behind[1]) / 2;
+    out.ways = [walk([mid, -1.2], [mid, -2.6]), walk([mid, -2.6], [mid, -1.2]), walk([1.24, 2.5], [1.55, 0.4]), walk([0, -0.9], [1.55, 0.4]), walk([1.24, 2.5], [3.4, 1.4])];
+    window.put(mid, -1.2); out.mid = mid; return out;
+  });
+  const { stands: k, side } = got; const right = side.r - 0.24;
+  // Green: along the wall to the bedrooms, from the door there towards the hall in front; and nothing is left where it stood.
+  expect(k.couch[0]).toBeCloseTo(0.66, 2); expect(k.couch[1] - k.couch[0]).toBeLessThan(0.65); expect(k.couch[3] - k.couch[2]).toBeGreaterThan(1.4); expect(k.couch[2]).toBeGreaterThan(got.middle[1]); expect(k.couch[3]).toBeLessThan(1.79 - 0.5);
+  for (const [id, [a, b, , d]] of Object.entries(k)) if (!['wall', 'outside'].includes(id) && b > 1.24 && a < 4.1 && d < 1.85) expect(d, `${id} is where the couch was`).toBeLessThan(1.1);
+  // Blue: a door as wide as the others, with the books on one side of it and the piano on the other, and nothing in it on either side.
+  expect(got.behind[1] - got.behind[0]).toBeGreaterThan(0.8); expect(got.behind[0]).toBeGreaterThanOrEqual(k.bookcase[1]); expect(got.behind[1]).toBeLessThanOrEqual(k.piano[0]); expect(k.piano[0] - k.bookcase[1]).toBeLessThan(1.05);
+  for (const [id, [a, b, c, d]] of Object.entries(k)) if (!['wall', 'outside'].includes(id) && b > got.behind[0] && a < got.behind[1]) expect(d < -2.6 || c > -1, `${id} is before that door`).toBe(true);
+  // What stood there, and what is heard from it, is by the window to the right.
+  expect(k.sideboard[1]).toBeCloseTo(right, 1); expect(k.sideboard[2]).toBeGreaterThan(k.cupboard[3]);
+  // Purple: in the hall behind, between the door out and the corner, and on along the wall; as high as a door, and low.
+  const [tall, low] = [k['books in the hall'], k['low books in the hall']]; const edge = got.out.u + got.out.w / 2;
+  expect(tall[0]).toBeGreaterThan(edge); expect(tall[1]).toBeCloseTo(right, 1); expect(tall[2]).toBeCloseTo(side.k + 0.24, 1); expect(tall[3]).toBeLessThan(-1.91); expect(tall[4]).toBeGreaterThan(1.5);
+  expect(low[1]).toBeCloseTo(right, 1); expect(low[2]).toBeGreaterThan(tall[3]); expect(low[3]).toBeLessThan(-1.91); expect(low[4]).toBeLessThan(0.8); expect(got.furniture).not.toContain('back bench');
+  // She goes through it and back; round the couch from the hall in front and from the bedrooms; and to the corner on the right.
+  expect(got.ways.map((w) => w.seen)).toEqual([['long', 'back hall'], ['back hall', 'long'], ['front hall', 'long'], ['back', 'long'], ['front hall', 'long']]);
+  for (const w of got.ways) { expect(w.ok).toBe(true); expect(w.off).toBeLessThan(0.35); expect(w.long).toBeLessThan(6); }
+  // And with a stick, straight through it from the one side to the other.
+  await settled(page); await page.evaluate(() => window.push(0, -1, 1)); await frames(page); expect((await at(page)).room).toBe('back hall');
   expect(page.broke).toEqual([]);
 });
 
@@ -345,8 +379,12 @@ test('the half cellar is as it was drawn: where the cupboard, the gas, the sink,
   // The way in from the right, between the sink and the fire, which is in the corner in front; and nowhere else.
   const [way] = low.walls.filter((w) => w.id === 'middle'); const door = way.a[1] + way.door[0]; expect(down(door)).toBeGreaterThan(24); expect(down(door)).toBeLessThan(44);
   expect(stands.sink[3]).toBeLessThan(door - 0.25); expect(stands.fireplace[1]).toBeCloseTo(0.54, 1); expect(down(stands.fireplace[2])).toBeGreaterThan(60); expect(stands.fireplace[3]).toBeCloseTo(0.14, 1);
-  // What is put by is in the room before it, against the wall between the two, where there was wood.
-  for (const id of ['compotes', 'jams']) { expect(stands[id][2]).toBeCloseTo(0.26, 1); expect(stands[id][1]).toBeLessThan(0.6); }
+  // A second door, in the wall in front, between the table and the fire: into the room where the barrel is.
+  const between = low.walls.find((w) => w.id === 'between'); const [from, to] = [-1, 1].map((s) => between.a[0] + between.door[0] + (s * between.door[1]) / 2);
+  expect(to - from).toBeGreaterThan(0.8); expect(from - stands['kitchen table'][1]).toBeGreaterThan(0.03); expect(stands.fireplace[0] - to).toBeGreaterThan(0.3); expect(stands.barrel[1]).toBeGreaterThan(to); expect(stands.barrel[2] - between.a[1]).toBeGreaterThan(0.8);
+  for (const [id, [a, b, c, d]] of Object.entries(stands)) if (!['wall', 'outside'].includes(id) && b > from && a < to) expect(d < -0.4 || c > 1.2, `${id} is before that door`).toBe(true);
+  // The compotes are across that room from the kitchen, at the wall in front, and the wine at the one behind; the jam is beside the door.
+  const front = low.side.f - 0.24; expect(stands.compotes[3]).toBeCloseTo(front, 1); expect(stands.compotes[1]).toBeLessThan(-2); expect(stands['wine jars'][2]).toBeLessThan(0.4); expect(stands.compotes[2] - stands['wine jars'][3]).toBeGreaterThan(1); expect(stands.jams[2]).toBeCloseTo(0.26, 1); expect(stands.jams[0]).toBeGreaterThan(to);
   // The living room: nothing between the door behind and the hall in front.
   for (const w of low.walls) expect(w.a[1] === w.b[1] && w.a[1] < 0 && w.b[0] > 0.6, w.id).toBe(false);
   // The television on the wall to the right, and right of it, to whoever looks at it, a window, and that one only.
@@ -423,7 +461,7 @@ test('she is in the picture in every corner of it, clear of the buttons, on any 
         const s = window.Farm3DScene; s.enter(id); const out = [];
         const box = (q) => { const e = document.querySelector(q); const b = e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; return b && b.width ? b : null; };
         const pic = document.getElementById('farmCanvas').getBoundingClientRect();
-        for (const [u, v] of id === 'front' ? [[-2.4, -2.5], [-1.2, 1.2], [0, 2.5], [4.2, 2.65], [3.6, -3], [1.3, -0.6], [0, -2.27]] : [[-3.3, -1.7], [-0.75, 0.98], [0, 2.5], [4.2, 2.65], [3.6, -2.6], [1.78, -0.3], [0, -2.6], [-2.15, 2.7], [-3.2, -0.45]]) {
+        for (const [u, v] of id === 'front' ? [[-2.4, -2.5], [-1.2, 1.2], [0, 2.5], [4.2, 2.65], [3.6, -3], [1.3, -0.6], [0, -2.27]] : [[-3.3, -1.7], [-0.75, 0.98], [0, 2.5], [4.2, 2.65], [3.6, -2.6], [1.78, -0.3], [0, -2.6], [-2.15, 2.4], [-3.2, -0.45], [-0.94, 0.2]]) {
           if (!window.put(u, v)) { out.push(`${id} ${u} ${v}: nowhere to stand`); continue; }
           for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => setTimeout(r, 30));
           for (let i = 0, same = 0; i < 60 && same < 3; i += 1) { const x = () => s.onScreen(...((k) => [k[0], 0, k[1]])(window.plan.houseToTown(u, v))).x; const was = x(); await new Promise((r) => setTimeout(r, 110)); same = Math.abs(was - x()) < 0.4 ? same + 1 : 0; }

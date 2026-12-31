@@ -271,8 +271,8 @@ export function buildPeople({ town, uniforms, seed = 7, hours = {}, ground = nul
     if (c) { const [s, k] = [Math.sin(c.yaw), Math.cos(c.yaw)]; const e = [1.7, -1.7, 2.2, -2.2].find((u) => !solids.hit(c.node.x + s * 0.6 + k * u, c.node.z + k * 0.6 - s * u, BODY + 0.1)) ?? 1.7; spot('priest', c.node.x + s * 0.6 + k * e, c.node.z + k * 0.6 - s * e, c.yaw - Math.sign(e) * 0.4); }
   }
   /* Two and two, where the swings are and the slide: at a game with their hands. */
-  for (const [g, u, v] of centre.park?.play ? [[0, -2.9, 2.4], [0, 2.9, -2.2], [1, 1.6, 2.1]] : []) {
-    const { x, z } = centre.park.play[g]; const group = []; const a = g + u;
+  for (const [g, u, v] of centre.park?.play ? [[0, -2.9, 2.4], [0, 2.9, -2.2], [1, 1.6, 2.1], [2, 0, 0]] : []) {
+    const { x, z } = centre.park.play[g] ?? centre.pitch; const group = []; const a = g + u;
     if ([0, 1].every((i) => !solids.hit(x + u + Math.sin(a) * (i - 0.5) * 0.76, z + v + Math.cos(a) * (i - 0.5) * 0.76, BODY))) for (const i of [0, 1]) group.push(spot('play', x + u + Math.sin(a) * (i - 0.5) * 0.76, z + v + Math.cos(a) * (i - 0.5) * 0.76, a + (i ? Math.PI : 0), { group }));
   }
   /* Good corners to talk on: here and there along the pavements and about

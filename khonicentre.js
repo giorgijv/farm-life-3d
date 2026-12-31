@@ -1229,7 +1229,7 @@ export function buildCentre({ blocks, solids, views, streets, yards, shops, home
 
   return {
     landmarks,
-    places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, stop: stand.stop, corner: { x: cornerX, z: cornerZ, yaw: CORNER.yaw }, vans: [...stand.vans, ...stood.vans], ends: stood.ends, station,
+    places, hall: hall.ways.map((p) => bp.world(...p)), shops: shopfronts, seats, lamps, stalls, park: green, pitch: stood.pitch, stop: stand.stop, corner: { x: cornerX, z: cornerZ, yaw: CORNER.yaw }, vans: [...stand.vans, ...stood.vans], ends: stood.ends, station,
     /** What sells something of its own, out here: the four in the hall, and the kiosks. */
     counters: [...stalls.filter((s) => s.id), ...station.kiosks, green.seeds].map((s) => Object.assign(s, { open: s.inside ? 'kiosks' : 'bazaar' }, OUTDOORS[s.id])),
     /** The signs are lit from after dusk until the last shop shuts. */

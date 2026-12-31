@@ -90,6 +90,25 @@ for a game. And the bust in the middle is of nobody in particular here.
    are heard and seen and fly up; shade in summer, leaves in autumn, snow.
 5. **Phones and what it costs, by day and by night, and the whole walk.** *Done, v131.*
 
+## Gegia Street
+
+It begins across the main road from the petrol station, round the corner from number 7, and there was next to nothing on
+it: of the eighteen pieces of ground along it six had a house, and the others were maize, hazels and strips of beans. Whoever
+plays noticed. It was looked at in Street View at eight places, both ways, in December 2026 (to look at only: not one
+picture of it is in the game), and laid out by hand (`GEGIA` in `khonisites.js`):
+
+| There | Here |
+| --- | --- |
+| Houses one next to another on both sides, some twenty in the first three hundred metres | fourteen and the guest house, which is as many as there is room for at half of the length: eight to the right and six to the left, and nobody has only a field |
+| Two floors of brick, or brick above a rendered one, under grey hipped roofs; a few plastered, one ochre, some with a wooden balcony | seven of brick, one of them ochre and one white; three of two plastered floors; two low ones; two with a balcony |
+| Low walls of river stones, by far the most; then pickets, white iron, concrete panels, sheet | seven of stone, three of iron, and one each of the others |
+| A wide iron gate at each, and tar from the road up to it over the gutter | the same |
+| Vines on frames, persimmons, walnuts, and one garden dark with firs | the same, house by house |
+| At the main road a corner of grass under great trees; then a small ground with a goal, which has the basketball hoop on its crossbar, and a crossing with its two signs | the same, and two boys |
+
+Whose they are nobody was asked, and it is not told: no number, no name and no house that is one of theirs. The house on the
+main road that stood where the boys play now is gone, and the rest of the town is where it was.
+
 ## What has to hold
 
 | | |

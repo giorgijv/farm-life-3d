@@ -188,8 +188,8 @@ export function layLanes(streets, back = BACK) {
 
 /** Parked cars: half up on the verge or the pavement, where there is room
     for one and nothing for it to be in the way of. Laid before the people's
-    ways are, so that those go round. */
-export function parkCars({ streets, solids, views, homes, centre, besides = [] }) {
+    ways are, so that those go round. Where it is `free`, nobody leaves one. */
+export function parkCars({ streets, solids, views, homes, centre, besides = [], free }) {
   const roll = rolling(91);
   const out = [...centre.station.parked, ...besides]; // some are where they are for a reason
   for (const { kind, x, z, yaw } of out) {
@@ -224,10 +224,12 @@ export function parkCars({ streets, solids, views, homes, centre, besides = [] }
         if ([-1, -0.5, 0, 0.5, 1].some((f) => solids.hit(x + s * k.long * f, z + c * k.long * f, k.wide + 0.25))) continue;
         const other = streets.nearest(x, z, 8, (n) => n === e);
         if (other && other.distance < other.edge.half + 3.2) continue;
-        out.push({ kind, x, z, yaw, paint: roll.pick(PAINT[kind]) });
+        const paint = roll.pick(PAINT[kind]);
+        i += 2;
+        if (free(x, z)) continue;
+        out.push({ kind, x, z, yaw, paint });
         solids.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
         if (k.high > 1.5) views.box(x, z, k.wide * 2, k.long * 2, yaw, k.high, 'parked');
-        i += 2;
       }
     }
   }

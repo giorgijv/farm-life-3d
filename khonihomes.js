@@ -18,7 +18,7 @@ import { madeOf } from './surfaces.js';
 import { inside, within } from './khonimap.js';
 import { pane } from './behind.js';
 import { door, dropAt, fitOut, gasPipe, ridged, washing } from './fittings.js';
-import { SITES, KEPT, CORNER, HIGH_STREET, BAZAAR, GROUND, STATION, YARD as BUSES, corners, overlap } from './khonisites.js';
+import { SITES, KEPT, CORNER, GEGIA, HIGH_STREET, BAZAAR, GROUND, STATION, YARD as BUSES, corners, overlap } from './khonisites.js';
 
 /** Numbers from 0 to 1, the same ones every time for the same seed. */
 export function dice(seed) {
@@ -60,8 +60,9 @@ const LIVED = { main: 0.85, highway: 0.75, street: 0.7, lane: 0.6 };
 const GROWS = ['hazel', 'maize', 'orchard', 'hazel', 'hay', 'maize', 'vines', 'orchard'];
 /* From the edge of the road, or of its pavement, to the fence: room for a
    person to walk by and a bench to stand. */
-const VERGE = 1.45; // and for the gutter
+export const VERGE = 1.45; // and for the gutter
 const FIRST = 100; // the numbers before that are the neighbours' (nextdoor.js)
+const GEGIA_FIRST = 950;
 
 /* A road sign, and a clear view of it from a little way down the road. */
 function inView({ x, z, yaw }) {
@@ -90,14 +91,46 @@ function filed(C = 32) {
   };
 }
 
-/** Where everybody lives, and what is grown between: `gardens`. `taken` is the ground
-    that is spoken for. */
+/* Where the ground is that begins `s` along a street and is `w` wide, and so far back from
+   it and so deep; and nothing, where the bend is too tight to have a front along it. */
+function frontage(e, side, s, w) {
+  const [[ax, az], [bx, bz]] = [s, s + w].map((v) => {
+    const f = Math.max(0, Math.min(1, v / e.length)) * (e.samples.length - 1);
+    const i = Math.min(e.samples.length - 2, Math.floor(f));
+    const [p, q] = [e.samples[i], e.samples[i + 1]];
+    return [p.x + (q.x - p.x) * (f - i), p.z + (q.z - p.z) * (f - i)];
+  });
+  const l = Math.hypot(bx - ax, bz - az);
+  if (l < w * 0.86) return null;
+  // Away from the road, on this side of it.
+  const [ox, oz] = [-((bz - az) / l) * side, ((bx - ax) / l) * side];
+  return (d, more = 0) => {
+    const back = e.half + e.pave + (e.pave ? 0.35 : VERGE) + more + d / 2;
+    return { w, d, x: (ax + bx) / 2 + ox * back, z: (az + bz) / 2 + oz * back, yaw: Math.atan2(-ox, -oz), street: e.id, cls: e.cls, side };
+  };
+}
+
+/** Where on Gegia Street nobody lives: the ground where they play, and the green corner; and a wall, and its crossing. */
+export function gegiaOpen(streets) {
+  const e = streets.edges.find((k) => k.id === GEGIA.street);
+  return [...GEGIA.open, GEGIA.wall, { side: 1, s: GEGIA.crossing, w: 2, d: 0 }].map(({ side, s, w, d }) => frontage(e, side, s, w)(d));
+}
+
+/** Where everybody lives, and what is grown between: `gardens`; and what is `open` to all.
+    `taken` is the ground that is spoken for. */
 export function layPlots(streets, signs = [], taken = []) {
   const all = alongStreets(streets, signs, taken);
   /* Whose garden the shelter at the corner is in has none; found out last, or every garden
      laid after it would be another one. Next door then has a fence of their own there. */
   for (let i = all.length - 1; i >= 0; i -= 1) if (overlap(corners(CORNER, 1.5), corners(all[i]))) { if (all[i + 1]?.shares) Object.assign(all[i + 1], { shares: null, fenced: 0 }); all.splice(i, 1); }
-  return Object.assign(all.filter((p) => !p.grows), { gardens: all.filter((p) => p.grows) });
+  /* Gegia Street is as it is there, and not as it comes. That too is put in last. */
+  const e = streets.edges.find((k) => k.id === GEGIA.street); const open = gegiaOpen(streets).slice(0, 2); const hers = open.map((p) => corners(p));
+  for (let i = all.length - 1; i >= 0; i -= 1) if (all[i].street === e.id || hers.some((c) => overlap(c, corners(all[i])))) { if (all[i + 1]?.shares) Object.assign(all[i + 1], { shares: null, fenced: 0 }); all.splice(i, 1); }
+  GEGIA.homes.forEach(({ side, s, w, d, as }, i, list) => {
+    const last = list[i - 1]; const next = last?.side === side && s - last.s - last.w < 0.5;
+    all.push({ ...frontage(e, side, s, w)(d), id: GEGIA_FIRST + i, as, shares: next ? (side > 0 ? 'r' : 'l') : null, fenced: next ? last.d : 0 });
+  });
+  return Object.assign(all.filter((p) => !p.grows), { gardens: all.filter((p) => p.grows), open });
 }
 
 function alongStreets(streets, signs, shops) {
@@ -155,13 +188,6 @@ function alongStreets(streets, signs, shops) {
     if (grows && e === lined[0]) for (const s of Object.values(SITES)) if (!s.to) { const v = s.d / 2 + 4.5; const strip = { x: s.x + Math.sin(s.yaw) * v, z: s.z + Math.cos(s.yaw) * v, w: s.w, d: 9, yaw: s.yaw }; taken.put({ c: corners(strip), x: strip.x, z: strip.z, r: Math.hypot(s.w, 9) / 2 }); }
     // Nor before the two gates of the old cemetery.
     if (grows && e === lined[0]) for (const [[a, b], [c, d]] of [GROUND.way.slice(0, 2), GROUND.way.slice(-2)]) { const l = Math.hypot(c - a, d - b) + 1.6; const way = { x: (a + c) / 2, z: (b + d) / 2, w: 2.6, d: l, yaw: Math.atan2(c - a, d - b) }; taken.put({ c: corners(way), x: way.x, z: way.z, r: l / 2 + 1.4 }); }
-    const at = (s) => {
-      const f = Math.max(0, Math.min(1, s / e.length)) * (e.samples.length - 1);
-      const i = Math.min(e.samples.length - 2, Math.floor(f));
-      const p = e.samples[i];
-      const q = e.samples[i + 1];
-      return [p.x + (q.x - p.x) * (f - i), p.z + (q.z - p.z) * (f - i)];
-    };
     for (const side of [1, -1]) {
       let s = 0;
       let last = null;
@@ -171,23 +197,12 @@ function alongStreets(streets, signs, shops) {
         for (let wi = Math.floor(roll() * 2.6); wi < widths.length && !placed; wi += 1) {
           const w = widths[wi];
           if (s + w > e.length + 2) continue;
-          const [ax, az] = at(s);
-          const [bx, bz] = at(s + w);
-          const l = Math.hypot(bx - ax, bz - az);
-          if (l < w * 0.86) continue; // too tight a bend to have a front along it
-          const dx = (bx - ax) / l;
-          const dz = (bz - az) / l;
-          // Away from the road, on this side of it.
-          const ox = -dz * side;
-          const oz = dx * side;
+          const at = frontage(e, side, s, w);
+          if (!at) continue;
           for (let di = Math.floor(roll() * 1.8); di < depths.length && !placed; di += 1) {
             const d = depths[di];
             for (const more of [0, 0.5, 1.1]) {
-              const back = e.half + e.pave + (e.pave ? 0.35 : VERGE) + more + d / 2;
-              const plot = {
-                w, d, x: (ax + bx) / 2 + ox * back, z: (az + bz) / 2 + oz * back,
-                yaw: Math.atan2(-ox, -oz), street: e.id, cls: e.cls, side,
-              };
+              const plot = at(d, more);
               if (!fits(plot)) continue;
               placed = plot;
               break;
@@ -469,8 +484,8 @@ export function brick(pen, near, solids, roll, o) {
   const { w, d } = o;
   const [h0, h1, walk] = [2.3, 2.8, 1.3];
   const white = o.white ?? roll.chance(0.36);
-  const wall = white ? '#f5f1e6' : roll.pick(PALE);
-  const lower = white ? wall : roll.pick(['#b7b0a2', '#c1bbae', '#e6d3ae', '#d8d2c4']);
+  const wall = o.wall ?? (white ? '#f5f1e6' : roll.pick(PALE));
+  const lower = white ? wall : o.lower ?? roll.pick(['#b7b0a2', '#c1bbae', '#e6d3ae', '#d8d2c4']);
   const trim = white ? roll.pick(['#ffffff', '#dfeaea']) : roll.pick(['#f7f3e8', '#ffffff', '#dfeaea']);
   const s = o.side ?? roll.pick([-1, 1]);
   const [bodyD, eaves] = [d - walk, h0 + h1];
@@ -553,7 +568,7 @@ const YARD_TREES = {
   walnut: ['round', 4.8, 6.6, 1.5, { sprig: 'walnut' }], persimmon: ['fruit', 3.3, 4.4, 0.95, { sprig: 'broad' }],
   plum: ['fruit', 2.9, 3.8, 0.95, { tone: [1.12, 0.34, 0.74], leaf: '#74343c' }], apple: ['fruit', 2.9, 3.9, 0.95, {}],
   fig: ['round', 2.8, 3.6, 1.1, { sprig: 'vine' }], hazel: ['hazel', 2.6, 3.3, 1.1, {}], magnolia: ['magnolia', 3.6, 5, 0.95, {}],
-  cypress: ['cypress', 4.5, 6.8, 0.95, {}], palm: ['palm', 3.8, 5.6, 0.95, {}],
+  cypress: ['cypress', 4.5, 6.8, 0.95, {}], palm: ['palm', 3.8, 5.6, 0.95, {}], pine: ['pine', 6.6, 9, 1.2, {}],
 };
 /** A tree, on the pen's own spot. Returns how thick its trunk is. Where there
     is a grove (trees.js) that has the growing of it, and this is only for a
@@ -857,16 +872,16 @@ export function buildPlot(blocks, solids, views, plot) {
 
   /* The house. As wide as the plot can carry with a way round it, its front
      back from the street by a yard's depth. */
-  const kind = roll.pick(d < 13 || w < 10.7 ? ['cottage'] : d < 14.5 || w < 11.8 ? ['oda', 'cottage', 'cottage', 'twoStorey'] : ['brick', 'oda', 'brick', 'twoStorey', 'brick', 'brick', 'cottage']);
+  const kind = plot.as?.kind ?? roll.pick(d < 13 || w < 10.7 ? ['cottage'] : d < 14.5 || w < 11.8 ? ['oda', 'cottage', 'cottage', 'twoStorey'] : ['brick', 'oda', 'brick', 'twoStorey', 'brick', 'brick', 'cottage']);
   const hwid = Math.min(w - 3.4, roll.range(...{ oda: [7.2, 9.4], twoStorey: [7.4, 9.6], cottage: [6.2, 7.6], brick: [8.4, 10.4] }[kind]));
   const hdep = Math.min(d - 6.4, roll.range(...{ oda: [6.2, 7.2], twoStorey: [6.2, 7.4], cottage: [5.4, 6.4], brick: [7.8, 8.8] }[kind]));
   const stairs = { oda: 1.8, twoStorey: 2.7, cottage: 0.3, brick: 0.3 }[kind];
   const front = hd - Math.min(Math.max(stairs + 1.6, d * 0.3), d - hdep - 1.2);
   const hz = front - hdep / 2;
-  const hx = roll.range(-1, 1) * (hw - hwid / 2 - 1.3);
+  const hx = roll.range(-1, 1) * (hw - hwid / 2 - 1.3) * (plot.as ? 0.4 : 1); // in a bend, two gardens come together at the back
   const house = pen.from(hx, hz).tone(roll.range(0.95, 1.05));
   const nearHouse = near.from(hx, hz);
-  const built = { oda, twoStorey, cottage, brick }[kind](house, nearHouse, solids, roll, { w: hwid, d: hdep });
+  const built = { oda, twoStorey, cottage, brick }[kind](house, nearHouse, solids, roll, { w: hwid, d: hdep, ...plot.as?.look });
   solids.box(...house.world(0, 0), hwid, hdep, plot.yaw, built.top, 'house');
   views.box(...house.world(0, 0), hwid + 1, hdep + 0.9, plot.yaw, built.top, 'house').y0 = built.built.eaves - 0.1;
   const doorX = hx + built.sx;
@@ -884,13 +899,13 @@ export function buildPlot(blocks, solids, views, plot) {
   blocks.flat('ground', ...path, 0.024, '#c9bfa8');
   blocks.frayed('ground', path, 0.024, '#c9bfa8', 0.18);
   const colour = roll.pick(GATE);
-  const style = roll.pick(['stone', 'iron', 'sheet', 'picket', 'stone', 'wall', 'panel', 'iron']);
+  const style = plot.as?.fence ?? roll.pick(['stone', 'iron', 'sheet', 'picket', 'stone', 'wall', 'panel', 'iron']);
   const fence = { picket: ['#f2ede0', '#b98f63', '#9cb8a6', '#a8764c'], stone: STONE, panel: ['#b7b0a2', '#b9b3a6'], iron: ['#f2ede0', '#f2ede0', '#c0c4c4'] }[style];
   const pale = style === 'iron' ? fence[0] : colour;
   const rail = fence ? roll.pick(fence) : roll.pick([colour, colour]);
   const through = style !== 'sheet' && style !== 'picket' && roll.chance(0.7); // a gate of bars
   /* A second gate, for a car, shut: two painted leaves with a diamond each. */
-  const carGate = plot.cls !== 'lane' && w > 12.5 && roll.chance(0.6) ? (gx > 0 ? -hw + 1.9 : hw - 1.9) : null;
+  const carGate = plot.cls !== 'lane' && w > 12.5 && (plot.as || roll.chance(0.6)) ? (gx > 0 ? -hw + 1.9 : hw - 1.9) : null;
   const runs = [[-hw, gx - GATE_W / 2], [gx + GATE_W / 2, hw]];
   for (const [a, b] of runs) {
     if (carGate !== null && carGate > a && carGate < b) {
@@ -901,6 +916,8 @@ export function buildPlot(blocks, solids, views, plot) {
         pen.box(carGate + s * 1.5, 0, hd, 0.22, 1.95, 0.22, '#c9c2b2');
       }
       solids.wall(...pen.world(carGate - 1.5, hd), ...pen.world(carGate + 1.5, hd), 0.2, 1.7, 'gates');
+      // On Gegia Street it is tarred as far as that.
+      if (plot.as) blocks.flat('ground', ...[[-1.35, 0.1], [1.35, 0.1], [1.7, VERGE + 0.25], [-1.7, VERGE + 0.25]].map(([u, v]) => pen.world(carGate + u, hd + v)), 0.045, '#6f6e6b');
     } else frontFence(pen, near, solids, a, b, hd, style, rail);
   }
   for (const s of [-1, 1]) {
@@ -1030,9 +1047,9 @@ export function buildPlot(blocks, solids, views, plot) {
     used.push([x - 0.5, z - 0.5, x + 0.5, z + 0.5]);
   }
   const limed = roll.chance(0.7);
-  const trees = Math.round(roll.range(0.6, 1) * Math.sqrt(w * d) * 0.46);
+  const trees = plot.as?.trees.length ?? Math.round(roll.range(0.6, 1) * Math.sqrt(w * d) * 0.46);
   for (let i = 0; i < trees; i += 1) {
-    const [type, low, high, room, own] = YARD_TREES[roll.pick(['walnut', 'persimmon', 'plum', 'apple', 'persimmon', 'fig', 'hazel', 'magnolia', 'cypress', 'palm', 'walnut', 'apple'])];
+    const [type, low, high, room, own] = YARD_TREES[plot.as?.trees[i] ?? roll.pick(['walnut', 'persimmon', 'plum', 'apple', 'persimmon', 'fig', 'hazel', 'magnolia', 'cypress', 'palm', 'walnut', 'apple'])];
     const h = roll.range(low, high);
     const at = spot(room);
     if (!at) continue;

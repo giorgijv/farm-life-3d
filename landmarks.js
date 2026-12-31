@@ -10,9 +10,9 @@
  */
 import { KIND } from './blocks.js';
 import { madeOf } from './surfaces.js';
-import { inside } from './khonimap.js';
+import { ROADS, inside } from './khonimap.js';
 import { GROUND, SITES, corners, overlap } from './khonisites.js';
-import { dice, glazing, doorway, railFence, tree, standing } from './khonihomes.js';
+import { dice, glazing, doorway, railFence, frontFence, gegiaOpen, VERGE, tree, standing } from './khonihomes.js';
 import { downpipe } from './fittings.js';
 import { ROOM } from './behind.js';
 
@@ -226,6 +226,42 @@ function graveyard(put, { solids, streets, bench, seats }) {
 }
 const nearTo = (x, z, [a, b], [c, d]) => { const [dx, dz] = [c - a, d - b]; const f = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a - dx * f, z - b - dz * f); };
 
+/* Where Gegia Street begins: grass with a fence round it and one goal, which has the hoop
+   for basketball on its crossbar; a crossing before its gate, with a sign on either side; and
+   big trees on the corner. */
+function playground(put, { blocks, streets, bench, seats }) {
+  const [ground, corner, wall, over] = gegiaOpen(streets); const { w, d, yaw } = ground; const [hw, hd] = [w / 2, d / 2];
+  let first = true; // the places to sit are known from the start, and are put down once
+  put(ground, (b, solids) => {
+    const [pen, near] = both(b, ground); const [PIPE, NET] = ['#e6e8e4', '#cfd3d0']; const at = -hw + 1.1;
+    b.snow = 0.9; for (let i = 0; i < 6; i += 1) paved(b, pen, [-hw + (i * w) / 6, -hw + ((i + 1) * w) / 6], [-hd, hd], i % 2 ? '#7fb155' : '#74a64c', 0.018);
+    paved(b, pen, [at + 0.2, at + 2.2], [-1.6, 1.6], '#a8946c', 0.022); // no grass where whoever keeps goal stands
+    frontFence(pen, near, solids, -hw, hw - 2.2, hd, 'wall', PIPE); frontFence(pen, near, solids, hw - 0.7, hw, hd, 'wall', PIPE);
+    frontFence(pen, near, solids, -hw, hw, -hd, 'panel', '#b7b0a2'); for (const u of [-hw, hw]) railFence(pen, solids, u, -hd, u, hd, '#8e8d86');
+    for (const v of [-1.5, 1.5]) { pen.box(at, 0, v, 0.09, 2, 0.09, PIPE, 't'); solids.post(...pen.world(at, v), 0.09, 2, 'goal'); near.bar(at, v, at - 0.8, v, 1.2, 0.04, 0.04, NET).bar(at, v, at - 0.8, v, 0, 0.04, 0.04, NET); }
+    pen.box(at, 2, 0, 0.09, 0.09, 3.09, PIPE, 'B').box(at, 2.09, 0, 0.09, 0.7, 0.09, PIPE).box(at + 0.06, 2.5, 0, 0.05, 0.95, 1.4, WHITE, 'B');
+    for (let i = -3; i <= 3; i += 1) near.box(at - 0.4, 0.02, i * 0.48, 0.02, 1.6, 0.02, NET, ''); for (const y of [0.4, 0.8, 1.2, 1.6]) near.box(at - 0.4, y, 0, 0.02, 0.02, 3, NET);
+    near.box(at + 0.1, 2.66, 0, 0.02, 0.4, 0.5, RED).drum(at + 0.36, 2.56, 0, 0.23, 0.23, 0.04, RED, 10, false);
+    bench(pen, solids, first ? seats : [], 2.4, -hd + 0.6, 0); first = false;
+  });
+  put({ ...corner, w: 14, d: 8 }, (b, solids, views) => {
+    const pen = b.at(corner.x, corner.z, corner.yaw).on('solid');
+    for (const [i, [u, v, h]] of [[-4.6, 0.4, 7.4], [-0.6, -1.2, 8.6], [3.9, 0.2, 7.8]].entries()) { const [x, z] = pen.world(u, v); if (streets.gap(x, z) > 0.9 && !solids.hit(x, z, 0.5)) standing(solids, views, x, z, tree(b.at(x, z, i * 2).on('solid'), 'round', h, 4700 + i, { sprig: 'walnut' }), 'round', h); }
+  });
+  put({ ...wall, d: 2 }, (b, solids) => frontFence(...both(b, wall), solids, -wall.w / 2, wall.w / 2, wall.d / 2, 'stone', '#b0a79c'));
+  put({ ...over, w: 6, d: 8 }, (b, solids) => {
+    // Along the street, on the road; and the signs face whoever comes.
+    const pen = b.at(over.x, over.z, over.yaw).on('solid'); const { half } = ROADS.street; const mid = VERGE + half;
+    for (let i = 0; i < 7; i += 1) paved(b, pen, [-1.1, 1.1], [VERGE + 0.3 + i * 0.66, VERGE + 0.68 + i * 0.66], '#e9e7df', 0.056);
+    for (const s of [-1, 1]) {
+      const [u, v] = [s * 1.5, mid + s * (half + 0.42)]; pen.box(u, 0, v, 0.07, 2.6, 0.07, '#9aa0a3', 't'); solids.post(...pen.world(u, v), 0.07, 2.6, 'sign');
+      const board = pen.from(u + s * 0.05, v, (s * Math.PI) / 2); board.box(0, 1.95, 0, 0.62, 0.62, 0.03, '#2f6fd0', 'B').tri([-0.24, 2.03, 0.02], [0.24, 2.03, 0.02], [0, 2.48, 0.02], WHITE).box(0, 2.08, 0.022, 0.07, 0.24, 0.01, '#23282b', 'B');
+    }
+  });
+  // In the middle of it is where they play; and the way there is in at the gate, which is not wide.
+  const at = blocks.at(ground.x, ground.z, yaw); const [x, z] = at.world(1.6, 0.8); return { x, z, ways: [[hw - 1.45, hd + 0.7], [hw - 1.45, hd - 0.9], [3.4, -0.6]].map((p) => at.world(...p)) };
+}
+
 /* -------------------------------------------------------------------- */
 /* All of them                                                           */
 /* -------------------------------------------------------------------- */
@@ -244,6 +280,7 @@ export function buildLandmarks({ yards, blocks, solids, views, streets, signs, s
     for (const [u, v, type, h] of site.trees) { const [x, z] = pen.world(u, v); if (!solids.hit(x, z, 1) && streets.gap(x, z) > 1) yards.put({ x, z, w: 3, d: 3 }, (b, so, vi) => standing(so, vi, x, z, tree(b.at(x, z, u).on('solid'), type, h, Math.round(4300 + u * 7 + v)), type, h)); }
   }
   graveyard(yards.put, { solids, streets, bench, seats });
+  const pitch = playground(yards.put, { blocks, streets, bench, seats });
   /* What stands ready in front of two of them. They are cars as any other (traffic.js), and
      what makes them what they are is a band along the side and a light on the roof. */
   const vans = Object.values(SITES).filter((s) => s.stands).map((s) => {
@@ -253,5 +290,5 @@ export function buildLandmarks({ yards, blocks, solids, views, streets, signs, s
     return { kind, x, z, yaw, paint };
   });
   // Where one turns in from the street, and nothing is to be put up.
-  return { vans, ends: Object.values(SITES).flatMap((s) => (s.ends ?? []).map(([u, v, r]) => { const [x, z] = blocks.at(s.x, s.z, s.yaw).world(u, v); return { x, z, r }; })) };
+  return { vans, pitch, ends: Object.values(SITES).flatMap((s) => (s.ends ?? []).map(([u, v, r]) => { const [x, z] = blocks.at(s.x, s.z, s.yaw).world(u, v); return { x, z, r }; })) };
 }

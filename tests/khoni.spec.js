@@ -130,10 +130,10 @@ test.describe('Khoni: the map', () => {
           .reduce((a, b) => (b.length > a.length ? b : a));
         return e.pts[Math.floor(e.pts.length / 2)];
       };
-      return ['main', 'japaridze', 'nino', 'nino/1', 'tamar.1'].map((n) => t.khoniPlaceName(...mid(n)));
+      return ['main', 'japaridze', 'nino', 'gogebashvili', 'tamar.1'].map((n) => t.khoniPlaceName(...mid(n)));
     });
-    expect(names.map((n) => n.ka)).toEqual(['სოლომონ მეორის ქუჩა', 'ალ. ჯაფარიძის ქუჩა', 'წმ. ნინოს ქუჩა', 'წმ. ნინოს I შესახვევი', 'თამარ მეფის I ჩიხი']);
-    expect(names.map((n) => n.en)).toEqual(['Solomon Meori Street', 'Al. Japaridze Street', 'St. Nino Street', 'St. Nino 1st Lane', 'Tamar Mepe 1st Dead End']);
+    expect(names.map((n) => n.ka)).toEqual(['სოლომონ მეორის ქუჩა', 'ალ. ჯაფარიძის ქუჩა', 'წმ. ნინოს ქუჩა', 'ი. გოგებაშვილის ქუჩა', 'თამარ მეფის I ჩიხი']);
+    expect(names.map((n) => n.en)).toEqual(['Solomon Meori Street', 'Al. Japaridze Street', 'St. Nino Street', 'I. Gogebashvili Street', 'Tamar Mepe 1st Dead End']);
   });
 
   test('is one network: every street can be driven to from the road in', async ({ page }) => {

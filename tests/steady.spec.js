@@ -195,13 +195,15 @@ test('in the house the walls between the rooms have clean edges, and no dots alo
     const shot = (await page.screenshot()).toString('base64');
     /* The top of the wall down the middle is dark, and its sides are pale: how many dots of
        the one there are that look like the other. The outermost along each edge are half floor,
-       and how pale that is depends on what stands there: they are left out. */
+       and how pale that is depends on what stands there: they are left out. And what stands
+       there shades it: with a couch along it the top is half as light as without, but for its
+       far edge, and the sides are three times as light as that. */
     const r = await page.evaluate(async (b) => {
       const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob()); const c = new OffscreenCanvas(im.width, im.height).getContext('2d'); c.drawImage(im, 0, 0); const { data } = c.getImageData(0, 0, im.width, im.height);
       const pic = document.getElementById('farmCanvas').getBoundingClientRect(); const at = (u, v) => { const [x, z] = window.plan.houseToTown(u, v); const p = window.Farm3DScene.onScreen(x, 0.65, z); return [p.x + pic.left, p.y + pic.top]; };
       const seen = new Map();
       for (let v = -0.3; v < 1; v += 0.01) { const [[left, y], [right]] = [at(0.54, v), at(0.66, v)]; for (let x = Math.ceil(left + 1); x <= Math.floor(right - 1); x += 1) { const i = 4 * (Math.round(y) * im.width + x); seen.set(i, (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255); } }
-      const all = [...seen.values()].sort((a, z) => a - z); const mid = all[all.length >> 1]; return { of: all.length, mid, pale: (100 * all.filter((x) => x > mid + 0.06).length) / all.length };
+      const all = [...seen.values()].sort((a, z) => a - z); const mid = all[all.length >> 1]; return { of: all.length, mid, pale: (100 * all.filter((x) => x > 0.2).length) / all.length };
     }, shot);
     console.log(door, JSON.stringify(r));
     expect(r.of).toBeGreaterThan(200); expect(r.mid).toBeLessThan(0.2);

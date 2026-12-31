@@ -43,7 +43,8 @@ test.describe('The bus station: the ground', () => {
     // The point of the pin, on the second map laid over the first.
     expect(r.pin).toEqual({ id: 'station', ka: 'ავტოსადგური', en: 'Bus station' });
     expect(r.places).toEqual(expect.arrayContaining(['station', 'flatsC']));
-    expect(r.streets.edges.filter((e) => e.name === 'kakabadze').length).toBe(5);
+    // The street it is on, which past the corner goes on to the main road under the same name.
+    expect(r.streets.edges.filter((e) => e.name === 'kakabadze').length).toBe(8);
     // And everybody has a name for every place there.
     expect(r.said.filter((w) => /undefined/.test(w))).toEqual([]);
     expect(r.said).toContain('the ticket office at the bus station');

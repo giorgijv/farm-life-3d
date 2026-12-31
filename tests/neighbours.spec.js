@@ -464,7 +464,7 @@ test.describe('The neighbours: the people in them', () => {
     }));
     await page.locator('.town-map').click();
     const before = await written();
-    expect(before).toEqual(expect.arrayContaining(['No. 7', 'Gela']));
+    expect(before).toEqual(expect.arrayContaining(['Farm house', 'Gela']));
     for (const name of ['Merab', 'Shalva', 'Zhuzhuna']) expect(before).not.toContain(name);
     // Whoever is told by one of a family knows the house, and it has one name.
     await page.keyboard.press('Escape');

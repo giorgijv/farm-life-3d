@@ -165,7 +165,7 @@ WAYS_IN.farm = { x: (PLAN.farm.in.x0 + PLAN.farm.in.x1) / 2, z: PLAN.farm.z };
 
         +--------------------------== door ==+
         |      :        hall behind          |
-        |      :-----------------------------|
+        |      :----------------- door ------|
         |   back room       |                |
         |                 door   long room   |
         |------------ door -|                |
@@ -183,7 +183,7 @@ WAYS_IN.farm = { x: (PLAN.farm.in.x0 + PLAN.farm.in.x1) / 2, z: PLAN.farm.z };
         |                    :                |
         |      kitchen       |            tv  |
         | gas          fire )|   living       |
-        |--------------------|   room    window
+        |----------- door ---|   room    window
         |   the winter's     |                |
         |      store   :-------- door --------|
         |              :     hall in front    |
@@ -195,7 +195,7 @@ const { low: LOW, down: DOWN } = PLAN.house;
 const { l: HL, r: HR, k: HK, f: HF } = SIDE;
 const DECK = 0.05; // what lies on the top of a stair
 /* What is alike on both floors, which is all of it towards the street: the walls,
-   and the parts between them. Only upstairs does the wall between have a door. */
+   and the parts between them. The wall between has a door on each, and never quite in the same place. */
 const BETWEEN = { id: 'between', a: [HL, 0.2], b: [0.6, 0.2] };
 const IN_FRONT = [
   { id: 'before', a: [-1.76, 1.85], b: [HR, 1.85], door: [3, 0.94] },
@@ -218,12 +218,12 @@ export const HOUSE = {
   walls: {
     up: [
       { id: 'back hall', a: [-1.76, HK], b: [-1.76, -1.85], door: [1.4, 0.86] },
-      { id: 'behind', a: [-1.76, -1.85], b: [HR, -1.85] },
+      { id: 'behind', a: [-1.76, -1.85], b: [HR, -1.85], door: [4.2, 0.86] },
       { id: 'middle', a: [0.6, -1.85], b: [0.6, 1.85], door: [0.95, 0.94] },
       { ...BETWEEN, door: [3.65, 0.86] },
       ...IN_FRONT,
     ],
-    low: [{ id: 'middle', a: [0.6, HK], b: [0.6, 1.85], door: [1.7, 0.94] }, BETWEEN, ...IN_FRONT],
+    low: [{ id: 'middle', a: [0.6, HK], b: [0.6, 1.85], door: [1.7, 0.94] }, { ...BETWEEN, door: [3.46, 0.86] }, ...IN_FRONT],
   },
   /* What each part of it is, by a piece or two of the plan: [u0, u1, v0, v1].
      Below, `long` is the living room, `back` the kitchen, `front` the store. */
