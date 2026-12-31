@@ -3059,8 +3059,8 @@ test.describe('the clock', () => {
     }
     expect(r.dog).toBeCloseTo(200 / 60, 5);
     expect(r.left).toEqual([]);
-    // Not a coin for the days it already had, and no storm for them either.
-    await page.waitForTimeout(1500);
+    // Not a coin for the days it already had, and no storm for them either. Read from what is kept, and until this farm is, that is the one from before it.
+    await page.waitForTimeout(1500); await expect.poll(async () => (await readSave(page)).day, { timeout: 30_000 }).toBe(10);
     expect(await coins(page)).toBe(77);
   });
 
