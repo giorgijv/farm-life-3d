@@ -134,13 +134,15 @@ export function buildSpeech({ host, onDrop, onGo }) {
       Object.assign(main, { at, until: now + seconds * 1000, w: 0 });
       heard.textContent = `${name}: ${en}`;
     },
-    /** A word from somebody she is walking past. */
-    pass({ ka, en, at, now, ms = 1900 }) {
-      const b = passing.find((k) => !k.at);
-      if (!b) return;
+    /** A word from somebody she is walking past. Whether there was room for it; and with a `camera`,
+        whether whoever says it is in the picture. */
+    pass({ ka, en, at, now, ms = 1900, camera = null }) {
+      const b = passing.find((k) => !k.at); const s = camera && onScreen(at(), camera, host.clientWidth, host.clientHeight);
+      if (!b || (camera && !(s && s.x > 0 && s.x < host.clientWidth && s.y > 0 && s.y < host.clientHeight))) return false;
       b.el.replaceChildren(line('span', ka, 'ka', 'ka'), line('span', en));
       b.el.hidden = false;
       Object.assign(b, { at, until: now + ms, w: 0 });
+      return true;
     },
     /** What she is bringing, over the head of whoever is waiting for it. */
     waiting(emoji, at) {

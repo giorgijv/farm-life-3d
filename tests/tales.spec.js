@@ -158,12 +158,12 @@ test.describe('Merab over the road', () => {
     const plots = ['wheat', 'corn', 'tomato', 'carrot', null, null, 'pumpkin', null].map(bed);
     await inTheStreet(page, { neighbours: met('merab'), tales: { merab: tale(4) }, plots: [...plots, ...Array.from({ length: 8 }, () => bed(null))] });
     expect((await talk(page, 'merab')).button).toBe('💬 Talk to Merab');
-    expect(await answer(page, 'yes')).toContain('I know where you keep the crates');
+    // Said yes to and watched in the same breath: he is at the gate in four seconds, and a slow machine may take that long to ask.
     const went = await page.evaluate(() => {
-      const s = window.Farm3DScene;
+      const s = window.Farm3DScene; s.answer('yes'); const { text } = s.khoniLife().said;
       const { lot } = s.nino7();
       const on = (p) => { const [a, b] = [p.x - lot.x, p.z - lot.z]; return [a * Math.cos(lot.yaw) - b * Math.sin(lot.yaw), a * Math.sin(lot.yaw) + b * Math.cos(lot.yaw)]; };
-      const out = { through: 0, solid: 0, picked: [], rows: [], home: null };
+      const out = { text, through: 0, solid: 0, picked: [], rows: [], home: null };
       let before = null;
       for (let t = 0; t < 160; t += 0.1) {
         const p = s.khoniPeopleRun(0.1, 0.1).find((q) => q.own === 'merab');
@@ -178,7 +178,7 @@ test.describe('Merab over the road', () => {
       }
       return out;
     });
-    expect(went.through, 'in at the narrow gate').toBeGreaterThan(-7.45);
+    expect(went.text).toContain('I know where you keep the crates'); expect(went.through, 'in at the narrow gate').toBeGreaterThan(-7.45);
     expect(went.through).toBeLessThan(-6);
     expect(went.open, 'which opens for him').toBeGreaterThan(0.6);
     expect(went.solid).toBe(0);
@@ -530,20 +530,39 @@ test.describe('What Merab tells of the army, and what Zurab drinks to', () => {
     await itIs(page, { hour: 19, day: 11 }); expect((await talk(page, 'shalva')).text).toMatch(/What’ll you have|What can I give you/); expect(await page.evaluate(() => notDriving())).toBe(false);
   });
 
+  test('he calls from his table to the street as well, and not to the back of somebody who cannot see him', async ({ page }) => {
+    test.setTimeout(180_000); await inTheStreet(page, { hour: 9, day: 13, neighbours: met('shalva'), tales: { shalva: tale(3) } });
+    const turned = (away) => page.evaluate(async (back) => {
+      const s = window.Farm3DScene; s.khoniTrafficOut(true); window.calls ??= []; const [x, z] = s.nino7At(-18, 19); const { x: a, z: b } = window.his ?? s.khoniHomes().find((h) => h.who === 'shalva').house;
+      const yaw = Math.atan2(a - x, b - z) + (back ? Math.PI : 0); s.putHerAt(x, z, yaw); s.khoniStandBehind(x, z, yaw); const { clientWidth: w, clientHeight: h } = document.getElementById('farmCanvas'); const seen = () => { const q = s.onScreen(a, 1.4, b); return q.ahead && q.x > 20 && q.x < w - 20 && q.y > 20 && q.y < h - 20; };
+      const from = performance.now(); let n = 0; while ((seen() === back || n < 10) && performance.now() - from < 30_000) { await new Promise((d) => requestAnimationFrame(d)); n += 1; } return seen();
+    }, away);
+    const called = (soon) => page.evaluate(async (will) => { const is = () => [...document.querySelectorAll('.speech-passing')].filter((b) => !b.hidden && (!will || b.style.visibility !== 'hidden') && b.textContent.includes('Come in, a small one!')).length; const until = performance.now() + (will ? 30_000 : 2500); while (performance.now() < until && !(will && is())) await new Promise((d) => requestAnimationFrame(d)); return is(); }, soon);
+    // Before eleven he does not. Then her back is to him; and the call is not gone for the day.
+    expect(await turned(true)).toBe(false); await itIs(page, { hour: 14, day: 13 });
+    const far = await page.evaluate(() => { const s = window.Farm3DScene; const p = s.khoniPeople().who.find((q) => q.own === 'shalva'); const her = s.farmerAt(); window.his = { x: p.x, z: p.z }; return Math.hypot(p.x - her.x, p.z - her.z); });
+    expect(far).toBeGreaterThan(9); expect(far).toBeLessThan(20); expect(await called(false)).toBe(0);
+    expect(await turned(false)).toBe(true); expect(await called(true)).toBe(1);
+  });
+
   test('and both call out to whoever goes past on foot, once a day', async ({ page }) => {
+    test.setTimeout(180_000);
     await load(page, { hour: 12, day: 13, neighbours: met('merab', 'shalva'), tales: { merab: tale(5), shalva: tale(3) } });
     // Everything that is called to her in passing, from the first on: she may be near enough to one of them before she has gone anywhere.
     await page.evaluate(() => { const s = window.Farm3DScene; window.calls = []; s.board(); s.travel('khoni'); s.alight(); new MutationObserver((all) => { for (const m of all) if (m.target.classList?.contains('speech-passing') && m.addedNodes.length) window.calls.push(m.target.lastElementChild.textContent); }).observe(document.body, { childList: true, subtree: true }); s.putHerAt(...s.nino7At(-4, 17)); });
     await itIs(page, { hour: 12, day: 13 });
-    /* Stands for two seconds somewhere five to eight metres off: how often he has called by then. */
-    const past = (id) => page.evaluate(async (k) => {
+    /* Stands for two seconds somewhere five to eight metres off with him in the picture, or until he has called if he is going to: how often he has by then. */
+    const past = (id, will = false) => page.evaluate(async ([k, soon]) => {
       const s = window.Farm3DScene; const p = s.khoniPeopleRun(0.05).find((q) => q.own === k); if (!p) return 'nobody'; let there = false;
-      for (let r = 4.5; r < 8 && !there; r += 0.7) for (let i = 0; i < 16 && !there; i += 1) { const [x, z] = [p.x + Math.sin(i * 0.39) * r, p.z + Math.cos(i * 0.39) * r]; there = !s.khoniHit(x, z, 0.3) && s.putHerAt(x, z, Math.atan2(p.x - x, p.z - z)); }
-      const until = performance.now() + 2500; while (performance.now() < until) await new Promise((d) => requestAnimationFrame(d)); return there ? window.calls.filter((c) => c === { shalva: 'Neighbour! Come in, a small one!', merab: 'Have I told you the one about …?' }[k]).length : 'nowhere to stand';
-    }, id);
-    expect([await past('shalva'), await past('merab'), await past('shalva'), await past('merab')]).toEqual([1, 1, 1, 1]);
+      for (let r = 4.5; r < 8 && !there; r += 0.7) for (let i = 0; i < 16 && !there; i += 1) { const [x, z] = [p.x + Math.sin(i * 0.39) * r, p.z + Math.cos(i * 0.39) * r]; const eye = { x: x + ((x - p.x) / r) * 6, y: 3.2, z: z + ((z - p.z) / r) * 6 }; there = !s.khoniHit(x, z, 0.3) && s.khoniClear({ x: p.x, y: 1.5, z: p.z }, eye) > 0.95 && s.putHerAt(x, z, Math.atan2(p.x - x, p.z - z)); }
+      const { clientWidth: w, clientHeight: h } = document.getElementById('farmCanvas'); const seen = () => { const q = s.onScreen(p.x, 1.5, p.z); return q.ahead && q.x > 20 && q.x < w - 20 && q.y > 20 && q.y < h - 20; };
+      const from = performance.now(); while (!seen() && performance.now() - from < 30_000) await new Promise((d) => requestAnimationFrame(d)); if (!seen()) return 'not in the picture';
+      const times = () => window.calls.filter((c) => c === { shalva: 'Neighbour! Come in, a small one!', merab: 'Have I told you the one about …?' }[k]).length;
+      const until = performance.now() + (soon ? 30_000 : 2500); while (performance.now() < until && !(soon && times())) await new Promise((d) => requestAnimationFrame(d)); return there ? times() : 'nowhere to stand';
+    }, [id, will]);
+    expect([await past('shalva', true), await past('merab', true), await past('shalva'), await past('merab')]).toEqual([1, 1, 1, 1]);
     // The next day again; but not to somebody who has been asked in already.
-    await standAt(page, -2, -9); await page.evaluate(() => { window.calls.length = 0; }); await itIs(page, { hour: 12, day: 14 }); await talk(page, 'shalva'); await answer(page, 'not'); expect([await past('shalva'), await past('merab')]).toEqual([0, 1]);
+    await standAt(page, -2, -9); await page.evaluate(() => { window.calls.length = 0; }); await itIs(page, { hour: 12, day: 14 }); await talk(page, 'shalva'); await answer(page, 'not'); expect([await past('shalva'), await past('merab', true)]).toEqual([0, 1]);
   });
 });
 

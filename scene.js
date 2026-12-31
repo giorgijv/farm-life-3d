@@ -8715,8 +8715,8 @@ ${lit}`;
     callsAt = now + 500; const n = bridge.neighbours.now(false);
     for (const [id, { ask, ka, en }] of Object.entries(outThere.CALLS)) {
       const p = calledOut[id] !== n.day && people.ownOf(id); const far = p ? awayFrom(p) : 99;
-      if (far < 3 || far > 9 || p.held > 0 || !n.tales[id] || !ask.when({ ...townNow(), ...n }, n.tales[id])) continue;
-      calledOut[id] = n.day; speech.pass({ ka, en, at: people.headOf(p), now, ms: 4200 }); return;
+      if (far < 3 || far > 20 || p.held > 0 || !n.tales[id] || !ask.when({ ...townNow(), ...n }, n.tales[id])) continue;
+      if (speech.pass({ ka, en, at: people.headOf(p), now, ms: 4200, camera })) { calledOut[id] = n.day; return; } // or he waits until he can be seen, and heard
     }
   }
   /* And in Khoni, whatever is being said: once the camera is where this
@@ -8729,10 +8729,10 @@ ${lit}`;
       const [ka, en] = talk.hello(townHour());
       if (!inCar && !(p.held > 0)) speech.pass({ ka, en, at: people.headOf(p), now });
     }
+    camera.updateMatrixWorld();
     neighboursCall(people, now);
     const w = wanted && people.waiting();
     speech.waiting(w && awayFrom(w) < 26 ? wanted : null, w && people.headOf(w));
-    camera.updateMatrixWorld();
     speech.draw(camera, now, inCar ? carAt : at);
   }
 
