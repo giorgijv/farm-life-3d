@@ -9832,6 +9832,28 @@ test.describe('Farm City: inside the shops', () => {
     }
   });
 
+  /* A picture in three seconds is what a poor telephone may have to do with. She turned
+     round in one go, came out of it a centimetre beside the door and stood against the wall. */
+  test('whichever way she was facing, and however few pictures there are; and held on to, the stick does not take her out again', async ({ page }) => {
+    await load(page, makeSave());
+    await ready(page);
+    for (const id of SHOPS) {
+      const d = await standOutside(page, id);
+      const got = await page.evaluate(async ({ d: door, k }) => {
+        const s = window.Farm3DScene; const out = []; const [x, z] = [-door.out.x, -door.out.z];
+        // The first time with the camera as the last shop left it: that is towards it, at the Pharmacy.
+        for (const [turn, dt] of [[0, 0.05], [Math.PI, 3], [-2.6, 3]]) {
+          const yaw = s.cameraYaw(); const [c, n] = [Math.cos(yaw), Math.sin(yaw)];
+          s.putFarmerAt(door.outside.x, door.outside.z, Math.atan2(x, z) + turn);
+          const { inside } = s.pushOn(x * c - z * n, x * n + z * c, 9, dt); if (inside !== k) out.push({ turn, dt, inside });
+          if (inside) { s.leave(); await new Promise((r) => setTimeout(r, 620)); } // not straight in again
+        }
+        return out;
+      }, { d, k: id });
+      expect(got, id).toEqual([]);
+    }
+  });
+
   test('inside, only the room is drawn, and it costs less than the street', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);

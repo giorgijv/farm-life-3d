@@ -72,14 +72,14 @@ for (const [half, SHOPS] of HALVES) test(`${half}: pushed on into the door she i
     const s = window.Farm3DScene; const out = [];
     for (const id of ids) {
       await new Promise((r) => setTimeout(r, 650)); const d = window.before(id); s.khoniStandBehind(d.x + d.out.x * 0.9, d.z + d.out.z * 0.9, Math.atan2(-d.out.x, -d.out.z)); await window.pictures(2); const o = { id };
-      for (let k = 0; k < 12 && !s.interior(); k += 1) { s.pushOn(0, -1, 0.15); s.drive(0, -1); await window.pictures(2); } s.drive(0, 0); o.in = s.interior()?.id ?? null;
+      for (let k = 0; k < 12 && !s.interior(); k += 1) { s.pushOn(0, -1, 0.15); s.drive(0, -1); await window.pictures(2); } s.pushOn(0, -1, 1.2); o.in = s.interior()?.id ?? null; o.straight = Math.cos(s.farmerAt().facing - Math.PI) > 0.95; // on into the room, whichever way the street runs that it is in
       await new Promise((r) => setTimeout(r, 450)); // not twice through it in one push
-      for (let k = 0; k < 14 && s.interior(); k += 1) { s.pushOn(0, 1, 0.15); s.drive(0, 1); await window.pictures(2); } s.drive(0, 0); o.out = !s.interior();
-      const { x, z } = s.farmerAt(); s.pushOn(0, 1, 1); await window.pictures(2); const b = s.farmerAt(); o.on = Math.hypot(b.x - d.x, b.z - d.z) > Math.hypot(x - d.x, z - d.z) && !s.interior(); out.push(o);
+      for (let k = 0; k < 30 && s.interior(); k += 1) { s.pushOn(0, 1, 0.15); s.drive(0, 1); await window.pictures(2); } s.drive(0, 0); o.out = !s.interior();
+      const { x, z } = s.farmerAt(); s.pushOn(0, 1, 1); await window.pictures(2); const b = s.farmerAt(); o.on = !s.interior() && ((b.x - x) * d.out.x + (b.z - z) * d.out.z) / Math.hypot(b.x - x, b.z - z) > 0.8; out.push(o); // straight on, and not along the wall
     }
     return out;
   }, Object.keys(SHOPS));
-  expect(got).toEqual(Object.keys(SHOPS).map((id) => ({ id, in: id, out: true, on: true })));
+  expect(got).toEqual(Object.keys(SHOPS).map((id) => ({ id, in: id, straight: true, out: true, on: true })));
 });
 
 test('nobody has a place to stand and talk in front of a door', async ({ page }) => {

@@ -141,7 +141,7 @@ test.describe('The neighbours: their houses', () => {
         return { below, up, at, steps: heights.length, most: Math.max(...heights.slice(1).map((v, i) => Math.abs(v - heights[i]))), went, room, out: [near(), s.house().up], name };
       }, [who, who]);
       expect(r.below[0], who).toBe(0); expect(r.up, who).toBeCloseTo(high, 2); expect(r.at, who).toMatchObject({ type: 'enter', id: `k-${who}` }); expect(r.at.up, who).toBeCloseTo(high, 2); expect(r.at.near, who).toBeLessThan(0.5);
-      expect(r.steps, who).toBeGreaterThan(6); expect(r.most, who).toBeLessThan(0.6); expect([r.went, r.room], who).toEqual([true, `k-${who}`]); expect(r.out[0], who).toBeLessThan(1); expect(r.out[1], who).toBeCloseTo(high, 2);
+      expect(r.steps, who).toBeGreaterThan(3); expect(r.most, who).toBeLessThan(0.6); /* so many as there were pictures of */ expect([r.went, r.room], who).toEqual([true, `k-${who}`]); expect(r.out[0], who).toBeLessThan(1); expect(r.out[1], who).toBeCloseTo(high, 2);
     }
   });
 
@@ -261,9 +261,9 @@ test.describe('The neighbours: the people in them', () => {
 
   test('come out at their own doors and go in at them again, and never from nowhere while she looks', async ({ page }) => {
     await inTheStreet(page, { hour: 14.2, at: [2, 16.4] });
-    // She looks over at their house, and the camera with her.
+    // She looks over at their house, and the camera with her. No car stops for her where it would stand: it stayed at her shoulder until that was gone.
     await page.evaluate(() => {
-      const s = window.Farm3DScene;
+      const s = window.Farm3DScene; s.khoniTrafficOut(true);
       const { house } = s.khoniHomes().find((h) => h.who === 'merab');
       const [x, z] = s.nino7At(2, 16.4);
       s.putHerAt(x, z, Math.atan2(house.x - x, house.z - z));
@@ -283,7 +283,7 @@ test.describe('The neighbours: the people in them', () => {
         const { from } = s.khoniView();
         still = last && inIt(from) && Math.hypot(from.x - last.x, from.y - last.y, from.z - last.z) < 0.03 ? still + 1 : 0; last = from;
       }
-      if (still < 4) return { looking: false };
+      if (still < 4) { const p = s.onScreen(bench.x, 1.1, bench.z); return { looking: false, eye: last, her: s.farmerAt(), clear: s.khoniClear({ x: bench.x, y: 1.1, z: bench.z }, last), p, clientWidth, clientHeight }; }
       const st = window.Farm3DBridge.getState();
       let hour = 14.2;
       Object.defineProperty(st, 'hour', { get: () => hour, set() {}, configurable: true });
@@ -304,7 +304,7 @@ test.describe('The neighbours: the people in them', () => {
       }
       return out;
     });
-    expect(r.looking).toBe(true);
+    expect(r.looking, JSON.stringify(r)).toBe(true);
     expect(r.before).toBe(0);
     expect(r.sat).toBe(true);
     // Out through the doorway, there in steps, and in through it.

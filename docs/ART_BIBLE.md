@@ -10080,10 +10080,34 @@ still Shalva, and in a saved game he goes on under his old key, so that nobody h
 - **They call out** to whoever goes past on foot, once a day each, and not to somebody who has been asked already.
 
 What was wrong on the way there: the curtains hung over the map and the list of duties, and Zurab's table had an eleventh chair at the end nobody could get past, so that the horns, the clock and the hatch were
-out of reach. A test that puts her in front of a thing does not notice that she could never have walked there; it walks now. And the screen went dark for the hour with him in the middle of a toast. It waits until one has read it. And the bars of Zurab's stair and of both gates were as thin as such bars are, 2.2 cm, and so were gone from the picture of a plain telephone before one had got across the road. They are 3.4 now.
+out of reach. A test that puts her in front of a thing does not notice that she could never have walked there; it walks now. And the screen went dark for the hour with him in the middle of a toast. It waits until one has read it. And the bars of Zurab's stair and of both gates were as thin as such bars are, 2.2 cm, and so were gone from the picture of a plain telephone before one had got across the road. They are 3.4 now. The bed under the soldier's windows was three lumps of leaf on every machine, and beside roses that have twigs one saw it: where there are twigs to be had it is planted now, as the rest of the street is.
 
 The two houses are in the first picture, and with them what has to come before it was over its limit of 1,030,000 bytes by four thousand. How animals go about on four legs was in there as well (`beasts.js`,
 `paces.js`), though the animals themselves only ever came afterwards. That is fetched with them now, and it is 1,017,520.
+
+## 147. In at a door, however few pictures there are
+
+GitHub's machines are of several speeds, and on the slowest of them she did not get into the
+Bakery, nor the second time into the Pharmacy. Both were so for whoever plays as well.
+
+- **The bend.** She goes where she faces (§103), so whoever is sent back the way they came walks a
+  small bend. It was reckoned out for as long as a picture took, and only then was it seen what was
+  in the way. At a second and a half to a picture she came out of the bend 41 cm to the side of a
+  door that is 40 to either side, and stood against the wall for as long as anybody pushed. With the
+  stick she goes in pieces of a tenth of a second now, as she did already when sent somewhere.
+- **The way in stays the way in.** The Pharmacy is across the street and its room is seen from the
+  other side, so what was towards the door outside is towards the door again inside: in, round, and
+  out into the road, with the stick never moved. Her own house has had an answer to that since it could be
+  gone into (what the stick meant at the door it means until it is let go of or turned). It is
+  every door's now, in and out. What is kept is the way with regard to the door: a street in Khoni runs
+  as it likes and its rooms all lie one way, and the first go at this had her walk into the Bread Oven
+  askew and lean on the wall beside the way out. Five tests said so.
+
+Tried at six doors, from seven ways of facing, at five lengths of picture from a twentieth of a second
+to three, and held on to for twelve seconds: 47 of the 210 went wrong, and none does.
+
+Three tests counted pictures where they meant time: how many steps of a stair she was seen on, how often
+a hand was measured on a dog's head, and how long it takes to walk up to twice two hundred and forty places. They ask for as many as a slow machine has.
 
 ## Verified, not assumed
 

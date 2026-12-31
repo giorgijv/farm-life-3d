@@ -88,6 +88,9 @@ test('a tree is where it was for a machine that cannot draw one, and as much in 
   expect(rich.grove.twigs / rich.grove.forms).toBeGreaterThan(100);
   const kinds = new Set(rich.standing.map((t) => t.name.split(':')[0]));
   for (const k of ['round', 'fruit', 'cypress', 'poplar', 'pine', 'magnolia', 'palm', 'oak', 'greatpalm', 'hazel', 'vines', 'tea', 'persimmon', 'pomegranate', 'fig', 'rose', 'standard', 'climber']) expect([...kinds]).toContain(k);
+  // The soldier's bed under his windows is planted too: a pink rose nearly as tall as she is, and one on either side.
+  const bed = await page.evaluate(() => window.Farm3DScene.nino7At(2.4, 26.52)); const his = rich.standing.filter((t) => /^(rose|bush)/.test(t.name) && Math.hypot(t.x - bed[0], t.z - bed[1]) < 1.6);
+  expect(his.map((t) => t.name.split(':')[0]).sort()).toEqual(['bush', 'bush', 'rose', 'rose', 'rose']); expect(Math.max(...his.map((t) => t.tall))).toBeGreaterThan(1.4);
   // And in the yards the trunks are whitewashed, at more houses than not; but nobody paints a palm.
   const houses = await page.evaluate(() => window.Farm3DScene.khoniHomes().filter((h) => !h.who).map((h) => h.house));
   const own = rich.standing.filter((t) => /^(round|fruit)/.test(t.name) && houses.some((h) => Math.hypot(h.x - t.x, h.z - t.z) < 10)); const limed = own.filter((t) => t.limed).length / own.length;

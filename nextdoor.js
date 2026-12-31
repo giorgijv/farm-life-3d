@@ -292,9 +292,12 @@ function merabs(blocks, solids, views, plot) {
      nearly a tree, and roses. */
   const [bx, bz, bw, bd] = [-1.95, 1.98, 3.9, 0.72];
   pen.made('soil').box(bx, 0, bz, bw, 0.13, bd, '#8c6a48'); pen.made('brick'); for (const s of [-1, 1]) pen.box(bx, 0, bz + (s * bd) / 2, bw + 0.1, 0.17, 0.1, '#a8553f'); for (const s of [-1, 1]) pen.box(bx + (s * bw) / 2, 0, bz, 0.1, 0.17, bd, '#a8553f');
-  pen.made('leaf').ball(-3.4, 0.72, bz, 0.36, 0.7, 0.34, '#4b7a45', 0.06, 2).ball(-0.5, 0.76, bz, 0.37, 0.74, 0.34, '#4b7a45', 0.06, 4).ball(-2.0, 0.82, bz, 0.42, 0.62, 0.34, '#5f9147', 0.25, 6).ball(-2.75, 0.33, bz + 0.1, 0.22, 0.2, 0.2, '#5c8a40', 0.3, 8).ball(-1.25, 0.33, bz + 0.08, 0.24, 0.2, 0.2, '#5c8a40', 0.3, 9);
-  near.made('painted').of(KIND.blooms()); for (let i = 0; i < 26; i += 1) { const t = i * 2.4; const u = 0.5 + 0.5 * Math.sin(i * 1.7); near.ball(-2.0 + Math.cos(t) * 0.42, 0.66 + u * 0.72, bz + 0.12 + Math.abs(Math.sin(t)) * 0.24, 0.055, 0.05, 0.055, '#e58aa6', 0.2, i); }
-  for (let i = 0; i < 12; i += 1) near.ball((i % 2 ? -2.75 : -1.25) + Math.cos(i * 2.1) * 0.17, 0.42 + (i % 3) * 0.05, bz + 0.12 + Math.sin(i * 2.1) * 0.13, 0.05, 0.045, 0.05, i % 2 ? '#c94f4f' : '#e3b23c', 0.2, i);
+  if (blocks.grove) for (const [how, x, h, sprig] of [['bush', -3.35, 1.4, 'oval'], ['bush', -0.55, 1.45, 'oval'], ['rose', -2.0, 1.6, 'rosepink'], ['rose', -2.75, 0.75, 'rosered'], ['rose', -1.25, 0.75, 'rosegold']]) blocks.grove.plant(how, pen.world(x, bz), { h, yaw: x, seed: 7405, sprig });
+  else {
+    pen.made('leaf').ball(-3.4, 0.72, bz, 0.36, 0.7, 0.34, '#4b7a45', 0.06, 2).ball(-0.5, 0.76, bz, 0.37, 0.74, 0.34, '#4b7a45', 0.06, 4).ball(-2.0, 0.82, bz, 0.42, 0.62, 0.34, '#5f9147', 0.25, 6).ball(-2.75, 0.33, bz + 0.1, 0.22, 0.2, 0.2, '#5c8a40', 0.3, 8).ball(-1.25, 0.33, bz + 0.08, 0.24, 0.2, 0.2, '#5c8a40', 0.3, 9);
+    near.made('painted').of(KIND.blooms()); for (let i = 0; i < 26; i += 1) { const t = i * 2.4; const u = 0.5 + 0.5 * Math.sin(i * 1.7); near.ball(-2.0 + Math.cos(t) * 0.42, 0.66 + u * 0.72, bz + 0.12 + Math.abs(Math.sin(t)) * 0.24, 0.055, 0.05, 0.055, '#e58aa6', 0.2, i); }
+    for (let i = 0; i < 12; i += 1) near.ball((i % 2 ? -2.75 : -1.25) + Math.cos(i * 2.1) * 0.17, 0.42 + (i % 3) * 0.05, bz + 0.12 + Math.sin(i * 2.1) * 0.13, 0.05, 0.045, 0.05, i % 2 ? '#c94f4f' : '#e3b23c', 0.2, i);
+  }
   plain(near); plain(pen); solids.box(...pen.world(bx, bz), bw, bd, plot.yaw, 0.7, 'flowers');
 
   /* The car stands before the garage and along the house, away from the gate; its boot is the end that one comes to. */

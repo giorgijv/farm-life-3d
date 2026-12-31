@@ -5077,9 +5077,16 @@ ${lit}`;
      pressing on out through it comes back out. */
   const stickWant = { x: 0, z: 0 };
   /* Behind the house she goes in at a door towards the camera, and it is not where
-     it was. What was the way in stays it until the stick is let go of or turned:
-     she would be out again before anybody had seen that she was in. */
+     it was; and so she does at the Pharmacy. What was the way in stays it until the stick
+     is let go of or turned: she would be out again before anybody had seen that she was in.
+     `turned` is by how much out is another way there: a street in Khoni runs as it likes, and
+     its rooms all lie one way. */
   let heldOn = null;
+  function holdingOn(does, turned = () => 0) {
+    const yaw = heldOn?.yaw ?? cameraYaw(); const mag = Math.hypot(drive.x, drive.z);
+    if (does()) heldOn = { yaw: yaw + turned(), x: drive.x / mag, z: drive.z / mag };
+  }
+  const outwards = ({ out }) => Math.atan2(out.x, out.z);
 
   function steer(dt) {
     const mag = Math.min(1, Math.hypot(drive.x, drive.z));
@@ -5589,11 +5596,14 @@ ${lit}`;
       // than resumed the moment she is let go of, which would feel haunted.
       dropWork();
       halt();
-      const [x, z] = [at.x, at.z];
-      steer(dt);
-      trod += Math.hypot(at.x - x, at.z - z);
       stance = 'walking';
-      throughDoor();
+      // In pieces, as below: a bend taken all in one she came out of beside the door, and stood against the wall there.
+      for (let left = Math.min(dt, 3), there = inside; left > 1e-4 && inside === there; left -= 0.1) {
+        const [x, z] = [at.x, at.z];
+        steer(Math.min(left, 0.1));
+        trod += Math.hypot(at.x - x, at.z - z);
+        throughDoor();
+      }
       return;
     }
     heldOn = null;
@@ -7578,7 +7588,7 @@ ${lit}`;
       if (l.z < door.frontZ - 0.03) return;
       if (l.x < door.x0 || l.x > door.x1) return;
       if (stickWant.x * door.out.x + stickWant.z * door.out.z < 0.6) return;
-      leaveShop();
+      const { id } = inside.report; holdingOn(leaveShop, () => (town ? outwards(doorOf(id)) - outwards(door) : 0));
       return;
     }
     if (performance.now() - leftAt < 600) return;
@@ -7595,7 +7605,7 @@ ${lit}`;
          at the Bakery against 0.36 at the Greengrocer. */
       if (across > door.half || off < 0 || off > 0.95) continue;
       if (-(stickWant.x * door.out.x + stickWant.z * door.out.z) < 0.6) continue;
-      enterShop(id);
+      holdingOn(() => enterShop(id), () => (inside ? outwards(inside.door) - outwards(door) : 0));
       return;
     }
   }
@@ -7686,8 +7696,7 @@ ${lit}`;
       const off = dx * d.out.x + dz * d.out.z;
       if (Math.abs(dx * d.out.z - dz * d.out.x) > d.half || (inside ? off < -0.57 : off < 0 || off > d.off + 0.05)) continue;
       if ((stickWant.x * d.out.x + stickWant.z * d.out.z) * (inside ? 1 : -1) < 0.6) continue;
-      const yaw = heldOn?.yaw ?? cameraYaw(); const mag = Math.hypot(drive.x, drive.z);
-      if (inside ? leaveHouse(d.id) : enterHouse(d.id)) heldOn = { yaw, x: drive.x / mag, z: drive.z / mag };
+      holdingOn(() => (inside ? leaveHouse(d.id) : enterHouse(d.id)));
       return;
     }
   }
