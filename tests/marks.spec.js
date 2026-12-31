@@ -207,13 +207,14 @@ for (const [name, level, some] of [['', 'simple', 2], [', with every hair on the
     // It comes round to where there is more room, some time after she has stopped: until it has.
     const moved = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     const atRest = async () => { let was = s.cameraAt(); let since = performance.now(); for (let k = 0; k < 60 && performance.now() - since < 700; k += 1) { await window.pictures(1); const now = s.cameraAt(); if (moved(was, now) > 0.01) { was = now; since = performance.now(); } } return s.cameraAt(); };
-    // Grown people: a child is seen over, and stays.
-    const here = s.farmerAt(); const standing = s.khoniPeople().who.filter((q) => q.speed < 0.05 && q.height > 0.85).sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z)).slice(0, 25);
+    // Grown people: a child is seen over, and stays. And whoever stands there now: on a slow machine this takes minutes, and those of the beginning have gone home.
+    const here = s.farmerAt(); const next = (tried) => s.khoniPeople().who.filter((q) => q.speed < 0.05 && q.height > 0.85 && !tried.has(q.id)).sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z))[0];
     const no = {}; const not = (why) => { no[why] = (no[why] ?? 0) + 1; }; // and why not the others
     const began = performance.now(); const late = () => performance.now() - began > 120_000;
-    for (const back of [2.6, 0.9]) for (const p of standing) {
+    for (const back of [2.6, 0.9]) for (let p, tried = new Set(); (p = next(tried)); tried.add(p.id)) {
       const got = out.filter((o) => o.back === back).length; if (got >= some || (got && late())) break;
       for (let yaw = 0.2; yaw < 6.2; yaw += 0.7) {
+        const stays = who(p.id); if (!stays || Math.hypot(stays.x - p.x, stays.z - p.z) > 0.2) { not('left'); break; }
         const at = [p.x + Math.sin(yaw) * back, p.z + Math.cos(yaw) * back]; if (!s.putHerAt(...at, yaw)) continue;
         s.inTheirWay(true); s.khoniStandBehind(...at, yaw); if (s.khoniView().clear < 0.99) { not('wall'); continue; }
         /* Nobody is drawn but the one it is about: of three who stand and talk one may be with

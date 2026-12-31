@@ -121,8 +121,8 @@ test('a dog runs out at the wolf and a cat at the crows, and they go home after'
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene; window.put(12.8, 17); const o = {};
     // What draws a crow, a wolf and a storm is ready before there is one: nobody waits for it.
-    const drawn = () => new Promise((r) => { let i = 0; const f = () => { i += 1; if (i > 3) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
-    await drawn(); const ready = window.made.length;
+    const drawn = async () => { const to = s.drawn() + 3; while (s.drawn() < to) await new Promise((r) => requestAnimationFrame(r)); }; // pictures: a frame of the browser's may be without one
+    let ready = -1; while (ready < window.made.length) { ready = window.made.length; await drawn(); } // and what else there is in the garden has been drawn before
     window.raid('crow', 0); s.raidAhead(4); await drawn(); s.raidAhead(40); window.raid('wolf', 0); s.raidAhead(3); await drawn(); s.raidAhead(40); s.storm(4); s.galeAhead(1.5); await drawn(); s.galeAhead(5);
     o.late = window.made.slice(ready);
     for (const [what, kind] of [['wolf', 'dog'], ['crow', 'cat']]) {
