@@ -265,6 +265,9 @@ export function buildSounds(ctx, out = ctx.destination) {
       const f = range(290, 380); const throat = filter('lowpass', 1500, 1.1, to); let at = now;
       for (let k = 0, n = 2 + Math.floor(range(0, 3)); k < n; k += 1) { burst(throat, at, ['bandpass', 950, 0.8, 0.22, 0.07]); note(throat, at, [[f, 0], [f * 1.5, 0.035], [f * 0.72, 0.09]], { level: 0.50, attack: 0.008, tail: 0.035, rough: [47, 0.5] }); at += range(0.24, 0.40); }
     },
+    pant(to, now) { // a dog that is made a fuss of
+      let at = now + 0.1; for (let k = 0; k < 14; k += 1) { burst(to, at, ['bandpass', k % 2 ? 1250 : 2100, 1.3, (k % 2 ? 0.20 : 0.12) * range(0.7, 1), 0.10], 1, 0.03); at += range(0.12, 0.16); }
+    },
     cluck(to, now) {
       let at = now; const throat = filter('bandpass', 1050, 0.9, to); const f = range(420, 540);
       for (let k = 0, n = 2 + Math.floor(range(0, 5)); k < n; k += 1) at = note(throat, at, [[f * 1.25, 0], [f * 0.8, 0.045]], { level: 0.26, attack: 0.006, tail: 0.02 }) + range(0.09, 0.32);

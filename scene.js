@@ -5417,6 +5417,7 @@ ${lit}`;
     }
     const people = (town ?? citizens)?.people;
     if (!people) return out;
+    town?.strays?.each((b) => { if (b.kind === 'dog' && Math.hypot(b.x - at.x, b.z - at.z) < 25) out.push({ is: 'dog', id: b.id, p: b, x: b.x, z: b.z, low: 0.05, high: 0.6, wide: 0.3, stand: beside(b), fits: (t) => t.b === b }); });
     for (const p of people.people) {
       if (p.gone || p.spot?.theirs || Math.hypot(p.x - at.x, p.z - at.z) > 40) continue;
       out.push({ is: 'person', id: p.id ?? null, p, x: p.x, z: p.z, low: 0.1, high: 1.75, wide: 0.25, stand: beside(p), gone: () => p.gone, fits: (t) => t.p === p || (people.waiting?.() === p && ['key', 'short'].includes(t.what)) });
@@ -5555,6 +5556,7 @@ ${lit}`;
     // She is in the car; the stick is steering, not walking.
     if (inCar) { halt(); onFoot.still(); return; }
     if (seat) { sitStep(dt); onFoot.still(); return; }
+    if (fond) { petStep(dt); if (fond) { onFoot.still(); return; } }
     if (privyStep(dt)) { onFoot.still(); return; }
     const world = bridge.getState();
     if (world !== worldRef) {
@@ -6412,7 +6414,7 @@ ${lit}`;
     if (going.far()) return { type: 'halt', distance: 0 };
     if (round) return { type: 'halt', distance: 0, left: bridge.roundOf(round)?.can ?? 0 };
 
-    if (bridge.counter.open()) return null; // the list is all there is to press
+    if (fond || bridge.counter.open()) return null; // the list is all there is to press
     if (inside?.house) return inReachIndoors();
     /* In a shop there is one thing to do, and it is to leave — offered on
        the mat inside the door. */
@@ -6879,18 +6881,18 @@ ${lit}`;
      is right behind her. So it comes round to one side of them, whichever there is more
      room on, and there are two people in it who have something to do with each other. */
   const stallView = { spot: null, turn: 0, since: 0 };
-  function besideThem({ x, z, yaw }) {
+  function besideThem({ x, z, yaw, off: far = 0 }) {
     const from = camera.position.clone().sub(controls.target); const flat = Math.hypot(from.x, from.z) || 1; const is = Math.atan2(from.x, from.z);
     const mid = new THREE.Vector3(x, 1.1, z); let best = { score: -Infinity, turn: 0 };
     for (const off of [-0.8, -0.65, -0.5, 0.5, 0.65, 0.8]) {
-      const a = yaw + Math.PI + off; const turn = wrapped(a - is); const end = new THREE.Vector3(x + Math.sin(a) * flat, 1.1 + from.y, z + Math.cos(a) * flat);
+      const a = yaw + Math.PI + off + far * Math.sign(off); const turn = wrapped(a - is); const end = new THREE.Vector3(x + Math.sin(a) * flat, 1.1 + from.y, z + Math.cos(a) * flat);
       const score = town.view(mid, end) - 0.1 * Math.abs(turn) - (town.post(mid, end, 0.16) ? 0.4 : 0);
       if (score > best.score) best = { score, turn };
     }
     return best.turn;
   }
   function askingAt() {
-    const spot = town && !inside && bridge.counter.open() ? bridge.counter.spot() : null;
+    const spot = fond?.view ?? (town && !inside && bridge.counter.open() ? bridge.counter.spot() : null);
     if (spot === stallView.spot) return;
     stallView.spot = spot ?? null; stallView.turn = spot ? besideThem(spot) : 0; stallView.since = performance.now();
   }
@@ -8370,6 +8372,8 @@ ${lit}`;
       else if (!people.spots.some((k) => k.stall === c && k.by)) add(d * 0.4 + 0.55, inTown('away', `🧺 ${c.who[0]} will be back in a moment`, { ...what, says: `🧺 ${c.who[0]} has only gone for change.` }));
       else found.push([d * 0.4 + 0.2, { type: 'counter', sells: 'list', id: c.id, name: c.name, label: `🛒 See what ${c.who[0]} has`, distance: d, ...what }]);
     }
+    const dog = town.strays?.dog(at.x, at.z, facing);
+    if (dog) add(dog.score, inTown('pet', '🐕 Pet the dog', { b: dog.b }));
     const bench = people.seatNear(at.x, at.z, facing);
     if (bench) add(bench.score, inTown('sit', '🪑 Sit down', { spot: bench.spot }));
     for (const [place, stop, near] of [['bazaar', centre.stop, 3.2], ['corner', centre.corner, 3.2], ['station', centre.station, 5]]) {
@@ -8479,6 +8483,12 @@ ${lit}`;
       seat = { spot: target.spot, t: 0, from: { x: at.x, z: at.z, yaw: facing }, leaving: false, share: 0, turn: seatView(target.spot), since: performance.now() };
       return true;
     }
+    if (target.what === 'pet') {
+      if (!town?.strays || fond) return false;
+      halt(); turnTo = null; const { b } = target;
+      fond = town.strays.fuss(b); fond.view = { x: (at.x + b.x) / 2, z: (at.z + b.z) / 2, yaw: Math.atan2(b.x - at.x, b.z - at.z), off: 0.5 }; // more from the side: there is a dog in front of her
+      return true;
+    }
     if (target.what === 'wave') {
       traffic.hail(target.place); waved = target.stop;
       bridge.announce('🚐 There’s a minibus on its way.');
@@ -8547,6 +8557,16 @@ ${lit}`;
       seat = null;
       stance = 'idle';
     }
+  }
+  /* Down to a dog, and up again; the two of them are in strays.js. */
+  let fond = null;
+  function petStep(dt) {
+    const how = town ? fond.step(dt, at, driving() || going.is()) : null;
+    stance = how?.down ? 'petting' : 'idle';
+    if (!how) { if (fond.b.mate) bridge.announce('🐕 Good dog. It is coming along for a bit.'); fond = null; return; }
+    facing = onFoot.face(facing, how.yaw, dt);
+    fond.on = how.on;
+    if (how.first) cry('pant', fond.b.x, fond.b.z);
   }
   /* In the theatre she is in her seat, or out of it, before the light comes back
      (evening.js); and what is said on the stage is said over whoever says it. */
@@ -8631,7 +8651,8 @@ ${lit}`;
   /* A figure's own hands say where it is; or it is on top of what is in them. */
   function carryParcel() {
     const [x, y, z] = figure.hands();
-    if (armsFull() && !seat) parcel.position.set(0, armful.position.y + 0.98 + 0.21 * armful.children.length, armful.position.z + 0.36);
+    if (doing === 'pet') parcel.position.set(0.44, 0.12 + (armsFull() ? 0.21 * armful.children.length : 0), 0.3); // put down
+    else if (armsFull() && !seat) parcel.position.set(0, armful.position.y + 0.98 + 0.21 * armful.children.length, armful.position.z + 0.36);
     else parcel.position.set(x, y + 0.05, z + 0.11);
   }
 
@@ -9053,17 +9074,21 @@ ${lit}`;
     if (Math.abs(off) < 1.7 && Math.hypot(who.x - at.x, who.z - at.z) < 5) return Math.max(-1, Math.min(1, off)) * (eyes.still ? 0.9 : 0.5);
     return Math.min(1, eyes.still / 2) * 0.55 * Math.sin(eyes.t * 0.41) * Math.sin(eyes.t * 0.77 + 1);
   }
-  const stoop = { x: 0, v: 0 }; let doing = 'idle';
+  const stoop = { x: 0, v: 0 }; let doing = 'idle'; let low = 'pick-up'; // what she got down for
   const wasAt = { x: 0, z: 0 };
   let stepping = 0; // how fast her legs are going, where it is a clip that moves them
   function poseFigure(dt, moving, gone, speed) {
     const full = armsFull(); const parcel = !!town && parcelShown();
-    const got = stoops(stoop, stance === 'crouching', dt);
-    doing = got > 0.25 ? 'pick-up' : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle';
+    if (stance === 'petting') low = 'pet'; else if (stance === 'crouching') low = 'pick-up';
+    const got = stoops(stoop, stance === 'crouching' || stance === 'petting', dt);
+    doing = got > 0.25 ? low : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle';
+    let hand = null;
+    if (fond?.on && doing === 'pet') { const [x, y, z] = fond.on; const [dx, dz, c, s] = [x - at.x, z - at.z, Math.cos(facing), Math.sin(facing)]; hand = [dx * c - dz * s, y - farmer.position.y + 0.05, dx * s + dz * c - 0.05]; } // her wrist, that is
+    if (fond) fond.hand = hand;
     figure.play(dt, {
-      does: doing,
-      speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing, stair: stairHere() }, turn: glance(dt), ahead: onFoot.ahead(), goal: moving ? onFoot.goal() : 0, bank: onFoot.lean(), push: onFoot.push(), arms: onFoot.arms(),
-      sat: seat?.share ?? 0, seat: seat ? seat.spot.high - farmer.position.y : 0.45, crouch: got, full: full || parcel,
+      does: doing, hand,
+      speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing, stair: stairHere() }, turn: fond ? 0 : glance(dt), ahead: onFoot.ahead(), goal: moving ? onFoot.goal() : 0, bank: onFoot.lean(), push: onFoot.push(), arms: onFoot.arms(),
+      sat: seat?.share ?? 0, seat: seat ? seat.spot.high - farmer.position.y : 0.45, crouch: got, full: (full || parcel) && doing !== 'pet',
       far: Math.hypot(camera.position.x - at.x, camera.position.y - farmer.position.y - 1, camera.position.z - at.z),
     });
   }
@@ -9129,6 +9154,7 @@ ${lit}`;
 
     const moving = stance === 'walking' || stance === 'returning';
     if (stance === 'crouching') playClip(FARMER_CLIP.crouching, { once: true, seconds: CROUCH_MS / 1000 });
+    else if (stance === 'petting') playClip(FARMER_CLIP.crouching, { once: true, seconds: 5 });
     else if (seat && !seat.leaving) playClip(FARMER_CLIP.sitting);
     // Her own crates before whatever somebody in Khoni has given her to take.
     else if (armsFull()) playClip(moving ? FARMER_CLIP.lugging : FARMER_CLIP.hefting);
@@ -9155,7 +9181,7 @@ ${lit}`;
     const feet = (inside ? 0 : town ? GROUND : groundAt(at.x, at.z) + kerb(poseDt)) + stepUp(poseDt);
     farmer.position.set(at.x, seat && !figure ? feet + seat.share * (seat.spot.high - SEAT_HIGH - feet) : feet, at.z);
     // Sat down, her crates are on the ground by her knee.
-    if (seat) armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
+    if (seat || doing === 'pet') armful.position.set(0.46, -CRATE_LOW - (farmer.position.y - feet), 0.3);
     else if (figure && armsFull()) { const [x, y, z] = figure.hands(); armful.position.set(x, y - CRATE_LOW - 0.02, z - 0.28); }
     else armful.position.set(0, 0, 0);
     // Into the bend, and forwards as she gets going: a doll all in one piece, and a body from its feet up (gait.js).
@@ -9513,9 +9539,12 @@ ${lit}`;
     /** Other cows and other dogs, somewhere else. */
     khoniStraysAnew: () => khoniBuilt().strays.arrive(),
     khoniCow: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds),
+    /** The dog she is petting: where her hand is to be on it, and where that is, on her own ground. */
+    petting: () => fond && { id: fond.b.id, down: stance === 'petting', to: fond.hand ?? null, hand: figure?.joint('handR') ?? null, doing },
+    khoniDog: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds, 'dog'),
     khoniStrays: () => khoniBuilt().strays.state(),
     khoniBirds: () => khoniBuilt().birds.state(),
-    khoniDogBefore: (car, under, seconds, across) => khoniBuilt().strays.before(car, under, seconds, across),
+    khoniDogBefore: (...how) => khoniBuilt().strays.before(...how),
     /* What the action button does in Khoni, and how things stand there: what
        is being said, what she has been asked, and whether she is sitting. */
     townAct,

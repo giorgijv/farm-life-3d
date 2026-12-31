@@ -42,8 +42,8 @@ test('a telephone gives all of itself to the farm, with a layout for thumbs; a m
 test('nothing played with is out of reach, too small, over anything else or more than it need be', async ({ page }) => {
   test.slow();
   await load(page);
-  // Whoever comes past while the street still says its name brings a button of their own: by chance, and for a moment. Nobody does here.
-  await page.evaluate(() => { const b = window.Farm3DBridge; const was = b.showPrompt; b.showPrompt = (it) => was(it?.what === 'talk' ? null : it); });
+  // Whoever comes past while the street still says its name brings a button of their own, and so does a dog: by chance, and for a moment. Nobody does here.
+  await page.evaluate(() => { const b = window.Farm3DBridge; const was = b.showPrompt; b.showPrompt = (it) => was(['talk', 'pet'].includes(it?.what) ? null : it); });
   const look = () => layout(page);
   for (const state of ['bed', 'street', 'way']) {
     await byTheBed(page); // where the beds are is asked while they are to be asked about
@@ -87,7 +87,7 @@ test('whatever the button can be about has a drawing of its own, and what can on
     const { of, names, draw, crop, crops, told } = window.FarmIcons; const kinds = [
       ...['plant', 'harvest', 'clear', 'unlock'].map((intent) => ({ type: 'plot', intent })), ...['cow', 'chicken', 'sheep'].map((kind) => ({ type: 'animal', kind, intent: 'collect' })), { type: 'animal', kind: 'cow', intent: 'feed' },
       { type: 'store', act: 'take' }, { type: 'store', act: 'back' }, { type: 'privy', act: 'in' }, { type: 'privy', act: 'out' }, { type: 'car' }, { type: 'park' }, { type: 'halt' }, { type: 'enter' }, { type: 'enter', shut: true }, { type: 'leave' }, { type: 'counter' },
-      ...['talk', 'accept', 'deliver', 'key', 'ride', 'sit', 'stand', 'sell', 'shut', 'fetch', 'far'].map((what) => ({ type: 'town', town: true, what })),
+      ...['talk', 'accept', 'deliver', 'key', 'ride', 'sit', 'stand', 'sell', 'pet', 'shut', 'fetch', 'far'].map((what) => ({ type: 'town', town: true, what })),
     ];
     const drawn = kinds.map(of); const shapes = names.map((n) => draw(n));
     return { missing: drawn.filter((n) => !names.includes(n)), alike: shapes.length - new Set(shapes).size, used: new Set(drawn).size, crops, own: new Set(crops.map(crop)).size, sown: Object.keys(window.Farm3DBridge.CROPS ?? {}), told: kinds.filter(told).map((k) => k.what ?? k.type) };

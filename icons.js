@@ -38,6 +38,7 @@
     coins: 'M19 6.5c0 1.7-3.1 3-7 3s-7-1.3-7-3 3.1-3 7-3 7 1.3 7 3zM5 6.5v5.2c0 1.7 3.1 3 7 3s7-1.3 7-3V6.5M5 11.7v5.2c0 1.7 3.1 3 7 3s7-1.3 7-3v-5.2',
     moon: 'M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z',
     seeds: 'M6 4h12v16H6zM6 8h12M12 17.5v-4.3M12 13.2c0-1.9-1.2-2.7-3-2.7 0 1.9 1.1 2.7 3 2.7zM12 12.6c0-1.4 1-2.1 2.7-2.1 0 1.5-1 2.1-2.7 2.1',
+    pet: 'M12 12.2c-2.7 0-5.2 2.6-5.2 4.9 0 1.6 1.2 2.6 2.7 2.6 1 0 1.6-.5 2.5-.5s1.5.5 2.5.5c1.5 0 2.7-1 2.7-2.6 0-2.3-2.5-4.9-5.2-4.9zM5 12.8a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8zM19 12.8a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8zM9.4 8.3a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8zM14.6 8.3a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8z',
     look: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.2 15.2L20 20',
     menu: 'M5 7h14M5 12h14M5 17h14',
   };
@@ -56,7 +57,7 @@
 
   const PLOT = { plant: 'sow', harvest: 'pick', clear: 'spade', unlock: 'open' };
   const GIVES = { cow: 'milk', chicken: 'egg', sheep: 'wool' };
-  const TOWN = { talk: 'talk', short: 'talk', accept: 'yes', deliver: 'give', far: 'car', fetch: 'home', key: 'key', ride: 'bus', wave: 'bus', sit: 'seat', stand: 'up', sell: 'coins', bare: 'pick', away: 'pick', shut: 'lock' };
+  const TOWN = { talk: 'talk', short: 'talk', accept: 'yes', deliver: 'give', far: 'car', fetch: 'home', key: 'key', ride: 'bus', wave: 'bus', sit: 'seat', stand: 'up', sell: 'coins', bare: 'pick', away: 'pick', shut: 'lock', pet: 'pet' };
   /** What there is nothing to be done about but to be told: said, and not a button to look at. */
   const TOLD = new Set(['far', 'fetch', 'short', 'away', 'bare', 'shut']);
   function of(t) {

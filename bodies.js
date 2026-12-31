@@ -385,6 +385,7 @@ const both = (arm, elbow, out, roll, more = {}) => ({ armL: arm, armR: arm, elbo
 const DOES = {
   idle: { armL: 0.02, armR: 0.05, elbowL: -0.20, elbowR: -0.29, outL: 0.095, outR: 0.115, rollL: 0.10, rollR: 0.16 }, // loose, and not the same on both sides
   'pick-up': both(-0.95, -0.50, 0.10, 0.15, { lean: 0.55, nod: 0.25 }),
+  pet: { armR: -0.95, elbowR: -0.45, outR: 0.02, rollR: 0.1, armL: -0.62, elbowL: -0.75, outL: 0.08, rollL: 0.3, lean: 0.34, nod: 0.34 }, // one hand for the dog, and one on her knee
   heft: both(-0.40, -0.52, 0.22, 0.05, { lean: -0.05, nod: 0.05 }), // a crate by its ends
   hold: both(-0.20, -0.92, 0.06, 0.02, { lean: -0.02, nod: 0.08 }), // a box by its sides
   sit: both(-0.14, -1.02, 0.09, 0.25, { lean: 0.04 }),
@@ -403,7 +404,7 @@ export function buildFigure(stock, as, more = {}) {
   const crowd = buildCrowd({ ...stock, near: LEVELS }, { most: 1, name: 'body', lined: true, ...more }); // who is looked at is not to be stinted
   const b = { ...atEase(), tall: as.tall, girth: as.girth, apart: as.apart, hip: as.hip, beat: more.beat ?? 1 };
   const q = Array.from({ length: POSE }, () => ({ x: 0, v: 0 }));
-  const look = { x: 0, v: 0 }; let idle = 0;
+  const look = { x: 0, v: 0 }; let idle = 0; const to = [0, 0, 0]; const REACH = [N.armR, N.elbowR, N.rollR];
   return {
     object: crowd.group, crowd, b, as,
     /** One picture's worth: `does` is a name above; `speed` how fast they are
@@ -413,8 +414,9 @@ export function buildFigure(stock, as, more = {}) {
         how far they have `gone` since the last picture and where they are `at`
         ({ x, z, yaw }), and their feet stay on that ground; how fast they mean to go
         (`goal`); and `bank`, `push` and `arms` are what of them is still on its way
-        (legs.js, `seen`), and `ahead` how far round their head is already. */
-    play(dt, { does = 'idle', speed = 0, sat = 0, seat = 0.45, crouch = 0, full = false, turn = 0, ahead = 0, far = 0, talking = false, gone = null, at = null, bank = 0, push = 0, arms = 0, goal }) {
+        (legs.js, `seen`), and `ahead` how far round their head is already. `hand` is
+        what their right hand is to be on. */
+    play(dt, { does = 'idle', speed = 0, sat = 0, seat = 0.45, crouch = 0, full = false, turn = 0, ahead = 0, far = 0, talking = false, gone = null, at = null, bank = 0, push = 0, arms = 0, goal, hand = null }) {
       b.t += dt;
       idle = does === 'idle' && b.stride < 0.05 && !full ? idle + dt : 0;
       const want = DOES[gone !== null && idle ? waiting(idle) : does];
@@ -436,8 +438,15 @@ export function buildFigure(stock, as, more = {}) {
       b.free = full ? NONE : BOTH;
       if (!full) { b.p[N.armL] += arms; b.p[N.armR] += arms * 0.9; b.p[N.elbowL] -= Math.max(0, -arms) * 0.5; b.p[N.elbowR] -= Math.max(0, -arms) * 0.5; }
       b.p[N.turn] = (look.x + ahead) * 0.75; b.p[N.twist] += (look.x + ahead) * 0.3;
+      for (let i = 0; i < 3; i += 1) { if (!hand) to[i] = near(to[i], 0, 8); b.p[REACH[i]] += to[i]; }
       if (talking) b.p[N.mouth] = Math.max(0, 0.45 + 0.35 * Math.sin(b.t * 17) + 0.35 * Math.sin(b.t * 11.3));
       crowd.begin(); crowd.add(as, b, far); crowd.end();
+      if (!hand) return;
+      /* Her right hand to where it is wanted, on her own ground: the elbow as far open as that is off,
+         the arm as far up, and turned as far in. What is still wanting goes into the next picture. */
+      const f = stock.figures.get(as.figure); const [s, h] = [jointAt(f, crowd.rows, 0, 'armR'), jointAt(f, crowd.rows, 0, 'handR')];
+      const [u, v] = [h, hand].map((q) => { const [x, y, z] = [q[0] - s[0], q[1] - s[1], q[2] - s[2]]; const flat = Math.hypot(y, z); return [Math.atan2(z, -y), Math.hypot(flat, x), Math.atan2(x, flat)]; });
+      const k = 1 - Math.exp(-12 * dt); to[0] -= wrapped(v[0] - u[0]) * k; to[1] = Math.max(-1.7, Math.min(0.4, to[1] + (v[1] - u[1]) * 4 * k)); to[2] = Math.max(-0.4, Math.min(1.3, to[2] + (v[2] - u[2]) * 3 * k));
     },
     /** Where one of their joints has got to, from the ground they stand on. */
     joint: (name) => jointAt(stock.figures.get(as.figure), crowd.rows, 0, name),

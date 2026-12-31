@@ -10025,6 +10025,24 @@ And a fourth lived on that luck. The test of who is in the way of her car (§133
 to stand her beside. It brings its own. With that, every fault it is there for was put back once more, and one of the twelve went by unseen: a dog that gets out on the side where the parked car is. It had
 been put so close to that car that it could not go there if it wanted to. It stands nearer the middle now, and all twelve are noticed.
 
+## 144. A dog in the street, petted
+
+"Add possibilities to pet dogs in the street." There are always one or two of them loose (`strays.js`). Going up to one brings the button *🐕 Pet the dog*, and a touch on the dog itself is as good:
+she goes to it, and after it, if it has not waited.
+
+- **It is two of them doing something.** She gets down on one knee. It turns to her where it stands and comes as near as her hand is long. Every other dog sits down for it. It looks up, and its tail goes. After
+  4.6 seconds she gets up again, and it goes along with her for a while, from 14 seconds to half a minute, and then has something else to do.
+- **The hand goes to the dog.** Both of them move, neither is the same size as the next, and the ground of a street is not a stage. An arm that was only played went through its muzzle or stroked the air over
+  it. So the dog says where the hand is to be, between its ears and its neck and back again, and the arm is steered there, shoulder, roll and elbow, by what is still missing (`REACH` in `bodies.js`). It is
+  within 6 cm nearly always. She does not face the dog but a third of a radian past it. That way it is at her right hand and not at her chest.
+- **One wants to see it.** The camera behind her sees a back. It comes round to the side as it does when she talks to somebody (`besideThem` in `scene.js`), and keeps a little off, so that both of them are in the picture.
+- **Everything else goes on.** The stick gets her up at once. A car coming gets the dog out of the way, petted or not: what is held to be petted does not hold up the traffic. What she carries is put down
+  beside her for as long. A cow is not a dog.
+- **On simple graphics** there is a doll of one piece, and no arm to steer. It bends down as it does for picking something up.
+
+What was wrong on the way there: a dog left over from the last case of a test was counted as the next one's. And of thirteen faults put in on purpose two went by unseen. One was that the camera stays where it is:
+the test had put the dog so far to the left that the camera was beside her already. The other was that she does not go after a dog that has walked on: the test's dog had not. Both are asked properly now.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -116,7 +116,7 @@ test('with everything going at once it is never too loud, and it stops when nobo
   await booth(page);
   const got = await page.evaluate(async () => {
     const cars = [1, 2, 3, 4, 5, 6].map((k) => ({ key: k, x: k * 2, z: 3, v: 9, kind: 'truck' })); const all = { wind: 6, leaves: 1, rain: 1, under: 'car', own: { v: 10, push: 1, kind: 'jeep' }, crowd: { many: 30, x: 2, z: 3 }, cars };
-    const cries = ['caw', 'bark', 'moo', 'baa', 'cluck', 'wings'].map((c) => [1, (s) => s.call(c, { x: 1, z: 1 })]); const { l, r } = await window.hear(3, all, cries); let most = 0; for (const c of [l, r]) for (const v of c) most = Math.max(most, Math.abs(v));
+    const cries = ['caw', 'bark', 'moo', 'baa', 'cluck', 'wings', 'pant'].map((c) => [1, (s) => s.call(c, { x: 1, z: 1 })]); const { l, r } = await window.hear(3, all, cries); let most = 0; for (const c of [l, r]) for (const v of c) most = Math.max(most, Math.abs(v));
     const left = await window.hear(5, (t) => (t < 1.5 ? all : null)); return { most, during: window.dB(left.l, 0.8, 1.5), after: window.dB(left.l, 4.2, 5) };
   });
   expect(got.most).toBeLessThan(0.62); expect(got.during).toBeGreaterThan(-35); expect(got.after).toBeLessThan(got.during - 45);

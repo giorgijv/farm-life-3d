@@ -14,12 +14,15 @@
  */
 import * as THREE from 'three';
 import { atGrass, coat, stir, WOLF } from './beasts.js';
+import { BONES, bearBeast, placeOf } from './paces.js';
 
 const SORTS = {
   cow: { most: 4, wide: 0.55, pace: 0.55, coats: ['#7a4a2c', '#2b2522', '#b98d5c', '#8f3f22', '#d8cdbb'] },
   dog: { most: 7, wide: 0.24, pace: 1.35, coats: ['#b98a52', '#2a2624', '#d9d2c4', '#6b4a30', '#8a7a68'] },
 };
 const TAU = Math.PI * 2;
+const HAND = 0.78; // from her to the dog she is petting, and
+const PETTED = 4.6; // for how many seconds
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function shape(kind) {
@@ -273,8 +276,14 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       b.do = 'walk'; b.way = null; b.until = clock + 1;
       break;
     }
+    if (dodging) b.fuss = false;
+    let round = 0; // how far it has turned where it stands
     if (tx === null) {
-      if (b.mate > 0 && her.foot) { // along with her
+      if (b.fuss) { // up to her hand, and there it stays
+        b.do = 'stand'; b.way = null; b.until = clock + 3;
+        if (near > HAND + 0.1) { [tx, tz] = [her.x, her.z]; pace = Math.min(1.7, 0.35 + (near - HAND) * 2.4); }
+        else { round = wrap(Math.atan2(her.x - b.x, her.z - b.z) - b.yaw) * (1 - Math.exp(-6 * dt)); b.yaw += round; }
+      } else if (b.mate > 0 && her.foot) { // along with her
         b.mate -= dt;
         if (near > 1.7) { [tx, tz] = [her.x, her.z]; pace = near > 4 ? 3.4 : 1.7; }
         if (near > 14 || b.mate <= 0) { b.mate = 0; b.do = 'stand'; b.until = clock + 3; b.had = clock; }
@@ -322,7 +331,8 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       b.z += pz * k - px * s;
     }
     // She can lean on a cow. A dog makes room.
-    if (!cow && near < 0.55 && near > 1e-3) { b.x += ((b.x - her.x) / near) * (0.55 - near); b.z += ((b.z - her.z) / near) * (0.55 - near); }
+    const room = b.fuss ? HAND : 0.55; const back = near > 1e-3 && near < room ? Math.min(room - near, b.fuss ? dt : 1) / near : 0;
+    if (!cow && back) { b.x += (b.x - her.x) * back; b.z += (b.z - her.z) * back; }
     const went = Math.hypot(b.x - ox, b.z - oz);
     if (dodging) b.pinned = went < 0.2 * dt && b.lie < 0.05 ? (b.pinned ?? 0) + dt : 0; else b.goes = 0;
     // Into the side of a car and out again is not getting anywhere either.
@@ -334,16 +344,16 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     b.nod += (down - b.nod) * (1 - Math.exp(-3 * dt));
     if (!herd) b.lie += ((b.do === 'lie' && !b.mate ? 1 : 0) - b.lie) * (1 - Math.exp(-3.5 * dt));
     if (herd) {
-      const p = poseOf(b); const sits = !cow && b.do === 'stand' && Math.sin(b.id * 7 + Math.floor(b.until)) > 0.1 && b.until - clock < 60 && !b.fright;
+      const p = poseOf(b); const sits = b.fuss ? b.held && b.id % 2 > 0 : !cow && b.do === 'stand' && Math.sin(b.id * 7 + Math.floor(b.until)) > 0.1 && b.until - clock < 60 && !b.fright;
       const eyes = her.foot && near < 5 && (b.mate || b.do === 'stand') ? wrap(Math.atan2(her.x - b.x, her.z - b.z) - b.yaw) : null;
       Object.assign(p, { x: b.x, z: b.z, yaw: b.yaw });
       stir(herd.figure(b.kind), p, dt, {
         does: b.do === 'lie' && !b.mate ? 'lie' : b.do === 'graze' ? 'graze' : b.do === 'sniff' ? 'eat' : sits && !b.mate ? 'sit' : 'stand', down: 0.92,
-        speed: went / dt, towards: tx === null ? null : Math.atan2(tx - b.x, tz - b.z), turn: eyes === null ? null : Math.max(-1.2, Math.min(1.2, eyes)), glad: b.mate > 0,
+        speed: Math.max(went, Math.abs(round) * 0.25) / dt, look: b.fuss ? -0.3 + 0.1 * Math.sin(clock * 2.3) : 0, towards: tx === null ? null : Math.atan2(tx - b.x, tz - b.z), turn: eyes === null ? null : Math.max(-1.2, Math.min(1.2, eyes + (b.held ? 0.22 * Math.sin(clock * 1.7 + b.beat) : 0))), glad: b.fuss || b.mate > 0,
       });
       b.lie = p.lie; b.wet = Math.max(0, Math.min(1, (b.wet ?? 0) + (raining ? 0.06 : -0.01) * dt));
     }
-    b.tail = cow ? 0.35 * Math.sin(clock * 1.7 + b.beat) * Math.max(0, Math.sin(clock * 0.5 + b.beat)) : (b.mate ? 0.8 : 0.25) * Math.sin(clock * (b.mate ? 17 : 6) + b.beat);
+    b.tail = cow ? 0.35 * Math.sin(clock * 1.7 + b.beat) * Math.max(0, Math.sin(clock * 0.5 + b.beat)) : (b.mate || b.fuss ? 0.8 : 0.25) * Math.sin(clock * (b.mate || b.fuss ? 17 : 6) + b.beat);
     Object.assign(b.solid, { x: b.x, z: b.z });
   }
   function rest(b) {
@@ -362,8 +372,48 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
   const poseOf = (b) => (b.pose ??= Object.assign(atGrass(b.kind, b.size, b.beat), { x: b.x, y: 0.05, z: b.z, yaw: b.yaw, lie: b.lie }));
   const coatOf = (b) => (b.as ??= coat(b.kind, (b.id * 0.6180339 + 0.31) % 1, (b.beat * 3.7) % 1));
 
+  /** Where her hand goes on that one: from between its ears down the back of its neck, and up again. */
+  const bones = new Float32Array(BONES * 12); const [brow, neck] = [[0, 0, 0], [0, 0, 0]];
+  function stroke(b) {
+    if (!herd) return null;
+    bearBeast(herd.figure('dog'), poseOf(b), bones); const k = 0.5 - 0.5 * Math.cos(clock * 3.6);
+    placeOf(bones, 0, 5, [0, 0.70, 0.42], brow); placeOf(bones, 0, 4, [0, 0.66, 0.31], neck);
+    return brow.map((v, i) => v + (neck[i] - v) * k);
+  }
+  let last = null; // the dog that could be petted, a moment ago
   const api = {
     meshes,
+    /** The dog that whoever stands there and faces that way could pet, and how near to hand it is
+        (as people.nearby; but there is hardly anything that does not come first). One that has only just gone by still hears that it is wanted. */
+    dog(x, z, yaw) {
+      let best = null;
+      for (const b of list) {
+        if (b.kind !== 'dog' || b.goes || b.v > 2.6) continue;
+        const [d, a] = [Math.hypot(b.x - x, b.z - z), Math.abs(wrap(Math.atan2(b.x - x, b.z - z) - yaw))];
+        if (d > 1.9 || (a > 1.4 && d > 0.8)) continue;
+        const score = 1 + d * 0.6 + Math.min(a, 1.5) * 0.4;
+        if (!best || score < best.score) best = { b, score };
+      }
+      if (best) last = { b: best.b, till: clock + 1.2 };
+      else if (last && clock < last.till && list.includes(last.b) && !last.b.goes && Math.hypot(last.b.x - x, last.b.z - z) < 3) best = { b: last.b, score: 2 };
+      return best;
+    },
+    /** She makes a fuss of that one. It comes to her hand, and she gets down to it; `step` is
+        a little later, with where she is and whether she is wanted elsewhere, and says which way
+        she faces (it is a little to her right, where that hand is) and whether she is down. Null when it is over. */
+    fuss(b) {
+      let [t, held] = [0, 0]; b.fuss = true; b.held = false; b.mate = 0;
+      const over = () => { if (b.fuss && held > 1) { b.mate = range(14, 34); b.had = clock; } b.fuss = b.held = false; return null; };
+      return { b, step(dt, { x, z }, wanted) {
+        t += dt;
+        const off = Math.hypot(b.x - x, b.z - z);
+        // A car came, or it is held up behind something, or she has other things to do.
+        if (!b.fuss || wanted || !list.includes(b) || off > 4 || (!held && t > 5) || held > PETTED) return over();
+        const yaw = Math.atan2(b.x - x, b.z - z);
+        if (held || (off < HAND + 0.13 && Math.abs(wrap(yaw + Math.PI - b.yaw)) < 0.4)) { held += dt; b.held = true; }
+        return { yaw: yaw + 0.32, down: held > 0, first: held > 0 && held <= dt, on: held ? stroke(b) : null };
+      } };
+    },
     get herd() { return herd; },
     /** The real ones have come. */
     embody(it) {
@@ -387,10 +437,10 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
       }
     },
     arrive() { list.length = 0; filled = false; },
-    /** Stands a cow somewhere for a while: what a car does about it is a thing
+    /** Stands a cow somewhere for a while, or a dog: what a car does about it is a thing
         to be tested, and they are seldom where they are wanted. */
-    stand(x, z, seconds) {
-      const b = list.find((k) => k.kind === 'cow');
+    stand(x, z, seconds, kind = 'cow') {
+      const b = list.find((k) => k.kind === kind);
       if (b) Object.assign(b, { x, z, do: 'stand', until: clock + seconds, lie: 0, way: null });
       return !!b;
     },
@@ -468,13 +518,13 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
     },
     /** A dog a step in front of that car, lying there or on its way under it; or
         `across` from the corner of it, on its way through. How long, of so many
-        seconds, it was where the car would go. */
-    before(car, under, seconds, across = 0) {
+        seconds, it was where the car would go; and if it is being `petted`, whether it still is. */
+    before(car, under, seconds, across = 0, petted = false) {
       const [was, theirs] = [clock, cars];
       const [s, k] = [Math.sin(car.heading), Math.cos(car.heading)];
       const at = (along) => ({ x: car.x + s * along, z: car.z + k * along });
       const { x, z } = at(across ? car.long - 0.3 : car.long + 0.7);
-      const b = Object.assign(made('dog', x + k * across, z - s * across), { until: clock + 1e3 }, under ? { do: 'walk', way: [across ? { x: x - k * across * 4, z: z + s * across * 4 } : at(-car.long - 6)] } : { do: 'lie', lie: 1 });
+      const b = Object.assign(made('dog', x + k * across, z - s * across), { until: clock + 1e3 }, under ? { do: 'walk', way: [across ? { x: x - k * across * 4, z: z + s * across * 4 } : at(-car.long - 6)] } : { do: 'lie', lie: 1 }, petted && { fuss: true });
       let there = 0;
       for (let t = 0; t < seconds; t += 0.05) {
         cars = [{ ...car, waited: car.waited && car.waited + t }]; clock += 0.05; step(b, 0.05);
@@ -483,9 +533,9 @@ export function buildStrays({ town, uniforms, seed = 23 }) {
         if (aside < 0.4 && ahead > -1.2 && ahead < 1.7) there += 0.05;
       }
       [clock, cars] = [was, theirs];
-      return there;
+      return petted ? [there, b.fuss] : there;
     },
-    state: () => list.map((b) => ({ id: b.id, kind: b.kind, do: b.do, x: b.x, z: b.z, yaw: b.yaw, v: b.v, lie: b.lie, mate: b.mate > 0, onRoad: streets.onRoad(b.x, b.z, -0.2) })),
+    state: () => list.map((b) => ({ id: b.id, kind: b.kind, do: b.do, x: b.x, z: b.z, yaw: b.yaw, v: b.v, lie: b.lie, mate: b.mate > 0, fuss: !!b.fuss, held: !!b.held, sit: b.pose?.sit ?? 0, onRoad: streets.onRoad(b.x, b.z, -0.2) })),
   };
   return api;
 }

@@ -373,7 +373,8 @@ People walk to the shops, sell from the stalls, play backgammon in the park,
 sit by their gates, stop to talk, look up as the farmer goes by, and get out
 of the way of her car. There is traffic, which keeps right, queues, stops for
 people and has its lights on at night, a yellow minibus that calls at the
-bazaar, and now and then a cow in the road that everybody waits for.
+bazaar, and now and then a cow in the road that everybody waits for. The dogs
+that are loose there can be petted: one of them goes along with her for a while then.
 The **bus station** is where the map has it, on P. Kakabadze Street: a yard of
 old asphalt with a platform under a tin roof, a row of painted kiosks, and a
 ticket office with a clock that is right and a board of what leaves next. Every
@@ -1273,6 +1274,9 @@ everybody is where they would be at that hour and can get there on foot, that th
 what was said to them, and that what they say fits on a phone. `tests/tales.spec.js` plays the
 story of each of them, and what it does to the farm and to the night; `tests/feast.spec.js` the
 other letter, telling all four of them, and the evening under the grapes, missed and not missed.
+
+`tests/dogs.spec.js` pets a dog in the street: that her hand is on its head and not in it, that
+she is seen from the side meanwhile, that the stick gets her up and a car gets the dog away.
 
 `tests/hand.spec.js` holds what lies over the picture on a telephone to its measures, on
 seven sizes of screen and in wide letters: nothing one plays with further than 200 px
