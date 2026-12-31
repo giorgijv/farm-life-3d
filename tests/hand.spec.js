@@ -42,6 +42,8 @@ test('a telephone gives all of itself to the farm, with a layout for thumbs; a m
 test('nothing played with is out of reach, too small, over anything else or more than it need be', async ({ page }) => {
   test.slow();
   await load(page);
+  // Whoever comes past while the street still says its name brings a button of their own: by chance, and for a moment. Nobody does here.
+  await page.evaluate(() => { const b = window.Farm3DBridge; const was = b.showPrompt; b.showPrompt = (it) => was(it?.what === 'talk' ? null : it); });
   const look = () => layout(page);
   for (const state of ['bed', 'street', 'way']) {
     await byTheBed(page); // where the beds are is asked while they are to be asked about
