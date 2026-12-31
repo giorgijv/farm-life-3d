@@ -10107,7 +10107,7 @@ Tried at six doors, from seven ways of facing, at five lengths of picture from a
 to three, and held on to for twelve seconds: 47 of the 210 went wrong, and none does.
 
 Three tests counted pictures where they meant time: how many steps of a stair she was seen on, how often
-a hand was measured on a dog's head, and how long it takes to walk up to twice two hundred and forty places. They ask for as many as a slow machine has.
+a hand was measured on a dog's head, and how long it takes to walk up to twice two hundred and forty places. They ask for as many as a slow machine has, or go by her steps and not by the pictures of them, and from square in front of a door: with a picture or two in between the camera swings, and she comes out again half a metre beside it.
 
 ## Verified, not assumed
 

@@ -135,13 +135,14 @@ test.describe('The neighbours: their houses', () => {
         // Under it, by the wall, there is nothing to knock at; and if she is put up there it is the floor that she is on.
         const [a, b] = [Math.sin(h.yaw), Math.cos(h.yaw)]; s.putHerAt(h.gate.x + a * 1.2, h.gate.z + b * 1.2, h.yaw + Math.PI); await frame(); const below = [s.house().up, s.reachable()?.type ?? null];
         // Sent to the door from the street she takes the stair, a step at a time, and is let in there.
-        s.goTo(knock.x, knock.z); const heights = [0]; const until = performance.now() + 90_000; while (near() > 0.35 && performance.now() < until) { s.walkOn(0.1); await frame(); const u = s.house().up; if (u !== heights.at(-1)) heights.push(u); }
+        // And looked at twenty times in each second of it, all in one go: once a picture was three steps at a time where there are few of those.
+        s.goTo(knock.x, knock.z); const heights = [0]; for (let k = 0; k < 1200 && near() > 0.35; k += 1) { s.walkOn(0.05); const u = s.house().up; if (u !== heights.at(-1)) heights.push(u); }
         for (let i = 0; i < 20; i += 1) { s.walkOn(0.05); await frame(); } const at = { near: near(), up: s.house().up, label: s.reachable()?.label ?? s.reachable()?.name, type: s.reachable()?.type, id: s.reachable()?.id };
         await s.roomsReady(); const went = s.enter(`k-${k}`); const { room } = { room: s.interior()?.id }; s.leave(); await frame(); await frame();
         return { below, up, at, steps: heights.length, most: Math.max(...heights.slice(1).map((v, i) => Math.abs(v - heights[i]))), went, room, out: [near(), s.house().up], name };
       }, [who, who]);
       expect(r.below[0], who).toBe(0); expect(r.up, who).toBeCloseTo(high, 2); expect(r.at, who).toMatchObject({ type: 'enter', id: `k-${who}` }); expect(r.at.up, who).toBeCloseTo(high, 2); expect(r.at.near, who).toBeLessThan(0.5);
-      expect(r.steps, who).toBeGreaterThan(3); expect(r.most, who).toBeLessThan(0.6); /* so many as there were pictures of */ expect([r.went, r.room], who).toEqual([true, `k-${who}`]); expect(r.out[0], who).toBeLessThan(1); expect(r.out[1], who).toBeCloseTo(high, 2);
+      expect(r.steps, who).toBeGreaterThan(6); expect(r.most, who).toBeLessThan(0.1); expect([r.went, r.room], who).toEqual([true, `k-${who}`]); expect(r.out[0], who).toBeLessThan(1); expect(r.out[1], who).toBeCloseTo(high, 2);
     }
   });
 

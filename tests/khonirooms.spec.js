@@ -71,11 +71,14 @@ for (const [half, SHOPS] of HALVES) test(`${half}: pushed on into the door she i
   const got = await page.evaluate(async (ids) => {
     const s = window.Farm3DScene; const out = [];
     for (const id of ids) {
-      await new Promise((r) => setTimeout(r, 650)); const d = window.before(id); s.khoniStandBehind(d.x + d.out.x * 0.9, d.z + d.out.z * 0.9, Math.atan2(-d.out.x, -d.out.z)); await window.pictures(2); const o = { id };
-      for (let k = 0; k < 12 && !s.interior(); k += 1) { s.pushOn(0, -1, 0.15); s.drive(0, -1); await window.pictures(2); } s.pushOn(0, -1, 1.2); o.in = s.interior()?.id ?? null; o.straight = Math.cos(s.farmerAt().facing - Math.PI) > 0.95; // on into the room, whichever way the street runs that it is in
+      await new Promise((r) => setTimeout(r, 650)); const square = () => { const d = window.before(id); s.khoniStandBehind(d.x + d.out.x * 0.9, d.z + d.out.z * 0.9, Math.atan2(-d.out.x, -d.out.z)); return d; };
+      square(); await window.pictures(2); const d = square(); const o = { id };
+      // By her steps, and from square in front of it: in so many pictures of a slow machine the camera had swung round a little, she went in askew, and came straight back half a metre beside the door.
+      for (let k = 0; k < 40 && !s.interior(); k += 1) s.pushOn(0, -1, 0.1); s.pushOn(0, -1, 1.2); o.in = s.interior()?.id ?? null; o.straight = Math.cos(s.farmerAt().facing - Math.PI) > 0.95; // on into the room, whichever way the street runs that it is in
       await new Promise((r) => setTimeout(r, 450)); // not twice through it in one push
-      for (let k = 0; k < 30 && s.interior(); k += 1) { s.pushOn(0, 1, 0.15); s.drive(0, 1); await window.pictures(2); } s.drive(0, 0); o.out = !s.interior();
+      for (let k = 0; k < 60 && s.interior(); k += 1) s.pushOn(0, 1, 0.1); o.out = !s.interior();
       const { x, z } = s.farmerAt(); s.pushOn(0, 1, 1); await window.pictures(2); const b = s.farmerAt(); o.on = !s.interior() && ((b.x - x) * d.out.x + (b.z - z) * d.out.z) / Math.hypot(b.x - x, b.z - z) > 0.8; out.push(o); // straight on, and not along the wall
+      if (s.interior()) s.leave(); // so that it is the one she is stuck in that is named, and not the next
     }
     return out;
   }, Object.keys(SHOPS));
