@@ -108,15 +108,14 @@ for (const [farm, more] of [['new', { ...bare, pasture: false, coins: 95 }], ['w
   });
 }
 
-test('it is put away with a stroke, by its cross, by touching the farm, and by the telephone’s own way back', async ({ page }) => {
-  test.setTimeout(120_000); // twenty seconds, or fifty where three others are at it
+const open = async (page, what = 'market') => { await page.evaluate((w) => document.querySelector(`.tab-btn[data-tab="${w}"]`).click(), what); expect(await up(page)).toBe(true); await still(page); };
+
+test('it is put away with a stroke, and by one that is long enough', async ({ page }) => {
+  test.setTimeout(120_000);
   await load(page);
-  const open = async (what = 'market') => { await page.evaluate((w) => document.querySelector(`.tab-btn[data-tab="${w}"]`).click(), what); expect(await up(page)).toBe(true); await still(page); };
-  const her = () => page.evaluate(() => window.Farm3DScene.farmerAt());
-  const at = await her();
-  await open(); await stroke(page, [195, 230], [0, 160]); await expect.poll(() => up(page)).toBe(false);
+  await open(page); await stroke(page, [195, 230], [0, 160]); await expect.poll(() => up(page)).toBe(false);
   // Not by a little, and then it is where it was.
-  await open(); await stroke(page, [195, 230], [0, 40], { each: 60 }); await page.waitForTimeout(300); expect(await up(page)).toBe(true);
+  await open(page); await stroke(page, [195, 230], [0, 40], { each: 60 }); await page.waitForTimeout(300); expect(await up(page)).toBe(true);
   expect(await page.evaluate(() => document.body.style.getPropertyValue('--pull'))).toBe('0px');
   // The farm comes down with it while it is held.
   const cdp = await stroke(page, [195, 230], [0, 80], { over: false }); expect(await page.evaluate(() => Math.round(document.getElementById('sheetTop').getBoundingClientRect().top))).toBeGreaterThan(270); expect(await page.evaluate(() => window.Farm3DBridge.covered().bottom)).toBeLessThan(0.66);
@@ -125,19 +124,26 @@ test('it is put away with a stroke, by its cross, by touching the farm, and by t
   await stroke(page, [195, 640], [0, -260]); await expect.poll(() => page.evaluate(() => document.getElementById('marketTab').scrollTop)).toBeGreaterThan(100);
   await stroke(page, [195, 420], [0, 120], { each: 30 }); await page.waitForTimeout(250); expect(await up(page)).toBe(true);
   await page.evaluate(() => { document.getElementById('marketTab').scrollTop = 0; }); await stroke(page, [195, 420], [0, 200]); await expect.poll(() => up(page)).toBe(false);
-  await open(); await page.locator('#sheetDown').tap(); expect(await up(page)).toBe(false);
+  // On its side it goes the way it came.
+  await page.setViewportSize({ width: 844, height: 390 }); await open(page); await stroke(page, [560, 25], [150, 0]); await expect.poll(() => up(page)).toBe(false);
+  await open(page, 'animals'); await stroke(page, [500, 200], [180, 8]); await expect.poll(() => up(page)).toBe(false);
+});
+
+test('and by its cross, by touching the farm, and by the telephone’s own way back', async ({ page }) => {
+  test.setTimeout(120_000);
+  await load(page);
+  const her = () => page.evaluate(() => window.Farm3DScene.farmerAt());
+  const at = await her();
+  await open(page); await page.locator('#sheetDown').tap(); expect(await up(page)).toBe(false);
   // The map and what is written under it are there again as soon as the sheet is gone, under the same finger: and it was not they that were touched.
-  for (const [x, y] of [[200, 120], [330, 50], [330, 120]]) { await open(); await page.touchscreen.tap(x, y); await expect.poll(() => up(page)).toBe(false); await page.waitForTimeout(120); await expect(page.locator('#townMap')).not.toHaveClass(/open/); expect(await page.evaluate(() => window.Farm3DScene.going().on)).toBe(false); }
+  for (const [x, y] of [[200, 120], [330, 50], [330, 120]]) { await open(page); await page.touchscreen.tap(x, y); await expect.poll(() => up(page)).toBe(false); await page.waitForTimeout(120); await expect(page.locator('#townMap')).not.toHaveClass(/open/); expect(await page.evaluate(() => window.Farm3DScene.going().on)).toBe(false); }
   await page.locator('#townMap').tap(); await expect(page.locator('#townMap')).toHaveClass(/open/); await page.keyboard.press('Escape'); await expect(page.locator('#townMap')).not.toHaveClass(/open/); // but by itself it is
   // Back: once for the sheet, once for the menu, once for the map; and the farm is still there.
   const url = page.url();
-  await open(); await page.goBack({ waitUntil: 'commit' }).catch(() => {}); await expect.poll(() => up(page)).toBe(false);
+  await open(page); await page.goBack({ waitUntil: 'commit' }).catch(() => {}); await expect.poll(() => up(page)).toBe(false);
   await page.locator('#menuBtn').tap(); await page.evaluate(() => window.history.back()); await expect.poll(() => page.evaluate(() => document.body.classList.contains('menu'))).toBe(false);
   await page.locator('#townMap').tap(); await expect(page.locator('#townMap')).toHaveClass(/open/); await page.evaluate(() => window.history.back()); await expect(page.locator('#townMap')).not.toHaveClass(/open/);
   expect(page.url()).toBe(url); await expect(page.locator('body')).toHaveClass(/hand/); expect(await her()).toEqual(at);
-  // On its side it goes the way it came.
-  await page.setViewportSize({ width: 844, height: 390 }); await open(); await stroke(page, [560, 25], [150, 0]); await expect.poll(() => up(page)).toBe(false);
-  await open('animals'); await stroke(page, [500, 200], [180, 8]); await expect.poll(() => up(page)).toBe(false);
 });
 
 test('trade is on one and the settings on another; in the page they are together as they were', async ({ page }) => {
