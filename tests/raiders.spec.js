@@ -116,15 +116,16 @@ test('a dog runs out at the wolf and a cat at the crows, and they go home after'
   });
   await load(page, { plots: field(3), sheep, dogs: on(21), cats: on(22) }, '/?graphics=medium');
   expect(await page.evaluate(() => window.Farm3DScene.herded())).toBe(true);
-  // The traffic comes after the animals, and what draws that is not to be taken for something of theirs.
   await page.evaluate(() => window.Farm3DScene.peopled());
   const got = await page.evaluate(async () => {
     const s = window.Farm3DScene; window.put(12.8, 17); const o = {};
-    // What draws a crow, a wolf and a storm is ready before there is one: nobody waits for it.
+    /* What draws a crow, a wolf and a storm is ready before there is one: nobody waits for it.
+       Theirs, by name. The shadow of the first car that goes by outside is made when it does, and that may be at any time. */
+    const theirs = (from) => [...new Set(window.made.slice(from).filter((n) => /^(crows|beasts|gale)/.test(n)))].sort();
     const drawn = async () => { const to = s.drawn() + 3; while (s.drawn() < to) await new Promise((r) => requestAnimationFrame(r)); }; // pictures: a frame of the browser's may be without one
-    let ready = -1; while (ready < window.made.length) { ready = window.made.length; await drawn(); } // and what else there is in the garden has been drawn before
+    await drawn(); const ready = window.made.length; o.ready = theirs(0);
     window.raid('crow', 0); s.raidAhead(4); await drawn(); s.raidAhead(40); window.raid('wolf', 0); s.raidAhead(3); await drawn(); s.raidAhead(40); s.storm(4); s.galeAhead(1.5); await drawn(); s.galeAhead(5);
-    o.late = window.made.slice(ready);
+    o.late = theirs(ready);
     for (const [what, kind] of [['wolf', 'dog'], ['crow', 'cat']]) {
       const place = () => { const { x, z, home } = s.penAnimals()[kind][0]; return { x, z, home }; };
       const from = place(); window.raid(what, 0); let [out, near, t] = [0, 99, 0]; let raided = null;
@@ -133,7 +134,7 @@ test('a dog runs out at the wolf and a cat at the crows, and they go home after'
     }
     return { ...o, sheep: state.sheep.length, wheat: state.plots.filter((p) => p.crop).length };
   });
-  expect(got.late).toEqual([]);
+  expect(got.ready).toEqual(['beasts', 'beasts-shade', 'crows', 'crows-shade', 'gale']); expect(got.late).toEqual([]);
   expect(got.sheep).toBe(2); expect(got.wheat).toBe(3);
   for (const kind of ['dog', 'cat']) {
     const g = got[kind]; expect(g.raided, kind).toEqual({ defended: true });
