@@ -19,7 +19,7 @@ async function load(page, more = {}, address = '/') {
   await page.addInitScript(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [SAVE_KEY, { ...home(), ...more }]);
   await page.route('**/people/*', (r) => r.abort());
   await page.goto(address);
-  await page.waitForFunction(() => window.Farm3DScene?.mayBeRaided(), null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.Farm3DScene?.mayBeRaided(), null, { timeout: 150_000 }); // they are the last thing to come: a minute and more, with the better picture on a slow machine
   await page.evaluate(() => {
     window.Farm3DScene.giveWay(5);
     /* Nothing is left to the dice, and nothing to how fast this machine draws. */

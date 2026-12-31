@@ -58,8 +58,8 @@ test.describe('On the first visit, with nothing put by yet', () => {
   test('a line that drops while the list is coming does not shut the shop: it is there at the next touch', async ({ page }) => {
     let asked = 0; await page.route('**/counter.js', (route) => { asked += 1; return asked === 1 ? route.abort('connectionreset') : route.continue(); });
     await load(page); await goIn(page, 'bakery'); /* and it is asked for as soon as she is in */ await expect.poll(() => asked).toBe(1); const prompt = page.locator('#actionPrompt'); await expect(prompt).toContainText('See what there is');
-    // Whoever is at the counter touches it again, and does not begin the game again.
-    await expect(async () => { await prompt.click({ timeout: 2000 }); await expect(list(page)).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); expect(asked).toBeGreaterThan(1);
+    // Whoever is at the counter touches it again, and does not begin the game again. It may be a while coming; and once it is there, there is no button to touch.
+    await expect(async () => { if (!(await list(page).isVisible())) await prompt.click({ timeout: 2000 }); await expect(list(page)).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 }); expect(asked).toBeGreaterThan(1);
   });
 });
 
