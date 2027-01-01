@@ -10136,6 +10136,18 @@ made when it is first asked for: with something there already it was never made,
 in the house with a finger. Seventeen tests of the house and of whole days found that before it was let out. The
 new ones had not: they only push.
 
+## 149. The minibus is let in
+
+One wait in some thousands at the bus station was eighty seconds long, and a test said so. Nearly all of the long ones
+were the same: the minibus is there, one sees it, and it stands at the last junction before the station for half a
+minute, letting one car after another go by. Whoever has stood at a junction for twenty-five seconds is let in by the
+next one that comes; a minibus is now let in after ten, as people do.
+
+Measured at the station, side by side, 755 waits before and 760 after: longer than three quarters of a minute it was
+17 times, and is 6 times; half of all waits are sixteen seconds or less, as they were. The longest of those
+left, 62 seconds, was a cow in the road, and she is not asked to hurry. There is no test of the rule by itself, for whether a minibus meets a
+queue there is chance; the one of the waits no longer counts the time somebody, or something, stands before it.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

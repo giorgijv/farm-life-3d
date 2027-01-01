@@ -96,16 +96,21 @@ test('an arrow points at anything else: an animal, a bench, somebody, the car', 
   await load(page);
   for (const [is, more] of [['animal', 1], ['animal', 2], ['seat'], ['person'], ['car']]) {
     const got = await page.evaluate(async ([is, id]) => {
-      const s = window.Farm3DScene;
+      const s = window.Farm3DScene; const began = s.farmerAt();
+      for (const yaw of [null, 0, 1.6, 3.1, 4.7]) {
+      // What is to be touched is what is in the picture: if there is none in it, she looks round.
+      if (yaw !== null) { s.putHerAt(began.x, began.z, yaw); s.khoniStandBehind(began.x, began.z, yaw); await window.pictures(5); }
       for (const t of s.touchable().filter((q) => q.is === is && (!id || q.id === id))) for (const r of [1.2, 0.6, 1.8]) for (let a = 0; a < 6.2; a += 0.6) {
         const p = [t.at.x + Math.sin(a) * r, t.at.z + Math.cos(a) * r]; if (!s.putHerAt(...p, a + Math.PI)) continue;
-        const now = s.reachable(); const same = now && (is === 'person' ? now.p?.id === t.id || now.id === t.id : is === 'seat' ? now.what === 'sit' : now.type === is && (!id || now.id === id)); if (!same) continue;
+        const same = () => { const now = s.reachable(); return now && (is === 'person' ? now.p?.id === t.id || now.id === t.id : is === 'seat' ? now.what === 'sit' : now.type === is && (!id || now.id === id)); }; if (!same()) continue;
         s.khoniStandBehind(...p, a + Math.PI); await window.pictures(5);
         // Until the picture holds still: on a slow machine it swings a good way between one and the next.
         for (let k = 0, was = null; k < 60; k += 1) { const { point } = window.marked(); if (was && point && Math.hypot(point[0] - was[0], point[1] - was[1]) < 1) break; was = point; await window.pictures(2); }
         // Of the two places on a bench it is the one that she would sit down on.
         const which = is === 'seat' ? s.reachable()?.spot?.id : t.id; const it = s.touchable().find((q) => q.is === is && q.id === which); const m = window.marked(); if (!it?.ahead || !m.point) continue;
+        if (!same()) continue; // somebody else has come nearer meanwhile, or that one has walked on, and it points there now
         return { off: m.point[0] - it.x, above: it.y - m.point[1], corners: m.bed.length };
+      }
       }
       return null;
     }, [is, more]);

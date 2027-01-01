@@ -418,8 +418,9 @@ export function buildTraffic({ town, uniforms, parked, seed = 11 }) {
     if (bars.some((h) => !idle(h.by))) return false;
     for (const h of bars) { tally.waved += 1; for (const k of [...h.by.holds]) if (h.by.way.includes(k)) letGo(h.by, k); }
     /* Somebody let out of a side street, by the next who has a mind to: a main
-       road with enough on it has no gap in it all day. */
-    if (c.waited < 1 && cars.some((o) => o !== c && o.waited > 25 && o.waited < 60 && o.why === 'junction' && o.way[1]?.node === t.node && t.against.has(o.way[1]) && !o.holds.length)) return false;
+       road with enough on it has no gap in it all day. A minibus sooner: there are
+       people waiting for it, who see it stand there. */
+    if (c.waited < 1 && cars.some((o) => o !== c && o.waited > (o.bus ? 10 : 25) && o.waited < 60 && o.why === 'junction' && o.way[1]?.node === t.node && t.against.has(o.way[1]) && !o.holds.length)) return false;
     if (t.to.cls === 'lane' && met(c, t.to)) return false;
     // One that is out on the wrong side has the whole of it to itself.
     if (now.some((h) => h.by !== c && h.by.claim)) return false;
