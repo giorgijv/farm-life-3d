@@ -10109,6 +10109,33 @@ to three, and held on to for twelve seconds: 47 of the 210 went wrong, and none 
 Three tests counted pictures where they meant time: how many steps of a stair she was seen on, how often
 a hand was measured on a dog's head, and how long it takes to walk up to twice two hundred and forty places. They ask for as many as a slow machine has, or go by her steps and not by the pictures of them, and from square in front of a door: with a picture or two in between the camera swings, and she comes out again half a metre beside it.
 
+## 148. A little beside the door
+
+With a thumb on a telephone nobody stands exactly before a door. Whoever was further along than its post stood
+against the wall for as long as they pushed. Now she goes the last bit by herself: along the wall, as anybody
+would, and in.
+
+- **When.** The stick is towards the door, something stops her, and she is no more than half a metre from its
+  post. Not where the stick is turned away from the door, for then she is going past it; and not from further
+  along, for that is a shop's window, and there is something to see in it.
+- **Out of a room** it is nine tenths. There is nothing else to go to on that wall, it is behind whoever looks,
+  and turning round to it takes her up to a third of a metre along it. What stands next to the door counts as
+  the wall: a coat stand, a crate, a sack of feed.
+- **The camera** does not come round after her for that: half a second along a wall is less than it takes notice
+  of (measured: not by a hundredth of a radian, in and at a door that is shut), so the stick goes on meaning what it did.
+- **Where.** The shops of Farm City, every door in Khoni, the four of her own house, and the doorways between
+  its rooms. At Zhuzhuna's the wall is a hand's breadth further in than what one knocks at, and from there
+  one did not get in at all.
+
+Where there are steps up to a door with a rail or a wall down each side, one has to go to the foot of them: who
+stands beside a stair is not beside a door. And at the Pharmacy in Farm City the light of the crossing stands before
+one of the posts, and is to be gone round.
+
+The list of the doorways was called `ways` at first, and that is what the house keeps its own map under, which is
+made when it is first asked for: with something there already it was never made, and nobody could be sent anywhere
+in the house with a finger. Seventeen tests of the house and of whole days found that before it was let out. The
+new ones had not: they only push.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

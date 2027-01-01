@@ -85,6 +85,51 @@ for (const [half, SHOPS] of HALVES) test(`${half}: pushed on into the door she i
   expect(got).toEqual(Object.keys(SHOPS).map((id) => ({ id, in: id, straight: true, out: true, on: true })));
 });
 
+/* Half a metre further along than the door, with the wall or a coat stand in front of her: in, and
+   out again. From further than that it is the shop's window she is at, and there she stays. */
+const NARROW = ['k-museum', 'k-theatre', 'k-merab', 'k-shalva']; // up steps no wider than they need to be, with a rail or a pillar to either side
+for (const [half, SHOPS] of HALVES) test(`${half}: a little beside the door and pressed on towards it, she goes the last bit by herself`, async ({ page }) => {
+  await inKhoni(page);
+  const got = await page.evaluate(async (ids) => {
+    const s = window.Farm3DScene; const out = { tried: 0, wrong: [], ins: {}, outs: {} }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const push = (x, z, seconds) => { const yaw = s.cameraYaw(); const [c, n] = [Math.cos(yaw), Math.sin(yaw)]; s.pushOn(x * c - z * n, x * n + z * c, seconds); };
+    for (const id of ids) {
+      const d = s.shopDoors().find((q) => q.id === id); out.ins[id] = 0; out.outs[id] = 0;
+      // How far from the door's post, and by how much the stick is turned away from it.
+      for (const [by, turn, want, off = 1.1] of [[0.9, 0, false], [-0.9, 0, false], [0.1, 0.45, false, 0.6], [-0.1, -0.45, false, 0.6], [0.35, 0, true], [-0.35, 0, true]]) {
+        const a = Math.sign(by) * (d.half + Math.abs(by)); const [x, z] = [d.x + d.out.x * off + d.out.z * a, d.z + d.out.z * off - d.out.x * a]; const [ix, iz] = [-d.out.x, -d.out.z]; const yaw = Math.atan2(ix, iz);
+        if (s.khoniHit(x, z, 0.3) || !s.putHerAt(x, z, yaw)) continue; // a tub of flowers, or whatever it is
+        const [c, n] = [Math.cos(turn), Math.sin(turn)]; push(ix * c - iz * n, ix * n + iz * c, want ? 2.5 : 1.2); out.tried += 1;
+        if ((s.interior()?.id === id) !== want) out.wrong.push(['in', id, by, turn, s.interior()?.id ?? null]);
+        if (!s.interior()) continue;
+        out.ins[id] += 1; await wait(450); const { door } = s.interior(); const b = Math.sign(by) * ((door.x1 - door.x0) / 2 + 0.35);
+        s.putFarmerAt(door.inside.x - door.out.x * 0.5 + door.out.z * b, door.inside.z - door.out.z * 0.5 - door.out.x * b, Math.atan2(door.out.x, door.out.z));
+        // Not from in the middle of a chair: that has her out of it at once, and somewhere else.
+        const p = s.farmerAt(); push(door.out.x, door.out.z, 0.1); const q = s.farmerAt(); const clear = Math.hypot(q.x - p.x, q.z - p.z) < 0.25 && Math.abs((q.x - p.x) * door.out.z - (q.z - p.z) * door.out.x) < 0.03;
+        if (clear) { push(door.out.x, door.out.z, 2.5); out.tried += 1; if (s.interior()) out.wrong.push(['out', id, by]); else out.outs[id] += 1; }
+        if (s.interior()) s.leave(); await wait(650);
+      }
+    }
+    return out;
+  }, Object.keys(SHOPS));
+  expect(got.wrong).toEqual([]); expect(Object.keys(got.ins).filter((id) => !got.ins[id])).toEqual(Object.keys(SHOPS).filter((id) => NARROW.includes(id)));
+  expect(Object.values(got.outs).filter((n) => n).length).toBeGreaterThanOrEqual(Object.keys(SHOPS).filter((id) => !NARROW.includes(id)).length * 0.7);
+});
+
+test('and with the stick held all the way, picture after picture, she is in and stays in', async ({ page }) => {
+  await inKhoni(page);
+  const got = await page.evaluate(async () => {
+    const s = window.Farm3DScene; const out = [];
+    for (const [id, by] of [['k-bread', 0.45], ['k-cafe', -0.45], ['k-bank', 0.45]]) {
+      const d = s.shopDoors().find((q) => q.id === id); const a = Math.sign(by) * (d.half + Math.abs(by)); const [x, z] = [d.x + d.out.x * 1.1 + d.out.z * a, d.z + d.out.z * 1.1 - d.out.x * a]; const yaw = Math.atan2(-d.out.x, -d.out.z);
+      s.putHerAt(x, z, yaw); s.khoniStandBehind(x, z, yaw); s.drive(0, -1); const until = performance.now() + 30_000; while (!s.interior() && performance.now() < until) await window.pictures(1);
+      const o = [id, s.interior()?.id ?? null]; await new Promise((r) => setTimeout(r, 1200)); o.push(s.interior()?.id ?? null); s.drive(0, 0); await window.pictures(1); if (s.interior()) s.leave(); await new Promise((r) => setTimeout(r, 650)); out.push(o);
+    }
+    return out;
+  });
+  expect(got).toEqual(['k-bread', 'k-cafe', 'k-bank'].map((id) => [id, id, id]));
+});
+
 test('nobody has a place to stand and talk in front of a door', async ({ page }) => {
   await inKhoni(page, { rooms: false });
   const r = await page.evaluate(() => {

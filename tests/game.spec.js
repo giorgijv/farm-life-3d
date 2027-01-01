@@ -9854,6 +9854,30 @@ test.describe('Farm City: inside the shops', () => {
     }
   });
 
+  test('a little beside the door and pressed on towards it, she goes the last bit by herself, and out again', async ({ page }) => {
+    await load(page, makeSave());
+    await ready(page);
+    const got = await page.evaluate(async (ids) => {
+      const s = window.Farm3DScene; const out = { wrong: [], ins: 0, outs: 0 }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const push = (x, z, seconds) => { const yaw = s.cameraYaw(); const [c, n] = [Math.cos(yaw), Math.sin(yaw)]; s.pushOn(x * c - z * n, x * n + z * c, seconds); };
+      for (const id of ids) for (const [by, want] of [[0.9, false], [-0.9, false], [0.35, true], [-0.35, true]]) {
+        if (id === 'pharmacy' && by === 0.35) continue; // there she has the light of the crossing before her, and it is round that she has to go
+        const d = s.shopDoors().find((q) => q.id === id); const a = Math.sign(by) * (d.half + Math.abs(by));
+        s.putFarmerAt(d.x + d.out.x * 1.1 + d.out.z * a, d.z + d.out.z * 1.1 - d.out.x * a, Math.atan2(-d.out.x, -d.out.z)); push(-d.out.x, -d.out.z, 3);
+        if ((s.interior()?.id === id) !== want) out.wrong.push(['in', id, by, s.interior()?.id ?? null]); if (!s.interior()) continue;
+        if (!want) { s.leave(); await wait(650); continue; } // in at the next shop's, which that is beside
+        out.ins += 1; for (let k = 0; k < 2; k += 1) await new Promise((r) => requestAnimationFrame(r)); // the stick let go of
+        const { door } = s.interior(); const b = Math.sign(by) * ((door.x1 - door.x0) / 2 + 0.15);
+        s.putFarmerAt(door.inside.x - door.out.x * 0.5 + door.out.z * b, door.inside.z - door.out.z * 0.5 - door.out.x * b, Math.atan2(door.out.x, door.out.z));
+        const p = s.farmerAt(); push(door.out.x, door.out.z, 0.1); const q = s.farmerAt();
+        if (Math.abs((q.x - p.x) * door.out.z - (q.z - p.z) * door.out.x) < 0.03) { push(door.out.x, door.out.z, 2.5); if (s.interior()) out.wrong.push(['out', id, by]); else out.outs += 1; }
+        if (s.interior()) s.leave(); await wait(650);
+      }
+      return out;
+    }, SHOPS);
+    expect(got.wrong).toEqual([]); expect(got.ins).toBe(SHOPS.length * 2 - 1); expect(got.outs).toBeGreaterThan(6);
+  });
+
   test('inside, only the room is drawn, and it costs less than the street', async ({ page }) => {
     await load(page, makeSave());
     await ready(page);

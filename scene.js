@@ -5088,6 +5088,27 @@ ${lit}`;
   }
   const outwards = ({ out }) => Math.atan2(out.x, out.z);
 
+  /* Pressed on towards a door and stopped by the wall a little beside it, she goes the last
+     bit along the wall by herself, and in: with a thumb on a telephone nobody stands half a
+     metre further along on purpose, or behind what stands next to it. Not where the stick says away from it, and not from in
+     front of the rest of a shop's window, which there is something to see in. Out of a room it
+     is from further: that wall is behind whoever looks, and turning round has carried her along it. */
+  const BESIDE = 0.5;
+  let stopped = false; // by what is in front of her
+  function besideDoor() {
+    const by = ({ x, z }, out, half, through, near, far, beside = BESIDE) => {
+      const [dx, dz] = [at.x - x, at.z - z]; const across = dx * out.z - dz * out.x; const off = dx * out.x + dz * out.z; const s = Math.sign(across);
+      if (Math.abs(across) <= half || Math.abs(across) > half + beside || off < near || off > far) return null;
+      if ((stickWant.x * out.x + stickWant.z * out.z) * through < 0.6 || (stickWant.x * out.z - stickWant.z * out.x) * s > 0.3) return null;
+      return Math.atan2(-s * out.z, s * out.x);
+    };
+    const first = (all, of) => { for (const d of all) { const to = of(d); if (to !== null) return to; } return null; };
+    if (inside && !inside.house) { const { door } = inside; return inside.toLocal(at.x, at.z).z < door.frontZ - 1.1 ? null : by(door.inside, door.out, (door.x1 - door.x0) / 2, 1, -1, 1, BESIDE + 0.4); }
+    if (inside) return first(town.nino7.doors, (d) => (d.floor === inside.floor ? by(d.at, d.out, d.half, 1, -0.7, 0.3) : null)) ?? first(inside.doorways, (w) => by(w.at, w.out, w.half, 1, -0.6, 0) ?? by(w.at, w.out, w.half, -1, 0, 0.6));
+    if (town && atHome()) return mayGoIn() ? first(town.nino7.doors, (d) => (Math.abs(raised() - d.up) > 0.3 ? null : by(d.at, d.out, d.half, -1, 0, d.off + 0.05))) : null;
+    return first(doorsHere(), (id) => { const d = doorOf(id); return d && by(d, d.out, d.half, -1, -0.3, 1.5); });
+  }
+
   function steer(dt) {
     const mag = Math.min(1, Math.hypot(drive.x, drive.z));
     if (heldOn && Math.hypot(drive.x / mag - heldOn.x, drive.z / mag - heldOn.z) > 0.7) heldOn = null;
@@ -5105,9 +5126,12 @@ ${lit}`;
     stickWant.x = wantX / mag;
     stickWant.z = wantZ / mag;
 
-    const to = Math.atan2(wantX, wantZ); const on = onFoot.steer(facing, to, onStairs(inside ? indoors(mag, drive.run, walkSpeed()) : drive.run ? legs(true) * mag : gear(mag, walkSpeed()), to), dt);
+    const beside = stopped ? besideDoor() : null;
+    const to = beside ?? Math.atan2(wantX, wantZ); const on = onFoot.steer(facing, to, onStairs(inside ? indoors(mag, drive.run, walkSpeed()) : drive.run ? legs(true) * mag : gear(mag, walkSpeed()), to), dt);
     facing = on.facing;
     tread(on.x, on.z);
+    const far = on.x * stickWant.x + on.z * stickWant.z;
+    if (far > 0.3 * Math.hypot(on.x, on.z)) stopped = (at.x - fromX) * stickWant.x + (at.z - fromZ) * stickWant.z < 0.4 * far;
   }
   /** That much further, or as much of it as there is room for. */
   function tread(x, z) {
@@ -5606,7 +5630,7 @@ ${lit}`;
       }
       return;
     }
-    heldOn = null;
+    heldOn = null; stopped = false;
 
     if (going.is()) {
       const [x, z] = [at.x, at.z];
@@ -7602,8 +7626,9 @@ ${lit}`;
       const off = dx * door.out.x + dz * door.out.z;
       /* Within a step of the wall: the blocks stand up to 0.35 proud of
          the shopfront at the plinth, so she is held 0.6 out from the door
-         at the Bakery against 0.36 at the Greengrocer. */
-      if (across > door.half || off < 0 || off > 0.95) continue;
+         at the Bakery against 0.36 at the Greengrocer. And at Zhuzhuna's the wall is a
+         hand's breadth further in than what she knocks at. */
+      if (across > door.half || off < -0.2 || off > 0.95) continue;
       if (-(stickWant.x * door.out.x + stickWant.z * door.out.z) < 0.6) continue;
       holdingOn(() => enterShop(id), () => (inside ? outwards(inside.door) - outwards(door) : 0));
       return;

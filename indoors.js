@@ -503,6 +503,10 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     const { at, out, in: within } = doorSteps(id);
     return { id, u: d.u, side: d.side, half: d.w / 2, inside: spot(...within), outside: spot(...out), at: spot(...at), out: outWay(d.side) };
   });
+  /* And from room to room: where the middle of each is, and how wide. */
+  const doorways = HOUSE.walls[floor].filter((w) => w.door).map(({ a, b, door: [on, w] }) => (a[1] === b[1]
+    ? { at: spot(a[0] + on, a[1]), out: outWay(1), half: w / 2 }
+    : { at: spot(a[0], a[1] + on), out: { x: Math.cos(LOT.yaw), z: -Math.sin(LOT.yaw) }, half: w / 2 }));
   /* One piece of a step at a time, out of whatever it would be in. */
   const step = { x: 0, z: 0 };
   function move(fromX, fromZ, toX, toZ, r, out) {
@@ -564,7 +568,7 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
 
   const beds = HOUSE.beds.filter((b) => b.floor === floor).map((b) => ({ id: b.id, ...spot(...b.by), feet: spot(b.head[0] + Math.sin(b.turn) * TALL, b.head[1] + Math.cos(b.turn) * TALL), yaw: LOT.yaw + b.turn }));
   return {
-    house: true, floor, scene, filed, middle: spot(0, 0), doors, move, under, holds, roomAt, toLocal: local, update,
+    house: true, floor, scene, filed, middle: spot(0, 0), doors, doorways, move, under, holds, roomAt, toLocal: local, update,
     height: (x, z) => (up ? 0 : stepsUp(...townToHouse(x, z))), stair: (x, z) => (up ? null : facingTown(stepsBy(...townToHouse(x, z)))),
     underfoot: (x, z) => { const room = roomAt(x, z); return (up ? room === 'back hall' : room !== 'long') ? 'tile' : 'wood'; },
     beds,

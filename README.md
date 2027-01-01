@@ -200,7 +200,8 @@ and a Pharmacy across the road. Each has its name signwritten over a
 painted shopfront, a striped awning, a hanging sign with a picture of its
 trade, and lit windows with the goods drawn inside. **The Greengrocer can
 be walked into:** go up to its door and press on, or use the "Go into the
-Greengrocer" prompt. Inside is a room seen from above with its street wall
+Greengrocer" prompt. A little beside the door will do: she goes the last bit
+along the wall by herself, in and out, here and at every door in Khoni. Inside is a room seen from above with its street wall
 cut away, like a dollhouse. Crates of fruit and vegetables are stepped up
 behind the window, and a stand of the farm's own crops runs down the side
 wall. There are baskets on a table, garlic and herbs on a rail, sacks of

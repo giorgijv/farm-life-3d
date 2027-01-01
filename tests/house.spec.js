@@ -612,3 +612,33 @@ test('to everybody else the stair is something in the way, and in the house noth
   expect(grew[0]).toBeLessThan(12); expect(grew[1]).toBeLessThan(4);
   expect(page.broke).toEqual([]);
 });
+
+test('a little beside a door of it, or beside one between two rooms, and pressed on towards it, she goes through', async ({ page }) => {
+  await load(page);
+  const got = await page.evaluate(async () => {
+    const s = window.Farm3DScene; const { HOUSE, doorSteps, LOT } = window.plan; const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const out = { wrong: [], outside: {}, between: {} };
+    const on = (floor) => Object.entries(HOUSE.doors).find(([, d]) => d.floor === floor)[0];
+    for (const [id, { floor, w, side }] of Object.entries(HOUSE.doors)) {
+      out.outside[id] = 0; const { at, out: [, v] } = doorSteps(id); const off = Math.abs(v - at[1]);
+      for (const inwards of [true, false]) for (const by of [0.15, -0.15, 0.4, -0.4]) {
+        if (s.house().floor) s.leave(id); await wait(400); if (!inwards) { s.enter(id); await wait(400); }
+        const g = inwards ? -side : side; if (!window.put(at[0] + Math.sign(by) * (w / 2 + Math.abs(by)), at[1] + side * (inwards ? off : -0.9), g > 0 ? 0 : Math.PI, floor === 'low')) continue;
+        const was = s.house().floor; window.push(0, g, 2.5); if (s.house().floor === was) out.wrong.push([id, inwards, by]); else out.outside[id] += 1;
+      }
+    }
+    for (const floor of ['up', 'low']) for (const { id, a, b, door } of HOUSE.walls[floor].filter((k) => k.door)) {
+      const along = a[1] === b[1]; const [from, mid] = along ? [a[1], a[0] + door[0]] : [a[0], a[1] + door[0]]; const ends = along ? [a[0], b[0]] : [a[1], b[1]]; out.between[`${floor} ${id}`] = 0;
+      for (const way of [1, -1]) for (const by of [0.1, -0.1, 0.4, -0.4]) {
+        if (s.house().floor !== floor) { if (s.house().floor) s.leave(); await wait(400); s.enter(on(floor)); await wait(400); }
+        const l = mid + Math.sign(by) * (door[1] / 2 + Math.abs(by)); if (l < Math.min(...ends) + 0.3 || l > Math.max(...ends) - 0.3) continue; // no wall there
+        const [u, v] = along ? [l, from - way * 0.42] : [from - way * 0.42, l]; const [du, dv] = along ? [0, way] : [way, 0]; if (!window.put(u, v, Math.atan2(du, dv), floor === 'low')) continue;
+        window.push(du, dv, 1.5); const p = window.at(); const past = ((along ? p.v : p.u) - from) * way; if (past < 0.3) out.wrong.push([floor, id, way, by, past]); else out.between[`${floor} ${id}`] += 1;
+      }
+    }
+    return { ...out, yaw: LOT.yaw };
+  });
+  expect(got.wrong).toEqual([]);
+  for (const [id, n] of Object.entries(got.outside)) expect(n, id).toBeGreaterThan(1);
+  expect(Object.values(got.between).filter((n) => n).length, JSON.stringify(got.between)).toBeGreaterThan(5); expect(Object.values(got.between).reduce((a, b) => a + b, 0)).toBeGreaterThan(18);
+  expect(page.broke).toEqual([]);
+});
