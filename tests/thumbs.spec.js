@@ -99,14 +99,75 @@ test('the way is round what is there, by the gap there is, and on down a street 
     for (let i = 0; i < 400; i += 1) { const w = go.aim(me, 0.2, i > 150 ? Math.PI / 2 : null); if (!w) break; const s = Math.min(0.2, w.left); me = { x: me.x + w.x * s, z: me.z + w.z * s }; go.took(s, 0.2, 0.04); if (i % 30 === 0) seen.push([me.x, me.z]); }
     // Somebody who gets nowhere gives it up, though not at once.
     const held = G.buildGoing(); held.set([{ x: 5, z: 0 }]); let t = 0; let tries = 0; while (t < 30) { t += 0.05; if (held.took(0, 0.2, 0.05)) { if (!held.again()) break; tries += 1; } }
+    // For a car or a cow she waits, half a minute of it, standing.
+    const patient = G.buildGoing(); patient.set([{ x: 5, z: 0 }]); let waited = 0; let stood = 0;
+    while (waited < 90) { waited += 0.05; if (patient.waits(0.05)) { stood += 0.05; continue; } if (patient.took(0, 0.2, 0.05)) { if (!patient.again(true)) break; patient.wait(0.7); } }
     const round = G.buildGoing(); round.set([{ x: 1, z: 0 }, { x: 2, z: 0 }, { x: 9, z: 0 }]); const did = round.round({ x: 0, z: 0 }, (p, q) => [{ x: 1, z: 3 }, q]);
-    return { long, through, end: way[way.length - 1], seen, me, t, tries, did, left: round.state().left };
+    return { long, through, end: way[way.length - 1], seen, me, t, tries, did, left: round.state().left, waited, stood };
   });
   expect(got.through).toBe(false); expect(got.end).toEqual({ x: 4, z: 0 });
   expect(got.long).toBeGreaterThan(24); expect(got.long).toBeLessThan(28);
   expect(got.me.x).toBeGreaterThan(14); expect(got.me.z).toBeGreaterThan(27); // looked right at the crossing, and went right
   expect(got.t).toBeGreaterThan(2); expect(got.t).toBeLessThan(6); expect(got.tries).toBeGreaterThan(3);
   expect(got.did).toBe(true); expect(got.left).toBe(2);
+  expect(got.waited).toBeGreaterThan(20); expect(got.waited).toBeLessThan(45); expect(got.stood).toBeGreaterThan(got.waited / 3);
+});
+
+test('out of a gap no wider than she is, and up to a gate that is shut and not into it', async ({ page }) => {
+  await bare(page);
+  const got = await page.evaluate(async () => {
+    const [{ buildWays }, { wayTo }] = [await import('/ways.js'), await import('/going.js')];
+    const area = { minX: -4, maxX: 4, minZ: -4, maxZ: 4 }; const me = { x: 0.08, z: 0.12 };
+    // Stood between a car and a lamp: free where she is, and nowhere within half a metre of that.
+    const car = (x, z) => { const d = Math.hypot(x - 0.1, z - 0.1); return d > 0.1 && d < 0.5; };
+    const out = buildWays({ area, blocked: () => false }).find(me, { x: 3, z: 3 }, car);
+    // With a wall right behind it, and what is free on the other side of that: not through the wall.
+    const wall = (x, z, room) => Math.abs(x - 0.55) < 0.05 + room;
+    const no = buildWays({ area, blocked: wall }).find(me, { x: 3, z: 0.1 }, (x, z) => x < 0.55 && Math.hypot(x - 0.1, z - 0.1) > 0.1);
+    // A path that goes in at a gate, which is shut; and the gate is what is gone to.
+    const nodes = [0, 10, 20, 30, 37, 40].map((x) => ({ x, z: 0, on: true }));
+    const walks = { near: (x, z, r, ok) => nodes.filter((n) => Math.hypot(n.x - x, n.z - z) < r && ok(n)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)), clear: () => true, way: (a, b) => nodes.slice(nodes.indexOf(a), nodes.indexOf(b) + 1) };
+    const gate = (shut) => (x, z, room = 0) => shut && Math.abs(x - 40) < 0.35 + room;
+    const to = (shut) => wayTo({ x: 0, z: 0 }, { x: 40, z: 0 }, { blocked: gate(shut), walks });
+    return { out, no, shut: to(true), open: to(false) };
+  });
+  expect(got.out.at(-1).x).toBeCloseTo(3, 1); expect(got.out.at(-1).z).toBeCloseTo(3, 1);
+  for (const p of got.no) expect(p.x).toBeLessThan(0.55);
+  for (const p of got.shut) expect(p.x).toBeLessThan(39.65);
+  expect(got.shut.at(-1).x).toBeGreaterThan(38.8); expect(got.open.at(-1)).toEqual({ x: 40, z: 0 });
+});
+
+test('a car that has stopped beside her at the corner of St. Nino Street, with a lamp on the other side, is gone round', async ({ page }) => {
+  await load(page, { story: { at: 'way' } });
+  const got = await page.evaluate(async () => {
+    const s = window.Farm3DScene; s.khoniTrafficOut(true); const out = [];
+    for (const [x, z, yaw] of [[137.1, 271.3, -0.3], [136.9, 271.6, -0.3], [136.9, 271.3, -0.2]]) {
+      s.khoniStood([]); s.putHerAt(126, 253.3, 1); document.getElementById('storyGo').click(); let t = 0; let put = false;
+      for (; t < 60 && s.going().on; t += 0.1) {
+        const f = s.farmerAt(); if (!put && Math.hypot(f.x - 136, f.z - 272.6) < 1.1) { put = true; s.khoniStood([{ x, z, hx: 0.82, hz: 1.86, c: Math.cos(yaw), s: Math.sin(yaw), h: 1.4, id: 'traffic' }]); }
+        s.walkOn(0.1);
+      }
+      out.push({ put, t, near: s.arrival().mark.near });
+    }
+    return out;
+  });
+  for (const g of got) { expect(g.put).toBe(true); expect(g.near, JSON.stringify(got)).toBe(true); expect(g.t).toBeLessThan(25); }
+});
+
+test('with cows all round her she stands and waits, and goes on when they have gone; and by herself up to the gate without leaning on it', async ({ page }) => {
+  await load(page, { story: { at: 'way' } }); await inTheStreet(page);
+  const got = await page.evaluate(async () => {
+    const s = window.Farm3DScene; s.khoniTrafficOut(true); const [x, z] = s.nino7At(-14, 19); s.putHerAt(x, z, 2);
+    const { mark } = s.arrival(); const out = {};
+    const go = (most) => { let still = 0; let longest = 0; let rests = 0; let was = s.farmerAt(); let t = 0; for (; t < most && s.going().on; t += 0.05) { s.walkOn(0.05); const now = s.farmerAt(); still = Math.hypot(now.x - was.x, now.z - was.z) < 0.005 ? still + 0.05 : 0; longest = Math.max(longest, still); if (s.onFoot().speed < 0.1) rests += 0.05; was = now; } return { t, longest, rests, on: s.going().on, off: Math.hypot(was.x - mark.x, was.z - mark.z), gone: Math.hypot(was.x - x, was.z - z) }; };
+    s.khoniStood(Array.from({ length: 12 }, (_, k) => ({ x: x + Math.sin(k / 12 * Math.PI * 2) * 1.5, z: z + Math.cos(k / 12 * Math.PI * 2) * 1.5, r: 0.55 })));
+    document.getElementById('storyGo').click(); out.set = s.going().on; out.held = go(12); s.khoniStood([]); out.free = go(60);
+    return out;
+  });
+  expect(got.set).toBe(true);
+  expect(got.held.on).toBe(true); expect(got.held.gone).toBeLessThan(1.5); expect(got.held.longest).toBeGreaterThan(0.6);
+  expect(got.held.rests, JSON.stringify(got)).toBeGreaterThan(3); // on both feet, and not walking on the spot
+  expect(got.free.on).toBe(false); expect(got.free.off).toBeLessThan(1.6); expect(got.free.longest).toBeLessThan(0.8);
 });
 
 test('the ring comes to the thumb, and what it does depends on how far that goes', async ({ page }) => {

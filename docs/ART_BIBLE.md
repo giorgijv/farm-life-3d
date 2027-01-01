@@ -10148,6 +10148,25 @@ Measured at the station, side by side, 755 waits before and 760 after: longer th
 left, 62 seconds, was a cow in the road, and she is not asked to hurry. There is no test of the rule by itself, for whether a minibus meets a
 queue there is chance; the one of the waits no longer counts the time somebody, or something, stands before it.
 
+## 150. Sent somewhere, she gets there
+
+The first walk of the game is from the bus station to number 7, by a touch on the slip. About once in seventy-five
+she stopped for good at the corner of St. Nino Street, forty metres short of it, and nothing was said. GitHub's check had
+it once, as a day on a telephone that did not go on, and it looked like a slow machine. It was not one.
+
+- **Between a car and a lamp.** A car had stopped beside her there for a cow, and the lamp was on her other side. What
+  was free to stand on was as wide as a hand, and the way round was looked for from there and ended there. It is now
+  looked for again from the next place that is free, if that is not behind something. With the car put where it
+  was, she stood there for good before, and is past it now.
+- **She waits.** After three and a half seconds of something in her way she gave up. For what will go on again, or
+  get up, she now stands, on both feet, looks again for a way round every second or so, and gives it half a minute.
+- **A gate that is shut is come up to.** The mark was in the middle of the small gate, for which she has no key yet, and
+  she leant on it for six tenths of a second, every time. Now she stops in front of it, as at anybody's.
+
+Since then: over the crossing with the traffic there is, 1,043 times, and all the way from the station, 114 times, and
+she was at the gate each time. It was three in 226 before, so the last number by itself would not say much; the car put
+by the lamp does.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

@@ -83,7 +83,14 @@ function byWeb(a, b, { blocked, also, walks, gate, home }) {
   let on = 0; let off = web.length - 1;
   if (!from[1].length) for (let i = 1; i < web.length && apart(web[i], a) < 7; i += 1) if (walks.clear(a, web[i])) on = i;
   if (!to[1].length) while (off > on && apart(web[off - 1], b) < 7 && walks.clear(web[off - 1], b)) off -= 1;
-  return [...from[1], ...web.slice(on, off + 1), ...(inside ? [...to[1].reverse(), b] : [])].map(({ x, z }) => ({ x, z }));
+  // A gate that is shut is come up to, and not into, though the path goes through it.
+  let end = inside ? [...to[1].reverse(), b] : [];
+  if (inside && blocked(b.x, b.z, 0)) {
+    let k = off; while (k > on && blocked(web[k].x, web[k].z, 0)) k -= 1;
+    const before = across(web[k], b, blocked, null, 7);
+    if (before?.length && apart(before.at(-1), b) < 1.6) [off, end] = [k, before];
+  }
+  return [...from[1], ...web.slice(on, off + 1), ...end].map(({ x, z }) => ({ x, z }));
 }
 
 /** The way from `a` to `b` wherever they are, or null. `gate(p)`: if that is in a
@@ -187,12 +194,16 @@ export function buildGoing() {
       to.way.splice(0, next === to.way[k] ? k + 1 : k, ...way.map(({ x, z }) => ({ x, z })));
       return true;
     },
-    /** Another go at it: true a few times, until some way has been made. */
-    again() {
-      if (to.gone - (to.last ?? -9) > 2.5) to.tries = 0;
-      to.last = to.gone; to.stuck = 0; to.tries = (to.tries ?? 0) + 1;
-      return to.tries < 6;
+    /** Another go at it: true a few times, until some way has been made; and for half
+        a minute if it is something that will go on again, or get up (`held`). */
+    again(held = false) {
+      if (to.gone - (to.tried ?? -9) > 2.5) to.tries = 0;
+      to.tried = to.gone; to.stuck = 0; to.tries = (to.tries ?? 0) + 1;
+      return to.tries < (held ? 24 : 6);
     },
+    /** To stand still for that long; and whether she still does, `dt` later. */
+    wait(seconds) { if (to) to.wait = seconds; },
+    waits(dt) { if (!(to?.wait > 0)) return false; to.wait -= dt; return true; },
     /** What came of it: how far she got out of `step`, in `dt`. True when it is
         no use going on. */
     took(went, step, dt) {

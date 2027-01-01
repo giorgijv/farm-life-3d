@@ -16,6 +16,7 @@
     much longer a way. */
 const ROOM = 0.2;
 const TIGHT = 1.7;
+const POCKET = 9; // as many places as are no room to be in
 
 /** `area` is { minX, maxX, minZ, maxZ }. What `blocked` says is remembered, so it
     is for what does not move; `also` in find() is for what does. */
@@ -82,11 +83,11 @@ export function buildWays({ area, blocked, cell = 0.2 }) {
       as near as there is of that. Null where there is no way at all.
 
       `b` can be a question too, asked of every place in turn, nearest first: is this
-      one? Then it is to the first that is, or null. */
-  function find(a, b, also = null) {
+      one? Then it is to the first that is, or null. `shut` is for itself. */
+  function find(a, b, also = null, shut = null) {
     const asked = typeof b === 'function';
     const open = also ? (i) => free(i) && !also(X(i), Z(i)) : free;
-    const start = nearest(a.x, a.z, open, 1.6);
+    const start = shut ? nearest(a.x, a.z, (i) => open(i) && !shut.has(i) && clear(a, { x: X(i), z: Z(i) }, null, false), 1) : nearest(a.x, a.z, open, 1.6);
     if (start < 0) return null;
     const there = asked ? -1 : at(b.x, b.z);
     const exact = there >= 0 && open(there);
@@ -120,6 +121,14 @@ export function buildWays({ area, blocked, cell = 0.2 }) {
         if (g < nearBy) { near = n; nearBy = g; }
         put(heap, [c + g, n]);
       }
+    }
+    /* Between a car that has stopped and a lamp there is a place free as wide as a
+       hand, and none next to it. Whoever is stood there gets out the way they got in:
+       so from the next that is free, and is not behind something. */
+    if (!got && touched.length < POCKET) {
+      const on = find(a, b, also, new Set([...(shut ?? []), ...touched]));
+      if (on || asked) return on;
+      return [{ x: X(near), z: Z(near) }];
     }
     if (asked && !got) return null;
     const end = got ? goal : near;

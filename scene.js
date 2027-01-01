@@ -5364,6 +5364,7 @@ ${lit}`;
     if (then?.door && Math.hypot(then.stand.x - at.x, then.stand.z - at.z) < 0.3) { passDoor(then); return; }
     if (then && !then.door && arrivedAt(then)) return;
     if (markMoved()) return;
+    if (going.waits(dt)) { onFoot.still(); stance = 'idle'; return; }
     const end = going.end();
     /* Whoever she is going to may not be waiting for her. */
     if (then?.p && end && Math.hypot(then.p.x - end.x, then.p.z - end.z) > 1.9 && going.state().gone > 0.4) {
@@ -5388,8 +5389,9 @@ ${lit}`;
     /* Something is in the way that was not when the way was looked for, a cow or
        somebody's lorry: round it, or wait a moment for it to be gone, and after a
        few of those that is as far as she gets. */
-    if (!going.again()) { halt(); return; }
-    stepRound();
+    const held = !!town && !inside && aliveBy(at.x, at.z).some((o) => Math.hypot(o.x - at.x, o.z - at.z) < (o.hz ?? o.r) + 1);
+    if (!going.again(held)) { halt(); return; }
+    if (!stepRound() && held) going.wait(0.7);
   }
   const stepRound = () => going.round(at, (a, b) => roomWays()?.find(a, b) ?? across(a, b, inTheWay, aboutHer(), 9));
   function aboutHer() {
@@ -5761,7 +5763,9 @@ ${lit}`;
   }
 
   /* In Khoni, everything near a point that can move and be walked into. */
-  const townMovers = (x, z) => [carSolid(), ...town.traffic.near(x, z), ...cowsAbout(x, z), ...cowsInTheWay()];
+  let stood = []; // put there by the tests
+  const aliveBy = (x, z) => [...town.traffic.near(x, z), ...cowsAbout(x, z), ...cowsInTheWay(), ...stood];
+  const townMovers = (x, z) => [carSolid(), ...aliveBy(x, z)];
   /* Hers as well, if she is walking of her own accord. Sent to see to one, she is
      let past the others: there is no other way in to them. */
   function cowsInTheWay() {
@@ -9608,6 +9612,7 @@ ${lit}`;
     khoniRoom: (x, z) => khoniBuilt().traffic.room(x, z),
     /** Other cows and other dogs, somewhere else. */
     khoniStraysAnew: () => khoniBuilt().strays.arrive(),
+    khoniStood: (list) => { stood = list; },
     khoniCow: (x, z, seconds) => khoniBuilt().strays.stand(x, z, seconds),
     /** The dog she is petting: where her hand is to be on it, and where that is, on her own ground. */
     petting: () => fond && { id: fond.b.id, down: stance === 'petting', to: fond.hand ?? null, hand: figure?.joint('handR') ?? null, doing },
