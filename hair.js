@@ -51,7 +51,8 @@ export function buildSway() {
       `fx`, `fz` is which way is forwards. All of it in the world. Gives back how
       far from `b` the end of it is: across, up and along. */
   return function sway(how, a, b, rest, fx, fz, dt) {
-    if (!was || dt > 0.8 || Math.hypot(b[0] - was[0], b[2] - was[2]) > 2) { was = [...b, a[1]]; s.fill(0); v.fill(0); up = 0; pull = 1; return out.fill(0); }
+    if (!was || dt > 1.5 || Math.hypot(b[0] - was[0], b[2] - was[2]) > Math.max(2, 7 * dt)) { // put down somewhere else: nobody runs as fast
+      was = [...b, a[1]]; s.fill(0); v.fill(0); up = 0; pull = 1; return out.fill(0); }
     if (!(dt > 0)) return out;
     const [vx, vz] = [(b[0] - was[0]) / dt, (b[2] - was[2]) / dt];
     // Coming down on a foot everything weighs more, and less on the way up from it.

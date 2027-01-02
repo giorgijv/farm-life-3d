@@ -84,13 +84,15 @@ test('it is the same at twenty pictures a second as at sixty, and somebody put d
     const behind = [1, 1 / 30].map((most) => { const all = window.goes(does, { dt: 1 / 10, secs: 6, most }).filter(([t]) => t > 3); return all.reduce((a, o) => a + o[3], 0) / all.length; });
     const sway = H.buildSway(); const how = { quick: 6.6, slow: 2, blown: 0.3, near: 0.015, most: 0.21 }; const at = (x) => [[x, 1.7, 0], [x, 1.4, -0.03], [0, 0, -0.03], 0, 1];
     for (let i = 0; i < 40; i += 1) sway(how, ...at(i * 0.06), 1 / 60); const before = [...sway(how, ...at(2.4), 1 / 60)]; const there = [...sway(how, ...at(90), 1 / 60)];
+    // With hardly two pictures in a second she is two metres on in the next of them, and has run there.
+    const few = H.buildSway(); let ran = null; for (let i = 0; i < 8; i += 1) ran = [...few(how, ...at(i * 2.4), 0.6)];
     // And what a gust does to somebody who stands.
     H.air.x = 4; let blown = 0; for (let i = 0; i < 90; i += 1) blown = Math.max(blown, sway(how, ...at(90), 1 / 60)[0]); H.air.x = 0; for (let i = 0; i < 400; i += 1) sway(how, ...at(90), 1 / 60);
-    return { wide, behind, before, there, blown, calm: Math.hypot(...sway(how, ...at(90), 1 / 60)) };
+    return { wide, behind, before, there, ran, blown, calm: Math.hypot(...sway(how, ...at(90), 1 / 60)) };
   });
   expect(got.wide[1] / got.wide[0]).toBeGreaterThan(0.7); expect(got.wide[1] / got.wide[0]).toBeLessThan(1.4);
   expect(Math.abs(got.behind[0] - got.behind[1]), got.behind.join(' ')).toBeLessThan(0.025);
-  expect(Math.abs(got.before[0])).toBeGreaterThan(0.02); expect(got.there).toEqual([0, 0, 0]);
+  expect(Math.abs(got.before[0])).toBeGreaterThan(0.02); expect(got.there).toEqual([0, 0, 0]); expect(Math.abs(got.ran[0])).toBeGreaterThan(0.05);
   expect(got.blown).toBeGreaterThan(0.05); expect(got.calm).toBeLessThan(0.002);
 });
 
@@ -114,12 +116,13 @@ test('and the doll’s swings, which is who walks about without a graphics card,
   await page.goto('/'); await page.waitForFunction(() => !!window.Farm3DScene, null, { timeout: 60000 });
   await page.evaluate(async () => { if (!document.body.classList.contains('whole')) document.getElementById('wholeBtn').click(); await window.Farm3DScene.solidsReady(); });
   await expect.poll(() => page.evaluate(() => window.Farm3DScene.hairSwing()?.length ?? 0), { timeout: 30000 }).toBe(3);
-  const spread = async (ms) => page.evaluate((till) => new Promise((done) => { const all = []; const from = performance.now(); const look = () => { all.push(window.Farm3DScene.hairSwing()); if (performance.now() - from > till) done([0, 1, 2].map((k) => [Math.min(...all.map((o) => o[k])), Math.max(...all.map((o) => o[k]))])); else requestAnimationFrame(look); }; look(); }), ms);
-  await page.waitForTimeout(1500); const stood = await spread(1000);
-  await page.keyboard.down('w'); await page.waitForTimeout(700); const going = await spread(2500); await page.keyboard.up('w');
+  // On St. Nino Street, with nothing before her: by so many pictures and not by the clock, for some machines have one in a second.
+  await page.evaluate(() => { const s = window.Farm3DScene; const { pts } = s.khoniStreets().edges.find((k) => k.name === 'nino' && !k.beyond); const yaw = Math.atan2(pts[6][0] - pts[3][0], pts[6][1] - pts[3][1]); s.putHerAt(...pts[3], yaw); s.khoniStandBehind(...pts[3], yaw); });
+  const spread = (stick, pictures) => page.evaluate(([way, most]) => new Promise((done) => { const all = []; if (way) window.Farm3DScene.drive(...way); const look = () => { all.push(window.Farm3DScene.hairSwing()); if (all.length > most) done([0, 1, 2].map((k) => [Math.min(...all.map((o) => o[k])), Math.max(...all.map((o) => o[k]))])); else requestAnimationFrame(look); }; requestAnimationFrame(look); }), [stick, pictures]);
+  await page.waitForTimeout(1500); const stood = await spread(null, 8); const going = await spread([0, -1], 12); const turning = await spread([1, 0], 12); await page.evaluate(() => window.Farm3DScene.drive(0, 0));
   for (const [a, b] of stood) { expect(a).toBeGreaterThan(-0.3); expect(b).toBeLessThan(0.3); }
   expect(going[0][1]).toBeGreaterThan(stood[0][1] + 0.1); // it has come away from her back
-  expect(going[2][1] - going[2][0]).toBeGreaterThan(0.1); // and goes to and fro
+  expect(turning[2][1] - turning[2][0]).toBeGreaterThan(0.1); // and flies out to the side of it
   const wind = await page.evaluate(async () => (await import('/hair.js')).air.x);
   expect(wind).toBeGreaterThan(0.3);
 });

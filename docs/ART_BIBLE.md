@@ -10184,7 +10184,8 @@ hair of people in the street. Now it hangs from where it is tied, and comes alon
   empty beside the colours, so nothing more is drawn for it, and the doll that is there without a graphics card has the same
   on its one stick. That stick had been half in her neck all along.
 - On a slow machine her hair thought her three times as fast as she was: her legs are never moved by more than a tenth of a
-  second at once. It is told how long it really was.
+  second at once. It is told how long it really was. And with one picture in a second she is further on in each than hair
+  that is put down somewhere else with her would go along with: it knows now how fast anybody can run.
 
 ## 152. The piano is played
 
