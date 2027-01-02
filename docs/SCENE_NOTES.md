@@ -1623,3 +1623,600 @@ full: the phone test that steers her onto a plot with the stick went from four r
 four to two in three. Models that arrive later still compile when they first draw, as
 they always have. Khoni's, that is, since that is where she is by then. The country's
 are compiled in the dark as she drives out into it.
+
+## 139. `renderer.toneMapping = THREE.ACESFilmicToneMapping;`
+
+This is here because the plain sky below does not work without it. Sky.js's atmospheric
+model outputs unclamped HDR radiance by design; with the default NoToneMapping every
+pixel above 1.0 just clips to flat white — hills in silhouette against a blown-out
+sheet, not a sky. three.js's own Sky.js example pairs it with this same tone mapping and
+exposure for that reason, not as a style choice. Nothing else in the scene asks for it,
+and picture.js has a curve of its own.
+
+## 140. `const setting = heaven.sun.alt > 0 ? heaven.sun.alt : heaven.sun.alt * 0.2`
+
+The dome's own model of the air stops when the sun does: by two degrees below the
+horizon it has the whole sky black, where in life it is another hour before the last of
+the light has gone out of the west. So below the horizon it is told the sun is going
+down a quarter as fast, which draws the afterglow out to the length a real one has, and
+farmEvening puts in the rest.
+
+## 141. `const cropPaint = windify(rich?.plants`
+
+Every crop starts as the same two sprouts regardless of what it will become — the same
+beat the 2D grid's 🌱/🌿 swap keeps. From there on it is itself, first green and then
+ripe, and what has gone off no longer needs to say which crop it was. See crops.js,
+which draws them all: a plot's length of each, sown in rows along the bed.
+
+## 142. `has to reach all of them: the crop field and the pasture where they`
+
+Now that the field's and the pen's footprints both exist, here is where "flat" stops: a
+rectangle enclosing both fences plus enough margin that a post never sits in the
+transition band. Outside it the ground is free to rise — the tile grid, the pen floor
+and the farmer's walk all assume y=0, so nothing gameplay touches may tilt.
+
+## 143. `that small forced every building in it to be built as a model of a buildin`
+
+The farm is four rooms now, not one field and a pen, so the flat ground has to reach all
+of them: the crop field and the pasture where they already were, an orchard to the north
+and the dooryard she comes out into to the south. These bounds are the whole of the
+working farm — what stays level, what she may walk on, and what the hills start beyond.
+
+## 144. `const TERRAIN_SEGMENTS = 72;`
+
+Kept at roughly 1.25 units between vertices, which is what it was before the farm grew:
+raising TERRAIN_HALF alone would have stretched the same 48 segments over half again the
+distance and flattened the hills into ramps. The cost is 72² × 2 triangles against 48² ×
+2 — about 5,800 more — which the draw-cost test's ceiling has room for (measured, see
+that test).
+
+## 145. `const GRASS_BLADE = 0x87b356;`
+
+What a blade of the scattered ground cover is painted, as opposed to what the Nature
+Kit's file says it is. Deliberately a shade lighter and a touch yellower than GRASS_A,
+which is the relationship a real tuft has to the turf around it: it catches more sky, so
+it reads brighter, and it is the same plant, so it reads the same hue. Sampled against
+the terrain rather than chosen in the abstract — see scatterInstanced.
+
+## 146. `function pondEdge(theta) {`
+
+A perfect ellipse reads as a swimming pool. This is the same trick the terrain's noise
+plays, in one dimension and without the lattice: two low harmonics on the radius, so the
+outline bulges and pinches by about a tenth of its width. Deterministic and closed-form
+because the walk exclusion below has to agree with the geometry exactly — a seeded
+random edge would mean storing it.
+
+## 147. `function radialDisc(tMax, yFn) {`
+
+One centre vertex and POND_RINGS rings of POND_SEGMENTS around it, out to tMax of the
+bank's outer foot. Both the bank and the water surface are this shape at different radii
+and heights, so it is built once and handed back with each vertex's own t — the caller
+needs that to colour mud against grass, or to fade the water from deep to shallow,
+without working out a second time where the vertex came from.
+
+## 148. `const WET_MARGIN = 0.16;`
+
+How far past the waterline the bank stays muddy, as a distance along the radial profile.
+Widened from the 0.09 it was first built with once the water above it learned to fade
+out at the edge: with an opaque disc sitting on top, all this band could ever be was a
+thin brown line drawn outside the water, and a thin line is what it looked like. Now the
+surface thins to nothing over the shallows, most of the damp ring is seen through* water
+rather than beside it, and it has to be wide enough to still read as a bank once the
+water has taken the inner half of it.
+
+## 149. `const pondBankMaterial = new THREE.MeshStandardMaterial({ vertexColors: tr`
+
+The bank borrows the terrain's compile hook rather than declaring its own material
+outright. It is painted by terrainVertexColor and butted straight up against the terrain
+sheet, so without this it was the one patch of ground in the farm with no grain and no
+patchwork on it — a smooth ring sitting inside a field that has both, which the broad
+octave above would only have made more obvious. Two materials producing identical shader
+source share a compiled program, so this costs nothing beyond the material object.
+
+## 150. `function syncWater(now) {`
+
+Everything the shader cannot know for itself, refreshed per drawn frame. The sky colour
+and the sun are taken from the same scene objects syncSky just set rather than
+re-derived from the clock, so the pond reflects the sky that is actually behind it at
+dusk instead of a second guess at it.
+
+## 151. `const KHONI_WAYPOINTS = [`
+
+The road to Khoni, and the only one that does not end anywhere on this map. It carries
+straight on where the market road swings south, and runs east off the edge of the world;
+what is over that edge is a town with a scene of its own — see the section on Khoni,
+below. The last point is as far as a car is let go, and driving up to it is what gets
+her there.
+
+## 152. `house: { x: -27.2, z: -22.4, radius: 9 },`
+
+Not the same size, because the two places are not. The cottage is a house and a garden
+and nine units holds all of it; the villa is a forecourt, a fountain and a block
+thirteen and a half across, whose own middle sits 10.06 from where the lane puts you
+down. A radius of 10 left the villa itself outside its own grounds — caught by the test
+that every prop must be *somewhere*, which is exactly the job that test was written for.
+
+## 153. `function nearestOnRoad(x, z) {`
+
+Progress along the road to market, which is what "how far along" means to the errand and
+to the tests that drive it. Deliberately not the nearest of the three: a car sitting on
+the junction would otherwise report an `along` belonging to whichever branch happened to
+be a centimetre closer, and the steering that reads it would swing onto the wrong lane.
+
+## 154. `const CAR_RADIUS = 1.1;`
+
+How wide the car is taken to be, in the one sense anything outside the driving code
+cares about: how much road it needs. Declared up here with the other clearances rather
+than down with the handling, because the foliage scatter has to know it — a trunk is a
+solid the car stops dead against, so where a tree may stand is decided against the width
+of the thing that would hit it.
+
+## 155. `const HOUSE = {`
+
+The five houses the shops are under: how wide each is, how high, how deep, and how far
+in front of the middle of it its wall stands. They were a kit's once, and measured; now
+they are drawn to these (country.js), and the shops' own rooms are made to fit inside
+them. Two storeys to four, and no more: a town, and not a city.
+
+## 156. `{ id: 'nature/plant_bush', x: -10.4, z: -3.9 },`
+
+--- where the farm was --- A farmhouse stood to the west here once, then a stable; the
+beds were in the middle and the barn to the east. They are behind number 7 in Khoni now
+(see the yard, at the top). What was planted round them has been left, and so has the
+stall by the road. All of it knee-high, and clear of the pond: there is a test that
+nothing stands in the water.
+
+## 157. `{ id: 'nature/tree_pineDefaultA', x: 30.5, z: 9.3, h: 5.6, blocks: 'trunk'`
+
+--- the grand villa, out east past the long bend --- "Cypress avenue, fountain, the lot"
+is what the card has always promised. The avenue is placed by hand, in pairs, because an
+avenue is the one planting in this game that must not look natural; and each of them
+clear of the lane by TRUNK_ROAD_SETBACK, since a trunk stops a car.
+
+## 158. `{ id: 'nature/tree_default', x: -4.6, z: -6.5, ry: 0.3, h: 4.7, blocks: 't`
+
+--- the orchard, north: rows that loosen toward the hills --- Turning the whole of it
+together, all six trees at once, reads as a season changing: see syncSeason and
+orchardTrees. A fruit tree she picks from is three times her height and the pines behind
+four, and no two of them are nearer than three and a half units.
+
+## 159. `loaded alongside — see the PROPS comment above and syncSeason, below, for `
+
+Loaded after the scene is standing, like the farmer, so nothing waits on the network to
+start playing. Failures are per-prop and silent beyond a warning: a farm missing its
+windmill is still a farm, and a rejected promise here must not take the rest of the
+dressing down with it.
+
+## 160. `let town = null;`
+
+The town she has driven to, or null while she is anywhere on this map. It is the same
+kind of thing as `inside`, one size up: a place with a scene, a ground and solids of its
+own. While it is set, `at` and `carAt` are places in that town, so anything here that
+compares them with a place on the farm has to ask first.
+
+## 161. `const HER_CAR = 'car/sedan';`
+
+Resolves once every prop has either landed or failed, so the foliage scatter below can
+wait for the footprints above to exist instead of racing them and sowing grass through a
+wall. The per-prop `catch` is what keeps one model that 404s from stranding the scatter;
+allSettled is belt and braces over it, and says the intent — this is a barrier, not a
+promise that everything arrived.
+
+## 162. `let drawnSize = null;`
+
+The day starts in the garden behind number 7, and nothing out in the country can be seen
+from there. So only what is in the first picture is made before it: her car, which is on
+the drive. Everything else out here waits until that picture is up, and then comes a
+piece at a time.
+
+## 163. `const routeById = (id) => ROUTES.find((r) => r.id === id);`
+
+Where the roads go, by name — the places a sign can point at. Each is the end of a
+route, because a sign's claim is "this road takes you there", and the end of the road is
+where there is. The same table is what the test searches the road network for, so a
+label and the place it is tested against cannot drift apart.
+
+## 164. `const SIGN_SETBACK = ROAD_WIDTH / 2 + CAR_RADIUS + 0.4 + 0.3;`
+
+How far a sign's post stands from the middle of any road: half the carriageway, the
+car's radius, the post's collision half-width, and a margin. Derived the way
+TRUNK_ROAD_SETBACK is, and for the reason §40 recorded the hard way — a signpost is
+solid, and one placed by eye at the roadside stood in the market carriageway.
+
+## 165. `swings hard west at the plateau's edge to come into the square, and`
+
+`near` is on the levelled ground, just inside its edge, which is where a town begins.
+The first targets were a few units short of it, and the search walked back towards the
+farm until it found a clear verge: the city road's board ended up one unit outside the
+farm's own north fence, welcoming the orchard to Farm City.
+
+## 166. `piece(drum(FOUNTAIN_R, FOUNTAIN_R + 0.1, 0.68), 0.34);   // the basin wall`
+
+Tiered, and the tiers have to be told apart at a glance or it is a drum with a lid. The
+first proportions gave it an upper bowl half the width of the basin on a short plinth,
+which from the drive read as a parasol; the bowl is a third of the basin now and stands
+clear above it.
+
+## 167. `SOLIDS.boxes.push({`
+
+And a collider, because the first build had none and the car parked inside* the basin —
+straight through the stonework and out the far side. A fountain is masonry; it stops
+things. Registered as one box on the same list the buildings use, so the walk, the drive
+and the foliage all learn about it at once.
+
+## 168. `function scatterPoints(rng, count, xMin, xMax, zMin, zMax, accept) {`
+
+Rejection sampling over a box, kept to whatever the caller decides counts as open ground
+— grass wants the flat farm itself, the tree fringe below wants the hillside just past
+it. Capped by attempts rather than trusting the count to land: a farm this cluttered can
+reject a lot of candidates before finding open ground, and an unlucky seed must still
+terminate.
+
+## 169. `if (blocks === 'trunk') {`
+
+A collider per trunk, for the species that asked for one. Same shape addSolid gives a
+hand-placed tree, and the same TRUNK_FRACTION of the drawn height — a scattered pine and
+a planted one are the same tree, and the player has no way of telling which is which.
+
+Only trees ask. Grass, bushes and the small rocks stay passable on purpose; see the note
+by the scatter calls for the measurements that decided where that line falls.
+
+## 170. `const onHillside = (x, z) =>`
+
+...and nothing may stand in the road, which is the same rule one step further out. The
+hillside fringe's own bounds stop short of the market, but they cover the first dozen
+metres the road climbs through, and a pine in the carriageway is worse than a pine in
+front of the lens: one spoils a screenshot, the other is a tree the car drives into.
+
+## 171. `const grassMeshes = [];`
+
+The two grass populations' own InstancedMeshes, collected as they land — syncSeason
+hides them under snow rather than styling grass blades that have no winter texture to
+switch to. Trees stay off this list on purpose: bare branches read as winter well enough
+on their own, and the kit has no snow variant for them either (checked, not assumed —
+see docs/ART_BIBLE.md).
+
+## 172. `const ANIMAL_MODEL = {`
+
+Real, animated Kenney models rather than a box or an icosahedron — the same Cube Pets
+kit assets.js already has a target height for. Sheep stands in for
+cube-pets/animal-polar: the kit ships no sheep, and a polar bear is the closest
+four-legged silhouette it has at this scale. Already recorded as a gap in the art bible;
+not new to this step, just finally on screen instead of only in the 2D tab.
+
+## 173. `function penGridSlot(kind, index) {`
+
+Where an animal is drawn when it has not taken a step of its own yet — the same grid the
+old boxes stood in permanently. Roaming, below, moves an animal away from this point and
+never puts it back; it exists only as everyone's first frame, so buying a fresh cow
+still has it appear where the pen's own layout would put it rather than at the origin.
+
+## 174. `const animalPool = {};`
+
+One independently animated model per pen slot, loaded once and reused — not the
+InstancedMesh the boxes used, which shares a single clip clock across every instance.
+That is fine for a bob that can never fall out of step with itself, and wrong for
+idle/walk/eat blending, where every animal in the pen needs to be free to be on a
+different clip at a different point in it from its neighbours.
+
+## 175. `const BEDDED_AT = -3; // degrees, for the sun`
+
+When it is dark they lie down: the hens as soon as they cannot see, and then the rest,
+one at a time. The hungry ones stay up, because that is how she knows them; and so do
+the dog and the cat, who are at work.
+
+No such clip came with them, so it is the idle one with the legs folded under and the
+belly let down on to the grass.
+
+## 176. `const ready = Promise.resolve(built);`
+
+Resolved rather than returned bare, because the caller awaits this. It used to await a
+network fetch of a glTF; there is nothing to fetch now — she is built from arithmetic in
+under a millisecond — but a promise here keeps poseFarmer's swap path, and the tests
+that watch her appear, working exactly as they did.
+
+## 177. `moveWithCollision(at.x, at.z, at.x + Math.sin(to) * on.far, at.z + Math.co`
+
+What is solid is taken out of it; not the pond, deliberately, for the reason recorded
+there. Whether she is there goes by the step she asked for and not the one she got: a
+job must finish when she has walked far enough, not when collision agrees she is at it.
+Those are the same thing here, because the way was looked for where nothing stands.
+
+## 178. `let worldRef = bridge.getState();`
+
+Starting over, and picking up a newer save from another tab, both swap the whole world
+for a different one. A job queued against the old farm means nothing against the new one
+— plot 3 is a different plot now — so the round is dropped rather than carried over. The
+object identity is the signal: the rules replace `state` wholesale in both cases.
+
+## 179. `const BODY_RADIUS = 0.25;`
+
+How much room she takes up, for the purpose of not being inside things. Not half her
+bounding box, which is 0.86 across and mostly arm: her body is about half a metre
+through the shoulders, so the walls are held a quarter of a unit off her centre line.
+Too generous a figure reads as an invisible fence standing off the real one; too mean
+lets her nose through a wall before she stops.
+
+## 180. `let enter = 0;`
+
+The slab method, one axis at a time: the step enters the box at the latest of the two
+axes' entry fractions and leaves at the earliest of their exit fractions. Entering after
+leaving means it missed. An axis with no movement is a pass or a miss outright,
+depending on whether the start is already between that axis's two faces.
+
+## 181. `for (const p of solids.posts) {`
+
+Trunks are the pond's push exactly: where she is trying to end up, moved straight out to
+the rim. Only the destination is consulted, never the step that got there — a step that
+ends clear of a trunk is never touched, which is the property that stops a farmer
+standing on a rim from having her next step cancelled for grazing the tree she is
+already leaning on. Short steps are what make that safe, and moveWithCollision
+guarantees them.
+
+## 182. `const MAX_SUBSTEP = 0.25;`
+
+The longest piece of a step any collision test is ever shown. Comfortably under the
+smallest thing in SOLIDS — the narrowest trunk holds her off at 0.61, so 1.22 through —
+so nothing can be jumped over, and well above an ordinary frame's 0.07, so in the
+ordinary case the loop below runs exactly once and costs a divide.
+
+## 183. `const CLIMBS = 'stair'; // which is in everybody's way but hers`
+
+A cow in an alley fills it, from wall to wall as it seems to somebody keeping clear of
+it. Who goes on walking into one all the same gets by: from then on, and until it is
+left behind, it is as narrow as it is; and if that will not do, for there are alleys no
+wider than a cow, it makes room.
+
+## 184. `function clampToWalkable(fromX, fromZ, x, z, out) {`
+
+...and then the world, over the top of all of it. The regions are hand placed and two of
+them overhang the ground: the market square's walk circle reaches z 47.3 and the villa's
+x 49.3 against a terrain that stops at 46. Clamping here rather than shrinking those two
+radii keeps the rule in one place and makes it true of the next place added as well.
+
+## 185. `let heldOn = null;`
+
+Behind the house she goes in at a door towards the camera, and it is not where it was;
+and so she does at the Pharmacy. What was the way in stays it until the stick is let go
+of or turned: she would be out again before anybody had seen that she was in. `turned`
+is by how much out is another way there: a street in Khoni runs as it likes, and its
+rooms all lie one way.
+
+## 186. `const BESIDE = 0.5;`
+
+Pressed on towards a door and stopped by the wall a little beside it, she goes the last
+bit along the wall by herself, and in: with a thumb on a telephone nobody stands half a
+metre further along on purpose, or behind what stands next to it. Not where the stick
+says away from it, and not from in front of the rest of a shop's window, which there is
+something to see in. Out of a room it is from further: that wall is behind whoever
+looks, and turning round has carried her along it.
+
+## 187. `let shopOpen = null;`
+
+null rather than false, so the first frame always counts as a change and pushes the
+answer across. Starting it at false would have matched the real state at the farm gate
+and therefore pushed nothing — leaving script.js on its own open-by-default, with the
+shop trading happily until she drove to the market and back. The default there exists
+for builds with no scene at all; this is the scene taking ownership of it.
+
+## 188. `if (bridge.counter.open()) { const about = bridge.counter.spot(); if (abou`
+
+The tools are sold over Hardware & Feed's counter: she has to be standing at it, inside.
+It used to be a circle 6.5 across on the pavement out front, which made stopping the car
+outside the shop the same thing as shopping in it — and made the counter in there, once
+there was one, a piece of furniture.
+
+## 189. `const CAR_STEP = 0.05;`
+
+However long a frame took, the car is driven through it in steps short enough that
+nothing on the way is jumped over. A frame is never cut short here (see lastStepAt), and
+one that had stalled for two seconds used to move her twenty-four metres at once and
+only then ask what was there: through a wall, or a minibus. Walking has been taken in
+pieces all along.
+
+## 190. `turn. A vehicle whose wheels are welded is a sled, and at twelve units a`
+
+Sits the car on the ground and leans it into the slope it is crossing. The pitch and
+roll are read from terrainHeight a wheelbase apart rather than from any surface normal,
+which is the same trick a physics engine would use with four raycasts and costs four
+arithmetic calls here.
+
+## 191. `carLamps = {`
+
+Placed off the body's measured box rather than by eye: it runs x ±0.75, y 0 to 1.15, z
+±1.275 in its own space. The first attempt put them at z ±1.02 and x ±0.30, which buried
+all four inside the bodywork — four lamps lighting the inside of a car. A hair proud of
+the panel is where a lamp goes.
+
+## 192. `const TO_A_CRATE = 12;`
+
+What she has with her, to be seen: in crates, like those in the storehouse and drawn by
+the same hand. Two in her arms are all she can carry. Six go on the roof of the car, on
+a rack, which is how anything gets to a bazaar there; everything she is taking is in one
+of them, and what there is most of is in more than one.
+
+## 193. `const CHASE_BACK = rich ? 6.9 : 8.5;`
+
+The chase camera. Behind and above, easing rather than rigid, and aimed a little ahead
+of the car — the three things that separate a camera that follows a car from one bolted
+to its roof. The easing is also what makes a turn read as a turn: the shot swings in
+after the car rather than with it, which is the whole look of driving in a game seen
+from outside.
+
+## 194. `const hands = { want: rich || small ? { ...AT_HOME } : null, theirs: false`
+
+Behind her shoulder, on a machine that can draw what is to be seen from there
+(shoulder.js). It comes down when she first walks anywhere, so that a visit still begins
+with the whole of the garden; in a hand it begins there too, and comes down of itself.
+After that it is wherever the player last put it.
+
+## 195. `const inPlan = (x, y, z) => { const q = inYard({ x, z }); const [a, b] = y`
+
+Until somebody lives here there is nobody to follow, and it goes to and fro across the
+end of the beds, looking at the house. Held upright a picture is all sky and question,
+so there it looks lower. The seconds are for a test, and for the picture that stands in
+for this one (door/).
+
+## 196. `const SWING = 1.15;`
+
+And it swings round after her as she walks, so that a street with a bend in it can be
+walked with one thumb. Only by how far across the picture she is going: straight up the
+screen it does not turn, and straight down it, which is somebody coming back towards the
+camera, it does not either. Never while the player is holding it, nor for a moment
+after.
+
+## 197. `function seatView(spot) {`
+
+A bench has its back to something as a rule, a wall or a fence, which is just where a
+camera following her would be. So as she sits down it comes round to where there is room
+to see her from: in front for choice, and no further than it need. Anyone who takes hold
+of it keeps it.
+
+## 198. `let upgradesSeen = null;`
+
+What a room shows can change while the photograph of it stands: the cards at Hardware &
+Feed's counter show the levels the farm has bought, and buying one is done at that
+counter. So when the farm's upgrades change, every built room is restocked, and a window
+whose room now shows something else is taken again. Nothing else a room shows changes
+after it is built.
+
+## 199. `const floors = new Map();`
+
+Two floors, and neither has a way to the other but by the stairs outside, as it was
+drawn. Each is a scene of its own as a shop's room is, and stands where the house
+stands: she is at home while she is in it, and where she comes out is where she would.
+The town stands still in the meantime, the clock does not.
+
+## 200. `const orElse = (what, instead) => (err) => { console.warn('farm: ${what}',`
+
+What there is a better kind of where there is a card, one lot after another, in the
+order it is missed in. First her, and then the door is opened; then her car, which until
+it is there is not there at all, and what is in her pens; and then the traffic and the
+town, which have others standing in for them.
+
+## 201. `let talk = null;`
+
+What there is to do there on foot: talk to somebody, run an errand for them, sell at the
+bazaar, sit on a bench, and go home on the minibus. Who is where belongs to people.js,
+what is said to talk.js, how it is shown to speech.js and what it is worth to script.js.
+This is only what is in reach, and what the button then does.
+
+## 202. `let gone = Math.hypot(at.x - wasAt.x, at.z - wasAt.z); if (gone > Math.max`
+
+How far the ground says she has come since the last picture, and so how fast: by the
+whole of the time there was between them. What is more than anybody runs in that time
+she was put there. (It was more than three metres, and so with half a second to a
+picture her legs stood still while she ran.)
+
+## 203. `for (const built of [scene, yard]) built.traverse((obj) => {`
+
+Every material but the sky's opts out of the tone mapping the renderer turned on above.
+That mapping exists because Sky.js's HDR output clips to white without it — nothing else
+in this scene has that problem, and everything else was tuned, carefully, entirely
+without it (the day/night lighting curve is step 9's, and ACES's toe crushes toward
+black hard enough at low intensity that reaching for it there would mean re-deriving
+that whole curve rather than trusting what already shipped and was already verified).
+One pass over everything already built, instead of setting the flag at each material's
+own construction, is what keeps this true as the farmer and the herd — built above but
+never named here — join the scene without each one having to remember to opt out.
+
+## 204. `carParts: () => {`
+
+The moving parts of the car, which are what separate driving a vehicle from sliding a
+vehicle-shaped object across the ground. A test can watch the wheels turn with the
+speed, the front pair follow the stick, the shell lean on its springs, and the lamps
+answer the brake and the hour.
+
+## 205. `penAnimals: () => {`
+
+Where each kind's livestock is standing, so a test can ask the one question the whole
+feature turns on: is the herd you bought inside the building it is meant to be inside?
+Positions are live — roaming moves them — which is the point; a row that reads as
+indoors only on its first frame would not be worth much.
+
+## 206. `onRoute: (id, x, z) => {`
+
+The per-route pair of the two above, so a test can follow any lane the way the market
+errand already follows its own: ask where you are along it, then ask where it goes next.
+Without these, driving the branches would mean steering at the destination in a straight
+line, which is not what the road is for and would prove nothing about whether the lane
+actually goes there.
+
+## 207. `actually placed — see SOLIDS. A test can ask whether a point is`
+
+Step 14. What the last drawn frame actually asked the driver for. The frame budget above
+measures how long frames take, which is a property of the machine as much as of the
+scene; this is the part that is purely the scene's own doing and means the same thing on
+every machine, which is what makes it something a test can hold to a ceiling. `calls` is
+zero when the farm is not on screen, because a frame that is not drawn is not charged
+for — see frame().
+
+## 208. `solids: () => ({`
+
+The farm's solid footprints, measured off the models that were actually placed — see
+SOLIDS. A test can ask whether a point is inside one without having to know which
+building it is, and can check the assumption the job queue rests on: that nothing solid
+stands within reach of a plot, a gate or an animal. `solidsReady` is the props having
+landed, since an empty SOLIDS would let every one of those questions answer "no" for the
+wrong reason.
+
+## 209. `walkClamp: (fromX, fromZ, x, z) => {`
+
+Where one step on foot from (fromX, fromZ) towards (x, z) is allowed to land, by the
+region rule alone — before any solid gets a say. The town's walk region is a rectangle
+laid along a street, and the way to know a player can walk the length of it is to ask
+the rule that holds her, not to time a stroll on a three-frame-a-second rasteriser.
+
+## 210. `lighting: () => ({`
+
+How the scene is actually lit, which is the honest question to ask of a graphics pass.
+`shadows` says whether this machine earned a shadow map at all — false on every software
+rasteriser, which is what CI runs — and the rest is the shadow camera's own footprint,
+so a test can check it still covers the farm after somebody moves a fence.
+
+## 211. `pondProfile: () => {`
+
+The pond's vertical profile, which is what the shoreline is built on. A test can check
+that the water actually shallows out — that there is a spread of depths across the
+surface and not one flat slab with a cliff at the rim, which is the shape that made it
+read as a disc of paint — without knowing anything about the shader that draws it.
+
+## 212. `let frameDt = 0;`
+
+The seconds the last frame handed the movement code, kept so a test can ask questions in
+the units the movement actually works in. Wall clock from outside the page cannot answer
+them: this scene runs at a handful of frames a second on a software rasteriser, so an
+observation taken between two animation frames is quantised to a sixth of a second and a
+rate and a teleport look alike.
+
+## 213. `let contextLost = false;`
+
+A phone short of memory can drop a page's WebGL context at any moment, and some of them
+never give it back. The canvas is then transparent, and .farm-scene's own background
+shows through it under controls that look perfectly operable.
+
+three.js does its part: it calls preventDefault, which is what permits a restore at all,
+and rebuilds every buffer and texture when one comes. What it cannot do is say anything,
+or cope with a restore that never arrives; and the game would go on behind a blank
+rectangle.
+
+## 214. `const RESTORE_GRACE_MS = 6000;`
+
+How long to let the browser try before handing the player the reload button. Long enough
+not to flash it at a loss the browser was always going to undo in a moment — on a
+desktop that recovery is usually immediate — and short enough that nobody sits looking
+at a dead farm wondering whether it is their turn to do something.
+
+## 215. `bridge.commitSave?.();`
+
+Committed by hand before going, rather than trusting the pagehide handler a reload also
+fires. It costs one write and it is the difference between a recovery and a recovery
+that eats the last few minutes of play, on the one path in this game whose whole reason
+for existing is that something already went wrong.
+
+## 216. `renderer.info.reset();`
+
+Zeroed on the way past, so drawCost() reports what this frame cost — nothing — rather
+than holding up the last frame drawn before the player switched tabs. Without this the
+instrument reads as though the scene were still drawing a farm nobody is looking at,
+which is precisely the claim it exists to be able to check.

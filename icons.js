@@ -40,6 +40,8 @@
     moon: 'M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z',
     seeds: 'M6 4h12v16H6zM6 8h12M12 17.5v-4.3M12 13.2c0-1.9-1.2-2.7-3-2.7 0 1.9 1.1 2.7 3 2.7zM12 12.6c0-1.4 1-2.1 2.7-2.1 0 1.5-1 2.1-2.7 2.1',
     pet: 'M12 12.2c-2.7 0-5.2 2.6-5.2 4.9 0 1.6 1.2 2.6 2.7 2.6 1 0 1.6-.5 2.5-.5s1.5.5 2.5.5c1.5 0 2.7-1 2.7-2.6 0-2.3-2.5-4.9-5.2-4.9zM5 12.8a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8zM19 12.8a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8zM9.4 8.3a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8zM14.6 8.3a1.5 1.9 0 1 0 0-3.8 1.5 1.9 0 0 0 0 3.8z',
+    pot: 'M5.5 11h13v6a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3zM5.5 13H3.2M18.5 13h2.3M9 8c-1-1.2 1-2.2 0-3.6M12.2 8c-1-1.2 1-2.2 0-3.6M15.4 8c-1-1.2 1-2.2 0-3.6',
+    fruit: 'M8 20.2a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM16.6 18.4a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM8.4 13c.3-3.6 2-6.6 5.2-8.6M16.4 12c-.2-3-1-5.6-2.8-7.6M13.6 4.4c2.2-1.4 4.6-1.2 6.4.4-2 1.7-4.5 1.8-6.4-.4z',
     look: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.2 15.2L20 20',
     menu: 'M5 7h14M5 12h14M5 17h14',
   };
@@ -58,7 +60,7 @@
 
   const PLOT = { plant: 'sow', harvest: 'pick', clear: 'spade', unlock: 'open' };
   const GIVES = { cow: 'milk', chicken: 'egg', sheep: 'wool' };
-  const TOWN = { talk: 'talk', short: 'talk', accept: 'yes', deliver: 'give', far: 'car', fetch: 'home', key: 'key', ride: 'bus', wave: 'bus', sit: 'seat', play: 'piano', stand: 'up', sell: 'coins', bare: 'pick', away: 'pick', shut: 'lock', pet: 'pet' };
+  const TOWN = { talk: 'talk', short: 'talk', accept: 'yes', deliver: 'give', far: 'car', fetch: 'home', key: 'key', ride: 'bus', wave: 'bus', sit: 'seat', play: 'piano', stand: 'up', sell: 'coins', bare: 'pick', away: 'pick', shut: 'lock', pet: 'pet', fruit: 'fruit', cook: 'pot' };
   /** What there is nothing to be done about but to be told: said, and not a button to look at. */
   const TOLD = new Set(['far', 'fetch', 'short', 'away', 'bare', 'shut']);
   function of(t) {

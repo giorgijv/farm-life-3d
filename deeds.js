@@ -46,6 +46,8 @@
  *   piano    { day, learnt }: the last day that it was played, and which tunes they can: a bit for each (tunes.js)
  *   cook     { day, of, made, out, n }: when something was last cooked, and what; which of the dishes have been: a bit for each (recipes.js);
  *            and the last day that any was sold at the bazaar, and how many of them
+ *   jars     what there is on her shelf for the winter: how many of each (recipes.js, larder.js)
+ *   picked   { day, of }: the last day that anything was picked in the yard, and from which trees
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -53,6 +55,7 @@
  */
 import { TINS } from './bodies.js';
 import { BUS, CASES, PLAYS, playOf } from './counters.js';
+import { RECIPES } from './recipes.js';
 import { showers } from './weather.js';
 import { PLAN } from './plot.js';
 
@@ -108,6 +111,8 @@ export function clean(kept) {
   if (whole(k.had?.day) && Array.isArray(k.had.of)) out.had = { day: whole(k.had.day), of: k.had.of.filter((s) => typeof s === 'string').slice(0, 24) };
   if (whole(k.piano?.day)) out.piano = { day: whole(k.piano.day), learnt: whole(k.piano.learnt, 2 ** 7 - 1) };
   if (whole(k.cook?.day)) out.cook = { day: whole(k.cook.day), of: whole(k.cook.of, 15), made: whole(k.cook.made, 2 ** 16 - 1), ...(whole(k.cook.out) && { out: k.cook.out, n: whole(k.cook.n, 99) }) };
+  if (k.jars && typeof k.jars === 'object') { const jars = Object.fromEntries(RECIPES.filter((r) => r.jar && whole(k.jars[r.id])).map((r) => [r.id, whole(k.jars[r.id], 6)])); if (Object.keys(jars).length) out.jars = jars; }
+  if (whole(k.picked?.day) && Array.isArray(k.picked.of)) out.picked = { day: whole(k.picked.day), of: k.picked.of.filter((s) => PLAN.fruit.some(([sort]) => sort === s)).slice(0, PLAN.fruit.length) };
   if (whole(k.boots?.until)) out.boots = { until: whole(k.boots.until) };
   if (whole(k.crate?.day)) out.crate = { day: whole(k.crate.day), pays: whole(k.crate.pays, 1e5) };
   if (Array.isArray(k.roses)) { const r = k.roses.map((d) => whole(d)).filter(Boolean).slice(0, ROSES); if (r.length) out.roses = r; }
@@ -195,6 +200,15 @@ export function buildDeeds(farm) {
       now: (milk) => { const { bag } = farm.state(); farm.partWith('milk', milk); bag.sulguni = (bag.sulguni ?? 0) + 2; },
     },
     /** Something out of the bag again: `{ honey: 1 }`. */
+    /** One of her own jars, down off the shelf and into the bag; and all there are in there back up. */
+    jar: {
+      idle: (id) => (!(kept().jars?.[id] > 0) ? 'That was the last of it.' : (farm.state().bag[id] ?? 0) >= farm.bagHolds ? 'There is no more room for those in your bag.' : ''),
+      now: (id) => { const k = kept(); k.jars[id] -= 1; if (!k.jars[id]) delete k.jars[id]; const { bag } = farm.state(); bag[id] = (bag[id] ?? 0) + 1; },
+    },
+    unjar: {
+      idle: () => '',
+      now: () => { const { bag } = farm.state(); const jars = (kept().jars ??= {}); for (const { id } of RECIPES.filter((r) => r.jar && bag[r.id])) { const n = Math.min(bag[id], farm.bagHolds - (jars[id] ?? 0)); jars[id] = (jars[id] ?? 0) + n; bag[id] -= n; if (!bag[id]) delete bag[id]; } return 'Back up with them. The winter is long.'; },
+    },
     unbag: {
       idle: (all) => (Object.entries(all).every(([key, n]) => farm.state().bag[key] >= n) ? '' : 'There is none of that in your bag.'),
       now: (all) => { const { bag } = farm.state(); for (const [key, n] of Object.entries(all)) { bag[key] -= n; if (!bag[key]) delete bag[key]; } farm.state().coins += 24; return 'Twenty-four, and he counts it into your hand.'; },
@@ -403,7 +417,7 @@ export function buildDeeds(farm) {
     return {
       farmer: farm.state().farmer === 'male' ? 'male' : 'female', hair: { cut: 0, colour: 0, beard: 0, ...k.hair }, lick: atIt().worth,
       bank: { in: b.in ?? 0, owes: b.owes ?? 0, days: b.owes ? Math.max(0, b.by - day()) : 0 }, wrote: k.wrote ?? 0, called: k.name ?? '', major: k.major ?? 0, beds: farm.state().unlockedPlots,
-      hive: k.hive ?? 0, honey: farm.state().bag.honey ?? 0, along: elsewhere(farm.brought(), AWAY), arms: elsewhere(farm.inArms(), BY_CRATE),
+      jars: k.jars ?? {}, out: Object.fromEntries(RECIPES.filter((r) => r.jar && farm.state().bag[r.id]).map((r) => [r.id, farm.state().bag[r.id]])), hive: k.hive ?? 0, honey: farm.state().bag.honey ?? 0, along: elsewhere(farm.brought(), AWAY), arms: elsewhere(farm.inArms(), BY_CRATE),
     };
   }
   /** One of the things in the museum has been read about: how many of them that makes. */

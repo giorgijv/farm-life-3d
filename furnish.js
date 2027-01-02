@@ -383,8 +383,9 @@ export function furnish(h, floor) {
 
   /* ---- The store: what is put by for the winter -------------------------------- */
   /* Along the wall in front, across the room from the kitchen, compotes in three-litre
-     jars; and jam, and what was pickled, beside the door to the kitchen. */
-  for (const [x0, x1, z0, n, id] of [[-4.12, -2.19, 2.71, 4, 'compotes'], [-0.4, 0.5, 0.26, 3, 'jams']]) { // one more in front, where the lower ones are behind the wall
+     jars; and jam, and what was pickled, beside the door to the kitchen: with two boards
+     over it for what she puts by herself (larder.js). */
+  for (const [x0, x1, z0, n, id] of [[-4.12, -2.19, 2.71, 4, 'compotes'], [-0.4, 0.5, 0.26, 4, 'jams']]) { // one more in front, where the lower ones are behind the wall
     for (let k = 0; k < n; k += 1) block('oak', [x0, x1], [0.05 + k * 0.3, 0.08 + k * 0.3], [z0 + 0.01, z0 + 0.34]);
     for (const x of [x0 + 0.03, (x0 + x1) / 2, x1 - 0.03]) for (const z of [z0 + 0.03, z0 + 0.32]) block('barrelDark', [x - 0.025, x + 0.025], [0, n * 0.3 - 0.22], [z - 0.02, z + 0.02]);
     solid(id, [x0 - 0.02, x1 + 0.02], [z0, z0 + 0.35], n * 0.3);
@@ -392,7 +393,7 @@ export function furnish(h, floor) {
   const fruit = ['jamRed', 'marmalade', 'wineRed', 'honey', 'berry', 'grape', 'lemon', 'fig'];
   [0.08, 0.38, 0.68, 0.98].forEach((y, i) => { for (let k = 0; k < 10; k += 1) { if (i < 3 && noise(k * 5 + i * 31) < 0.08) continue; compote(-4.02 + k * 0.192, y, i === 3 ? 2.82 : 2.95, fruit[(Math.floor(k / 2) + i * 3) % 8]); if (i === 3 && k !== 4 && k < 9) compote(-3.93 + k * 0.192, y, 2.965, fruit[(k + 5) % 8]); } });
   const put = ['pickle', 'jamRed', 'tomato', 'honeyJar', 'marmalade', 'wineRed', 'cabbage'];
-  [0.08, 0.38, 0.68].forEach((y, i) => { for (let k = 0; k < 7; k += 1) { if (noise(k * 3 + i * 41) < 0.07) continue; const c = put[(Math.floor(k / 2) + i * 2) % 7]; for (const z of i === 2 ? [0.34, 0.45, 0.55] : [0.44, 0.54]) kit.jar(-0.35 + k * 0.133, y, z, c, ['tin', 'gingham', 'cream'][(i + Math.floor(k / 3)) % 3]); } });
+  [0.08, 0.38].forEach((y, i) => { for (let k = 0; k < 7; k += 1) { if (noise(k * 3 + i * 41) < 0.07) continue; const c = put[(Math.floor(k / 2) + i * 2) % 7]; for (const z of [0.44, 0.54]) kit.jar(-0.35 + k * 0.133, y, z, c, ['tin', 'gingham', 'cream'][(i + Math.floor(k / 3)) % 3]); } });
   // The wine, over against it by the kitchen's wall: three jars as big as a child, sunk to the neck in sand. One is open, and two are shut with a slab of slate and clay round it.
   block('sand', [-4.12, -2.5], [0, 0.04], [0.28, 1.6]);
   [[-3.68, 0.66], [-2.94, 0.66], [-3.32, 1.24]].forEach(([x, z], i) => {
@@ -422,5 +423,5 @@ export function furnish(h, floor) {
   lamp(2.8, 1.72, -0.4, 'redCloth', 0.9); lamp(-1.7, 1.9, -2.7, 'cream', 1.05); lamp(-3.1, 1.9, 2.84, 'galv', 1.05); lamp(-0.6, 1.76, 1.97, 'galv', 0.8);
   return { lamps, power: 0.8, candles: [[0.12, 0.75, -0.42]], shelves: { by: [-2.8, 2.24], at: [-2.8, 2.88] },
     // Where there is something to be cooked on: the free ring of the gas, and the table, between the two stools.
-    stove: [-3.7, -0.545], board: [-2.16, -0.2] };
+    jars: { by: [-0.68, 0.84], at: [0.05, 0.26] }, stove: [-3.7, -0.545], board: [-2.16, -0.2] };
 }

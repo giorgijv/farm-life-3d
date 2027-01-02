@@ -582,7 +582,7 @@ function gem(pen, x, y, z, r, hex, under = true) {
 /* The fruit trees of such a garden, each in leaf, in flower, in fruit and bare
    when it should be. A persimmon keeps its fruit after its leaves have gone,
    and hangs there in the snow like a tree full of lamps. */
-const FRUITS = {
+export const FRUITS = {
   cherry: { flowers: true, when: 'summer', n: 48, r: 0.06, hexes: ['#b3182c', '#c9283a', '#8f1424'] },
   plum: { flowers: true, when: 'summer', n: 42, r: 0.075, hexes: ['#d9b13a', '#c4552e', '#e0c04e'] },
   apple: { flowers: true, when: 'autumn', n: 36, r: 0.1, hexes: ['#c9382c', '#d8553a', '#d9a53e'] },

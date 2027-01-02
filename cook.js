@@ -10,6 +10,7 @@
  * hands belong is asked of this (`hands`), and it lays out what she has under them.
  */
 import * as THREE from 'three';
+import { jarParts } from './larder.js';
 import { armsTo } from './reach.js';
 import { RECIPES, cameOut, judge } from './recipes.js';
 
@@ -42,6 +43,11 @@ export function buildKitchenSounds(sound) {
     cut() { const ctx = ready(); if (!ctx) return; puff(ctx, ['bandpass', 3000, 0.7], 0.3, 0.03); knock(ctx, 240 + Math.random() * 60, 0.3, 0.05); puff(ctx, ['bandpass', 1000, 0.9], 0.5, 0.035, 0.006); },
     /** Two hands in dough. */
     knead() { const ctx = ready(); if (!ctx) return; puff(ctx, ['bandpass', 520, 0.6], 0.6, 0.18); knock(ctx, 110, 0.2, 0.1); },
+    /** Into a jar: a clink where it is dry, and where it is wet it goes up as it gets full. */
+    fill(dry) {
+      const ctx = ready(); if (!ctx) return; if (dry) { puff(ctx, ['bandpass', 900, 0.8], 0.35, 0.05); knock(ctx, 1500 + Math.random() * 300, 0.06, 0.09); return; }
+      puff(ctx, ['bandpass', 750, 1.2], 0.35, 0.3); for (let i = 0; i < 4; i += 1) { const t = ctx.currentTime + i * 0.07; const o = ctx.createOscillator(); const g = ctx.createGain(); const f = 260 + i * 45 + Math.random() * 30; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.05); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07); o.connect(g).connect(bus); o.start(t); o.stop(t + 0.09); }
+    },
     turn() { const ctx = ready(); if (!ctx) return; puff(ctx, ['bandpass', 1500, 2], 0.3, 0.08); puff(ctx, ['highpass', 3200, 0.4], 0.14, 0.5, 0.12); },
     /** What the pan says, all the time that it is on: `hiss` and `bubble` are how much of each. */
     heat(hiss, bubble) {
@@ -73,6 +79,7 @@ function buildThings() {
   const board = add(table, new THREE.BoxGeometry(0.42, 0.022, 0.27), lit('#b98a55'), 'board'); board.position.y = BOARD - 0.011;
   const dough = add(table, ball, lit('#efe3c8'), 'dough'); const whole = many(table, ball, 8, 'whole'); const bits = many(table, box, MANY, 'cut');
   const knife = new THREE.Group(); { const blade = add(knife, new THREE.BoxGeometry(0.004, 0.042, 0.17), lit('#c9ced2'), 'blade'); blade.position.set(0, 0, 0.13); const grip = add(knife, new THREE.BoxGeometry(0.02, 0.026, 0.11), lit('#4a2f1c'), 'grip'); grip.position.z = -0.005; } table.add(knife);
+  const jars = jarParts(3, 'to fill'); table.add(...Object.values(jars)); const ladle = new THREE.Group(); { const stick = add(ladle, new THREE.CylinderGeometry(0.005, 0.005, 0.2, 6), lit('#b9bfc4'), 'stick'); stick.position.y = 0.05; const cup = add(ladle, new THREE.SphereGeometry(0.026, 12, 6, 0, TAU, Math.PI / 2, Math.PI / 2), lit('#b9bfc4', { side: THREE.DoubleSide }), 'cup'); cup.position.y = -0.045; } table.add(ladle);
   // On the gas.
   const wall = (r0, r1, h, c) => add(new THREE.Group(), new THREE.CylinderGeometry(r1, r0, h, 24, 1, true), lit(c, { side: THREE.DoubleSide }), 'side');
   const pan = new THREE.Group(); { const side = wall(0.115, 0.135, 0.04, '#26221f'); side.position.y = 0.02; const floor = add(pan, new THREE.CylinderGeometry(0.115, 0.115, 0.006, 24), lit('#1f1b19'), 'floor'); floor.position.y = 0.003; const grip = add(pan, new THREE.BoxGeometry(0.022, 0.014, 0.18), lit('#1a1716'), 'handle'); grip.position.set(-0.16, 0.036, 0.14); grip.rotation.y = -0.85; pan.add(side); }
@@ -83,13 +90,13 @@ function buildThings() {
   const flames = many(stove, new THREE.ConeGeometry(0.008, 0.03, 5), 14, 'gas', new THREE.MeshBasicMaterial({ color: '#4f9dff', transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
   const soft = document.createElement('canvas'); soft.width = 64; soft.height = 64; { const c = soft.getContext('2d'); const g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
   const cloud = new THREE.CanvasTexture(soft); const steam = Array.from({ length: 5 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloud, transparent: true, opacity: 0, depthWrite: false })); s.name = 'steam'; stove.add(s); return s; });
-  return { table, stove, board, dough, whole, bits, knife, pan, pot, in1, in2, on, spoon, flames, steam };
+  return { table, stove, board, dough, whole, bits, knife, jars, ladle, pan, pot, in1, in2, on, spoon, flames, steam };
 }
 
 /* -------------------------------------------------------------------- */
 
 const SAYS = {
-  choose: 'What is it to be?', lacks: (r, what) => `For ${r.name.toLowerCase()} there is not enough ${what}.`, full: (r) => `${r.emoji} There are some of those in your bag still. They have to be eaten first.`,
+  choose: 'What is it to be?', lacks: (r, what) => `For ${r.name.toLowerCase()} there is not enough ${what}.`, full: (r) => (r.jar ? `${r.emoji} There is no more room for those on your shelf.` : `${r.emoji} There are some of those in your bag still. They have to be eaten first.`),
   soon: 'Not yet.', now: 'Now!', late: 'It is getting dark!', wait: 'Over to the stove.', wait2: 'Over to the table.',
 };
 const OUT = [
@@ -97,7 +104,12 @@ const OUT = [
   (r, n) => `That is ${r.name.toLowerCase()}, and there is nothing wrong with it. ${n} of them.`,
   (r, n) => `Golden, all over! ${n} of them.`,
 ];
-const WORDS = { cut: '🔪 Cut', knead: '👐 Knead', stir: '🥄 Hold, and stir' };
+const PUT_BY = [
+  (r, n) => `It caught, and what is over ${n === 1 ? 'goes into one jar' : `goes into ${n}`}. On to the shelf with it, at the back.`,
+  (r, n) => `${n} jars of it, and every lid has popped. On to the shelf with them.`,
+  (r, n) => `As clear as a window! ${n} jars, and on to the shelf with them.`,
+];
+const WORDS = { fill: '🥄 Fill them', cut: '🔪 Cut', knead: '👐 Knead', stir: '🥄 Hold, and stir' };
 const IDLE = [[0.12, 1.02, 0.30], [-0.12, 1.02, 0.30]];
 
 /** `leave` lets her step back, `go` sends her to the 'table' or the 'stove', `there` says whether she is at it, and `still` whether she is at either. */
@@ -117,8 +129,8 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
   const cards = RECIPES.map((r) => { const b = button('cook-dish', '', () => start(r)); b.dataset.dish = r.id; b.append(make('span', 'cook-emoji', r.emoji), make('b', '', r.name), make('small', '', r.by), make('small', 'cook-needs')); list.append(b); return b; });
 
   /** What a dish takes, and how much of it there is: [emoji, name, needed, had]. */
-  const takes = (r) => { const s = bridge.kitchen.store(); return [...Object.entries(r.needs).map(([k, n]) => [s.goods[k].emoji, s.goods[k].name.toLowerCase(), n, s.have(k)]), ...Object.entries(r.bag ?? {}).map(([k, n]) => [s.of[k].emoji, s.of[k].name, n, s.bag[k] ?? 0])]; };
-  const room = (r) => { const s = bridge.kitchen.store(); return (s.bag[r.id] ?? 0) + r.n[2] <= s.holds; };
+  const takes = (r) => { const s = bridge.kitchen.store(); return [...Object.entries(r.needs).map(([k, n]) => [s.goods[k].emoji, s.goods[k].name.toLowerCase(), n, s.have(k)]), ...Object.entries(r.bag ?? {}).map(([k, n]) => [s.of[k].emoji, n > 1 && !/ of /.test(s.of[k].name) ? `${s.of[k].name}s` : s.of[k].name.replace(/^(bag|bowl) of /, ''), n, s.bag[k] ?? 0])]; };
+  const room = (r) => { const s = bridge.kitchen.store(); return ((r.jar ? s.jars : s.bag)[r.id] ?? 0) + r.n[2] <= s.holds; };
   function start(r) {
     const short = takes(r).find(([, , n, has]) => has < n);
     if (short) { said = SAYS.lacks(r, short[1]); draw(); return; } if (!room(r)) { said = SAYS.full(r); draw(); return; }
@@ -130,7 +142,7 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
   }
   function finish() {
     const { r, how } = run; const out = cameOut(how); const n = bridge.kitchen.made(r, r.n[out], RECIPES.indexOf(r)); run = null; hear.heat(0, 0);
-    if (!n) { said = SAYS.choose; draw(); return; } last = { r, out, n }; said = OUT[out](r, n); draw(); more.focus({ preventScroll: true });
+    if (!n) { said = SAYS.choose; draw(); return; } last = { r, out, n }; said = (r.jar ? PUT_BY : OUT)[out](r, n); arrange(); draw(); more.focus({ preventScroll: true });
   }
   function stop() { run = null; said = null; hear.heat(0, 0); draw(); }
   const ready = () => run && there(run.s.at);
@@ -139,7 +151,7 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
     if (!ready()) return; const { s } = run;
     if (s.do === 'fry') { if (run.p < 0.06) return; run.how.push(judge(s.good, run.p)); hitAt = seconds(); hear.turn(); next(); return; }
     if (s.do === 'stir') { run.p = Math.min(1, run.p + 0.05); hitAt = seconds(); return; }
-    hitAt = seconds(); run.hits += 1; run.p = run.hits / s.n; hear[s.do](); draw(); if (run.hits >= s.n) { const was = run; setTimeout(() => { if (run === was && run.s === s) next(); }, 260); }
+    hitAt = seconds(); run.hits += 1; run.p = run.hits / s.n; hear[s.do](s.dry); draw(); if (run.hits >= s.n) { const was = run; setTimeout(() => { if (run === was && run.s === s) next(); }, 260); }
   }
   let before = 0;
   function step() {
@@ -151,6 +163,8 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
     const wet = run.r.look.is === 'pot'; const hot = s.at === 'stove' ? (s.do === 'fry' ? 0.45 + 0.55 * run.p : 0.5) : 0; hear.heat(wet ? hot * 0.15 : hot, wet ? hot : 0); draw();
   }
 
+  /** What there is everything for comes first; but not while somebody is looking for it. */
+  function arrange() { const can = (r) => takes(r).every(([, , n, has]) => has >= n) && room(r); list.append(...cards.map((b, i) => [b, can(RECIPES[i]) ? 0 : 1]).sort((a, b) => a[1] - b[1]).map(([b]) => b)); list.scrollLeft = 0; }
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   function draw() {
     const s = run?.s; list.hidden = !!(run || last); work.hidden = !run; done.hidden = !last; box.dataset.view = run ? 'work' : last ? 'done' : 'list'; put(back, run ? '✕ Put it back' : 'Step back');
@@ -161,7 +175,7 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
       const stage = !fry || !here ? null : run.p < s.good[0] ? 'soon' : run.p <= s.good[1] ? 'now' : 'late'; act.dataset.stage = stage ?? ''; act.disabled = !here; put(act, s.does ?? s.word ?? WORDS[s.do]);
       put(says, !here && run.k ? (s.at === 'stove' ? SAYS.wait : SAYS.wait2) : stage === 'now' || stage === 'late' ? SAYS[stage] : s.says);
     } else put(says, said ?? SAYS.choose);
-    if (last) { put(plate, last.r.emoji.repeat(Math.max(0, last.n)) || '🍽️'); eat.hidden = last.n < 1 || !bridge.kitchen.hungry(last.r.id); }
+    if (last) { put(plate, last.r.emoji.repeat(Math.max(0, last.n)) || '🍽️'); eat.hidden = !!last.r.jar || last.n < 1 || !bridge.kitchen.hungry(last.r.id); }
     const c = Math.min(0.75, box.offsetHeight / (host.clientHeight || 1)); if (c) covered = c;
   }
 
@@ -186,12 +200,13 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
   const jig = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) - 0.5; };
   /** What is under her hands now, by how far the dish is. */
   function show() {
-    const { board, dough, whole, bits, knife, pan, pot, in1, in2, on: pieces, spoon, flames, steam } = things; const t = seconds(); const s = run?.s; const look = run?.r.look; const k = run?.k ?? -1; const p = run ? clamp(run.p) : 0;
+    const { board, dough, whole, bits, knife, jars, ladle, pan, pot, in1, in2, on: pieces, spoon, flames, steam } = things; const t = seconds(); const s = run?.s; const look = run?.r.look; const k = run?.k ?? -1; const p = run ? clamp(run.p) : 0;
     const was = Math.exp(-(t - hitAt) * 9); // how lately she did something
-    board.visible = !!run; const cutting = s?.do === 'cut'; const cutDone = !!look?.cut && run.r.steps.slice(0, k).some((x) => x.do === 'cut'); const gone = s?.at === 'stove' || (cutDone && !cutting && !!look.dough);
+    board.visible = !!run || !!last?.r.jar; const cutting = s?.do === 'cut'; const cutDone = !!look?.cut && run.r.steps.slice(0, k).some((x) => x.do === 'cut'); const gone = s?.at === 'stove' || (cutDone && !cutting && !!look.dough);
     // Whole on the left, and in pieces on the right of the knife.
     let [n1, n2] = [0, 0];
-    if (cutting || (cutDone && !gone && s?.at === 'table')) {
+    const fills = s?.do === 'fill';
+    if (cutting || (cutDone && !gone && s?.at === 'table' && !(fills && !s.dry))) {
       const part = cutting ? p : 1; const all = look.cut.length;
       for (let i = 0; i < all; i += 1) {
         const x = -0.15 + i * 0.1; const mine = clamp(part * all - i); const long = 0.05 * (1 - mine);
@@ -201,7 +216,17 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
     }
     const kneads = s?.do === 'knead'; const balls = kneads && !look.dough;
     if (balls) for (let i = 0; i < 6; i += 1) { const r = i < Math.ceil(p * 6) ? 1 : 0; const mixed = look.is === 'strips' ? look.done : look.cut[0]; if (r) { lay(whole, n1, -0.1 + (i % 3) * 0.1, BOARD + 0.024, -0.05 + (i > 2 ? 0.09 : 0), look.is === 'strips' ? 0.022 : 0.03, 0.026, look.is === 'strips' ? 0.042 : 0.03, mixed); n1 += 1; } }
-    sealed(whole, n1); sealed(bits, balls ? Math.round(n2 * (1 - p)) : n2);
+    sealed(whole, n1); sealed(bits, balls || fills ? Math.round(n2 * (1 - p)) : n2);
+    // And the jars: what is packed first is packed to the shoulder, and what is poured goes up to the lid.
+    const before2 = run ? run.r.steps.slice(0, k).some((x) => x.do === 'fill') : false; const stood = fills || before2 ? 3 : 0; const ends = fills && k === run.r.steps.length - 1;
+    for (let i = 0; i < stood; i += 1) {
+      const mine = fills ? clamp(p * 3 - i) : 0; const [x, z] = [-0.12 + i * 0.12, s.at === 'table' && n2 && fills ? -0.055 : -0.01]; const dry = !!run.r.steps.find((x1) => x1.do === 'fill').dry;
+      const high = dry ? (before2 ? 0.066 + 0.022 * mine : 0.066 * mine) : 0.088 * mine; c2.set(dry ? look.cut[i % look.cut.length] : run.r.jar); if (dry && before2) c2.lerp(c.set(run.r.jar), mine);
+      m.makeScale(0.97, Math.max(0.0005, high), 0.97).setPosition(x, BOARD, z); jars.full.setMatrixAt(i, m); jars.full.setColorAt(i, c2); m.makeTranslation(x, BOARD, z); jars.glass.setMatrixAt(i, m); m.makeTranslation(x, BOARD + (ends && mine >= 1 ? 0 : -1), z); jars.lid.setMatrixAt(i, m); jars.lid.setColorAt(i, c.set('#b8412f'));
+    }
+    const put2 = !run && last?.r.jar ? last.n : 0; // and when they are full they stand there until she has looked at them
+    for (let i = 0; i < put2; i += 1) { const x = -0.12 + i * 0.12; m.makeScale(0.97, 0.088, 0.97).setPosition(x, BOARD, -0.01); jars.full.setMatrixAt(i, m); jars.full.setColorAt(i, c.set(last.r.jar)); m.makeTranslation(x, BOARD, -0.01); jars.glass.setMatrixAt(i, m); jars.lid.setMatrixAt(i, m); jars.lid.setColorAt(i, c.set('#b8412f')); }
+    for (const part of Object.values(jars)) { part.count = stood || put2; if (part.count) { part.instanceMatrix.needsUpdate = true; if (part.instanceColor) part.instanceColor.needsUpdate = true; } } ladle.visible = fills && !s.dry;
     dough.visible = !!look?.dough && (kneads || (s?.at === 'table' && !cutting)); if (dough.visible) { const flat = s.flat ? p : 0; const wob = 0.014 * was; dough.material.color.set(look.dough); dough.scale.set(0.085 + 0.045 * flat + wob, Math.max(0.012, 0.052 - 0.036 * flat - wob), 0.08 + 0.05 * flat - wob * 0.5 + 0.012 * Math.sin(run.hits * 1.7)); dough.position.set(0, BOARD + dough.scale.y * 0.8, 0.0); }
     knife.visible = cutting; 
 
@@ -229,15 +254,16 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
     if (!s) { set(l, -0.13, BOARD + 0.2, 0.26); set(r, 0.13, BOARD + 0.2, 0.26); }
     else if (s.do === 'cut') { const x = -0.13 + 0.28 * clamp(run.p); set(r, x + 0.03, BOARD + 0.085 - 0.055 * was, 0.2); set(l, x - 0.1, BOARD + 0.055, 0.17); }
     else if (s.do === 'knead') { const turn = run.hits % 2 ? 0.02 : -0.02; set(r, 0.062 + turn, BOARD + 0.085 - 0.045 * was, 0.185 - 0.035 * was); set(l, -0.062 + turn, BOARD + 0.085 - 0.045 * was, 0.185 - 0.035 * was); }
+    else if (s.do === 'fill') { const x = -0.12 + 0.12 * Math.min(2, Math.floor(clamp(run.p) * 3 - 0.01)); set(r, x + 0.05, BOARD + 0.235 - (s.dry ? 0.1 : 0.05) * was, 0.11); set(l, x - 0.085, BOARD + 0.07, 0.13); }
     else { // What fries is looked at: her hand is out of the way of it, but for turning it.
       const near = s.do === 'stir' ? 1 : Math.exp(-Math.max(0, t - hitAt - 0.25) * 4); const a = s.do === 'stir' && run.holding ? t * 5.2 : 1.2; const over = PAN + (run.r.look.is === 'pot' ? 0.235 : 0.16); const mix = (x, y) => y + (x - y) * near; set(r, mix(0.05 + 0.045 * Math.cos(a), 0.27), mix(over, PAN + 0.1), mix(0.2 + 0.03 * Math.sin(a), 0.33)); set(l, run.r.look.is === 'pot' ? -0.17 : -0.24, PAN + 0.1, 0.25); }
     return at2;
   }
 
   function open(where) {
-    on = where; box.hidden = false; document.body.classList.add('at-stove'); run = null; last = null; said = null; before = seconds();
+    on = where; box.hidden = false; list.scrollLeft = 0; document.body.classList.add('at-stove'); run = null; last = null; said = null; before = seconds();
     for (const [g, at] of [[things.table, where.board], [things.stove, where.stove]]) { g.matrix.makeBasis(v.set(at.across.x, 0, at.across.z), w.set(0, 1, 0), new THREE.Vector3(at.out.x, 0, at.out.z)).setPosition(at.at.x, 0, at.at.z); g.matrixWorldNeedsUpdate = true; where.scene.add(g); }
-    draw(); show(); clearInterval(timer); timer = setInterval(step, 30); box.focus({ preventScroll: true });
+    arrange(); draw(); show(); clearInterval(timer); timer = setInterval(step, 30); box.focus({ preventScroll: true });
   }
   function shut() {
     if (!on) return; run = null; last = null; hear.heat(0, 0); clearInterval(timer); timer = null; things.table.removeFromParent(); things.stove.removeFromParent(); on = null; const had = box.contains(document.activeElement); box.hidden = true; document.body.classList.remove('at-stove');
@@ -250,11 +276,11 @@ export async function buildKitchen({ bridge, host, leave, go, there, still }) {
       const t = seconds(); const k = 1 - Math.exp(-16 * Math.min(0.1, t - heldAt)); heldAt = t; show(); const want = reached();
       for (const i of [0, 1]) for (const j of [0, 1, 2]) wrist[i][j] += ((j === 0 ? -want[i][0] : j === 1 ? want[i][1] : from - want[i][2]) - wrist[i][j]) * k;
       // What she has in her right hand goes with it.
-      const [x, y, z] = [-wrist[1][0], wrist[1][1], from - wrist[1][2]]; things.knife.position.set(x - 0.01, y - 0.012, z - 0.085); things.knife.rotation.set(0.05, Math.PI, 0); things.spoon.position.set(x - 0.02, y - 0.01, z - 0.1); things.spoon.rotation.set(0.35, 0, 0.12);
+      const [x, y, z] = [-wrist[1][0], wrist[1][1], from - wrist[1][2]]; things.knife.position.set(x - 0.01, y - 0.012, z - 0.085); things.knife.rotation.set(0.05, Math.PI, 0); things.spoon.position.set(x - 0.02, y - 0.01, z - 0.1); things.spoon.rotation.set(0.35, 0, 0.12); things.ladle.position.set(x - 0.03, y - 0.07, z - 0.095); things.ladle.rotation.set(0.25 + 0.5 * Math.exp(-(t - hitAt) * 6), 0, 0.15);
       return wrist;
     },
     arms(body) { armsTo(body, this.hands(0.53)); },
     sway: () => [0, run ? 0.12 : 0],
-    state: () => ({ on: !!on, view: box.dataset.view, dish: run?.r.id ?? last?.r.id ?? null, k: run?.k ?? null, p: run?.p ?? null, does: run?.s.do ?? null, at: run?.s.at ?? null, ready: !!ready(), how: run?.how.slice() ?? null, out: last?.out ?? null, n: last?.n ?? null, seen: Object.fromEntries(['board', 'dough', 'knife', 'pan', 'pot', 'in1', 'in2', 'spoon'].map((id) => [id, things[id].visible])), bits: things.bits.count, whole: things.whole.count, hands: wrist.map((h) => h.slice()), colour: things.in1.material.color.getHexString() }),
+    state: () => ({ on: !!on, view: box.dataset.view, dish: run?.r.id ?? last?.r.id ?? null, k: run?.k ?? null, p: run?.p ?? null, does: run?.s.do ?? null, at: run?.s.at ?? null, ready: !!ready(), how: run?.how.slice() ?? null, out: last?.out ?? null, n: last?.n ?? null, seen: Object.fromEntries(['board', 'dough', 'knife', 'pan', 'pot', 'in1', 'in2', 'spoon'].map((id) => [id, things[id].visible])), bits: things.bits.count, whole: things.whole.count, jars: things.jars.full.count, hands: wrist.map((h) => h.slice()), colour: things.in1.material.color.getHexString() }),
   };
 }

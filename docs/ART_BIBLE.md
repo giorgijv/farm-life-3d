@@ -10255,6 +10255,27 @@ is cooked in it: seven dishes, each with three or four things to do. What it is 
   side of her, a pan that could not be heard, and the simple figure on its knees again.
 - None of it is in the first picture but the seven lines of what may be in the bag, and what it takes to sell it.
 
+## 155. For the winter
+
+There were nine fruit trees in the yard whose fruit could be seen and not had, and a shelf of preserves that nobody had made. Now the one goes on to the other.
+
+- **Picking is done with the arm.** Up into the tree three times, with a bowl in the other hand that fills, and it is over in three seconds. Each tree
+  once a day, and only when there is something on it to be seen: cherries and plums in summer, quinces in autumn, persimmons into the snow.
+- **The tree stood before her**, between her and the lens. So the picture comes round to her side, as it does for a dog.
+- **Six things in jars**, at the same table and the same gas: stoned, stirred, taken off in time, and then filled, jar by jar, with a
+  lid on. What is dried is packed and not poured, and sounds like it.
+- **The shelf had been full of other people’s jars.** Of its four boards the upper two are hers now: thirty-six places, each sort its own two columns, and
+  there is as much on them as she has put there.
+- **A place to go back to.** At the shelf there is a list, by the sort: down with one into the bag, or all of them back up. With nothing there it
+  says what grows when. In winter the bazaar pays three fifths more for a jar, and the neighbours each have a word about each.
+- **Trees could not be touched.** A finger on one did nothing, or sent her to a bed of cucumbers: whether a thing is in sight was asked as
+  it is for the camera, with room to spare, and a crown hid its own trunk. For a tree it is the line by itself now, past leaves and posts, up to a house or a wall.
+- **The dog was petted from behind** on a machine with one picture every two seconds (GitHub’s, and it failed the check of v148). The camera came
+  round by so much a picture; now it is by the clock, and it has come round after one.
+- The button had a speech bubble on it at the stove. There is a pot on it now, and two cherries at a tree.
+- Comments are sent to the telephone as well. The long ones out of the two largest files are in `docs/SCENE_NOTES.md` and `docs/SCRIPT_NOTES.md` now, twelve
+  kilobytes of them, which is more than all of this has cost the first picture.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

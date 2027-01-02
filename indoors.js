@@ -22,6 +22,7 @@ import { labelledBox, outsides, paint, placed } from './signs.js';
 import { checkerCanvas, floorCanvas, floorQuad, handled, lampsLit, makeAtlas, makeKit, noise, tiled, topLabelled, wallCanvas, wallQuad } from './interiors.js';
 import { Solids } from './khoni.js';
 import { furnish } from './furnish.js';
+import { buildLarder } from './larder.js';
 import { HOUSE, LOT, PLAN, RISE, SILL, STAIR_OUT, doorSteps, facingTown, houseToTown, townToHouse } from './plot.js';
 
 const { l: HL, r: HR, k: HK, f: HF } = HOUSE.side;
@@ -543,12 +544,14 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     return Object.keys(parts).find((id) => parts[id].some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d)) ?? null;
   }
 
+  const larder = made.jars ? buildLarder({ x: made.jars.at[0], z: made.jars.at[1] }) : null; if (larder) group.add(larder.group);
   let lit = 0; let clock = 0;
   const day = new THREE.Color('#d7e8f3'); const night = new THREE.Color('#1c2740');
   const green = new THREE.Color(0xffffff); const white = new THREE.Color('#eef2f6');
   /** `dark` is nought by day and one at midnight, `dt` seconds, `season` what lies
       on the grass. */
-  function update(dark, dt, season = 'summer') {
+  function update(dark, dt, season = 'summer', hour = 12, { kept } = {}) {
+    larder?.show(kept?.jars);
     lit = lampsLit(dark);
     clock += Math.min(dt, 0.25);
     sun.intensity = (0.16 + 1.5 * (1 - lit)) * (up ? 1 : 0.62);
@@ -583,6 +586,8 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     stove: made.stove ? at(made.stove, Math.PI / 2, { in: 0.52, stands: true, back: 0.56, aside: 0.5 }) : null, // the gas, and the table, where she is on her feet
     board: made.board ? at(made.board, Math.PI, { in: 0.54, stands: true, back: 0.8, aside: 0 }) : null,
     shelves: made.shelves ? { ...spot(...made.shelves.by), at: spot(...made.shelves.at) } : null,
+    jars: made.jars ? { ...spot(...made.jars.by), at: spot(made.jars.at[0], made.jars.at[1] + 0.2) } : null, // and before her own
+    larder: () => larder?.state() ?? null,
     stock() {}, atCounter: () => false,
     state: () => ({ lit, telly: meshes.telly?.visible ?? null, sun: sun.intensity, lamps: lamps.map((l) => l.intensity), sky: mats.sky.color.getHexString() }),
     report: {

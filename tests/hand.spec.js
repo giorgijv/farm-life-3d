@@ -87,7 +87,7 @@ test('whatever the button can be about has a drawing of its own, and what can on
     const { of, names, draw, crop, crops, told } = window.FarmIcons; const kinds = [
       ...['plant', 'harvest', 'clear', 'unlock'].map((intent) => ({ type: 'plot', intent })), ...['cow', 'chicken', 'sheep'].map((kind) => ({ type: 'animal', kind, intent: 'collect' })), { type: 'animal', kind: 'cow', intent: 'feed' },
       { type: 'store', act: 'take' }, { type: 'store', act: 'back' }, { type: 'privy', act: 'in' }, { type: 'privy', act: 'out' }, { type: 'car' }, { type: 'park' }, { type: 'halt' }, { type: 'enter' }, { type: 'enter', shut: true }, { type: 'leave' }, { type: 'counter' },
-      ...['talk', 'accept', 'deliver', 'key', 'ride', 'sit', 'stand', 'sell', 'pet', 'shut', 'fetch', 'far'].map((what) => ({ type: 'town', town: true, what })),
+      ...['talk', 'accept', 'deliver', 'key', 'ride', 'sit', 'stand', 'sell', 'pet', 'fruit', 'cook', 'play', 'shut', 'fetch', 'far'].map((what) => ({ type: 'town', town: true, what })),
     ];
     const drawn = kinds.map(of); const shapes = names.map((n) => draw(n));
     return { missing: drawn.filter((n) => !names.includes(n)), alike: shapes.length - new Set(shapes).size, used: new Set(drawn).size, crops, own: new Set(crops.map(crop)).size, sown: Object.keys(window.Farm3DBridge.CROPS ?? {}), told: kinds.filter(told).map((k) => k.what ?? k.type) };

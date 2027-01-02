@@ -45,14 +45,14 @@ test('the dishes: what goes in is grown or sold here, what comes out can be eate
       for (const k of Object.keys(r.needs)) if (!goods[k]) bad.push([r.id, k]); for (const k of Object.keys(r.bag ?? {})) if (!of[k]) bad.push([r.id, k]);
       if (!(of[r.id]?.feeds > 0) || of[r.id].emoji !== r.emoji) bad.push([r.id, 'is not in the bag']); if (!(r.n[0] >= 1 && r.n[0] < r.n[1] && r.n[1] < r.n[2] && r.n[2] <= holds)) bad.push([r.id, 'how many']);
       if (!r.steps.some((s) => s.at === 'table') || !r.steps.some((s) => s.do === 'fry')) bad.push([r.id, 'steps']);
-      for (const s of r.steps) { if (!s.says || (s.do === 'fry' ? !s.does : false)) bad.push([r.id, 'says nothing']); if (s.do === 'fry' && (s.good[1] - s.good[0]) * s.secs < 1.4) bad.push([r.id, 'no time', s.secs]); if (['cut', 'knead'].includes(s.do) ? !(s.n > 2 && s.n < 13) : !(s.secs > 3 && s.secs < 12)) bad.push([r.id, 'long']); }
-      const worth = Object.entries(r.needs).reduce((m, [k, n]) => m + n * goods[k].sellPrice, 0); if (!(worth > 0)) bad.push([r.id, 'for nothing']);
+      for (const s of r.steps) { if (!s.says || (s.do === 'fry' ? !s.does : false)) bad.push([r.id, 'says nothing']); if (s.do === 'fry' && (s.good[1] - s.good[0]) * s.secs < 1.4) bad.push([r.id, 'no time', s.secs]); if (['cut', 'knead', 'fill'].includes(s.do) ? !(s.n > 2 && s.n < 13) : !(s.secs > 3 && s.secs < 12)) bad.push([r.id, 'long']); }
+      const worth = Object.entries(r.needs).reduce((m, [k, n]) => m + n * goods[k].sellPrice, 0); if (!(worth > 0) && !r.bag) bad.push([r.id, 'for nothing']);
     }
     return { bad, ids: RECIPES.map((r) => r.id), at: [0.1, 0.4, 0.6, 0.8, 0.85, 0.98].map((p) => judge([0.55, 0.82], p)), worst: [cameOut([2, 2]), cameOut([2, 1]), cameOut([0, 2]), cameOut([])] };
   });
   expect(got.bad).toEqual([]); expect(got.at).toEqual([0, 1, 2, 2, 1, 0]); expect(got.worst).toEqual([2, 1, 0, 2]);
   // In this order for good: which of them have been cooked is kept by where they stand.
-  expect(got.ids.slice(0, 7)).toEqual(['mchadi', 'imeruli', 'soup', 'stew', 'pkhali', 'rolls', 'pie']);
+  expect(got.ids).toEqual(['mchadi', 'imeruli', 'soup', 'stew', 'pkhali', 'rolls', 'pie', 'pickles', 'tkemali', 'jam', 'compote', 'muraba', 'chiri']);
 });
 
 test('corn bread from the flour to the plate: at the table, then at the gas, and golden; and one of them is eaten there', async ({ page }) => {
@@ -128,7 +128,7 @@ test('at the bazaar what she has cooked is sold after the rest of it: the deares
   await page.evaluate(() => window.again()); await page.waitForTimeout(300); await expect(prompt(page)).not.toHaveAttribute('aria-label', /cooked/);
   // The next morning somebody is hungry again; and what has been cooked is worth more than what went into it, if it was done well.
   await page.evaluate(() => { window.Farm3DBridge.getState().day += 1; window.again(); }); await expect(prompt(page)).toHaveAttribute('aria-label', /Sell what you have cooked/);
-  const worth = await page.evaluate(async () => { const { RECIPES } = await import('/recipes.js'); const { goods, of } = window.Farm3DBridge.kitchen.store(); return RECIPES.map((r) => { const raw = Object.entries(r.needs).reduce((m, [k, n]) => m + n * goods[k].sellPrice * 1.25, 0) + 15 * (r.bag?.walnuts ?? 0); return [r.id, +(r.n[2] * of[r.id].pays / raw).toFixed(2), +(r.n[0] * of[r.id].pays / raw).toFixed(2)]; }); });
+  const worth = await page.evaluate(async () => { const { RECIPES } = await import('/recipes.js'); const { goods, of } = window.Farm3DBridge.kitchen.store(); return RECIPES.filter((r) => !r.jar).map((r) => { const raw = Object.entries(r.needs).reduce((m, [k, n]) => m + n * goods[k].sellPrice * 1.25, 0) + 15 * (r.bag?.walnuts ?? 0); return [r.id, +(r.n[2] * of[r.id].pays / raw).toFixed(2), +(r.n[0] * of[r.id].pays / raw).toFixed(2)]; }); });
   for (const [id, well, badly] of worth) { expect(well, id).toBeGreaterThan(1.3); expect(well, id).toBeLessThan(1.75); expect(badly, id).toBeLessThan(0.62); }
   const kept = await page.evaluate(async () => { const { clean } = await import('./deeds.js'); return [clean({ cook: { day: 2, of: 1, made: 3, out: 2, n: 4 } }).cook, clean({ cook: { day: 2, of: 1, made: 3, out: 'x', n: 4 } }).cook]; }); expect(kept).toEqual([{ day: 2, of: 1, made: 3, out: 2, n: 4 }, { day: 2, of: 1, made: 3 }]);
 });
@@ -164,10 +164,10 @@ test('what it sounds like: a knife, dough, a pan and a pot are heard, none of th
     const { buildKitchenSounds } = await import('/cook.js'); const RATE = 22050; const out = {};
     const often = (d) => { const a = [...d.subarray(RATE / 2)].map(Math.abs).sort((p, q) => p - q); return a[a.length >> 1]; }; // what there is of it between the crackles
     const hear = async (does, volume = 0.7, as = (d) => d.reduce((m, v) => Math.max(m, Math.abs(v)), 0)) => { const ctx = new OfflineAudioContext(1, RATE, RATE); const k = buildKitchenSounds(() => ({ ctx, volume })); does(k); for (let t = 0.05; t < 0.95; t += 0.05) ctx.suspend(t).then(() => { does(k, true); ctx.resume(); }); return as((await ctx.startRendering()).getChannelData(0)); };
-    for (const n of ['cut', 'knead', 'turn']) out[n] = await hear((k, later) => { if (!later) k[n](); });
+    for (const n of ['cut', 'knead', 'turn', 'fill']) out[n] = await hear((k, later) => { if (!later) k[n](); }); out.packs = await hear((k, later) => { if (!later) k.fill(true); });
     out.fries = await hear((k) => k.heat(1, 0)); out.boils = await hear((k) => k.heat(0.15, 1)); out.off = await hear((k) => { k.cut(); k.heat(1, 1); }, 0); out.low = [await hear((k) => k.heat(1, 0), 0.7, often), await hear((k) => k.heat(0.15, 1), 0.7, often)]; return out;
   });
-  for (const n of ['cut', 'knead', 'turn', 'fries', 'boils']) { expect(got[n], n).toBeGreaterThan(0.015); expect(got[n], n).toBeLessThan(0.3); } expect(got.off).toBe(0); for (const v of got.low) { expect(v).toBeGreaterThan(0.001); expect(v).toBeLessThan(0.05); }
+  for (const n of ['cut', 'knead', 'turn', 'fill', 'packs', 'fries', 'boils']) { expect(got[n], n).toBeGreaterThan(0.015); expect(got[n], n).toBeLessThan(0.3); } expect(got.off).toBe(0); for (const v of got.low) { expect(v).toBeGreaterThan(0.001); expect(v).toBeLessThan(0.05); }
 });
 
 for (const [w, h] of [[320, 568], [844, 390], [1280, 720]]) {

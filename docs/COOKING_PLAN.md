@@ -27,13 +27,27 @@ down there with a gas oven, a table with flour on it and a pot that has been on 
 
 A golden one is worth about half as much again as what went into it: more than the harvest by itself, and less than another bed of it.
 
+## The jars
+
+| In the jar | What goes in | On the trees |
+| --- | --- | --- |
+| Pickled cucumbers | 4 cucumbers, 1 greens | whenever she has any |
+| Tkemali, plum sauce | 2 plums | summer |
+| Cherry jam | 2 cherries | summer |
+| Compote | 2 apples, 1 pear | autumn |
+| Quince preserve | 2 quinces | autumn |
+| Dried persimmon | 3 persimmons | autumn, and into the winter |
+
+They go on to the shelf across from the kitchen and not into the bag, six of a sort. From there they are taken down to be eaten, given or sold; and in
+the winter the bazaar pays three fifths more for them.
+
 ## Steps
 
 1. ✅ **The kitchen works.** The button by the oven, the panel along the bottom of the picture, the table and the gas, her
    hands on both, what is in the pan to be seen and heard; seven dishes; into the bag, and eaten out of it.
 2. ✅ **Given and sold.** The bazaar buys what has been cooked, six a day. The neighbours ask about it,
    each in their own way; and some of what they say is how it ought to be done.
-3. **For the winter.** Plums, cherries and apples off her own trees, and cucumbers, into jars: on the shelf across from the kitchen, and there when nothing grows.
+3. ✅ **For the winter.** Fruit off her own nine trees, each in its season, and cucumbers, into jars: on the shelf across from the kitchen, and there when nothing grows.
 
 Each with its tests, looked at by day and by night and on telephones, and written down in ART_BIBLE.md.
 

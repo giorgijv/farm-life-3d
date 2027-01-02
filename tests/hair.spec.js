@@ -119,10 +119,9 @@ test('and the doll’s swings, which is who walks about without a graphics card,
   // On St. Nino Street, with nothing before her: by so many pictures and not by the clock, for some machines have one in a second.
   await page.evaluate(() => { const s = window.Farm3DScene; const { pts } = s.khoniStreets().edges.find((k) => k.name === 'nino' && !k.beyond); const yaw = Math.atan2(pts[6][0] - pts[3][0], pts[6][1] - pts[3][1]); s.putHerAt(...pts[3], yaw); s.khoniStandBehind(...pts[3], yaw); });
   const spread = (stick, pictures) => page.evaluate(([way, most]) => new Promise((done) => { const all = []; if (way) window.Farm3DScene.drive(...way); const look = () => { all.push(window.Farm3DScene.hairSwing()); if (all.length > most) done([0, 1, 2].map((k) => [Math.min(...all.map((o) => o[k])), Math.max(...all.map((o) => o[k]))])); else requestAnimationFrame(look); }; requestAnimationFrame(look); }), [stick, pictures]);
-  await page.waitForTimeout(1500); const stood = await spread(null, 8); const going = await spread([0, -1], 12); const turning = await spread([1, 0], 12); await page.evaluate(() => window.Farm3DScene.drive(0, 0));
+  await page.waitForTimeout(1500); const stood = await spread(null, 8); const wind = await page.evaluate(async () => (await import('/hair.js')).air.x); const going = await spread([0, -1], 12); const turning = await spread([1, 0], 12); await page.evaluate(() => window.Farm3DScene.drive(0, 0));
   for (const [a, b] of stood) { expect(a).toBeGreaterThan(-0.3); expect(b).toBeLessThan(0.3); }
   expect(going[0][1]).toBeGreaterThan(stood[0][1] + 0.1); // it has come away from her back
   expect(turning[2][1] - turning[2][0]).toBeGreaterThan(0.1); // and flies out to the side of it
-  const wind = await page.evaluate(async () => (await import('/hair.js')).air.x);
   expect(wind).toBeGreaterThan(0.3);
 });

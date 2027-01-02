@@ -33,7 +33,8 @@ a half basement, 50 cm in the ground, with a door of its own at the front and on
 which is the only one and has the only fire in the house; a room to sit in with a television, straight in from the
 garden; what is put by for the winter, and the wine in the floor before it; and the firewood in the hall. There is
 no stair inside; the way from one to the other is outside. At the oven down there she cooks what she has grown: corn bread,
-khachapuri, soup, ajapsandali, pkhali, aubergine rolls and a pumpkin pie, to eat, to give to a neighbour, or to sell at the bazaar after the harvest (`docs/COOKING_PLAN.md`). When it is late, *Home to bed* takes her to her own bed, and any other is slept in by going
+khachapuri, soup, ajapsandali, pkhali, aubergine rolls and a pumpkin pie, to eat, to give to a neighbour, or to sell at the bazaar after the harvest;
+and what comes off the nine fruit trees in the yard, each in its season, goes into jars for the winter, on to a shelf of her own (`docs/COOKING_PLAN.md`). When it is late, *Home to bed* takes her to her own bed, and any other is slept in by going
 up to it. `docs/HOUSE_PLAN.md` has the plan.
 
 **What's 3D:** the yard is, and you walk the farmer around it —
@@ -862,6 +863,7 @@ offline once loaded.
 - `cook.js`, `cook.css`, `recipes.js` — cooking in the half basement out of what has been grown: the dishes and their steps, the
   table, the pan and the pot, and what they sound like. They come when somebody is first by the oven. `reach.js`
   puts the simpler figure's hands where they belong, there and at the piano
+- `orchard.js`, `larder.js` — picking fruit off the trees in the yard, and the shelf with the jars that were made of it
 - `hair.js` — what of anybody's hair hangs free, and how it swings
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,
   boots, roses, the bank, the post, a candle, a name for the farm
@@ -1103,6 +1105,7 @@ asks for every file the game is made of.
 is, that each string is in tune, that she sits at it with her hands on the keys, and that what was learnt is kept.
 `tests/kitchen.spec.js` cooks: that every dish is made of what there is, that it is golden in time, black when it is forgotten and
 nothing is gone when it is put back, and that she stands to it with her hands on the board.
+`tests/jars.spec.js` picks fruit, each in its season, and puts it by: that it is on the shelf afterwards and nowhere else, and what the winter pays for it.
 `tests/hair.spec.js` has people walk, run, turn and stop, and looks where the ends of their hair are.
 
 `tests/graphics.spec.js` covers the picture: that the sun reddens and the sky is

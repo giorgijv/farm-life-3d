@@ -538,6 +538,22 @@ export const COUNTERS = {
       { id: 'kids', emoji: '🧒', name: 'Tako and Vato see to your animals', price: 8, does: { kids: 1 }, tells: `Two ice creams, paid in advance. Tomorrow at six everybody at number 7 who is hungry is fed, and it does not come out of your store.` },
     ],
   },
+  /* Nobody's counter but her own: what she has put by, on the shelf by the kitchen door (larder.js). */
+  larder: {
+    who: 'On the lids, in your own hand', says: ({ jars }) => (Object.keys(jars).length ? 'What it is, and the year. As if one could not see what it is.' : 'Nothing, as yet. Cherries and plums come off your own trees in summer, apples, pears and quinces in autumn, and persimmons until the snow lies on them; cucumbers, whenever there are any. It is done at the stove, and then it keeps.'),
+    paint: '#6a3f22', stripe: '#a06a3a', thanks: 'Down with it, and into the bag.',
+    has: ({ jars, out }) => [
+      ...[
+        ['pickles', '🫙🥒', 'Pickled cucumbers', 'They crack so that one hears it in the next room.'],
+        ['tkemali', '🫙🟣', 'Tkemali', 'To potatoes, to meat, to bread, and with a spoon when nobody is looking.'],
+        ['jam', '🫙🍒', 'Cherry jam', 'For tea; and for guests, in the small glass dishes.'],
+        ['compote', '🫙🍐', 'Compote', 'One drinks it, and what is at the bottom is for whoever is quickest.'],
+        ['muraba', '🫙🟡', 'Quince preserve', 'Red as a lamp, and not a drop of anything in it but quince.'],
+        ['chiri', '🫙🟠', 'Dried persimmon', 'Sweeter than it was on the tree. They keep until there are leaves again.'],
+      ].filter(([id]) => jars[id]).map(([id, emoji, name, tells]) => ({ id, emoji, name, price: 0, costs: `${jars[id]} of 6`, does: { jar: id }, tells })),
+      ...(Object.keys(out).length ? [{ id: 'back', emoji: '⬆️', name: 'Back up with what you have along', price: 0, costs: `${Object.values(out).reduce((a, b) => a + b, 0)}`, does: { unjar: 1 }, tells: 'Out of the bag and on to the shelf, where they keep, and nobody eats them on the way.' }] : []),
+    ],
+  },
   'k-zhuzhuna': {
     who: 'Zhuzhuna', says: ({ hour }) => (hour >= 18 ? 'It’s late to be wanting things.' : 'I don’t sell. I put it on the table, and you put something on the table. That’s all that is.'),
     paint: '#6b5a4a', stripe: '#8f7f6a', thanks: 'Don’t thank me. I’d only have to answer.',

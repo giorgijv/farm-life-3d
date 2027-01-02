@@ -8,24 +8,8 @@ const PLOT_COUNT = 16;
 const INITIAL_UNLOCKED_PLOTS = 8;
 const PLOT_UNLOCK_BASE_COST = 30;
 const PLOT_UNLOCK_INCREMENT = 25;
-/* Stocking the long house: the farm's second working space, and the one you
-   have to buy.
-
-   The crop field comes with the farm because a farm game that opens with
-   nothing to do is not a farm game. Somewhere to keep animals does not,
-   which turns "should I keep animals at all?" into a decision with a price
-   on it rather than a tab that is simply there from the first minute. 120
-   is a little over two plot unlocks and well under a small barn, so it
-   lands as the thing you save for after the first proper harvest — which is
-   also the point at which feeding animals stops being a gamble.
-
-   The state key is still `pasture`, and it is staying that way. It named a
-   fenced rectangle east of the field; the livestock lives in the long house
-   now and the fence is gone, but every save in the wild has this field in it
-   under this name, and renaming it would mean a migration that buys nothing
-   — the flag means the same thing it always did: you have somewhere to keep
-   animals. What the player is sold is named in the UI, which is where names
-   are for reading. */
+/* Stocking the long house: the farm's second working space, and the one you have to buy.
+   (More: docs/SCRIPT_NOTES.md, 1.) */
 const PASTURE_COST = 120;
 
 /* The clock.
@@ -210,11 +194,9 @@ const ANIMAL_ORDER = [...LIVESTOCK_ORDER, ...GUARDIAN_ORDER];
    of the GOODS: nobody buys it, and no hurricane carries it off. */
 const COMPOST = { emoji: '🪣', growth: 0.75 };
 
-/* Three tiers, tuned to the levers the economy actually turns on: what produce
-   fetches, how long the farm waits before punishing neglect, how often raids
-   land, and how big the state's hand-out is. The dream homes stay at 20,000
-   and 40,000 on every tier, so the difficulty shows up as how long the run
-   takes rather than as a different finish line. */
+/* Three tiers, tuned to the levers the economy actually turns on: what produce fetches, how
+   long the farm waits before punishing neglect, how often raids land, and how big the
+   state's hand-out is. (More: docs/SCRIPT_NOTES.md, 2.) */
 const DIFFICULTIES = {
   relaxed: {
     name: 'Relaxed', emoji: '🌻',
@@ -259,22 +241,14 @@ function raidGap(ms)        { return ms * difficulty().raidGap; }
 
 const ANIMAL_SELL_REFUND_RATE = 0.5;
 
-/* Every day the farm keeps going, the state chips in. It is a small,
-   dependable trickle next to what a worked field earns — enough to keep a
-   struggling farm from stalling out entirely, nowhere near enough to make
-   farming optional.
-
-   It came once a week when a week was ten minutes. A farm with an empty purse
-   and nothing in the ground has only this to start again on, and cannot be
-   asked to wait seven real days for it. */
+/* Every day the farm keeps going, the state chips in. It is a small, dependable trickle
+   next to what a worked field earns — enough to keep a struggling farm from stalling out
+   entirely, nowhere near enough to make farming optional. (More: docs/SCRIPT_NOTES.md, 3.) */
 const WEEK_LENGTH_DAYS = 7;
 const SUBSIDY_AMOUNT = 100;
 
-/* Seasons. On the quick clock a season is a week, so a year — spring, summer,
-   autumn, winter — is four; on Khoni's it is the season it is. Nothing
-   here touches rules: no crop grows faster or slower for the season it lands
-   in. It is the 3D yard's own clock — see syncSeason in scene.js — and, for
-   the storm about to be added below it, the strip above the UI too. */
+/* Seasons. On the quick clock a season is a week, so a year — spring, summer, autumn,
+   winter — is four; on Khoni's it is the season it is. (More: docs/SCRIPT_NOTES.md, 4.) */
 const SEASON_LENGTH_DAYS = WEEK_LENGTH_DAYS;
 const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
 const SEASON_GLYPH = { spring: '🌱', summer: '🌻', autumn: '🍂', winter: '❄️' };
@@ -388,11 +362,8 @@ const FARMER_MEAL_DAYS = 1;
 const TIRED_YIELD_FACTOR = 0.5;
 // Above this there is nothing to gain from another meal, so the button rests.
 const FARMER_FULL_FRACTION = 0.8;
-/* Exhaustion is the warning, not the end. Keep working through it without
-   eating for this long and the farmer collapses and the run is over. Two
-   days is the same grace an animal gets, and comfortably longer than
-   it takes to plant a pumpkin, grow it and harvest it — even on halved
-   harvests, so the way out is always open right up to the last moment. */
+/* Exhaustion is the warning, not the end. Keep working through it without eating for this
+   long and the farmer collapses and the run is over. (More: docs/SCRIPT_NOTES.md, 5.) */
 const FARMER_COLLAPSE_DAYS = 2;
 // Final quarter of the grace period: the warnings turn urgent.
 const FARMER_CRITICAL_FRACTION = 0.25;
@@ -404,12 +375,10 @@ const WOLF_RAID_HOURS = [2.5, 4.5];
 const PEST_RAID_HOURS = [2, 3.5];
 const RAID_STALE_MS = 60_000;
 
-/* Spoilage. A ripe crop keeps for a day before it rots. That is long enough
-   that ordinary play — feeding animals, selling, browsing upgrades — never
-   costs a harvest by accident, and short enough that planting the whole field
-   and wandering off does.
-   What happens to this clock while the game is shut depends on which clock it
-   is: see shiftPlayClocks. Either way nobody comes back to a rotten farm. */
+/* Spoilage. A ripe crop keeps for a day before it rots. That is long enough that ordinary
+   play — feeding animals, selling, browsing upgrades — never costs a harvest by accident,
+   and short enough that planting the whole field and wandering off does. (More:
+   docs/SCRIPT_NOTES.md, 6.) */
 const CROP_SPOIL_DAYS = 1;
 const CROP_WILT_FRACTION = 0.3; // last 30% of the window shows a warning
 
@@ -430,10 +399,8 @@ const GOODS = {
   wool: { emoji: '🧶', name: 'Wool', sellPrice: 14 },
 };
 
-/* What is bought over a counter and not used there (counters.js says what there
-   is and what it costs, and DOES, further down, what comes of it). It goes in
-   her bag. `feeds` is in whole meals, of which two pumpkins are one. What feeds
-   nobody is a present, and one of the neighbours will ask about it (tales.js). */
+/* What is bought over a counter and not used there (counters.js says what there is and what
+   it costs, and DOES, further down, what comes of it). (More: docs/SCRIPT_NOTES.md, 7.) */
 const BAG = {
   apple: { emoji: '🍎', name: 'apple', a: 'an apple', feeds: 0.4 },
   loaf: { emoji: '🍞', name: 'loaf', a: 'a loaf', feeds: 1 },
@@ -454,6 +421,22 @@ const BAG = {
   pkhali: { emoji: '🥗', name: 'box of pkhali', feeds: 0.7, pays: 21 },
   rolls: { emoji: '🌯', name: 'aubergine roll', feeds: 0.8, pays: 32 },
   pie: { emoji: '🥧', name: 'piece of pumpkin pie', feeds: 0.8, pays: 18 },
+  // For the winter, off her own shelf (larder.js): when nothing grows they pay more for it.
+  pickles: { emoji: '🫙🥒', name: 'jar of pickled cucumbers', feeds: 0.4, pays: 16, jar: true },
+  tkemali: { emoji: '🫙🟣', name: 'jar of tkemali', feeds: 0.3, pays: 13, jar: true },
+  jam: { emoji: '🫙🍒', name: 'jar of cherry jam', feeds: 0.5, pays: 15, jar: true },
+  compote: { emoji: '🫙🍐', name: 'jar of compote', feeds: 0.5, pays: 13, jar: true },
+  muraba: { emoji: '🫙🟡', name: 'jar of quince preserve', feeds: 0.5, pays: 16, jar: true },
+  chiri: { emoji: '🫙🟠', name: 'jar of dried persimmon', feeds: 0.6, pays: 14, jar: true },
+  // And what comes off the trees in the yard (orchard.js).
+  cherry: { emoji: '🍒', name: 'bowl of cherries', feeds: 0.3 },
+  plum: { emoji: '🟣', name: 'bowl of plums', feeds: 0.3 },
+  peach: { emoji: '🍑', name: 'peach', feeds: 0.3 },
+  fig: { emoji: '🟤', name: 'bowl of figs', feeds: 0.3 },
+  pear: { emoji: '🍐', name: 'pear', feeds: 0.3 },
+  quince: { emoji: '🟡', name: 'quince', feeds: 0.2 },
+  pomegranate: { emoji: '🔴', name: 'pomegranate', feeds: 0.3 },
+  persimmon: { emoji: '🟠', name: 'persimmon', feeds: 0.4 },
   honey: { emoji: '🍯', name: 'jar of honey' },
   cakes: { emoji: '🎁', name: 'box of cakes' },
   wine: { emoji: '🏺', name: 'jug of wine' },
@@ -486,12 +469,8 @@ const UPGRADES = {
     name: 'Market Contacts', emoji: '🤝', maxLevel: 3, baseCost: 250, costGrowth: 2.2,
     describe: (lvl) => `Goods sell for ${Math.round(lvl * 10)}% more`,
   },
-  /* Two the city added, and they are the reason it is worth the drive
-     rather than a relabelled tab. Both hook into a number the game already
-     had rather than inventing a system: the tractor scales the speed the
-     scene walks her at, and the pesticide scales the window a ripe crop has
-     before it spoils. Priced above the four older ones because they are
-     what you go to town for. */
+  /* Two the city added, and they are the reason it is worth the drive rather than a
+     relabelled tab. (More: docs/SCRIPT_NOTES.md, 8.) */
   tractor: {
     name: 'Tractor', emoji: '🚜', maxLevel: 3, baseCost: 300, costGrowth: 2,
     describe: (lvl) => `Cross the farm ${Math.round(lvl * 15)}% faster`,
@@ -848,16 +827,8 @@ function becomeHungry(animal) {
   return animal;
 }
 
-/* What an absence does to every deadline that can cost something. Takes a
-   whole save rather than one list, since they all wait for the same reason.
-
-   On the quick clock the day stops when the game is shut, so the deadlines do
-   too: each is put later by however long that was.
-
-   Khoni's clock does not stop, so they have not either, and going to bed must
-   still not kill the farm. A neighbour looks in. Whatever would have died or
-   rotted in the meantime is found at its last warning instead, with a quarter
-   of its time left: something to see to first thing, and nothing gone. */
+/* What an absence does to every deadline that can cost something. (More:
+   docs/SCRIPT_NOTES.md, 9.) */
 const LOOKED_IN_FRACTION = 0.25;
 function shiftPlayClocks(save, byMs) {
   if (!Number.isFinite(byMs) || byMs <= 0) return;
@@ -913,12 +884,8 @@ function moveClocks(save, to) {
   save.farmerFedUntil = ms(save.farmerFedUntil);
 }
 
-/* A farm from when a day was ninety seconds, brought to the same hour of the
-   new one with everything on it as far along as it was. What the old numbers
-   were is written here and nowhere else.
-
-   The old day turned over at noon, so its second half was the small hours and
-   the morning of the day after. */
+/* A farm from when a day was ninety seconds, brought to the same hour of the new one with
+   everything on it as far along as it was. (More: docs/SCRIPT_NOTES.md, 10.) */
 const NINETY = {
   dayMs: 90_000,
   grow: { wheat: 15, corn: 30, carrot: 50, pumpkin: 70 },
@@ -1171,17 +1138,9 @@ function migrateSave(parsed) {
       .map((a) => (a.state === 'producing' && a.feedAt === null ? becomeHungry(a) : a));
   });
 
-  /* Which properties have been visited. A plain object of booleans, sieved
-     rather than trusted, because it comes out of localStorage like
-     everything else here.
-
-     No amnesty for old saves, and that is a deliberate difference from the
-     livestock's bedding below. That migration exists because shipping it naively
-     would have *taken something away* — a herd with nowhere to live. This
-     takes nothing away: the properties are still for sale at the same
-     prices, and what is new is a drive that did not exist before, to a
-     place that did not exist before. Asking a player who was about to buy
-     to go and look at it first is the feature, not a regression. */
+  /* Which properties have been visited. A plain object of booleans, sieved rather than
+     trusted, because it comes out of localStorage like everything else here. (More:
+     docs/SCRIPT_NOTES.md, 11.) */
   merged.errand = cleanErrand(parsed.errand);
   /* Whoever was here before the story was is not made to begin again: they are
      asked (renderStoryCard). One in which nothing was ever done has it all: and
@@ -1205,18 +1164,8 @@ function migrateSave(parsed) {
     }
   }
 
-  /* Somewhere to keep animals, and the one migration rule that matters:
-     anybody who already has an animal already has somewhere to keep it.
-
-     This field did not exist before the build that added it, so saves in
-     the wild are missing it, and a missing field reads as false — which
-     would take the place away from a player mid-game and leave a herd
-     standing somewhere they no longer own. Nothing else in the save would
-     be wrong; the cows would simply have nowhere to be. So it is granted to
-     anyone whose save shows they were using it, which is the same judgement
-     the plot migration above makes when it decides a short grid means an
-     old save rather than a broken one. New farms, which have no animals,
-     start without it and buy it — which is the point of the change. */
+  /* Somewhere to keep animals, and the one migration rule that matters: anybody who already
+     has an animal already has somewhere to keep it. (More: docs/SCRIPT_NOTES.md, 12.) */
   if (typeof parsed.pasture === 'boolean') merged.pasture = parsed.pasture;
   else merged.pasture = ANIMAL_ORDER.some((kind) => merged[ANIMALS[kind].stateKey].length > 0);
 
@@ -1407,11 +1356,8 @@ function spawnFloatText(text, anchorEl, variant) {
 /* View — the one place the rules are allowed to reach the screen        */
 /* ------------------------------------------------------------------ */
 
-/* The rules say *where* in the language of the farm — plot 7, that cow, the
-   whole field — and never in the language of the DOM. Everything that draws
-   sits behind these four methods, so replacing the flat field with a 3D scene
-   means writing another object with the same shape rather than hunting
-   element lookups back out of the simulation. */
+/* The rules say *where* in the language of the farm — plot 7, that cow, the whole field —
+   and never in the language of the DOM. (More: docs/SCRIPT_NOTES.md, 13.) */
 const View = {
   float(target, text, variant) {
     spawnFloatText(text, resolveTarget(target), variant);
@@ -2354,11 +2300,8 @@ function renderBarns() {
     const price = barnPrice(key);
     const affordable = !owned && !outgrown && state.coins >= price;
     const status = owned ? 'owned' : outgrown ? 'outgrown' : affordable ? 'ready' : 'saving';
-    /* marketOpen is part of the signature because the button's own text and
-       disabled state now depend on it. Left out, the card kept whatever it
-       was first drawn as: arriving at the market changed nothing she could
-       see, because the only thing that would have redrawn the card was a
-       change of status or price, and driving there changes neither. */
+    /* marketOpen is part of the signature because the button's own text and disabled state
+       now depend on it. (More: docs/SCRIPT_NOTES.md, 14.) */
     const sig = `${status}:${price}:${marketOpen}:${isOpen('market')}`;
 
     if (card.dataset.sig !== sig) {
@@ -2856,10 +2799,8 @@ function watchBattery() {
   }).catch(() => { /* then not */ });
 }
 
-/* On the home screen. Opened from there it has the whole of the glass, and on an
-   iPhone that is the only way to it. An iPhone also keeps what a page has put by
-   apart from what is on its home screen: a farm begun here is not there, unless it
-   is carried over, and whoever is told the one thing has to be told the other. */
+/* On the home screen. Opened from there it has the whole of the glass, and on an iPhone
+   that is the only way to it. (More: docs/SCRIPT_NOTES.md, 15.) */
 const FROM_HOME = navigator.standalone === true || ['standalone', 'fullscreen'].some((how) => !!window.matchMedia?.(`(display-mode: ${how})`).matches);
 const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const HOME_TOLD_KEY = 'farmLife3dHomeTold';
@@ -3295,25 +3236,8 @@ function renderPlots() {
 /* The plot grid as a keyboard instrument                               */
 /* ------------------------------------------------------------------ */
 
-/* Sixteen tiles, one tab stop, and the highlight in the right place.
-
-   Both halves of that are step 12 repairs. Before it, every tile was its own
-   tab stop — sixteen of the Farm tab's twenty-one, all between the seed bar
-   and anything else — and each one, when focused, painted its flat 2D face
-   back over the 3D scene wherever the CSS grid happened to sit. Since step 6
-   that box lines up with nothing: focusing plot 1 lit a tile up in the sky
-   above the farmhouse roof, several metres from the plot it claimed to be.
-   A screenshot of exactly that is what this section was written from.
-
-   The roving tabindex below is the standard answer to the first half. The
-   second is answered in the scene rather than here: the selected plot is
-   published through the bridge and syncPlots tints that tile where it
-   actually stands, so the highlight is the real one and the 2D face never
-   comes back. Left deliberately as a grid of real buttons rather than
-   replaced with free movement, which was the other option on the table:
-   for a player who cannot see the field, sixteen labelled plots in a stable
-   order is a better instrument than a character to steer blind, and swapping
-   one for the other would have been a regression wearing this step's name. */
+/* Sixteen tiles, one tab stop, and the highlight in the right place. (More:
+   docs/SCRIPT_NOTES.md, 16.) */
 let selectedPlot = 0;
 let plotGridFocused = false;
 
@@ -3458,11 +3382,8 @@ function harvestPlot(idx) {
   render();
 }
 
-/* What tapping this plot would do as things stand, or null for a tap with
-   nothing behind it — a plot still growing, or one locked too far in.
-   Naming the intent, rather than immediately acting on it, is what lets the
-   3D farmer carry a tap across the yard and still check on arrival that it
-   is the same job she set out to do. */
+/* What tapping this plot would do as things stand, or null for a tap with nothing behind it
+   — a plot still growing, or one locked too far in. (More: docs/SCRIPT_NOTES.md, 17.) */
 function plotIntent(idx) {
   if (idx >= state.unlockedPlots) return idx === state.unlockedPlots ? 'unlock' : null;
   const plot = state.plots[idx];
@@ -3485,11 +3406,8 @@ function runPlotIntent(idx, kind) {
   else if (kind === 'harvest') harvestPlot(idx);
 }
 
-/* The 3D scene installs a handler here to take a tap and act on it later,
-   once the farmer has walked to the plot. It returns true when it has taken
-   the tap; anything else — no scene, no farmer, a player who asked for
-   reduced motion — and the action happens here and now, exactly as it did
-   before there was a farmer to walk anywhere. */
+/* The 3D scene installs a handler here to take a tap and act on it later, once the farmer
+   has walked to the plot. (More: docs/SCRIPT_NOTES.md, 18.) */
 let plotActionHandler = null;
 
 /* One dispatcher for "the plot at this index got tapped", so every one of
@@ -3509,16 +3427,9 @@ function handlePlotTap(idx) {
 /* The prompt: what she can do from where she is standing                */
 /* ------------------------------------------------------------------ */
 
-/* Since step 6 the field is driven rather than tapped, so the question the
-   interface has to answer changed: not "what does each of these sixteen
-   tiles mean" but "what does the one she is standing next to mean". The
-   scene works out what is in reach; what that is worth doing, and what to
-   call it, is decided here — it is the same judgement plotIntent already
-   makes, and it should not be made twice in two places.
-
-   Guardians are deliberately absent from it. Feeding a dog costs a live
-   animal and asks for confirmation first, which is a conversation rather than
-   a button press, so it stays on its card in the Animals tab. */
+/* Since step 6 the field is driven rather than tapped, so the question the interface has to
+   answer changed: not "what does each of these sixteen tiles mean" but "what does the one
+   she is standing next to mean". (More: docs/SCRIPT_NOTES.md, 19.) */
 function animalIntent(kind, id) {
   const def = ANIMALS[kind];
   const animal = state[def.stateKey]?.find((a) => a.id === id);
@@ -3594,12 +3505,10 @@ function sayOnButton(target, label) {
   document.getElementById('actionPrompt').classList.toggle('told', FarmIcons.told({ ...target, shut }) || (target.type === 'plot' && target.intent === 'plant' && !state.selectedSeed));
 }
 
-/* The scene hands this whatever is in reach on every drawn frame, so the
-   guard against needless repainting lives here rather than there: what the
-   button should say is the only thing that decides whether it has to be
-   rewritten, and only this side knows it. The scene tried keying on the
-   target and its intent instead, and got it wrong — picking a different seed
-   changes the label without changing either. */
+/* The scene hands this whatever is in reach on every drawn frame, so the guard against
+   needless repainting lives here rather than there: what the button should say is the only
+   thing that decides whether it has to be rewritten, and only this side knows it. (More:
+   docs/SCRIPT_NOTES.md, 20.) */
 let promptTarget = null;
 let promptShown = '';
 
@@ -3728,10 +3637,8 @@ function keyHeld() {
   return true; // or the page would scroll
 }
 const keyUp = () => { KEY.of = null; };
-/* While she walks, what is on the button changes, and a finger is a while in coming down
-   on it and going up again. It is for what was there when it came down. And what costs a
-   bed has to have been there a moment before that, or it was meant for what it took the
-   place of: 55 coins went that way, on a slow telephone, for wheat that was not picked. */
+/* While she walks, what is on the button changes, and a finger is a while in coming down on
+   it and going up again. (More: docs/SCRIPT_NOTES.md, 21.) */
 const DOWN = { of: null, before: null, since: 0 };
 const sameWork = (a, b) => !!a && !!b && ['type', 'intent', 'plot', 'kind', 'id'].every((k) => a[k] === b[k]);
 const canStill = (t) => (t.type === 'plot' ? plotIntent(t.plot) === t.intent : t.type === 'animal' && animalActionStillValid(t.kind, t.id, t.intent));
@@ -3870,14 +3777,9 @@ document.addEventListener('keydown', (e) => {
 /* Farm3D bridge — the seam scene.js reads through                       */
 /* ------------------------------------------------------------------ */
 
-/* scene.js is a module, loaded for the import map three.js needs, and a
-   module's top level cannot see this script's top-level `const`s and `let`s
-   — those live in the classic-script global lexical scope, which modules
-   don't share. So this is the one deliberate handle the 3D scene gets:
-   read-only access to state and the crop table on the way in, the same
-   handlePlotTap the 2D grid uses on the way out. Nothing else. `getState`
-   returns the live binding rather than a snapshot, since `state` is
-   reassigned wholesale on restart (see freshState/migrateSave). */
+/* scene.js is a module, loaded for the import map three.js needs, and a module's top level
+   cannot see this script's top-level `const`s and `let`s — those live in the classic-script
+   global lexical scope, which modules don't share. (More: docs/SCRIPT_NOTES.md, 22.) */
 window.Farm3DBridge = {
   PLOT_COUNT,
   CROPS,
@@ -3913,22 +3815,15 @@ window.Farm3DBridge = {
   /* The same clock the 2D sky reads, so the sun over the 3D yard is never
      telling a different time of day than the strip above the UI. */
   daySkyState,
-  /* Write the save out now. The scene calls this on exactly one path: the
-     player tapping "Reload the farm" after the browser dropped the WebGL
-     context and failed to give it back. A reload fires pagehide, which
-     already saves — this is here so that the one recovery route in the game
-     does not depend on that being true, on the day it stops being true, on a
-     phone that is by then demonstrably low on resources. */
+  /* Write the save out now. The scene calls this on exactly one path: the player tapping
+     "Reload the farm" after the browser dropped the WebGL context and failed to give it
+     back. (More: docs/SCRIPT_NOTES.md, 23.) */
   commitSave() {
     state.lastSeenAt = Date.now();
     saveState();
   },
-  /* What she can take to market, and what happens when she gets there.
-
-     Nothing leaves the inventory until it is paid for, so a load that never
-     arrives costs nothing and a load that arrives cannot be sold twice; see
-     "What she has with her" above. The Market tab is untouched and sells
-     exactly as it did, to a buyer who comes to the gate. */
+  /* What she can take to market, and what happens when she gets there. (More:
+     docs/SCRIPT_NOTES.md, 24.) */
   load: {
     arms: () => goodsAt('arms'),
     car: () => goodsAt('car'),
@@ -4002,14 +3897,14 @@ window.Farm3DBridge = {
   },
   /** What is cooked with, and where it goes (cook.js). */
   kitchen: {
-    store: () => ({ goods: GOODS, of: BAG, bag: state.bag, holds: BAG_HOLDS, have: (key) => whereIs(key).home + whereIs(key).arms }),
+    store: () => ({ goods: GOODS, of: BAG, bag: state.bag, jars: state.kept.jars ?? {}, holds: BAG_HOLDS, have: (key) => whereIs(key).home + whereIs(key).arms }),
     /** One of recipes.js is done, and `n` came of it: what went in is gone now, and not before. */
     made(r, n, i) {
       const all = Object.entries(r.needs); const bag = Object.entries(r.bag ?? {});
       if (all.some(([key, q]) => this.store().have(key) < q) || bag.some(([key, q]) => !(state.bag[key] >= q))) return 0;
       for (const [key, q] of all) { const { home, arms } = whereIs(key); if (q > home) load.arms[key] = arms - (q - home); state.inventory[key] -= q; } // what lies in the car stays there
       for (const [key, q] of bag) { state.bag[key] -= q; if (!state.bag[key]) delete state.bag[key]; }
-      state.bag[r.id] = Math.min(BAG_HOLDS, (state.bag[r.id] ?? 0) + n); state.kept.cook = { ...state.kept.cook, day: state.day, of: i, made: (state.kept.cook?.made ?? 0) | 2 ** i };
+      const to = r.jar ? (state.kept.jars ??= {}) : state.bag; to[r.id] = Math.min(BAG_HOLDS, (to[r.id] ?? 0) + n); state.kept.cook = { ...state.kept.cook, day: state.day, of: i, made: (state.kept.cook?.made ?? 0) | 2 ** i };
       SFX.harvest(); saveState(); render(); return n;
     },
     hungry: (key) => mealsAhead() + BAG[key].feeds / 2 <= MOST_MEALS,
@@ -4017,6 +3912,15 @@ window.Farm3DBridge = {
       if (!(state.bag[key] > 0) || !this.hungry(key)) return '';
       state.bag[key] -= 1; if (!state.bag[key]) delete state.bag[key];
       eat(BAG[key].feeds); SFX.feed(); saveState(); render(); return 'Standing up, at the stove, as it ought to be.';
+    },
+  },
+  /** What has been picked off one of the trees: how much of it there was room for. */
+  orchard: {
+    room: (sort) => (state.bag[sort] ?? 0) < BAG_HOLDS,
+    pick(sort, n) {
+      const had = state.bag[sort] ?? 0; const got = Math.min(n, BAG_HOLDS - had); if (got < 1) return 0;
+      const p = state.kept.picked; state.bag[sort] = had + got; state.kept.picked = { day: state.day, of: [...(p?.day === state.day ? p.of : []), sort] };
+      SFX.harvest(); saveState(); render(); return got;
     },
   },
   /* Whoever lives round number 7, as far as it is kept. */
@@ -4907,42 +4811,17 @@ function buyUpgrade(key) {
   render();
 }
 
-/* Whether the market will sell her anything, which is a question about where
-   she is standing rather than about what she can afford. Goods are sold from
-   the farm as they always were — a buyer comes to you — but buying means
-   going to the market, which means the car and the road.
-
-   Starts open, and that default is load-bearing rather than tidy. The scene
-   owns this value and sets it false on its first frame, so on any build where
-   there is no scene to own it — WebGL refused, the module failed to load, a
-   browser that cannot run it at all — the shop stays open and the game stays
-   playable. A gate whose closed state is the failure mode is a gate that
-   eventually locks someone out of their own save.
-
-   Not persisted, for the same reason it is not a purchase: it is where she is
-   standing this second, and a reloaded farm starts her at the gate. */
+/* Whether the market will sell her anything, which is a question about where she is
+   standing rather than about what she can afford. (More: docs/SCRIPT_NOTES.md, 25.) */
 let marketOpen = true;
 
-/* The city's gate, which is the market's gate again for a different place.
-
-   The two shops sell different things and stand twenty-five units apart:
-   the market village trades farming goods — it buys your harvest, and it
-   sells the barns you keep it in — and the city sells the tools and
-   chemicals that make the farm better. Splitting them is what makes either
-   worth driving to; one counter selling everything is a menu with a
-   distance in front of it.
-
-   Same default as marketOpen, and load-bearing for the same reason: a build
-   where the scene never starts leaves both shops open rather than locking
-   the player out of half the game. */
+/* The city's gate, which is the market's gate again for a different place. (More:
+   docs/SCRIPT_NOTES.md, 26.) */
 let cityOpen = true;
 
-/* What the player is told when one is shut, in one place per shop: the
-   buttons say it short, the toast says it whole, and both would otherwise
-   drift. Two pairs rather than one parameterised pair, because the second
-   halves say genuinely different things — the market's mentions that
-   selling still works from the farm, which is not true of anything the city
-   sells. */
+/* What the player is told when one is shut, in one place per shop: the buttons say it
+   short, the toast says it whole, and both would otherwise drift. (More:
+   docs/SCRIPT_NOTES.md, 27.) */
 const SHUT_SHORT = '🚗 At the market';
 const SHUT_LONG = 'Drive the car to the market to buy this — selling works from home.';
 const CITY_SHORT = '🏙️ Farm City';
@@ -5146,12 +5025,8 @@ function sellAll(key, qty = state.inventory[key]) {
 /* Khoni: the bazaar and the errands                                     */
 /* ------------------------------------------------------------------ */
 
-/* What she has with her: what is in her arms, and what is on the roof of the
-   car. It is a note of which of the goods in `state.inventory` have gone with
-   her, and not a second count of them. They stay in that until somebody has paid
-   for them, so nothing can be lost on the way or sold twice, whatever is eaten,
-   sold at the gate or blown away meanwhile. Nor is it saved: a game opens at
-   home, with everything back on its shelf. */
+/* What she has with her: what is in her arms, and what is on the roof of the car. (More:
+   docs/SCRIPT_NOTES.md, 28.) */
 const ARMFUL = 24;
 const load = { arms: {}, car: {} };
 /** How many of a good are where. */
@@ -5195,11 +5070,9 @@ function stowInCar(atHome) {
   return goodsAt('car');
 }
 
-/* The bazaar pays a quarter more than whoever comes to the gate, because it is
-   she who has brought it; and for the one thing everybody happens to be after
-   that day, three quarters more. A new one every day and everything in its turn.
-   Going there once a day with all there is should be worth the time it takes,
-   and staying at home should still be a living. */
+/* The bazaar pays a quarter more than whoever comes to the gate, because it is she who has
+   brought it; and for the one thing everybody happens to be after that day, three quarters
+   more. (More: docs/SCRIPT_NOTES.md, 29.) */
 const BAZAAR_PAYS = 1.25;
 const BAZAAR_WISH = 1.75;
 const bazaarWish = (day = state.day) => {
@@ -5221,11 +5094,12 @@ const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ?
 
 /** What she has cooked, the dearest first, as long as there is somebody hungry: what it would bring, or `sold`. */
 const HUNGRY = 6; // a day
+const JARS_IN_WINTER = 1.6;
 function sellDishes(sold) {
   const c = state.kept.cook; let left = HUNGRY - (c?.out === state.day ? c.n : 0); let earned = 0; const gone = [];
   for (const key of Object.keys(BAG).filter((k) => BAG[k].pays && state.bag[k] > 0).sort((a, b) => BAG[b].pays - BAG[a].pays)) {
     const qty = Math.min(left, state.bag[key]); if (qty < 1) break;
-    left -= qty; earned += qty * Math.round(BAG[key].pays * fetches() * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1) * wellTurnedOut()); gone.push({ key, emoji: BAG[key].emoji, qty });
+    left -= qty; earned += qty * Math.round(BAG[key].pays * (BAG[key].jar && currentSeason() === 'winter' ? JARS_IN_WINTER : 1) * fetches() * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1) * wellTurnedOut()); gone.push({ key, emoji: BAG[key].emoji, qty });
   }
   if (!sold || !earned) return earned;
   for (const { key, qty } of gone) { state.bag[key] -= qty; if (!state.bag[key]) delete state.bag[key]; }
@@ -5263,13 +5137,9 @@ function sellAtBazaar(carIsBy = false) {
   return earned;
 }
 
-/* An errand is something somebody in Khoni has asked for: so many of
-   something the farm makes, brought to their gate, or a jar of something of
-   their own taken across town. Who asks, what they say and where it goes are
-   the town's business (talk.js); what it pays, and that it is only ever paid
-   once and only for goods that were really there, is this file's.
-
-   Sieved like the rest of a save, since the names in it are put on screen. */
+/* An errand is something somebody in Khoni has asked for: so many of something the farm
+   makes, brought to their gate, or a jar of something of their own taken across town.
+   (More: docs/SCRIPT_NOTES.md, 30.) */
 function cleanErrand(e) {
   if (!e || typeof e !== 'object') return null;
   const most = 12; // here, because a save is read before this line is
@@ -5347,16 +5217,8 @@ function dismissOnboarding() {
 /* The story                                                             */
 /* ------------------------------------------------------------------ */
 
-/* Somebody gets off the minibus at Khoni's bus station with a bag and a letter:
-   their grandmother has left them number 7, St. Nino Street. They find it, the
-   neighbour gives them the key, and then there is a first day's work, one thing
-   at a time, until there is a hen in the yard. After that it is the game there
-   has always been.
-
-   How far it has got is `state.story.at`, one of STORY_ORDER. What each of them
-   wants, and whether it has been done, is here; whatever way it was done counts,
-   and what has been done already is passed over. Who is at the gate, the bag,
-   the mark on the map and the way there are the town's (scene.js, arrival.js). */
+/* Somebody gets off the minibus at Khoni's bus station with a bag and a letter: their
+   grandmother has left them number 7, St. (More: docs/SCRIPT_NOTES.md, 31.) */
 
 const NEIGHBOUR = { name: ['Tsiala', 'ციალა'] }; // the rest of her is in neighbours.js
 const KEPT_GOING = 'tomato'; // what the neighbour kept a bed of
@@ -5437,15 +5299,8 @@ function cleanTales(all, known) {
 
 /* ---- The table under the grapes --------------------------------------- */
 
-/* When all four houses have got far enough with theirs, there is another letter.
-   Their grandmother is coming on Sunday, to see what has become of her house.
-   Each of the four has to be told, and does something about it; and then it is a
-   Sunday, and there is a long table there that nobody has ever seen before.
-
-   `at` is 'letter', which has come and not been read; 'coming'; 'laid', which is
-   that Sunday, `day`, from the morning on; and 'over', when she has been told whose
-   house it is. Nobody is late for it: if they are not there, or somebody has not
-   been told, it is the Sunday after. */
+/* When all four houses have got far enough with theirs, there is another letter. (More:
+   docs/SCRIPT_NOTES.md, 32.) */
 function cleanFeast(f, today) {
   if (!f || typeof f !== 'object' || !FEAST_AT.includes(f.at)) return null;
   const day = (v) => (Number.isFinite(v) && v >= 0 ? Math.min(today, Math.floor(v)) : null);
@@ -5631,10 +5486,9 @@ function eveningOut(play) {
 /* Over a counter                                                        */
 /* ------------------------------------------------------------------ */
 
-/* Everything that something bought in a shop can do. What there is where, and what
-   it costs, is in counters.js, and each line there is one or more of these; the list
-   itself is drawn by counter.js. `now` does it, and says so if there is anything to
-   say; `idle` is why it would be for nothing just now, and then nobody is let pay for it. */
+/* Everything that something bought in a shop can do. What there is where, and what it
+   costs, is in counters.js, and each line there is one or more of these; the list itself is
+   drawn by counter.js. (More: docs/SCRIPT_NOTES.md, 33.) */
 const night = () => state.day - (state.hour < BED_TO ? 1 : 0); // by the day it began on
 const sleepsSound = () => state.quiet >= night();
 /* Up with the sun after a night like that, until noon. By the clock in Khoni nobody
@@ -6168,11 +6022,8 @@ function loadSaveFromFile(file) {
 /* Top bar / day-night cycle                                            */
 /* ------------------------------------------------------------------ */
 
-/* The strip of sky behind the panels, by how high the sun is, in degrees: its
-   top, where it meets the hills, and the hills. Broad day until the sun is well
-   down; gold and then red along the bottom as it goes; a blue hour; and night.
-   Fading straight from the blue of day to the orange of dusk goes through a
-   brown that no sky has ever been, which is why there are this many. */
+/* The strip of sky behind the panels, by how high the sun is, in degrees: its top, where it
+   meets the hills, and the hills. (More: docs/SCRIPT_NOTES.md, 34.) */
 const SKY_STOPS = [
   { alt: 20, top: [126, 200, 240], bottom: [191, 230, 168], ground: [143, 201, 106] },
   { alt: 7, top: [116, 168, 212], bottom: [244, 214, 160], ground: [150, 188, 104] },
@@ -6211,12 +6062,8 @@ function skyColorAt(band, sunAlt, storm = 0) {
   return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }
 
-/* What is overhead, for the date it is on the farm. On Khoni's own clock that
-   is simply now. On the quick one the year goes by in four weeks, one to a
-   season, so the sun goes through its year in twenty-eight days, starting on
-   the first of March as the farm does; and the moon keeps its own month of
-   twenty-nine and a half, counted from the second of March 2026, so that every
-   new farm has a full moon over its first nights. */
+/* What is overhead, for the date it is on the farm. On Khoni's own clock that is simply
+   now. (More: docs/SCRIPT_NOTES.md, 35.) */
 const YEAR_DAYS = SEASON_ORDER.length * SEASON_LENGTH_DAYS;
 const FIRST_OF_MARCH = Almanac.daysAt(Date.UTC(2026, 2, 1));
 function skyDates(hour = state.hour) {
@@ -6240,13 +6087,10 @@ function heavenNow() {
    of them drifting out of step with the 2D sky. */
 function daySkyState() {
   const heaven = heavenNow();
-  /* How far the clouds have drifted, in seconds. They used to drift on
-     performance.now(), which meant the sky looked different on every reload
-     at the same in-game hour and made one screenshot of it impossible to
-     compare against another. Tied to the clock instead, the same day at the
-     same hour is the same sky. And they drift at the pace clouds do on either
-     clock, which is why this is in seconds; a week of them, so that the number
-     stays one a phone's graphics card can still tell from the next. */
+  /* How far the clouds have drifted, in seconds. They used to drift on performance.now(),
+     which meant the sky looked different on every reload at the same in-game hour and made
+     one screenshot of it impossible to compare against another. (More:
+     docs/SCRIPT_NOTES.md, 36.) */
   const drift = ((state.day % 7) + state.hour / DAY_HOURS) * (dayMs() / 1000);
   return {
     nightFactor: Almanac.night(heaven.sun.alt),
@@ -6422,14 +6266,8 @@ function khoniNow(at = Date.now()) {
   };
 }
 
-/* On the quick clock the day is banked a tick at a time while the game is
-   open, never read off the wall. Coming back to find nine hundred days gone
-   and a purse full of subsidy was free money for doing nothing; those days have
-   to be played through.
-
-   The cap matters: a backgrounded tab has its timers throttled, so the first
-   tick after a long absence can be minutes late. Crediting that gap would put
-   the wall clock straight back in charge. */
+/* On the quick clock the day is banked a tick at a time while the game is open, never read
+   off the wall. (More: docs/SCRIPT_NOTES.md, 37.) */
 const MAX_DAY_STEP_MS = 2000;
 let lastDayTickAt = Date.now();
 
@@ -6465,19 +6303,8 @@ function updateDay() {
 /* Going to bed                                                          */
 /* ------------------------------------------------------------------ */
 
-/* The quick clock's night is eleven minutes long, with nearly everything shut
-   for nearly all of it, so she can do what everybody else does. It is offered
-   from eight in the evening, and she gets up with the sun: or at six in the
-   summer, when it is up before anybody has a use for it, or at seven in the
-   winter, when the bazaar opens whether it is light or not.
-
-   The farm does not sleep. Everything on it gets as many hours older as she was
-   in bed. But a night's sleep is not a thing to be punished for either, so the
-   neighbour who looks in when Khoni's own clock runs on looks in here: whatever
-   would have died or rotted by morning is found with a quarter of its time
-   left.
-
-   Khoni's own clock cannot be put on. There, the night is the night. */
+/* The quick clock's night is eleven minutes long, with nearly everything shut for nearly
+   all of it, so she can do what everybody else does. (More: docs/SCRIPT_NOTES.md, 38.) */
 const BED_FROM = 20;
 const BED_TO = 5;
 const wakeHour = () => Math.min(7, Math.max(6, Almanac.sunTimes(skyDates(12).season)[0]));
@@ -6630,11 +6457,10 @@ function daysToHurricane() {
   return Math.max(0, nextHurricaneDay() - state.day);
 }
 
-/* 0 outside the forecast window, climbing to 1 on the day itself — the same
-   window updateHurricane already warns across, read as a ramp instead of a
-   threshold so the yard can darken and the rain can build in rather than
-   snap on. Storms arrive on a clean calendar boundary, so this never needs
-   the "several came due at once" handling resolveHurricane does. */
+/* 0 outside the forecast window, climbing to 1 on the day itself — the same window
+   updateHurricane already warns across, read as a ramp instead of a threshold so the yard
+   can darken and the rain can build in rather than snap on. (More: docs/SCRIPT_NOTES.md,
+   39.) */
 function stormProximity() {
   const away = daysToHurricane();
   if (away > HURRICANE_WARNING_DAYS) return 0;
@@ -6871,11 +6697,8 @@ function renderDream() {
       desc.textContent = home.describe;
       card.appendChild(desc);
 
-      /* What the card says about the place itself, which changes once she
-         has been. Before: where the lane is, so "go and look at it" is an
-         instruction rather than a riddle. After: what she found when she
-         got there, which is the reward for the drive and the thing that
-         makes the property feel like somewhere rather than a price. */
+      /* What the card says about the place itself, which changes once she has been. (More:
+         docs/SCRIPT_NOTES.md, 40.) */
       if (!forfeited) {
         const visit = document.createElement('p');
         visit.className = `dream-visit ${seen ? 'seen' : 'unseen'}`;
@@ -7159,11 +6982,9 @@ function init() {
   readyHowFast();
 }
 
-/* A newer version of the game than this. It is asked for when somebody comes back to
-   it, and every ten minutes while they play, and is put by behind them. Until it is
-   taken they go on with this one, all of it (see sw.js). It is taken by itself where
-   that is in nobody's way: with the door still shut, or when they have been gone for a
-   while. Otherwise it is said, and it is for them to say when. */
+/* A newer version of the game than this. It is asked for when somebody comes back to it,
+   and every ten minutes while they play, and is put by behind them. (More:
+   docs/SCRIPT_NOTES.md, 41.) */
 const VERSION = document.documentElement.dataset.version;
 const ASK_EVERY = 10 * 60_000;
 const NEWER = { at: null, asked: 0, name: null, gone: 0, going: false };

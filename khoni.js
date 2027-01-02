@@ -285,6 +285,19 @@ export function clearView(views, a, b, walls = null) {
   return 1;
 }
 
+const LEAVES = new Set(['crown', 'arbour']);
+/** Is there no house and no wall between `a` and `b`? By the line itself, without the
+    room a lens wants round it: leaves and posts are seen past. */
+export function plainSight(views, walls, a, b) {
+  const steps = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2));
+  for (let i = 1; i < steps; i += 1) {
+    const f = i / steps; const [x, y, z] = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
+    const hides = (s) => s.r === undefined && !s.slim && !LEAVES.has(s.id) && y > (s.y0 ?? 0) && y < s.h && asideOf(s, x, z) === 0;
+    for (const s of views.near(x, z)) if (hides(s)) return false; for (const s of walls.near(x, z)) if (inTheWay(s) && hides(s)) return false;
+  }
+  return true;
+}
+
 /** The same for what drives about and stops where it likes, `cars` as they are to
     be walked into. What can be seen over is left alone, or it would come nearer for
     every car that went by. One she stands right up against is no nearer to the
@@ -1000,6 +1013,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     /** Once a frame drawn: the season on the ground, the haze by the hour,
         and only the squares near the camera. */
     view: (a, b) => clearView(views, a, b, solids),
+    plain: (a, b) => plainSight(views, solids, a, b),
     past: (a, b) => clearOfCars(town.traffic?.near(a.x, a.z, 8) ?? [], a, b),
     post: (a, b, wide) => postBefore(solids, a, b, wide) || postBefore(views, a, b, wide),
     over: (a) => overhead(views, a),
