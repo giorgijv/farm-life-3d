@@ -54,6 +54,7 @@ const SAYS = {
     'The market’s at the far end of the road, past the old farm.',
     'They used to grow everything at that old farm. Then somebody moved to Khoni.',
   ],
+  ...Object.fromEntries(['before', 'after', 'late'].map((when) => [when, ['They’ve a fir in the park in Khoni, with a star on it. We’ve had a meeting about one.', 'If you want to see lights, it’s Khoni you want. The whole of the main road, and the park.']])),
 };
 
 /** The lanes as a network: cut wherever another begins or ends on them. A

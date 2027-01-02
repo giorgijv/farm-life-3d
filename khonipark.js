@@ -86,6 +86,8 @@ const HOUSE = { x: -198.6, z: -209.4, w: 5, d: 3.4, yaw: 0.05 };
 const WILLOW = [-184.2, -166.9];
 const SEEDS = { x: -189.3, z: -164.5, yaw: -2.02 };
 const TAU = Math.PI * 2;
+/* Where there is a fir at New Year, and for the rest of the year a piece of lawn: by the swings, where the walk from the columns comes to the round. */
+const FIR = { x: -192.5, z: -186, h: 7.6 };
 const TABLES = [[-178.3, -197.4, 0.3], [-175.6, -200.6, -0.4], [-180.6, -200.4, 1.1]];
 
 const LEGS = WAYS.flatMap(([w, p]) => p.slice(1).map((b, i) => ({ a: p[i], b, half: w / 2 })));
@@ -422,6 +424,7 @@ export function buildPark(town) {
     if ([PLAYGROUND, SWINGS, { ...BASIN, r: 3.4 }, { ...HOUSE, r: 3 }, { ...SEEDS, r: 2.2 }].some((g) => Math.hypot(x - g.x, z - g.z) < g.r + k.r + 0.7) || grown.some((t) => Math.hypot(t.x - x, t.z - z) < Math.max(3.2, (k.room + GROWS[t.kind].room) * 0.72))) continue;
     // Nor right before somebody's knees.
     if (seats.some((s) => Math.hypot(s.x + Math.sin(s.yaw) * 1 - x, s.z + Math.cos(s.yaw) * 1 - z) < 1.3 + k.r)) continue;
+    if (Math.hypot(x - FIR.x, z - FIR.z) < 4) continue;
     put(kind, x, z);
     // Not much grows round the foot of a big one.
     if (k.r <= 0.25) continue;
@@ -437,5 +440,6 @@ export function buildPark(town) {
     if (blocks.grove) blocks.grove.plant(canna, [x, z], { h: 1.1, yaw: i, seed: i + 60 }); else { const pen = blocks.at(x, z).on('solid'); pen.ball(0, 0.42, 0, 0.5, 0.5, 0.5, '#5f9147', 0.25, i); }
   }
   thrown(roll, 1);
-  return { x: M[0], z: M[1], gates: GATES.map(({ x, z, yaw, w }) => ({ x, z, yaw, w })), legs: LEGS, round: ROUND, trodden, seeds: stand, basin: BASIN, play: [PLAYGROUND, SWINGS], wall: long, trees: grown.map(({ kind, x, z, h }) => ({ kind, x, z, h })) };
+  const fir = blocks.grove?.plant('pine', [FIR.x, FIR.z], { h: FIR.h, yaw: 0.6, seed: 24 }) ?? null; if (fir) fir.reach = 0; // newyear.js
+  return { fir: { ...FIR, tree: fir }, x: M[0], z: M[1], gates: GATES.map(({ x, z, yaw, w }) => ({ x, z, yaw, w })), legs: LEGS, round: ROUND, trodden, seeds: stand, basin: BASIN, play: [PLAYGROUND, SWINGS], wall: long, trees: grown.map(({ kind, x, z, h }) => ({ kind, x, z, h })) };
 }

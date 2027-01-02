@@ -992,7 +992,7 @@ function streetLamps(blocks, solids, lamps, streets, keepClear, homes = []) {
       }
       solids.post(put.x, put.z, 0.14, h, 'pole');
       const [gx, gz] = pen.world(0, big ? 1.5 : 0.95);
-      lamps.push({ x: gx, z: gz, y: big ? h - 0.2 : h - 1.45, r: big ? 7.4 : 5.6, side: !big });
+      lamps.push({ x: gx, z: gz, y: big ? h - 0.2 : h - 1.45, r: big ? 7.4 : 5.6, side: !big, ...(e.cls === 'main' && { post: { ...put, street: e.id } }) });
     }
   }
   /* And from the nearest pole to every house: down to a corner of its eaves. */

@@ -48,6 +48,7 @@
  *            and the last day that any was sold at the bazaar, and how many of them
  *   jars     what there is on her shelf for the winter: how many of each (recipes.js, larder.js)
  *   picked   { day, of }: the last day that anything was picked in the yard, and from which trees
+ *   chichilaki  the day that one was stood in the room for New Year; and bulbs, that there was a string of lights for the balcony
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -104,7 +105,7 @@ export function clean(kept) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const out = {};
   const put = (name, v) => { if (v) out[name] = v; };
-  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids', 'insured', 'claim', 'form', 'forms', 'bench', 'patrol', 'coat', 'major', 'fuel', 'blood', 'army', 'toast']) put(name, whole(k[name]));
+  for (const name of ['looks', 'almanac', 'book', 'lick', 'wrote', 'notice', 'seen', 'ticket', 'seat', 'stall', 'spice', 'hive', 'trip', 'trips', 'lost', 'cup', 'kids', 'insured', 'claim', 'form', 'forms', 'bench', 'patrol', 'coat', 'major', 'fuel', 'blood', 'army', 'toast', 'chichilaki', 'bulbs']) put(name, whole(k[name]));
   put('cases', whole(k.cases, 2 ** CASES.length - 1)); put('plays', whole(k.plays, 2 ** PLAYS.length - 1)); put('name', nameOf(k.name));
   if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
@@ -220,6 +221,15 @@ export function buildDeeds(farm) {
     hive: {
       idle: () => (kept().hive ? 'They are under your plum tree already, and they are well.' : ''),
       now: () => { kept().hive = day(); return 'He brings them himself, and after dark, so that everybody is at home. Leave the gate on the latch.'; },
+    },
+    /** For New Year: the shaved tree, which is burnt when it is over, and a string of lights, which is not. */
+    chichilaki: {
+      idle: () => (kept().chichilaki ? 'There is one in your room already, and it is enough for one house.' : ''),
+      now: () => { kept().chichilaki = day(); return 'His nephew runs on ahead with it. It is in the long room by the time that you are, in the corner by the piano.'; },
+    },
+    bulbs: {
+      idle: () => (kept().bulbs ? 'You have a string of those. It is along your balcony.' : ''),
+      now: () => { kept().bulbs = day(); return 'The nephew again, and a ladder. They are along your balcony and under the eaves, and two of them are out, and then they are not.'; },
     },
     /** To Kutaisi on the bus, with whatever there is along, and back before it is dark (journey.js). */
     journey: {
@@ -417,7 +427,7 @@ export function buildDeeds(farm) {
     return {
       farmer: farm.state().farmer === 'male' ? 'male' : 'female', hair: { cut: 0, colour: 0, beard: 0, ...k.hair }, lick: atIt().worth,
       bank: { in: b.in ?? 0, owes: b.owes ?? 0, days: b.owes ? Math.max(0, b.by - day()) : 0 }, wrote: k.wrote ?? 0, called: k.name ?? '', major: k.major ?? 0, beds: farm.state().unlockedPlots,
-      jars: k.jars ?? {}, out: Object.fromEntries(RECIPES.filter((r) => r.jar && farm.state().bag[r.id]).map((r) => [r.id, farm.state().bag[r.id]])), hive: k.hive ?? 0, honey: farm.state().bag.honey ?? 0, along: elsewhere(farm.brought(), AWAY), arms: elsewhere(farm.inArms(), BY_CRATE),
+      jars: k.jars ?? {}, out: Object.fromEntries(RECIPES.filter((r) => r.jar && farm.state().bag[r.id]).map((r) => [r.id, farm.state().bag[r.id]])), hive: k.hive ?? 0, chichilaki: k.chichilaki ?? 0, bulbs: k.bulbs ?? 0, honey: farm.state().bag.honey ?? 0, along: elsewhere(farm.brought(), AWAY), arms: elsewhere(farm.inArms(), BY_CRATE),
     };
   }
   /** One of the things in the museum has been read about: how many of them that makes. */
@@ -444,6 +454,7 @@ export function buildDeeds(farm) {
     const nights = k.seen ? Math.max(0, today - k.seen) : 0;
     k.seen = today;
     const first = queue.length === 0;
+    if (k.chichilaki && (farm.holiday() === null || today - k.chichilaki > 31)) delete k.chichilaki; // last year's
     const { bag } = farm.state();
     const give = (what, n) => { bag[what] = Math.min(farm.bagHolds, (bag[what] ?? 0) + n); };
     if (k.bank) {

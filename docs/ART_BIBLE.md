@@ -10276,6 +10276,26 @@ There were nine fruit trees in the yard whose fruit could be seen and not had, a
 - Comments are sent to the telephone as well. The long ones out of the two largest files are in `docs/SCENE_NOTES.md` and `docs/SCRIPT_NOTES.md` now, twelve
   kilobytes of them, which is more than all of this has cost the first picture.
 
+## 156. New Year, in the street
+
+On Khoni’s own clock the game has the date that there is outside, and on the second of January nobody in it had heard of New Year. What is up
+now is up from the twentieth of December to the nineteenth of January, and on the quick clock in the week that is winter (`docs/NEWYEAR_PLAN.md`, `newyear.js`).
+
+- **A fir in the park**, seven and a half metres of it, in a red box with parcels round it. Where it stands nothing stood: it was looked for among the trees that there
+  are, two and a half metres from every path. The rest of the year there is grass there, and one walks over it.
+- **Three thousand lamps, and one thing to draw.** Each is a point that is as large as a bead would be from there; lit, there is as much again of glow round it, and
+  from far off, where it is smaller than a dot of the picture, it is fainter and not smaller. So they do not flicker as one walks, and a string of them over a dark road is one still
+  from the far end of it. By day they are glass: one sees what colour they are, and that they are off.
+- **Over the main road from lamp to lamp**, and a star under every arm. None of it lower than four metres, which is what a bus is asking. In the centre the lamps belong to five
+  different stretches of road, and the strings stopped at the end of each, which was just where the shops are; they go on now where there is nothing but road between.
+- **The shaved tree**, the *chichilaki*. Each round of shavings hangs by its upper end, goes out, over and down, and is curled up at the last third.
+  Eldar has them for sale by his walnuts. Hers stands in the long room between the piano and the cupboard, and one goes round it.
+- **A string for the balcony**, from Nunu. It is taken down with the rest and is there again the next winter: it was bought once.
+- **Everybody says it.** გილოცავთ ახალ წელს on the eve from five o’clock and for two days, შობას on the seventh, and ძველით ახალ წელს on the thirteenth and the day after.
+- In simple graphics the fir had a bare trunk up to where its boughs began, like those in the woods. It has four skirts now, the lowest at the height of her knees; and the glow is half of
+  what it is in the good one, as there is nothing there that keeps it from running to white.
+- It costs four draws and five thousand triangles at the most, all of it, and the first picture nothing.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

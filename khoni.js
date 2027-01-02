@@ -1087,6 +1087,13 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
   if (lights) town.people.realLamps();
   town.traffic = buildTraffic({ town, uniforms: townLook.uniforms, parked });
   scene.add(...town.people.meshes, ...town.traffic.meshes);
+  /** New Year, from the first time that there is any of it (newyear.js): `holiday` is how far into it one is, or null. */
+  const feast = { on: false, is: null };
+  town.keepNewYear = (now) => {
+    if (now.holiday !== null && !feast.on) { feast.on = true; import('./newyear.js').then((m) => { feast.is = m.buildNewYear({ town, materials: townLook.materials, uniforms: townLook.uniforms, far }); scene.add(feast.is.group); }, () => { setTimeout(() => { feast.on = false; }, 9000); }); }
+    feast.is?.update(now);
+  };
+  town.newYear = () => feast.is;
   /** What strays about in it comes a little after it (strays.js, by outthere.js). */
   town.strays = null;
   town.birds = null; // nor do these: birds.js

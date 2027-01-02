@@ -260,6 +260,15 @@ function seasonIndex() {
 function currentSeason() {
   return SEASON_ORDER[seasonIndex()];
 }
+/* New Year goes on here from the twentieth of December until the nineteenth of January: how many
+   days it is since the last of December, or null when nobody has anything up. On the quick clock
+   all of it is in the week that is winter. (docs/NEWYEAR_PLAN.md) */
+const HOLIDAYS = [-2, -1, 0, 1, 7, 13, 19];
+function holidayOn() {
+  if (state.clock !== 'khoni') return currentSeason() === 'winter' ? HOLIDAYS[(state.day - 1) % SEASON_LENGTH_DAYS] : null;
+  const { month, day } = khoniNow();
+  return month === 11 && day >= 20 ? day - 31 : month === 0 && day <= 19 ? day : null;
+}
 /** And what it will be, on a day that is not today. */
 function seasonOn(day) {
   return state.clock === 'khoni' ? currentSeason() : SEASON_ORDER[Math.floor((day - 1) / SEASON_LENGTH_DAYS) % SEASON_ORDER.length];
@@ -3880,6 +3889,7 @@ window.Farm3DBridge = {
   pace: () => 1 + Math.max(state.quick && hoursSoFar() < state.quick.until ? state.quick.by : 0, upFresh()) + (state.kept.boots?.until >= state.day ? BOOTS_BY : 0),
   /** Hair, boots, and the roses by the path: whatever of it is to be seen. */
   kept: () => state.kept,
+  holiday: () => holidayOn(),
   /** What is played on (piano.js) is heard whatever else is on or off, but for the one button that is for all of it. */
   sound: () => { const volume = masterVolume(); return { volume, music: musicTimer !== null, ctx: touched && volume > 0 && !document.hidden ? getAudioCtx() : null, on: () => { touched = true; setVolume(state.volume || 0.7); } }; },
   piano: {
@@ -3925,7 +3935,7 @@ window.Farm3DBridge = {
   },
   /* Whoever lives round number 7, as far as it is kept. */
   neighbours: {
-    about: () => ({ day: state.day, weekday: weekday(), tales: state.tales, feast: state.feast, helping, loud: gelaIsAtIt() }),
+    about: () => ({ day: state.day, weekday: weekday(), holiday: holidayOn(), tales: state.tales, feast: state.feast, helping, loud: gelaIsAtIt() }),
     /** What stands under the grapes. */
     table: tableNow,
     /** All of it; and `carIsBy`, for what the farmer has along. */
@@ -5610,7 +5620,7 @@ function buyOver(price, does) {
 }
 /** What a counter has to know to say what it has: see counters.js. */
 const atCounterNow = () => ({
-  day: state.day, hour: state.hour, season: currentSeason(), coins: state.coins, real: state.clock === 'khoni',
+  day: state.day, hour: state.hour, season: currentSeason(), holiday: holidayOn(), coins: state.coins, real: state.clock === 'khoni',
   mealDays: farmerMealMs() / dayMs(),
   hungry: waitingToEat().length,
   dogs: state.dogs.length, sixth: Boolean(state.bag.oldwine || state.tales.shalva?.praise),
@@ -5634,7 +5644,7 @@ let deedsComing = null;
 function deedsReady() {
   deedsComing ??= import('./deeds.js').then((m) => {
     deeds = m.buildDeeds({
-      state: () => state, goods: GOODS, bagHolds: BAG_HOLDS, night, seasonOf: seasonOn, nextStorm: nextHurricaneDay, say: (text) => showToast(text),
+      state: () => state, goods: GOODS, bagHolds: BAG_HOLDS, night, seasonOf: seasonOn, holiday: holidayOn, nextStorm: nextHurricaneDay, say: (text) => showToast(text),
       livestock: () => LIVESTOCK_ORDER.flatMap((kind) => state[ANIMALS[kind].stateKey].map((animal) => ({ animal, def: ANIMALS[kind] }))),
       along: (key) => broughtTo(atList.by).find((g) => g.key === key)?.qty ?? 0, partWith,
       brought: () => broughtTo(atList.by), inArms: () => goodsAt('arms'), gate: goodPrice, bazaar: bazaarPrice, listOf, eat, whyNot, doIt, tale: carryOut,
@@ -6261,7 +6271,7 @@ function khoniNow(at = Date.now()) {
   return {
     date: Math.floor(ms / 86_400_000), // whole days, for counting
     hour: (ms % 86_400_000) / 3_600_000,
-    month: there.getUTCMonth(),
+    month: there.getUTCMonth(), day: there.getUTCDate(),
     text: `${WEEKDAYS[there.getUTCDay()]} ${there.getUTCDate()} ${MONTHS[there.getUTCMonth()]}`,
   };
 }

@@ -8132,7 +8132,7 @@ ${lit}`;
 
   const townHour = () => bridge.daySkyState().hour;
   const townNow = () => ({
-    hour: townHour(),
+    hour: townHour(), holiday: bridge.holiday(),
     season: bridge.currentSeason(),
     rain: Math.max(sky2.rain, Math.min(1, stormNear())),
     wish: bridge.khoni.wish(),
@@ -8946,7 +8946,8 @@ ${lit}`;
     town.people.update(dt, now);
     town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());
     const table = bridge.neighbours.table(); town.nino7.lay(table); town.people.offer('nino7.front0', !!table);
-    const { roses, name, stall, hive, coat } = bridge.kept();
+    const { roses, name, stall, hive, coat, bulbs } = bridge.kept();
+    town.keepNewYear({ holiday: now.holiday, hers: !!bulbs, her: now.her });
     town.nino7.plant(roses, now.day); town.nino7.keep(!!hive, now, dt); town.nino7.dress(coat >= now.day, now, dt); town.nino7.call(name, stall ? theirStall() : null);
     lendAHand(dt);
     town.traffic.update(dt, now);
@@ -9537,6 +9538,9 @@ ${lit}`;
     hairSwing: () => (figure ? [11, 15, 19].map((i) => figure.crowd.rows[240 + i]) : body?.tail ? body.tail.rotation.toArray().slice(0, 3) : null),
     herLooks: () => ({ figure: figure && { cut: figure.as.wear, hair: figure.as.inks[1], beard: figure.as.beard ?? 0, boots: figure.as.boots }, doll: (() => { const out = {}; body?.object.traverse(({ material: m }) => { if (m?.name?.startsWith('farmer-')) out[m.name] = m.color.getHexString(); }); return out; })() }),
     nino7Hive: () => town?.nino7.hive() ?? null,
+    newYear: () => town?.newYear()?.state() ?? null,
+    newYearLights: () => town?.newYear()?.lights() ?? [],
+    chichilaki: () => inside?.chichilaki?.() ?? false,
     nino7Coat: () => town?.nino7.coat() ?? null,
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
     inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
@@ -10568,7 +10572,7 @@ ${lit}`;
       // A shop's own camera, and its lamps, by the farm's own clock.
       const since = lastInteriorDraw ? (now - lastInteriorDraw) / 1000 : 0;
       if (inside.house) frameHouse(armDt); else frameInterior(since);
-      inside.update(skyNight, since, bridge.currentSeason(), bridge.daySkyState().hour, { kept: bridge.kept?.(), day: bridge.getState().day });
+      inside.update(skyNight, since, bridge.currentSeason(), bridge.daySkyState().hour, { kept: bridge.kept?.(), day: bridge.getState().day, holiday: bridge.holiday() });
       inside.stock(bridge.getState().upgrades);
       lastInteriorDraw = now;
     } else if (!atTheDoor(now)) {

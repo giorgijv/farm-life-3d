@@ -545,13 +545,25 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   }
 
   const larder = made.jars ? buildLarder({ x: made.jars.at[0], z: made.jars.at[1] }) : null; if (larder) group.add(larder.group);
+  /* At New Year there is a shaved tree upstairs, in the corner between the piano and the
+     cupboard, if she has bought one (chichilaki.js). */
+  const CORNER = [4.27, -0.9]; const tree = { is: null, coming: false, post: null };
+  function shavings(there) {
+    if (there && !tree.is && !tree.coming) {
+      tree.coming = true;
+      import('./chichilaki.js').then((m) => { tree.is = new THREE.Mesh(m.shaved(1.45, 3), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); tree.is.name = 'chichilaki'; tree.is.position.set(CORNER[0], 0, CORNER[1]); tree.is.visible = false; group.add(tree.is); }, () => { tree.coming = false; });
+    }
+    if (!tree.is || tree.is.visible === there) return;
+    tree.is.visible = there;
+    if (there) { const p = spot(...CORNER); tree.post = filed.post(p.x, p.z, 0.16, 1.4, 'chichilaki'); } else if (tree.post) { filed.drop(tree.post); tree.post = null; }
+  }
   let lit = 0; let clock = 0;
   const day = new THREE.Color('#d7e8f3'); const night = new THREE.Color('#1c2740');
   const green = new THREE.Color(0xffffff); const white = new THREE.Color('#eef2f6');
   /** `dark` is nought by day and one at midnight, `dt` seconds, `season` what lies
       on the grass. */
-  function update(dark, dt, season = 'summer', hour = 12, { kept } = {}) {
-    larder?.show(kept?.jars);
+  function update(dark, dt, season = 'summer', hour = 12, { kept, holiday = null } = {}) {
+    larder?.show(kept?.jars); if (up) shavings(holiday !== null && !!kept?.chichilaki);
     lit = lampsLit(dark);
     clock += Math.min(dt, 0.25);
     sun.intensity = (0.16 + 1.5 * (1 - lit)) * (up ? 1 : 0.62);
@@ -587,7 +599,7 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     board: made.board ? at(made.board, Math.PI, { in: 0.54, stands: true, back: 0.8, aside: 0 }) : null,
     shelves: made.shelves ? { ...spot(...made.shelves.by), at: spot(...made.shelves.at) } : null,
     jars: made.jars ? { ...spot(...made.jars.by), at: spot(made.jars.at[0], made.jars.at[1] + 0.2) } : null, // and before her own
-    larder: () => larder?.state() ?? null,
+    larder: () => larder?.state() ?? null, chichilaki: () => !!tree.is?.visible,
     stock() {}, atCounter: () => false,
     state: () => ({ lit, telly: meshes.telly?.visible ?? null, sun: sun.intensity, lamps: lamps.map((l) => l.intensity), sky: mats.sky.color.getHexString() }),
     report: {

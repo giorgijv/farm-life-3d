@@ -26,6 +26,8 @@ export function lasts(meals, { mealDays }) {
   return `${Math.round(days * 24)} hours`;
 }
 const big = (s) => s[0].toUpperCase() + s.slice(1);
+/** From the twentieth of December to the nineteenth of January (script.js, `holidayOn`). */
+const atNewYear = (now) => (now.holiday ?? null) !== null;
 const FEW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 /* Seed by the bag: another sort every day, and all of them in their turn. Six beds'
@@ -218,6 +220,7 @@ export const COUNTERS = {
       },
       { id: 'torch', emoji: '🔦', name: 'A torch', price: 55, does: { torch: 1 }, tells: 'It lights the road in front of you after dark, and goes on doing so. The battery is in it.' },
       { id: 'churchkhela', emoji: '🍡', name: 'Churchkhela, off the string', price: 16, does: { bag: { churchkhela: 1 } }, tells: `Walnuts in grape juice, as thick as a candle. Into the bag, and good for ${lasts(0.5, now)}.` },
+      ...(atNewYear(now) ? [{ id: 'bulbs', emoji: '💡', name: 'A string of lights, for the balcony', price: 32, does: { bulbs: 1 }, tells: 'A hundred of them, out of a box that says fifty. They come down after New Year, and go up again at the next one.' }] : []),
     ],
   },
 
@@ -334,6 +337,7 @@ export const COUNTERS = {
       { id: 'three', emoji: '🍡', name: 'Three churchkhela', price: 42, does: { bag: { churchkhela: 3 } }, tells: `Off the string over his head, and into the bag. Each of them is good for ${lasts(0.5, now)}.` },
       { id: 'nuts', emoji: '🌰', name: 'Walnuts, a bag of them, cracked', price: 15, does: { bag: { walnuts: 1 } }, tells: `He has done it with his hand, and wants you to have seen it. Good for ${lasts(0.6, now)}.` },
       { id: 'tklapi', emoji: '🍂', name: 'A sheet of tklapi', price: 8, does: { feed: 0.3 }, tells: `Sour plums, boiled, and spread on a board until the sun has done with them. Good for ${lasts(0.3, now)}.` },
+      ...(atNewYear(now) ? [{ id: 'chichilaki', emoji: '🎄', name: 'A chichilaki, shaved this week', price: 26, does: { chichilaki: 1 }, tells: 'A rod of hazel, and every curl on it is still on it. It stands in the room until the nineteenth, and then you burn it, and last year goes up with it.' }] : []),
     ],
   },
   's-drinks': {

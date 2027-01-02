@@ -32,6 +32,10 @@ const HELLO = [
   [25, 'ღამე მშვიდობისა!', 'Good night!'],
 ];
 
+/* And on three days of the year, and the evenings before two of them, everybody says the same. */
+const WISHES = { year: ['გილოცავთ ახალ წელს!', 'Happy New Year!'], noel: ['გილოცავთ შობას!', 'Happy Christmas!'], old: ['გილოცავთ ძველით ახალ წელს!', 'Happy Old New Year!'] };
+const wish = (n, hour) => WISHES[(n === 0 && hour >= 17) || n === 1 || n === 2 ? 'year' : n === 7 ? 'noel' : (n === 13 && hour >= 17) || n === 14 ? 'old' : ''];
+
 /* What they talk about: by what they are doing, and then whatever suits the
    hour, the weather and the time of year. */
 const SAYS = {
@@ -87,6 +91,24 @@ const SAYS = {
   summer: ['Too hot to walk. Just right to sit.', 'Find some shade and stay in it, that’s my advice.'],
   autumn: ['When the grapes are in, the whole street smells of them.', 'Come back when the wine’s ready. Bring a jug.'],
   winter: ['Stove weather. Have you got enough wood in?', 'Cold! But the news won’t come indoors by itself.'],
+  // While the lights are up: before the last of December, after it, and when it is nearly over.
+  before: [
+    'I’m making satsivi. Don’t talk to me until it’s done. No, do. It takes all day.',
+    'Who’s going to be first over your doorstep? Choose well. We had the postman once, and it was a year of letters.',
+    'Have you got your chichilaki? Eldar has them, in the covered hall. The good ones go first.',
+    'They’ve put the star on the fir in the park, and it’s straight. Somebody new must have done it.',
+  ],
+  after: [
+    'Our first over the doorstep this year was the cat. We’ll see.',
+    'There’s satsivi until Thursday. There is always satsivi until Thursday.',
+    'Nobody starts anything before Old New Year. It would only have to be stopped for it.',
+    'Go by the park when it’s dark, and look at the fir. I go every evening. I say it’s for the dog.',
+  ],
+  late: [
+    'New Year twice, and Christmas in the middle. You’d think that was enough. It nearly is.',
+    'On the nineteenth you burn your chichilaki, and last year goes up with it. Stand well back. It was a good dry year.',
+    'The lights come down on the nineteenth. Every year somebody says: leave them. And every year we nearly do.',
+  ],
   rain: ['Get under a roof, you’ll be soaked!', 'My washing’s out. Of course it is.'],
   night: ['Late for a walk. Nice and quiet, though.', 'The lamps make it all look better than it is.'],
 };
@@ -183,6 +205,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
     if (!child && p.do !== 'game' && p.do !== 'priest') {
       if (own !== SAID.anyone) lines.push(...SAID.anyone.slice(0, 3));
       lines.push(...SAID[now.season]);
+      if ((now.holiday ?? null) !== null) { const up = SAID[now.holiday < 1 ? 'before' : now.holiday < 9 ? 'after' : 'late']; lines.push(...up, ...up); }
       if (now.hour > 20.5 || now.hour < 5) lines.push(...SAID.night, ...SAID.night);
       if (now.rain > 0.4) return pick(SAID.rain);
     }
@@ -234,7 +257,7 @@ export function buildTalk({ town, random = Math.random, says = {} }) {
       somewhere that they have been asked. */
   function speak(p, now) {
     nameOf(p);
-    const [ka, en] = p.do === 'priest' ? ['მშვიდობა!', 'Peace!'] : hello(now.hour);
+    const [ka, en] = wish(now.holiday ?? null, now.hour) ?? (p.do === 'priest' ? ['მშვიდობა!', 'Peace!'] : hello(now.hour));
     const again = p.talks > 0;
     p.talks = (p.talks ?? 0) + 1;
     const open = again ? { ka: null, en: '' } : { ka, en: `${en} ` };
