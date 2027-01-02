@@ -33,6 +33,7 @@
     home: 'M4 11.5L12 4l8 7.5M6 10v10h12V10M10 20v-6h4v6',
     key: 'M11.5 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM11.5 12H21v3.5M17 12v3',
     bus: 'M4 6h16v11H4zM4 11.5h16M12 6v5.5M7 17v2M17 17v2M7.5 14.3h.01M16.5 14.3h.01',
+    piano: 'M4 5h16v14H4zM4 12h16M9.3 12v7M14.7 12v7M8 12v3.6M10.6 12v3.6M13.4 12v3.6M16 12v3.6',
     seat: 'M7 4v16M7 13h10.5v7M7 16.5h10.5',
     up: 'M12 20V5M6 11l6-6 6 6',
     coins: 'M19 6.5c0 1.7-3.1 3-7 3s-7-1.3-7-3 3.1-3 7-3 7 1.3 7 3zM5 6.5v5.2c0 1.7 3.1 3 7 3s7-1.3 7-3V6.5M5 11.7v5.2c0 1.7 3.1 3 7 3s7-1.3 7-3v-5.2',
@@ -57,7 +58,7 @@
 
   const PLOT = { plant: 'sow', harvest: 'pick', clear: 'spade', unlock: 'open' };
   const GIVES = { cow: 'milk', chicken: 'egg', sheep: 'wool' };
-  const TOWN = { talk: 'talk', short: 'talk', accept: 'yes', deliver: 'give', far: 'car', fetch: 'home', key: 'key', ride: 'bus', wave: 'bus', sit: 'seat', stand: 'up', sell: 'coins', bare: 'pick', away: 'pick', shut: 'lock', pet: 'pet' };
+  const TOWN = { talk: 'talk', short: 'talk', accept: 'yes', deliver: 'give', far: 'car', fetch: 'home', key: 'key', ride: 'bus', wave: 'bus', sit: 'seat', play: 'piano', stand: 'up', sell: 'coins', bare: 'pick', away: 'pick', shut: 'lock', pet: 'pet' };
   /** What there is nothing to be done about but to be told: said, and not a button to look at. */
   const TOLD = new Set(['far', 'fetch', 'short', 'away', 'bare', 'shut']);
   function of(t) {

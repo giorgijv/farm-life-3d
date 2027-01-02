@@ -573,6 +573,8 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     underfoot: (x, z) => { const room = roomAt(x, z); return (up ? room === 'back hall' : room !== 'long') ? 'tile' : 'wood'; },
     beds,
     // Where one stands before what is put by, and where that is.
+    // The piano: where it is, which way is along it and which way out of it, and the stool that is its own.
+    piano: made.keys ? (([x, z]) => { const at = spot(x, z); const [a, b] = [spot(x + 1, z), spot(x, z + 1)]; return { at, across: { x: a.x - at.x, z: a.z - at.z }, out: { x: b.x - at.x, z: b.z - at.z }, seat: { ...spot(x, z + 0.86), yaw: LOT.yaw + Math.PI, high: 0.5, stand: spot(x, z + 1.4) } }; })(made.keys) : null,
     shelves: made.shelves ? { ...spot(...made.shelves.by), at: spot(...made.shelves.at) } : null,
     stock() {}, atCounter: () => false,
     state: () => ({ lit, telly: meshes.telly?.visible ?? null, sun: sun.intensity, lamps: lamps.map((l) => l.intensity), sky: mats.sky.color.getHexString() }),

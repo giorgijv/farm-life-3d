@@ -1597,6 +1597,7 @@ const MUSIC_CHORDS = [
 
 const CHORD_MS = 3400;
 let musicTimer = null;
+let atPiano = false;
 let musicStep = 0;
 
 function playChord() {
@@ -1626,7 +1627,7 @@ function stopMusic() {
 }
 
 function syncMusic() {
-  if (state.musicOn && !state.muted && masterVolume() > 0) startMusic();
+  if (state.musicOn && !atPiano && !state.muted && masterVolume() > 0) startMusic();
   else stopMusic();
 }
 
@@ -3975,6 +3976,21 @@ window.Farm3DBridge = {
   pace: () => 1 + Math.max(state.quick && hoursSoFar() < state.quick.until ? state.quick.by : 0, upFresh()) + (state.kept.boots?.until >= state.day ? BOOTS_BY : 0),
   /** Hair, boots, and the roses by the path: whatever of it is to be seen. */
   kept: () => state.kept,
+  /** What is played on (piano.js) is heard whatever else is on or off, but for the one button that is for all of it. */
+  sound: () => { const volume = masterVolume(); return { volume, music: musicTimer !== null, ctx: touched && volume > 0 && !document.hidden ? getAudioCtx() : null, on: () => { touched = true; setVolume(state.volume || 0.7); } }; },
+  piano: {
+    now: () => state.kept.piano ?? {},
+    /** Somebody has sat down at it: what goes round and round in the background does not play along. */
+    sat(so) { atPiano = so; syncMusic(); },
+    /** It has been played today; and which of the tunes they have found their way through. */
+    played(tune) {
+      const was = state.kept.piano ?? { day: 0, learnt: 0 }; const learnt = tune === null ? was.learnt : was.learnt | 2 ** tune;
+      if (was.day === state.day && learnt === was.learnt) return;
+      state.kept.piano = { day: state.day, learnt };
+      if (learnt !== was.learnt) { SFX.achievement(); showToast(canPlay() < 7 ? `🎹 You can play that one now. It is ${canPlay()} of 7.` : '🎹 All seven of them. Somebody over the road has opened a window.'); }
+      saveState();
+    },
+  },
   /* Whoever lives round number 7, as far as it is kept. */
   neighbours: {
     about: () => ({ day: state.day, weekday: weekday(), tales: state.tales, feast: state.feast, helping, loud: gelaIsAtIt() }),
@@ -5438,7 +5454,8 @@ function feastTask() {
 
 /* How many of Merab’s tales they have heard, and of the toasts next door to him (yarns.js). */
 const heardOne = (as) => { state.kept[as] = (+state.kept[as] || 0) + 1; };
-const heardNow = () => ({ army: state.kept.army, toast: state.kept.toast });
+const canPlay = () => (state.kept.piano?.learnt ?? 0).toString(2).replaceAll('0', '').length; // tunes
+const heardNow = () => ({ army: state.kept.army, toast: state.kept.toast, played: state.kept.piano?.day, tunes: canPlay() });
 
 /* What an answer does (tales.js says what, beside the answer). */
 function carryOut(home, deed = {}) {

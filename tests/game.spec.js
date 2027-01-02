@@ -5004,6 +5004,8 @@ test.describe('driving her yourself', () => {
        to x -10, and walks it. That is half a unit outside the
        old bounds, which stopped at about -2.5, and the line to -9 is still
        hers to walk. */
+    // And once she stands: let go of, she runs on for half a metre, and did so from there as well, off that line and up to a crate.
+    await page.waitForFunction(() => { const { x, z } = window.Farm3DScene.farmerAt(); const was = window.stoodAt; window.stoodAt = [x, z]; return !!was && Math.hypot(x - was[0], z - was[1]) < 1e-4; }, null, { polling: 250 });
     await page.evaluate(() => window.Farm3DScene.putFarmerAt(-3, 7.4));
     await drivePast(-1, 0, () => window.Farm3DScene.farmerAt().x < -9, 'the farmhouse');
   });

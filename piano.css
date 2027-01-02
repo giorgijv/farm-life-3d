@@ -1,0 +1,64 @@
+/* The piano upstairs (piano.js): along the bottom of the picture, for two thumbs or ten
+   fingers. Nothing pressed is under 44 px high, and the keys go as far down as there is. */
+.piano {
+  position: absolute;
+  z-index: 9;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  width: min(960px, 100%);
+  margin-inline: auto;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(#2a211c, #15110f);
+  color: #fbf3e4;
+  box-shadow: 0 -8px 28px rgb(0 0 0 / 0.45);
+  text-align: left;
+  animation: piano-in 0.28s cubic-bezier(.2, .9, .3, 1);
+}
+.piano[hidden] { display: none; }
+.piano:focus { outline: none; }
+@keyframes piano-in { from { transform: translateY(60%); } }
+.piano button { font: inherit; color: inherit; cursor: pointer; }
+.piano :is(.piano-up, .piano-tune, .piano-do, .piano-move):focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
+.piano-head { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.piano-says { flex: 1; margin: 0 0 0 4px; font-size: 0.95rem; line-height: 1.3; }
+.piano-up { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #fbf3e4; color: #2a1c10 !important; font-weight: 800 !important; }
+.piano-loud { background: #b13a18; color: #fff !important; }
+.piano-loud[hidden] { display: none; }
+.piano-tunes { display: flex; gap: 8px; margin: 8px -10px; padding: 0 10px 2px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.piano-tunes::-webkit-scrollbar { display: none; }
+.piano-tune { flex: none; max-width: 190px; min-height: 48px; padding: 6px 12px; border: 1.5px solid rgb(251 243 228 / 0.28); border-radius: 12px; background: none; text-align: left; }
+.piano-tune b { display: block; overflow: hidden; font-size: 0.88rem; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.piano-tune small { display: block; overflow: hidden; font-size: 0.76rem; line-height: 1.25; color: #d9c8ad; text-overflow: ellipsis; white-space: nowrap; }
+.piano-tune[aria-pressed="true"] { border-color: #ffd27a; background: rgb(255 210 122 / 0.16); }
+.piano-tune.known b::before { content: '✓ '; color: #9fdc8a; }
+.piano-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.piano-do, .piano-move { min-height: 46px; border: 0; border-radius: 12px; background: #4a3a2c; font-weight: 800 !important; }
+.piano-do { flex: 1; padding: 0 8px; font-size: 0.95rem !important; }
+.piano-move { flex: none; width: 48px; }
+.piano-keys { position: relative; height: clamp(96px, 22vh, 190px); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.piano-keys button { position: absolute; top: 0; box-sizing: border-box; margin: 0; padding: 0; touch-action: none; }
+.piano-white { width: var(--wide); height: 100%; border: 1px solid #6a5a48; border-radius: 0 0 7px 7px; background: linear-gradient(#efe7d8, #fffdf6 30%); }
+.piano .piano-white { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; color: #8a775f; font-size: 0.8rem; font-weight: 700; }
+.piano-black { z-index: 1; width: calc(var(--wide) * 0.62); height: 60%; transform: translateX(-50%); border: 1px solid #000; border-radius: 0 0 5px 5px; background: linear-gradient(#4a4540, #15110f 82%); }
+.piano-white.down { background: linear-gradient(#d8c9ad, #efdfc0); box-shadow: inset 0 3px 6px rgb(60 40 20 / 0.35); }
+.piano-black.down { background: linear-gradient(#6b6259, #3a322c); }
+.piano-white.next { background: linear-gradient(#ffe2a0, #ffc24a); box-shadow: inset 0 0 0 3px #c97a00; }
+.piano-black.next { background: linear-gradient(#ffc24a, #d98a10); box-shadow: inset 0 0 0 2px #fff2cf; }
+.piano-keys button:focus-visible { outline: 3px solid #2f6fd0; outline-offset: -4px; }
+
+/* She is sitting: there is nothing to walk with, and nothing else to press. */
+body.at-piano .farm-scene > :is(.action-prompt, .seed-hand, .answers, .first-steps, .drive-stick, .town-map), body.at-piano :is(.menu-btn, .town-map) { visibility: hidden; }
+body.at-piano.whole #farmTab .farmer-strip { visibility: hidden; }
+body.at-piano .toast { top: calc(env(safe-area-inset-top) + 88px); bottom: auto; }
+/* In the hand it is the screen's own edge that it lies on, and not the picture's. */
+@media (max-width: 619px), (max-height: 520px) { .piano { position: fixed; } }
+/* Held sideways there is no height to give away: the tunes and what to do with one beside each other. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .piano { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px 10px; width: 100%; padding-top: 6px; padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); border-radius: 0; }
+  .piano-tunes { order: 2; grid-column: 1 / -1; margin-block: 0; }
+  .piano-tune { min-height: 44px; padding-block: 3px; }
+  .piano-row { margin: 0; }
+  .piano-keys { order: 3; grid-column: 1 / -1; height: clamp(84px, 30vh, 130px); }
+}
+@media (prefers-reduced-motion: reduce) { .piano { animation: none; } }

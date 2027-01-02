@@ -43,6 +43,7 @@
  *   fuel     the last day that there is any of the good one in the tank
  *   blood    the day that they last gave some
  *   army     how many of Merab's tales they have heard, and toast, how many of Zurab's
+ *   piano    { day, learnt }: the last day that it was played, and which tunes they can: a bit for each (tunes.js)
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -103,6 +104,7 @@ export function clean(kept) {
   if (whole(k.candles?.day)) out.candles = { day: whole(k.candles.day), up: whole(k.candles.up, CANDLES), down: whole(k.candles.down, CANDLES) };
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
   if (whole(k.had?.day) && Array.isArray(k.had.of)) out.had = { day: whole(k.had.day), of: k.had.of.filter((s) => typeof s === 'string').slice(0, 24) };
+  if (whole(k.piano?.day)) out.piano = { day: whole(k.piano.day), learnt: whole(k.piano.learnt, 2 ** 7 - 1) };
   if (whole(k.boots?.until)) out.boots = { until: whole(k.boots.until) };
   if (whole(k.crate?.day)) out.crate = { day: whole(k.crate.day), pays: whole(k.crate.pays, 1e5) };
   if (Array.isArray(k.roses)) { const r = k.roses.map((d) => whole(d)).filter(Boolean).slice(0, ROSES); if (r.length) out.roses = r; }

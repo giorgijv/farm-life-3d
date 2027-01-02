@@ -10167,6 +10167,47 @@ Since then: over the crossing with the traffic there is, 1,043 times, and all th
 she was at the gate each time. It was three in 226 before, so the last number by itself would not say much; the car put
 by the lamp does.
 
+## 151. Hair that hangs
+
+Her ponytail was a piece of her head: it stood out behind her like a handle whether she ran or stood, and so did the long
+hair of people in the street. Now it hangs from where it is tied, and comes along after.
+
+- **One weight on a thread** to each head (`hair.js`). It knows nothing of walking: where it would hang is asked of the
+  bones as they are in this picture, and it is late getting there, goes past, and comes back. Out of that come, without
+  being written anywhere: five centimetres from side to side as she walks, ten behind her as she runs, out on a turn,
+  up as she gets down to a bed of carrots, and a swing or two after she has stopped.
+- **Three ways to hang**, told apart by how far down it comes: a ponytail, hair cut at the chin, which hardly
+  moves, and long hair, which lies on a back. A man's ends at his ears, and does not.
+- **It does not go into her**: it is held where her neck and her back are, and never gets longer.
+- **The wind is in it** out of doors, and not in a room.
+- **Everybody's**, within nine metres; further off it cannot be seen. It goes in three numbers that were lying
+  empty beside the colours, so nothing more is drawn for it, and the doll that is there without a graphics card has the same
+  on its one stick. That stick had been half in her neck all along.
+- On a slow machine her hair thought her three times as fast as she was: her legs are never moved by more than a tenth of a
+  second at once. It is told how long it really was.
+
+## 152. The piano is played
+
+One goes up to it, sits down, and there are keys along the bottom of the picture: ten on a telephone, twenty on a
+table. They are touched with as many fingers as one likes, or played with the letters where a piano's keys would be.
+
+- **Seven tunes.** One listens to them, and then it is she who plays; or learns them, and then the key that comes
+  next is lit, and the left hand waits for whoever is looking for it. No wrong note is counted, and there is no clock. What
+  has been learnt has a tick, and is kept.
+- **Whose they are.** One is a French song from before 1761; Petzold, Beethoven and Satie have been dead for more than a
+  hundred years; and two were made for here, a waltz and a slow one in three voices. A well-known song from here is
+  missing: its notes could not be looked up, and they were not guessed at.
+- **Nothing is a recording.** A string is added up out of its overtones, each a little sharper than it should be and each
+  gone sooner than the one below, with the knock of the hammer before it; once for every third key, in two to thirty
+  thousandths of a second, before it is needed. Measured, since nobody here could listen to it: less than four
+  hundredths of a half tone out between the E of the big octave and the one two above the middle, and no tune louder than three quarters of what there is room for.
+- **Her hands are where the notes are**, within a few centimetres, and go down on them; the key goes dark in the room as well.
+  The doll's arms are two lengths and a bend, and that has one answer.
+- **The camera** comes down over her left shoulder. Over the right one it was in the wardrobe.
+- **It is heard.** Whoever is spoken to that day, or the day after, has something to say about it.
+- None of it is in the first picture: it comes when somebody is first within a metre of the stool, and where it cannot, she sits
+  there and is told.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

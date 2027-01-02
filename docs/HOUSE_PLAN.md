@@ -44,7 +44,7 @@ Marked on a photograph of the upper floor, and asked for in words:
   half basement that wall had the preserves along it.
 - **A black piano** in the long room, against the wall to the hall behind, between the radio and the corner; where the radio was there is a door now. (It was
   written "blank".) It is as low as such a one can be, so that whoever is in the hall can be seen over it. It is
-  not played yet.
+  played from the stool before it: see the art bible, 152.
 - **A bed of 90 by 200 centimetres** in the hall behind, along the wall, **and a window over it**, inside and outside. She
   can sleep in it. The bench with the baskets went to the other side of the door, and has since made room for books.
 

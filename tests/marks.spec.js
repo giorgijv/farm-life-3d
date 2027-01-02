@@ -107,9 +107,14 @@ test('an arrow points at anything else: an animal, a bench, somebody, the car', 
         // Until the picture holds still: on a slow machine it swings a good way between one and the next.
         for (let k = 0, was = null; k < 60; k += 1) { const { point } = window.marked(); if (was && point && Math.hypot(point[0] - was[0], point[1] - was[1]) < 1) break; was = point; await window.pictures(2); }
         // Of the two places on a bench it is the one that she would sit down on.
-        const which = is === 'seat' ? s.reachable()?.spot?.id : t.id; const it = s.touchable().find((q) => q.is === is && q.id === which); const m = window.marked(); if (!it?.ahead || !m.point) continue;
-        if (!same()) continue; // somebody else has come nearer meanwhile, or that one has walked on, and it points there now
-        return { off: m.point[0] - it.x, above: it.y - m.point[1], corners: m.bed.length };
+        const which = is === 'seat' ? s.reachable()?.spot?.id : t.id; const got = [];
+        // Who goes on walking is a picture ahead of it, and where there are few of those that is a good way: so the middle of five.
+        for (let k = 0; k < 5; k += 1) {
+          const it = s.touchable().find((q) => q.is === is && q.id === which); const m = window.marked(); if (!it?.ahead || !m.point || !same()) break; // somebody else has come nearer meanwhile, or that one has walked on, and it points there now
+          got.push({ off: m.point[0] - it.x, above: it.y - m.point[1], corners: m.bed.length }); await window.pictures(1);
+        }
+        if (got.length < 5) continue;
+        return got.sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[2];
       }
       }
       return null;

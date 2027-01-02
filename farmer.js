@@ -286,10 +286,11 @@ export function buildFarmer(gender, overrides = {}) {
      the back one over the neck in the same move. */
   cap.rotation.x = -0.30;
   head.add(cap);
+  let tail = null;
   if (look.ponytail) {
-    const tail = part(hair, { top: 0.2 * HU, bottom: 0.13 * HU, length: 0.8 * HU, sides: 5 });
+    tail = part(hair, { top: 0.2 * HU, bottom: 0.13 * HU, length: 0.8 * HU, sides: 5 });
     tail.position.set(0, 0.2 * HU, -0.4 * HU);
-    tail.rotation.x = -0.4;
+    tail.rotation.x = 0.08; // straight down, and not into her neck
     head.add(tail);
   }
   /* Two dark chips for eyes. At the distance this game is played at they are
@@ -400,7 +401,7 @@ export function buildFarmer(gender, overrides = {}) {
   const actions = {};
   for (const clip of buildClips()) actions[clip.name] = mixer.clipAction(clip);
 
-  return { object: root, mixer, actions, limbs };
+  return { object: root, mixer, actions, limbs, tail };
 }
 
 /* ------------------------------------------------------------------ */

@@ -42,16 +42,17 @@ test('she gets down to it with her hand on its head, seen from the side, and the
   const pets = async () => { expect(await page.evaluate(() => window.byADog((t) => t?.what === 'pet' && t.label, { far: 1.5, left: 0.1 }))).toBe('🐕 Pet the dog'); return page.evaluate(async () => {
     const s = window.Farm3DScene; { const h = s.farmerAt(); s.khoniStandBehind(h.x, h.z, h.facing); } // the camera behind her, or it would be at the side already
     const q = s.farmerAt(); const c0 = s.cameraAt(); const was = Math.abs(Math.sin(Math.atan2(c0.x - q.x, c0.z - q.z) - q.facing));
-    document.getElementById('actionPrompt').click(); const out = { was, off: [], sits: 0, offered: 0, held: 0, n: 0 }; let last = null; const t0 = performance.now(); let from = null;
+    document.getElementById('actionPrompt').click(); const out = { was, off: [], sits: 0, offered: 0, held: 0, n: 0 }; const all = []; const t0 = performance.now(); let from = null;
     while (performance.now() - t0 < 90_000) {
       await window.pictures(1); const p = s.petting(); if (!p) break;
       const [b, her] = [window.theDog(), s.farmerAt()]; out.n += 1; if (s.reachable()) out.offered += 1; if (!p.down) continue;
-      from ??= performance.now(); out.down = true; last = { d: Math.hypot(b.x - her.x, b.z - her.z), looks: Math.cos(b.yaw - Math.atan2(her.x - b.x, her.z - b.z)), v: b.v };
+      from ??= performance.now(); out.down = true; all.push({ d: Math.hypot(b.x - her.x, b.z - her.z), looks: Math.cos(b.yaw - Math.atan2(her.x - b.x, her.z - b.z)), v: b.v });
       if (p.to && performance.now() - from > 1600) out.off.push(Math.hypot(...p.hand.map((v, i) => v - p.to[i])));
       const c = s.cameraAt(); out.side = Math.abs(Math.sin(Math.atan2(c.x - (b.x + her.x) / 2, c.z - (b.z + her.z) / 2) - Math.atan2(b.x - her.x, b.z - her.z)));
     }
     const her = s.farmerAt(); const [mate] = s.khoniStrays().filter((b) => b.mate).sort((a, b) => Math.hypot(a.x - her.x, a.z - her.z) - Math.hypot(b.x - her.x, b.z - her.z));
-    return { ...out, off: out.off.sort((a, b) => a - b), last, mate: mate && Math.hypot(mate.x - her.x, mate.z - her.z), said: document.body.textContent.includes('Good dog. It is coming along for a bit.') };
+    return { ...out, off: out.off.sort((a, b) => a - b), last: all[all.length >> 1], // the middle of it: at the end a car may come, and it jumps aside
+       mate: mate && Math.hypot(mate.x - her.x, mate.z - her.z), said: document.body.textContent.includes('Good dog. It is coming along for a bit.') };
   }); };
   // It is over in six seconds. Where there is hardly a picture in one of those it can be over between two, and then it is asked again.
   let got = await pets(); const off = [...got.off]; for (let i = 0; i < 3 && off.length < 5; i += 1) { got = await pets(); off.push(...got.off); } off.sort((a, b) => a - b);

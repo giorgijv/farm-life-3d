@@ -108,6 +108,7 @@ export function furnish(h, floor) {
     for (const a of [0.5, 2.6, 4.7]) { const g = new THREE.BoxGeometry(0.04, 0.04, 0.24).translate(0, 0.06, 0.1).rotateX(0.25).rotateY(a).toNonIndexed(); kit.parts.lacquer.push(g.translate(x, 0.03, z + 0.84)); }
     solid('piano stool', [x - 0.19, x + 0.19], [z + 0.65, z + 1.03], 0.52);
   };
+  let keys = null; // where the piano is, for whoever sits down at it
   const lamps = [];
   const lamp = (x, y, z, shade = 'cream', bright = 1) => {
     const top = floor === 'up' ? 2.6 : 2.2;
@@ -140,7 +141,7 @@ export function furnish(h, floor) {
     cylinder('brass', 0.025, 0.07, 0.05, 1.6, 1.48, -1.62, 10); ball('quiltBlue', 0.1, 1.6, 1.64, -1.62); ring('brass', 0.115, 0.007, 1.6, 1.64, -1.62, false, 0.5, 18);
     solid('bookcase', [0.66, 1.96], [-1.79, -1.45], 1.48);
     // Then the door to the hall behind, and on the other side of it what is played on.
-    piano(3.71, -1.79);
+    piano(3.71, -1.79); keys = [3.71, -1.79];
     // Under the window on the right a sideboard, with what is listened to.
     {
       const [x, z] = [4.56, 1.2]; const put = turned(x, z, -PI / 2);
@@ -227,7 +228,7 @@ export function furnish(h, floor) {
     h.hang('k', -1.4, 1.55, 0.5, 0.38, kit.A.uv['photo:all']); h.hang('k', 2.35, 1.72, 0.46, 0.34, kit.A.uv['photo:hills']);
     for (const [side, along] of HOUSE.panes) h.window(side, along);
     lamp(2.62, 1.98, 0.1, 'redCloth', 0.62); lamp(-2.7, 2.02, -1.3); lamp(-2.3, 2.02, 1.5); lamp(-0.4, 2.1, 2.46);
-    return { lamps, power: 0.8 };
+    return { lamps, power: 0.8, keys };
   }
 
   /** Half a drum up against the wall to the right, its round side to the room. */

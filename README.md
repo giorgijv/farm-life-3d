@@ -854,6 +854,10 @@ offline once loaded.
 - `landmarks.js`, `khonipublic.js` — what the open map has besides: two schools, the hospital, the police, the petrol station and the old cemetery, from outside and from inside;
 - `khonitown.js` — the four that belong to the town: church, museum, theatre and town hall;
   `evening.js` is an evening at the play
+- `piano.js`, `piano.css`, `tunes.js` — the black piano upstairs, which can be played: the strings
+  (worked out, not recorded), the keys along the bottom of the picture, where her hands go, and
+  seven tunes written down as notes. They come when somebody is first by it
+- `hair.js` — what of anybody's hair hangs free, and how it swings
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,
   boots, roses, the bank, the post, a candle, a name for the farm
 - `nameplate.js` — the board that name is on, over the gate and over the stall
@@ -1089,6 +1093,10 @@ be near, and that the map marks the way. And of what it costs: that what is too 
 to see from far off is not drawn and not missed, that the first picture does not wait
 for the country, which is there however soon she drives out to it, and that the page
 asks for every file the game is made of.
+
+`tests/piano.spec.js` plays the piano: that every bar of every tune is as long as a bar
+is, that each string is in tune, that she sits at it with her hands on the keys, and that what was learnt is kept.
+`tests/hair.spec.js` has people walk, run, turn and stop, and looks where the ends of their hair are.
 
 `tests/graphics.spec.js` covers the picture: that the sun reddens and the sky is
 blue for the reasons they are, that each machine gets the level it can draw and a
