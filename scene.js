@@ -5422,6 +5422,7 @@ ${lit}`;
       const { bed, shelves } = inside;
       if (bed) out.push({ is: 'bed', x: bed.in.x, z: bed.in.z, low: 0.2, high: 0.7, wide: 0.7, stand: bed, fits: bridge.canSleep() ? (t) => t.type === 'bed' : null });
       if (inside.piano && !seat) { const { at: p, out: o, seat: s } = inside.piano; out.push({ is: 'piano', x: p.x + o.x * 0.35, z: p.z + o.z * 0.35, low: 0.3, high: 1.3, wide: 0.75, stand: s.stand, fits: (t) => t.what === 'play' }); }
+      if (inside.stove && !seat) { const { at: p, seat: s } = inside.stove; out.push({ is: 'stove', x: p.x, z: p.z, low: 0.2, high: 1.3, wide: 0.5, stand: s.stand, fits: (t) => t.what === 'cook' }); }
       if (shelves) out.push({ is: 'shelves', x: shelves.at.x, z: shelves.at.z, low: 0.3, high: 1.3, wide: 0.8, stand: shelves, fits: (t) => t.type === 'shelves' });
       return out;
     }
@@ -6561,13 +6562,14 @@ ${lit}`;
   /** In the house: the doors, the bed when it is time for it, and the shelves with
       what is in store. */
   function inReachIndoors() {
-    if (seat) return seat.leaving || piano?.on() ? null : inTown('stand', '🪑 Get up');
+    if (seat) return seat.leaving || busy() ? null : inTown('stand', seat.spot.stands ? '👋 Step back' : '🪑 Get up');
     let best = null;
     const near = (p, reach, what) => { const d = Math.hypot(p.x - at.x, p.z - at.z); if (d <= reach && (!best || d < best.distance)) best = { ...what, distance: d }; };
     for (const d of inside.doors) near(d.inside, DOOR_REACH - 0.25, { type: 'leave', id: d.id, label: `🚪 ${inside.floor === 'up' ? 'Out' : 'Up and out'} at the ${d.side > 0 ? 'front' : 'back'}` });
     if (bridge.canSleep()) for (const b of inside.beds) near(b, b.id === 'hers' ? 1.1 : 0.85, { type: 'bed' });
     if (inside.shelves) near(inside.shelves, 0.9, { type: 'shelves' });
     if (inside.piano) { near(inside.piano.seat, 1.05, inTown('play', '🎹 Play the piano')); if (best?.what === 'play') sendForPiano(); }
+    if (inside.stove) { near(inside.stove.seat, 0.9, inTown('cook', '🍳 Cook something')); if (best?.what === 'cook') sendForKitchen(); }
     return best;
   }
 
@@ -7757,14 +7759,17 @@ ${lit}`;
     camera.lookAt(controls.target);
     /* And at the piano down to her, over her left shoulder (to her right is the wardrobe), with the keys and her hands in
        what the panel leaves of the picture. */
-    const sits = atTheKeys() ? 1 : 0; houseEye.keys = k === 1 ? sits : houseEye.keys + (sits - houseEye.keys) * (1 - Math.exp(-2.6 * Math.min(dt, 0.2)));
-    if (houseEye.keys < 0.002 || !inside.piano) return;
-    const { at: p, across: a, out: o } = inside.piano; const s = houseEye.keys; const far = aspect < 1 ? 1 : piano?.covers() > 0.55 ? 1.2 : 0.9;
-    keysEye.set(p.x - a.x * 1.35 * far + o.x * 2.45 * far, 2.02, p.z - a.z * 1.35 * far + o.z * 2.45 * far); keysAt.set(p.x + a.x * 0.08 + o.x * 0.47, 0.83, p.z + a.z * 0.08 + o.z * 0.47);
+    const on = atWork(); const sits = on ? 1 : 0; houseEye.keys = k === 1 ? sits : houseEye.keys + (sits - houseEye.keys) * (1 - Math.exp(-2.6 * Math.min(dt, 0.2)));
+    if (houseEye.keys < 0.002 || !(inside.piano || inside.stove)) return;
+    /* In the kitchen it is over her right shoulder at the gas, for to her left there is the wall, and over the left one
+       at the table: so that from the one to the other it has only to turn. */
+    const { at: p, across: a, out: o } = on ?? inside.piano ?? inside.stove; const s = houseEye.keys; const covers = busy()?.covers() ?? 0.4; const far = aspect < 1 ? 1 : covers > 0.55 ? 1.2 : 0.9; const [side, back, near, up] = inside.piano ? [-1.35, 2.45, 0.47, 0.83] : [on === inside.board ? -1.2 : 1.2, 1.55, 0.1, 1.04];
+    eyeTo.set(p.x + a.x * side * far + o.x * back * far, 2.02, p.z + a.z * side * far + o.z * back * far); lookTo.set(p.x + a.x * 0.08 + o.x * near, up, p.z + a.z * 0.08 + o.z * near);
+    if (sits || k === 1) { const j = s < 0.05 || k === 1 ? 1 : 1 - Math.exp(-4 * Math.min(dt, 0.2)); keysEye.lerp(eyeTo, j); keysAt.lerp(lookTo, j); }
     camera.position.lerp(keysEye, s); controls.target.lerp(keysAt, s); camera.lookAt(controls.target);
-    camera.rotateX(-s * (piano?.on() ? piano.covers() : 0.4) * 0.5 * (camera.fov * Math.PI) / 180);
+    camera.rotateX(-s * covers * 0.5 * (camera.fov * Math.PI) / 180);
   }
-  const keysEye = new THREE.Vector3(); const keysAt = new THREE.Vector3();
+  const keysEye = new THREE.Vector3(); const keysAt = new THREE.Vector3(); const eyeTo = new THREE.Vector3(); const lookTo = new THREE.Vector3();
   const HOUSE_UP = 0.92; // about 53 degrees above the floor
 
   /* The camera in a shop: out over the pavement and up, looking down into the
@@ -8432,10 +8437,12 @@ ${lit}`;
       if (d > 1.7) continue;
       const by = carIsBy(s.buyer.x, s.buyer.z);
       const worth = bridge.load.worth(by);
-      if (!worth && !boot && !bridge.load.home().length) continue;
+      const dishes = worth ? 0 : bridge.khoni.dishes(); // what she has cooked, after the rest of it
+      if (!worth && !boot && !dishes && !bridge.load.home().length) continue;
       if (!bridge.isOpen('bazaar')) { add(d * 0.4 + 0.6, inTown('shut', `🔒 The bazaar opens at ${bridge.opensAt('bazaar')}`)); continue; }
       if (!people.spots.some((k) => k.stall === s && k.by)) { add(d * 0.4 + 0.7, inTown('away', '🧺 Nobody at this stall')); continue; }
       if (worth) add(d * 0.4, inTown('sell', `🧺 Sell it all for ${worth}💰`, { by, counter: s.id }));
+      else if (dishes) add(d * 0.4, inTown('dishes', `🍽️ Sell what you have cooked for ${dishes}💰`, { counter: s.id }));
       else if (boot) add(d * 0.4 + 0.3, inTown('far', '🚗 Your load is in the car'));
       else add(d * 0.4 + 0.6, inTown('bare', '🧺 Sell something here'));
     }
@@ -8503,6 +8510,7 @@ ${lit}`;
   /** What the button does. */
   function townAct(target) {
     if (target.what === 'play') return sitAtKeys();
+    if (target.what === 'cook') return standAtStove();
     if (target.what === 'stand') { getUp(); return true; } // which one does in a theatre as well, where there is no town round one
     if (inCar || !around()) return false;
     const { people, traffic } = around();
@@ -8550,6 +8558,7 @@ ${lit}`;
       return !!e;
     }
     if (target.what === 'sell') return bridge.khoni.sell(target.by) > 0;
+    if (target.what === 'dishes') return bridge.khoni.dishes(true) > 0;
     if (target.what === 'far') { bridge.announce('🚗 It is too far to carry from there. Bring the car nearer.'); return true; }
     if (target.what === 'away') { bridge.announce(target.says ?? '🧺 Nobody is behind this one just now. Try the next stall.'); return true; }
     if (target.what === 'bare') { bridge.announce('🧺 They would buy what you have, but it is at home. Load up at the storehouse, or drive it here.'); return true; }
@@ -8615,16 +8624,29 @@ ${lit}`;
      come when she is first by it (piano.js). */
   let piano = null; let pianoComes = null;
   const sendForPiano = () => (pianoComes ??= import('./piano.js').then((m) => m.buildPiano({ bridge, host: canvas.parentElement, leave: () => getUp(), still: () => atTheKeys() })).then((p) => { piano = p; }).catch((err) => { pianoComes = null; console.warn('farm: there is nothing to play on the piano with', err); }));
-  const atTheKeys = () => !!seat && !seat.leaving && !!inside?.piano && seat.spot === inside.piano.seat;
+  /* And the kitchen below, where she is on her feet and goes from the table to the gas (cook.js). */
+  let kitchen = null; let kitchenComes = null;
+  const sendForKitchen = () => (kitchenComes ??= import('./cook.js').then((m) => m.buildKitchen({ bridge, host: canvas.parentElement, leave: () => getUp(), still: () => !!atWork(), go: (where) => { const to = (where === 'table' ? inside.board : inside.stove).seat; if (seat.spot !== to) takePlace(to, 0.8); }, there: (where) => seat?.spot === inside[where === 'table' ? 'board' : 'stove']?.seat && !seat.leaving && seat.t > seat.takes })).then((p) => { kitchen = p; }).catch((err) => { kitchenComes = null; console.warn('farm: there is nothing to cook with', err); }));
+  /** What she is sitting or standing at, if it is one of those. */
+  const atWork = () => (seat && !seat.leaving && inside?.house ? [inside.piano, inside.stove, inside.board].find((w) => w && w.seat === seat.spot) ?? null : null);
+  const busy = () => (piano?.on() ? piano : kitchen?.on() ? kitchen : null);
+  const takePlace = (spot, takes = 0.45) => { seat = { spot, takes, t: 0, from: { x: at.x, z: at.z, yaw: facing }, leaving: false, share: 0, since: performance.now() }; };
+  const atTheKeys = () => !!inside?.piano && atWork() === inside.piano;
+  function standAtStove() {
+    if (!inside?.stove || seat) return false;
+    takePlace(inside.stove.seat);
+    sendForKitchen().then(() => { if (!atWork()) return; if (kitchen) kitchen.open(inside); else bridge.announce('📶 The cookery book wants a line to the rest of the world. Once more, please.'); });
+    return true;
+  }
   function sitAtKeys() {
     if (!inside?.piano || seat) return false;
-    seat = { spot: inside.piano.seat, t: 0, from: { x: at.x, z: at.z, yaw: facing }, leaving: false, share: 0, since: performance.now() };
+    takePlace(inside.piano.seat);
     sendForPiano().then(() => { if (!atTheKeys()) return; if (piano) piano.open(inside); else bridge.announce('📶 The piano wants a line to the rest of the world. Once more, please.'); });
     return true;
   }
   function getUp() {
     if (!seat || seat.leaving) return;
-    piano?.shut();
+    busy()?.shut();
     seat.leaving = true;
     seat.t = 0;
   }
@@ -8633,15 +8655,15 @@ ${lit}`;
   function sitStep(dt) {
     if (!seat.leaving && driving() && seat.t > 0.4) getUp();
     seat.t += dt;
-    const f = Math.min(1, seat.t / 0.45);
+    const f = Math.min(1, seat.t / (seat.takes ?? 0.45));
     const k = f * f * (3 - 2 * f);
     const { spot, from } = seat;
     const [a, b] = seat.leaving ? [spot, spot.stand] : [from, spot];
     at.x = a.x + (b.x - a.x) * k;
     at.z = a.z + (b.z - a.z) * k;
-    seat.share = seat.leaving ? 1 - k : k;
+    seat.share = seat.spot.stands ? 0 : seat.leaving ? 1 - k : k;
     if (!seat.leaving) facing = from.yaw + wrapped(spot.yaw - from.yaw) * k;
-    stance = 'sitting';
+    stance = !seat.spot.stands ? 'sitting' : f < 1 && Math.hypot(b.x - a.x, b.z - a.z) > 0.3 ? 'walking' : 'idle'; // from the table to the gas is two steps
     if (seat.leaving && f >= 1) {
       town.people.rise(); if (inside?.show) inside.show.on = false;
       seat = null;
@@ -8830,7 +8852,7 @@ ${lit}`;
     if (t.p) return head(t.p);
     if (t.what === 'accept') return offer && head(offer.p);
     if (t.what === 'sit') return over3(t.spot.x, t.spot.z, t.spot.high ?? 0.5);
-    if (['sell', 'bare', 'shut', 'away', 'far'].includes(t.what)) {
+    if (['sell', 'dishes', 'bare', 'shut', 'away', 'far'].includes(t.what)) {
       const [s] = [...town.centre.stalls].sort((a, b) => awayFrom(a.buyer) - awayFrom(b.buyer));
       if (awayFrom(s.buyer) < 1.7) return over3(s.seller.x, s.seller.z, 1.75);
     }
@@ -9182,11 +9204,11 @@ ${lit}`;
     const full = armsFull(); const parcel = !!town && parcelShown();
     if (stance === 'petting') low = 'pet'; else if (stance === 'crouching') low = 'pick-up';
     const got = stoops(stoop, stance === 'crouching' || stance === 'petting', dt);
-    doing = got > 0.25 ? low : seat && !seat.leaving ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle';
+    doing = got > 0.25 ? low : seat && !seat.leaving && !seat.spot.stands ? (parcel ? 'hold' : 'sit') : full ? 'heft' : parcel ? 'hold' : 'idle';
     let hand = null;
     if (fond?.on && doing === 'pet') { const [x, y, z] = fond.on; const [dx, dz, c, s] = [x - at.x, z - at.z, Math.cos(facing), Math.sin(facing)]; hand = [dx * c - dz * s, y - farmer.position.y + 0.05, dx * s + dz * c - 0.05]; } // her wrist, that is
     if (fond) fond.hand = hand;
-    const plays = seat && !seat.leaving && piano?.on() ? piano.hands() : null; const [aside, nod] = plays ? piano.sway() : [0, 0];
+    const works = seat && !seat.leaving && !(seat.spot.stands && moving) ? busy() : null; const plays = works?.hands() ?? null; const [aside, nod] = works?.sway() ?? [0, 0];
     figure.play(dt, {
       does: plays ? 'play' : doing, hands: plays ?? [null, hand], nod,
       speed, gone: moving ? gone : 0, at: { x: at.x, z: at.z, yaw: facing, stair: stairHere(), since }, turn: plays ? aside : fond ? 0 : glance(dt), ahead: onFoot.ahead(), goal: moving ? onFoot.goal() : 0, bank: onFoot.lean(), push: onFoot.push(), arms: onFoot.arms(),
@@ -9257,7 +9279,7 @@ ${lit}`;
     const moving = stance === 'walking' || stance === 'returning';
     if (stance === 'crouching') playClip(FARMER_CLIP.crouching, { once: true, seconds: CROUCH_MS / 1000 });
     else if (stance === 'petting') playClip(FARMER_CLIP.crouching, { once: true, seconds: 5 });
-    else if (seat && !seat.leaving) playClip(FARMER_CLIP.sitting);
+    else if (seat && !seat.leaving && !seat.spot.stands) playClip(FARMER_CLIP.sitting);
     // Her own crates before whatever somebody in Khoni has given her to take.
     else if (armsFull()) playClip(moving ? FARMER_CLIP.lugging : FARMER_CLIP.hefting);
     else if (town && parcelShown()) playClip(moving ? FARMER_CLIP.bringing : FARMER_CLIP.holding);
@@ -9280,7 +9302,7 @@ ${lit}`;
     if (figure) poseFigure(poseDt, moving, gone, speed, since);
     else {
       body.mixer.update(poseDt);
-      if (seat && !seat.leaving && piano?.on()) piano.arms(body);
+      if (seat && !seat.leaving) busy()?.arms(body);
     }
     /* Khoni's streets are laid a few centimetres up from the flat it stands
        on, and so are the feet of everybody in it. */
@@ -9695,6 +9717,7 @@ ${lit}`;
     nino7: () => { const n = khoniBuilt().nino7; return JSON.parse(JSON.stringify({ lot: n.lot, house: n.house, gate: n.gate, wicket: n.wicket, door: n.door, doorsteps: n.doorsteps, gates: n.gates(), bought: n.bought(), called: n.called() })); },
     /** How whoever plays is done up: the real figure, and the wooden one that does for it. */
     /** How far the end of her hair is from where it hangs: across, up and along, on her own ground; or how the doll's is turned. */
+    kitchenState: () => ({ stands: atWork() === inside?.stove ? 'stove' : atWork() && atWork() === inside?.board ? 'table' : null, ...kitchen?.state() }),
     pianoState: () => ({ seated: !!seat, sits: atTheKeys(), hands: figure ? ['handL', 'handR'].map((n) => figure.joint(n)) : ['L', 'R'].map((n) => body.object.worldToLocal(body.limbs[n].wrist.getWorldPosition(new THREE.Vector3())).toArray()), wants: piano?.on() ? piano.hands() : null, ...piano?.state() }),
     hairSwing: () => (figure ? [11, 15, 19].map((i) => figure.crowd.rows[240 + i]) : body?.tail ? body.tail.rotation.toArray().slice(0, 3) : null),
     herLooks: () => ({ figure: figure && { cut: figure.as.wear, hair: figure.as.inks[1], beard: figure.as.beard ?? 0, boots: figure.as.boots }, doll: (() => { const out = {}; body?.object.traverse(({ material: m }) => { if (m?.name?.startsWith('farmer-')) out[m.name] = m.color.getHexString(); }); return out; })() }),

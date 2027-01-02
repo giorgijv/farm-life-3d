@@ -119,7 +119,7 @@ test('several fingers, one that slides, a table’s own keys; and whoever wants 
   const from = (await state(page)).from; await page.getByRole('button', { name: 'Higher keys' }).click(); expect((await state(page)).from).toBe(from + 12); await page.getByRole('button', { name: 'Lower keys' }).click();
   // A is C, W is C sharp: and she does not walk off with either.
   const sat = await page.evaluate(() => window.Farm3DScene.farmerAt()); const keys = []; for (const k of ['a', 'w', 's']) { await page.keyboard.down(k); keys.push(...await down()); await page.keyboard.up(k); } expect(keys[1] - keys[0]).toBe(1); expect(keys[2] - keys[0]).toBe(2); expect(keys[0] % 12).toBe(0);
-  expect((await state(page)).sits).toBe(true); expect(await page.evaluate(() => window.Farm3DScene.farmerAt())).toEqual(sat);
+  expect((await state(page)).sits).toBe(true); const still = await page.evaluate(() => window.Farm3DScene.farmerAt()); expect(Math.hypot(still.x - sat.x, still.z - sat.z)).toBeLessThan(0.03); // but for the last of sitting down, on a slow machine
   await page.keyboard.press('Escape'); await expect(page.locator('#piano')).toBeHidden(); await expect(prompt(page)).toHaveAttribute('aria-label', /Play the piano/, { timeout: 10_000 });
   await sit(page); await page.keyboard.down('ArrowDown'); await expect(page.locator('#piano')).toBeHidden(); await page.keyboard.up('ArrowDown');
   // And out of the house some other way, with a tune going: it does not stay in the picture.

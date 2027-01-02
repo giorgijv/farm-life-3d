@@ -420,5 +420,7 @@ export function furnish(h, floor) {
   for (const [side, along] of HOUSE.slits) if (side !== 'f') h.window(side, along);
   // It is low down here: each of them hangs over something that is not walked under.
   lamp(2.8, 1.72, -0.4, 'redCloth', 0.9); lamp(-1.7, 1.9, -2.7, 'cream', 1.05); lamp(-3.1, 1.9, 2.84, 'galv', 1.05); lamp(-0.6, 1.76, 1.97, 'galv', 0.8);
-  return { lamps, power: 0.8, candles: [[0.12, 0.75, -0.42]], shelves: { by: [-2.8, 2.24], at: [-2.8, 2.88] } };
+  return { lamps, power: 0.8, candles: [[0.12, 0.75, -0.42]], shelves: { by: [-2.8, 2.24], at: [-2.8, 2.88] },
+    // Where there is something to be cooked on: the free ring of the gas, and the table, between the two stools.
+    stove: [-3.7, -0.545], board: [-2.16, -0.2] };
 }

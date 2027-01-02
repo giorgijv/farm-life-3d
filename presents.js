@@ -1,5 +1,5 @@
 /* presents.js — what the neighbours say to somebody who has something with them that was
- * not bought to be eaten: cakes, flowers, a jar of honey, a book, a bottle.
+ * not bought to be eaten: cakes, flowers, a jar of honey, a book, a bottle; or that she has cooked.
  *
  * These are questions like the others that come up again and again (TURNS in tales.js,
  * where it says what an answer can do), and they are asked before any of those. They come
@@ -66,4 +66,66 @@ const PRESENTS = {
   gift('honey', 'Honey. … I’ve never asked anybody for honey.',
     [HONEY, 'I’d have said no, if you had asked. … You didn’t ask. … Well, it’s in my hand now. I’m not going to be running after people with a jar.'], [NO, 'I’d have said no.'], { quiet: 7, unsaid: true })],
 };
+
+/* And something she has cooked herself (recipes.js). Whatever it is, they have a word to say
+   about that; what comes of it is their own way of saying thank you. */
+const COOKED = {
+  merab: {
+    mchadi: 'Is that corn bread? Still warm? … We had that in the field, cut with a thread. It was never warm.',
+    imeruli: 'I smelt that through two gates and a hedge. … Who’s the khachapuri for?',
+    soup: 'You’re carrying soup down a street. On foot. I’ve seen grown men fail at that.',
+    stew: 'Ajapsandali! Nestan says it has to stand for a day. In our house it has never once stood for a day.',
+    pkhali: 'Those are the green ones, with the thumb in them. Vato thinks they’re a sort of ball. Don’t let him see you.',
+    rolls: 'Aubergine, rolled up, with walnut in it. … I can put up a tent in the dark, and I can’t do that.',
+    pie: 'A pie! Is that one of the pumpkins from behind your house? I’ve been saying good morning to those.',
+    give: 'For us! … Wait, I’ll get a plate. No, I’ll get four plates. And I’ll go round your fence while they’re at it.', keep: 'Then walk on quickly. They’re both at the window.', deed: { guard: 4 },
+  },
+  nestan: {
+    mchadi: 'Did you wet your hands for it? One has to wet one’s hands, or half of it stays on them.',
+    imeruli: 'Is there egg in with the cheese? … Good. My mother put in one, and said it was two.',
+    soup: 'What did you put in first, the carrots or the greens? … The carrots. You’d be surprised what some people do.',
+    stew: 'It’s better tomorrow. I tell them that every time, and every time there’s no tomorrow.',
+    pkhali: 'You’ve wrung the greens out properly, I can see it from here. Most people haven’t got the patience.',
+    rolls: 'Did you salt them first, and let them weep? That’s all there is to it, with aubergines.',
+    pie: 'A pumpkin pie! Mine always cracks across the middle. I say it’s meant to.',
+    give: 'You’ve got a farm to look after, and you cook for us! … No, I’m not crying, it’s the onions. Here, take this, for the way.', keep: 'Whoever it is, tell them I said they’re to eat it warm.', deed: { give: { bag: { churchkhela: 1 } } },
+  },
+  gela: {
+    mchadi: 'That’s a good round thing, that. Nice and flat. What does it fit?',
+    imeruli: 'Look at that, not a leak in it! All the way round! I’d like to see a gasket do that.',
+    soup: 'What’s that running at? Hot? You want to let it idle a bit before you drink it.',
+    stew: 'I know what’s in there. Three things, and none of them will say which it is. I’ve got an engine like that.',
+    pkhali: 'What are the red bits for? Is that so that one knows which way up it goes?',
+    rolls: 'Who rolled those? By hand? Look at that! One’s like the other!',
+    pie: 'Now that’s a colour. I had a car in that colour, once. It smelt worse.',
+    give: 'For me? I’ll eat it over the engine. … Tsiala says I won’t. She says sitting down, with a plate and no tools, for two evenings.', keep: 'Then hold it level. It’s the bends that do it.', deed: { hush: 2 },
+  },
+  shalva: {
+    mchadi: 'Mchadi! The poor man’s bread! I have never met a rich man who was as happy as I am at the sight of it!',
+    imeruli: 'Stop! Let nobody move! … That is the kind my grandmother made, and she made it on a Tuesday, for no reason at all!',
+    soup: 'Soup! In the morning there is only one thing greater than a friend, and you’re carrying it!',
+    stew: 'Do you know what that is? That’s a whole table without the guests! Aubergine, tomato, and peace between them!',
+    pkhali: 'Little green ones! At my wedding there were four hundred of those, and I spoke to every one!',
+    rolls: 'With walnuts! Whoever put a walnut into an aubergine for the first time ought to have a street named after them!',
+    pie: 'A pumpkin that has made something of itself! Then there’s hope for all of us!',
+    give: 'To me! From your own fire! Then hear this: may your hearth never go out, and may there always be somebody hungry at the door! … And these are for you.', keep: 'Then may they know what they’re getting! I’d go and tell them, only then I’d want some.', deed: { give: { bag: { churchkhela: 2 } } },
+  },
+  zhuzhuna: {
+    mchadi: 'Corn bread. … That’s been turned too late. … No. No, it hasn’t.',
+    imeruli: 'What do you call that? I call that a lot of cheese. … In my day one had to look for it.',
+    soup: 'It smells of soup as far as my gate. I’ve had to shut the window. … Carrots?',
+    stew: 'Somebody has put greens in that. At the end, as one ought to. I didn’t think there was anybody left who knew that.',
+    pkhali: 'Those want pomegranate on them. … There is some on them. Hm.',
+    rolls: 'Aubergine gives me heartburn. … I didn’t say that I don’t eat it.',
+    pie: 'That’s one pumpkin less for you to leave lying about. Who’s it for?',
+    give: 'What’s it to do with me. … I’ll have to give you the plate back now. Washed. … Well, I’ve had no time to look out of the window this week.', keep: 'I’ve eaten.', deed: { quiet: 5, unsaid: true },
+  },
+};
+for (const [who, { give, keep, deed, ...says }] of Object.entries(COOKED)) {
+  const has = (n) => Object.keys(says).find((id) => n.bag?.[id] > 0);
+  TURNS[who].unshift({
+    ask: 'giftcooked', when: (n, t) => !!has(n) && t.at.giftcooked !== n.day, en: (n) => says[has(n)] ?? '…',
+    answers: (n) => ({ give: ['🍽️ It’s for you', give, { gift: has(n), ...deed }], keep: [NO, keep, {}] }),
+  });
+}
 for (const [who, all] of Object.entries(PRESENTS)) TURNS[who].unshift(...all);

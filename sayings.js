@@ -116,9 +116,11 @@ const EVENING = {
    others, and come first the next day (`after`: which question, which answer), and
    so are the ones that are about what has only just been (`soon`). */
 const playing = (n) => n.heard?.played >= n.day - 1; // the piano upstairs, which one hears as far as the corner
+const smelt = (n) => n.heard?.cooked >= n.day - 1; // and what was on the stove below it
 const SAYS = {
   natela: [
     { en: 'That was my piano. I stood at the gate until the end of it. Don’t tell Tsiala, she’ll have timed me.', if: playing, soon: true },
+    { en: 'So the gas works! I smelt it from the road. It sticks a little, the front one on the right. You have to turn it and mean it.', if: smelt, soon: true },
     { en: 'Sit down, sit down. Tsiala’s telling me what I’ve missed. We’ve got as far as March.' },
     { en: 'I can hear your hens from here. That’s how it should sound.' , if: (n) => n.farm.hens > 0 },
     { en: 'The sea’s all right. It’s the same every day. Here there’s always somebody shouting.' },
@@ -127,6 +129,7 @@ const SAYS = {
   ],
   merab: [
     { en: 'Was that you, at the piano? I’d gone out to shut the gate, and I stood there holding it.', if: playing, soon: true },
+    { en: 'Something was on the stove at yours. Both children stood in the yard with their noses up, like two dogs.', if: smelt, soon: true },
     { en: 'They want their table back, at the barracks. I’ve told them it’s on duty.', if: (n) => n.feast?.at === 'over' },
     { en: 'Half past seven, and back at half past five. If you want me, that’s when I’m no use.', if: (n) => atWork(n) },
     { en: 'She starts, she stops, she carries four children and a sheep. What more do you want of a car?' },
@@ -147,6 +150,7 @@ const SAYS = {
   ],
   nestan: [
     { en: 'I hung out a whole line to your piano. In time. It’s the first week that the socks have come out even.', if: playing, soon: true },
+    { en: 'What was that you had in the pan? I had to put our supper on an hour early, because of you.', if: smelt, soon: true },
     { en: 'Four people in this house get dirty, and one of them does it for a living.' },
     { en: 'If it’s all dry by noon, I’ll have a coffee standing up. That’s a holiday.', if: (n) => n.hour < 12 },
     { en: 'He rang. He says it’s raining. It always rains on him, he takes it with him.', if: inTheHills },
@@ -157,6 +161,7 @@ const SAYS = {
   ],
   tako: [
     { en: 'I heard you play. I danced, but only in the kitchen, and only with the chair.', if: playing, soon: true },
+    { en: 'It smelt of frying, so I did my homework outside. It took me till it was gone.', if: smelt, soon: true },
     { en: 'Doctor looked at me today. I looked at Doctor.', if: (n) => n.farm.hens > 0 },
     { en: 'Has your cow got a name? I’ve got a list, if you want to choose.', if: (n) => n.farm.cows > 0 },
     { en: 'Your pig knows me. It comes to the fence. It only does that for people it likes.', if: (n) => n.farm.pigs > 0 },
@@ -167,6 +172,7 @@ const SAYS = {
   ],
   vato: [
     { en: 'Can you play one with a train in it?', if: playing, soon: true },
+    { en: 'You cooked! I know you did. I can smell it up to number nine, and that’s only when I’m not trying.', if: smelt, soon: true },
     { en: 'I nearly touched the tree.' },
     { en: 'Papa’s in the hills. He’s got a tent. He said I could have come, but I’ve got school.', if: inTheHills },
     { en: 'Is there really a wolf? Did it see you? Did you see it?' },
@@ -176,6 +182,7 @@ const SAYS = {
   ],
   tsiala: [
     { en: 'So it still goes, that piano! She used to play with the window open, and I sat out here and said it was for the air.', if: playing, soon: true },
+    { en: 'There’s smoke and there’s smoke. Yours yesterday was supper. I’m glad that there’s somebody cooking in that kitchen again.', if: smelt, soon: true },
     { en: 'She’s asleep in the good room. She’s snoring. It’s like old times.', if: (n) => n.feast?.at === 'over' },
     { en: 'She’s asked me on the telephone how you are. I said, thin. So now she’ll worry, and that keeps her young.' },
     { en: 'Everybody goes past this bench in the end. I’ve had three ministers and a circus.' },
@@ -192,6 +199,7 @@ const SAYS = {
   zhuzhuna: [
     { en: 'All seven of them, now. You hurry in the third. I only know because I had nothing else to do.', if: (n) => playing(n) && n.heard.tunes > 6, soon: true },
     { en: 'A piano. I shut the window. … Then I had to open it again, because of the air.', if: playing, soon: true },
+    { en: 'You’ve been frying. … I’m not complaining. I’m saying that one notices it.', if: smelt, soon: true },
     { en: 'She had two pieces. Of the cake. I counted.', if: (n) => n.feast?.at === 'over' },
     { en: 'That pig can be smelled as far as the church.', if: (n) => n.farm.pigs > 0 },
     { en: 'Hens. At five in the morning. As if I’d asked.', if: (n) => n.farm.hens > 0 },
@@ -212,6 +220,7 @@ const SAYS = {
   ],
   gela: [
     { en: 'You were playing! I stopped hammering for it. A whole minute, nearly. Ask anybody!', if: playing, soon: true },
+    { en: 'Was that your stove? I went over the whole car for it. I thought it was the clutch!', if: smelt, soon: true },
     { en: 'Ring me if there’s anybody to fetch! From anywhere! I go past the bus station twice a day now, in case.', if: (n) => n.feast?.at === 'over' },
     { en: 'Listen to that. No, listen! … It’s gone. It does that when somebody comes.' },
     { en: 'If I had the one spanner I lent Zurab in the spring, I’d be done by now.' },
@@ -230,6 +239,7 @@ const SAYS = {
   ],
   shalva: [
     { en: 'A piano in this street, and I had to hear it through a wall! Next time open the window, and I’ll sing the low one.', if: playing, soon: true },
+    { en: 'Your chimney has been speaking to me! It said butter! It said come over! And I, like a fool, stayed where I was!', if: smelt, soon: true },
     { en: 'We stopped at the sixteenth. One’s left over. It keeps, a toast.', if: (n) => n.feast?.at === 'over' },
     { en: 'To those who went before us! Then to those who come after. Then we’ll have to open another one.', if: (n) => n.hour > 17 },
     { en: 'I had a job once. It came between me and lunch.' },

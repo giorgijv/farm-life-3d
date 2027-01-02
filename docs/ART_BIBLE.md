@@ -10231,6 +10231,30 @@ room gave back four times as much as she had made in it.
 - **What comes back** is a good deal less: in a room between half as much and as much again, and in a street a quarter of what it was.
 - Ten faults were put in on purpose. Nine were noticed at once, and the tenth, the echo of a church, after its test had been made stricter.
 
+## 154. Something in the pan
+
+There had been a kitchen for weeks, with flour on the table and a gas oven, and all she could do there was to look at it. Now what she has grown
+is cooked in it: seven dishes, each with three or four things to do. What it is to become is in `docs/COOKING_PLAN.md`.
+
+- **One button.** Cut, knead, hold to stir, and take it off in time. It is as wide as the screen and the space bar does as well. There is a
+  light part on the bar for when it is right, and the button turns green; but it can be seen in the pan as well, and heard.
+- **Nothing to lose.** What goes in is gone when the dish is done, and not before. Golden makes three, all right makes two, black makes one.
+- **Two places.** The table and the ring that was free, a metre from each other. She goes over on her own feet, and the
+  picture only has to turn: over her left shoulder at the table, and over the right one at the gas, for on the other side there is a wall.
+- **Her arm was before the pan**, just where one had to look whether it was done. What fries she now stands beside, with the spoon in her hand,
+  and reaches over only to turn it.
+- **The simple figure knelt.** It had only ever had a place to sit down at. Its hands are worked out as those at the piano are, and
+  that is in a module of its own now (`reach.js`).
+- **Heard**: a knife, dough, fat and water, worked out as all the rest is, and measured: each within three decibels of a step on the tiles, but for what fries, which is
+  a little above it, as it is the one thing that has to be listened to.
+- **And then it is given, or sold.** Each of the five who ask about what is in her bag has a word of their own about each of the seven, and a way of
+  saying thank you: a fence looked after, two evenings without a hammer, a week in which nothing was seen. Nestan's are about how it is
+  done, and she is right. The day after, the whole road has smelt it. At the bazaar it goes after the harvest, the dearest first, and six a day,
+  for then they have all eaten. Done well it brings half as much again as what went into it would have, done badly about half of it.
+- Twenty-four faults were put in on purpose. Twenty-one were noticed at once, and the other three when their tests had been made stricter: a camera on the wrong
+  side of her, a pan that could not be heard, and the simple figure on its knees again.
+- None of it is in the first picture but the seven lines of what may be in the bag, and what it takes to sell it.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

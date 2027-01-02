@@ -446,6 +446,14 @@ const BAG = {
   sulguni: { emoji: '🧀', name: 'sulguni', a: 'a sulguni', feeds: 0.9 },
   walnuts: { emoji: '🌰', name: 'bag of walnuts', a: 'a bag of walnuts', feeds: 0.6 },
   pasty: { emoji: '🥟', name: 'bean pasty', a: 'a bean pasty', feeds: 0.7 },
+  // And what has been cooked at home (recipes.js); `pays`, at the bazaar, for one of them.
+  mchadi: { emoji: '🥮', name: 'mchadi', feeds: 0.5, pays: 8 },
+  imeruli: { emoji: '🫓', name: 'khachapuri of your own', feeds: 1.5, pays: 20 },
+  soup: { emoji: '🥣', name: 'bowl of soup', feeds: 1, pays: 23 },
+  stew: { emoji: '🍲', name: 'helping of ajapsandali', feeds: 1.2, pays: 24 },
+  pkhali: { emoji: '🥗', name: 'box of pkhali', feeds: 0.7, pays: 21 },
+  rolls: { emoji: '🌯', name: 'aubergine roll', feeds: 0.8, pays: 32 },
+  pie: { emoji: '🥧', name: 'piece of pumpkin pie', feeds: 0.8, pays: 18 },
   honey: { emoji: '🍯', name: 'jar of honey' },
   cakes: { emoji: '🎁', name: 'box of cakes' },
   wine: { emoji: '🏺', name: 'jug of wine' },
@@ -1081,9 +1089,9 @@ function animalProgress(animal, def) {
 }
 
 function goodPrice(key) {
-  const base = GOODS[key].sellPrice * (1 + 0.10 * upgradeLevel('contacts')) * (state.kept.bench ? 1.05 : 1);
-  return Math.max(1, Math.round(base * difficulty().price));
+  return Math.max(1, Math.round(GOODS[key].sellPrice * fetches()));
 }
+const fetches = () => (1 + 0.10 * upgradeLevel('contacts')) * (state.kept.bench ? 1.05 : 1) * difficulty().price;
 
 // Older save slots, newest first. Kept so bumping SAVE_KEY upgrades a player's
 // farm instead of silently starting them over.
@@ -3953,6 +3961,7 @@ window.Farm3DBridge = {
   khoni: {
     wish: () => ({ key: bazaarWish(), emoji: GOODS[bazaarWish()].emoji }),
     sell: sellAtBazaar,
+    dishes: sellDishes,
     brought: (carIsBy) => errandReady() && (state.errand.kind !== 'fetch' || broughtTo(carIsBy).some((g) => g.key === state.errand.good && g.qty >= state.errand.qty)),
     canBring: () => canBring().map((key) => ({ key, emoji: GOODS[key].emoji, price: goodPrice(key), have: state.inventory[key] })),
     // A coin on an easy farm goes further than one on a hard one.
@@ -3989,6 +3998,25 @@ window.Farm3DBridge = {
       state.kept.piano = { day: state.day, learnt };
       if (learnt !== was.learnt) { SFX.achievement(); showToast(canPlay() < 7 ? `🎹 You can play that one now. It is ${canPlay()} of 7.` : '🎹 All seven of them. Somebody over the road has opened a window.'); }
       saveState();
+    },
+  },
+  /** What is cooked with, and where it goes (cook.js). */
+  kitchen: {
+    store: () => ({ goods: GOODS, of: BAG, bag: state.bag, holds: BAG_HOLDS, have: (key) => whereIs(key).home + whereIs(key).arms }),
+    /** One of recipes.js is done, and `n` came of it: what went in is gone now, and not before. */
+    made(r, n, i) {
+      const all = Object.entries(r.needs); const bag = Object.entries(r.bag ?? {});
+      if (all.some(([key, q]) => this.store().have(key) < q) || bag.some(([key, q]) => !(state.bag[key] >= q))) return 0;
+      for (const [key, q] of all) { const { home, arms } = whereIs(key); if (q > home) load.arms[key] = arms - (q - home); state.inventory[key] -= q; } // what lies in the car stays there
+      for (const [key, q] of bag) { state.bag[key] -= q; if (!state.bag[key]) delete state.bag[key]; }
+      state.bag[r.id] = Math.min(BAG_HOLDS, (state.bag[r.id] ?? 0) + n); state.kept.cook = { ...state.kept.cook, day: state.day, of: i, made: (state.kept.cook?.made ?? 0) | 2 ** i };
+      SFX.harvest(); saveState(); render(); return n;
+    },
+    hungry: (key) => mealsAhead() + BAG[key].feeds / 2 <= MOST_MEALS,
+    eat(key) {
+      if (!(state.bag[key] > 0) || !this.hungry(key)) return '';
+      state.bag[key] -= 1; if (!state.bag[key]) delete state.bag[key];
+      eat(BAG[key].feeds); SFX.feed(); saveState(); render(); return 'Standing up, at the stove, as it ought to be.';
     },
   },
   /* Whoever lives round number 7, as far as it is kept. */
@@ -5191,6 +5219,21 @@ const WELL_TURNED_OUT = 1.05;
 const wellTurnedOut = () => (state.kept.stall ? OWN_STALL : 1) * (state.kept.notice === state.day ? WELL_SPOKEN_OF : 1) * (state.kept.looks >= state.day ? WELL_TURNED_OUT : 1);
 const bazaarPrice = (key) => Math.round(goodPrice(key) * (key === bazaarWish() ? BAZAAR_WISH : BAZAAR_PAYS) * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1) * wellTurnedOut());
 
+/** What she has cooked, the dearest first, as long as there is somebody hungry: what it would bring, or `sold`. */
+const HUNGRY = 6; // a day
+function sellDishes(sold) {
+  const c = state.kept.cook; let left = HUNGRY - (c?.out === state.day ? c.n : 0); let earned = 0; const gone = [];
+  for (const key of Object.keys(BAG).filter((k) => BAG[k].pays && state.bag[k] > 0).sort((a, b) => BAG[b].pays - BAG[a].pays)) {
+    const qty = Math.min(left, state.bag[key]); if (qty < 1) break;
+    left -= qty; earned += qty * Math.round(BAG[key].pays * fetches() * (talkedOf() ? TALKED_OF : 1) * (wellSpokenOf() ? WELL_SPOKEN_OF : 1) * wellTurnedOut()); gone.push({ key, emoji: BAG[key].emoji, qty });
+  }
+  if (!sold || !earned) return earned;
+  for (const { key, qty } of gone) { state.bag[key] -= qty; if (!state.bag[key]) delete state.bag[key]; }
+  state.coins += earned; state.stats.totalCoinsEarned += earned; state.kept.cook = { day: state.day, of: 0, made: 0, ...c, out: state.day, n: HUNGRY - left };
+  SFX.sell(); showToast(`🍽️ Sold ${listOf(gone)} for ${earned}💰${left ? '' : '. They have all eaten now, until tomorrow'}`); saveState(); render();
+  return earned;
+}
+
 /** What there is to sell there: in her arms, and in the car if that is by. */
 function broughtTo(carIsBy) {
   return Object.keys(GOODS)
@@ -5455,7 +5498,7 @@ function feastTask() {
 /* How many of Merab’s tales they have heard, and of the toasts next door to him (yarns.js). */
 const heardOne = (as) => { state.kept[as] = (+state.kept[as] || 0) + 1; };
 const canPlay = () => (state.kept.piano?.learnt ?? 0).toString(2).replaceAll('0', '').length; // tunes
-const heardNow = () => ({ army: state.kept.army, toast: state.kept.toast, played: state.kept.piano?.day, tunes: canPlay() });
+const heardNow = () => ({ army: state.kept.army, toast: state.kept.toast, played: state.kept.piano?.day, tunes: canPlay(), cooked: state.kept.cook?.made ? state.kept.cook.day : undefined });
 
 /* What an answer does (tales.js says what, beside the answer). */
 function carryOut(home, deed = {}) {

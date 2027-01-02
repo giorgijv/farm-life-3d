@@ -44,6 +44,8 @@
  *   blood    the day that they last gave some
  *   army     how many of Merab's tales they have heard, and toast, how many of Zurab's
  *   piano    { day, learnt }: the last day that it was played, and which tunes they can: a bit for each (tunes.js)
+ *   cook     { day, of, made, out, n }: when something was last cooked, and what; which of the dishes have been: a bit for each (recipes.js);
+ *            and the last day that any was sold at the bazaar, and how many of them
  *   seen     the last morning that was looked at here
  *
  * This comes with the first counter, or with the game if there is any of it in the
@@ -105,6 +107,7 @@ export function clean(kept) {
   if (k.hair && typeof k.hair === 'object') out.hair = { cut: whole(k.hair.cut, CUTS - 1), colour: whole(k.hair.colour, TINS.length - 1), beard: k.hair.beard ? 1 : 0 };
   if (whole(k.had?.day) && Array.isArray(k.had.of)) out.had = { day: whole(k.had.day), of: k.had.of.filter((s) => typeof s === 'string').slice(0, 24) };
   if (whole(k.piano?.day)) out.piano = { day: whole(k.piano.day), learnt: whole(k.piano.learnt, 2 ** 7 - 1) };
+  if (whole(k.cook?.day)) out.cook = { day: whole(k.cook.day), of: whole(k.cook.of, 15), made: whole(k.cook.made, 2 ** 16 - 1), ...(whole(k.cook.out) && { out: k.cook.out, n: whole(k.cook.n, 99) }) };
   if (whole(k.boots?.until)) out.boots = { until: whole(k.boots.until) };
   if (whole(k.crate?.day)) out.crate = { day: whole(k.crate.day), pays: whole(k.crate.pays, 1e5) };
   if (Array.isArray(k.roses)) { const r = k.roses.map((d) => whole(d)).filter(Boolean).slice(0, ROSES); if (r.length) out.roses = r; }

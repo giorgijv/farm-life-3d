@@ -16,6 +16,7 @@
  * (`hands`), and how she moves to it (`sway`).
  */
 import * as THREE from 'three';
+import { armsTo } from './reach.js';
 import { TUNES, keyOf, read } from './tunes.js';
 
 /* -------------------------------------------------------------------- */
@@ -207,7 +208,7 @@ export async function buildPiano({ bridge, host, leave, still }) {
   window.addEventListener('resize', () => { if (on) { fit(); draw(); } });
 
   /* ---- And in the room: her hands, and the keys that are down ---- */
-  const hand = [{ key: 48, at: -9 }, { key: 67, at: -9 }]; const goal = new THREE.Vector3();
+  const hand = [{ key: 48, at: -9 }, { key: 67, at: -9 }];
   const reaches = (key, side, when = seconds()) => { const h = hand[side]; h.key = Math.abs(when - h.at) < 0.03 ? (h.key + key) >> 1 : key; h.at = when; }; // a chord: the middle of it
   const sunk = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, toneMapped: false }), 12);
   Object.assign(sunk, { name: 'piano keys down', frustumCulled: false, count: 0 }); const [m, c] = [new THREE.Matrix4(), new THREE.Color()];
@@ -234,15 +235,8 @@ export async function buildPiano({ bridge, host, leave, still }) {
     open, shut, on: () => !!on,
     /** Where her two wrists belong, on her own ground: over what they play, and down as they play it. */
     hands(ahead = 0.24) { const t = seconds(); show(); return hand.map((h, side) => { const since = t - h.at; const x = -alongOf(h.key) + (side ? -0.02 : 0.02); return [side ? Math.min(0.1, x) : Math.max(-0.06, x), 0.762 + (since > 0 && since < 0.16 ? 0 : 0.02), ahead]; }); },
-    /** And the same for the doll: an arm is two lengths and a bend, and there is one way for them to end there. */
-    arms({ object, limbs }) {
-      for (const [side, to] of this.hands(0.3).entries()) {
-        const { shoulder, elbow, wrist } = limbs[side ? 'R' : 'L']; shoulder.parent.updateWorldMatrix(true, false);
-        const v = shoulder.parent.worldToLocal(object.localToWorld(goal.fromArray(to))).sub(shoulder.position); const [a, b] = [-elbow.position.y, -wrist.position.y];
-        const bend = Math.acos(Math.max(-1, Math.min(0.999, (v.lengthSq() - a * a - b * b) / (2 * a * b)))); const down = -a - b * Math.cos(bend); const out = Math.asin(Math.max(-1, Math.min(1, -v.x / down)));
-        shoulder.rotation.set(Math.atan2(v.z, v.y) - Math.atan2(b * Math.sin(bend), Math.cos(out) * down), 0, out); elbow.rotation.set(-bend, 0, 0);
-      }
-    },
+    /** And the same for the doll. */
+    arms(body) { armsTo(body, this.hands(0.3)); },
     /** How she goes along with it, from side to side and up and down: not at all where nothing is played. */
     sway() { const t = seconds(); const busy = Math.min(1, Math.max(0, 1.6 - (t - Math.max(hand[0].at, hand[1].at)))); return [0.16 * busy * Math.sin(t * 1.15), 0.06 * busy * Math.sin(t * 2.3)]; },
     /** How much of the picture it covers, from below. */

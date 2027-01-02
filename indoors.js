@@ -566,6 +566,11 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
   }
   update(0, 0);
 
+  /** `turn` is how far round from the front it looks out; `back` and `aside` where she is put when she has done. */
+  function at([x, z], turn, { in: near, back, aside = 0, ...more }) {
+    const [s, c] = [Math.sin(turn), Math.cos(turn)]; const to = (along, off) => spot(x + along * c + off * s, z - along * s + off * c); const p = to(0, 0); const [a, o] = [to(1, 0), to(0, 1)];
+    return { at: p, across: { x: a.x - p.x, z: a.z - p.z }, out: { x: o.x - p.x, z: o.z - p.z }, seat: { ...to(0, near), yaw: LOT.yaw + Math.PI + turn, high: 0.45, ...more, stand: to(aside, back) } };
+  }
   const beds = HOUSE.beds.filter((b) => b.floor === floor).map((b) => ({ id: b.id, ...spot(...b.by), feet: spot(b.head[0] + Math.sin(b.turn) * TALL, b.head[1] + Math.cos(b.turn) * TALL), yaw: LOT.yaw + b.turn }));
   return {
     house: true, floor, scene, filed, middle: spot(0, 0), doors, doorways, move, under, holds, roomAt, toLocal: local, update,
@@ -573,8 +578,10 @@ export function buildFloor(floor, { anisotropy = 1, shadows = false, rich = fals
     underfoot: (x, z) => { const room = roomAt(x, z); return (up ? room === 'back hall' : room !== 'long') ? 'tile' : 'wood'; },
     beds,
     // Where one stands before what is put by, and where that is.
-    // The piano: where it is, which way is along it and which way out of it, and the stool that is its own.
-    piano: made.keys ? (([x, z]) => { const at = spot(x, z); const [a, b] = [spot(x + 1, z), spot(x, z + 1)]; return { at, across: { x: a.x - at.x, z: a.z - at.z }, out: { x: b.x - at.x, z: b.z - at.z }, seat: { ...spot(x, z + 0.86), yaw: LOT.yaw + Math.PI, high: 0.5, stand: spot(x, z + 1.4) } }; })(made.keys) : null,
+    // What she does something at: where it is, which way is along it and which way out of it, and where she is for that.
+    piano: made.keys ? at(made.keys, 0, { in: 0.86, high: 0.5, back: 1.4 }) : null,
+    stove: made.stove ? at(made.stove, Math.PI / 2, { in: 0.52, stands: true, back: 0.56, aside: 0.5 }) : null, // the gas, and the table, where she is on her feet
+    board: made.board ? at(made.board, Math.PI, { in: 0.54, stands: true, back: 0.8, aside: 0 }) : null,
     shelves: made.shelves ? { ...spot(...made.shelves.by), at: spot(...made.shelves.at) } : null,
     stock() {}, atCounter: () => false,
     state: () => ({ lit, telly: meshes.telly?.visible ?? null, sun: sun.intensity, lamps: lamps.map((l) => l.intensity), sky: mats.sky.color.getHexString() }),

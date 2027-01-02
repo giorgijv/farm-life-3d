@@ -576,6 +576,21 @@ test.describe('Something out of the bag, for one of them', () => {
     const said = reply(who, w.ask, k, now); neighbours.told(who, w.ask, k, NEIGHBOURS[who].home, said.deed); return { ask: w.ask, said: said.en };
   }, [id, key]);
 
+  test('what she has cooked: each of them has a word about each dish, and thanks her in their own way, once a day', async ({ page }) => {
+    await inTheStreet(page, { ...four, bag: { soup: 4, pie: 2, mchadi: 1 } });
+    const said = await page.evaluate(async () => {
+      const { RECIPES } = await import('./recipes.js'); const { speak, reply } = await import('./sayings.js'); const { neighbours } = window.Farm3DBridge; const out = [];
+      for (const who of ['merab', 'nestan', 'gela', 'shalva', 'zhuzhuna']) for (const r of RECIPES) { const now = { hour: 12, season: 'summer', rain: 0, ...neighbours.now(), bag: { loaf: 1, [r.id]: 1 } }; const w = speak(who, now, { met: 8, last: 8, told: {} }); const a = reply(who, w.ask, 'give', now); out.push([who, r.id, w.ask, w.en, a?.en, a?.deed.gift, Object.keys(a?.deed ?? {}).length]); }
+      return out;
+    });
+    expect(said.length).toBeGreaterThanOrEqual(35); for (const [who, id, ask, en, thanks, gift, more] of said) expect([ask, en.length > 20, thanks.length > 20, gift, more > 1], `${who} ${id}`).toEqual(['giftcooked', true, true, id, true]); expect(new Set(said.map((s) => s[3])).size).toBe(said.length);
+    for (const who of ['merab', 'gela', 'shalva', 'zhuzhuna']) expect((await give(page, who, 'give')).ask, who).toBe('giftcooked'); expect((await give(page, 'nestan', 'give')).ask).not.toBe('giftcooked'); // once to each house
+    // In the order of the cookery book; and what they did for it.
+    expect(await bag(page)).toEqual({ soup: 1, pie: 2, churchkhela: 2 }); const { tales } = await state(page); expect(tales.merab.fence).toBe(9 + 4); expect(tales.zhuzhuna.at.fault).toBe(9 + 5);
+    expect((await give(page, 'merab', 'give')).ask).not.toBe('giftcooked'); await itIs(page, { hour: 12, day: 10 }); expect((await give(page, 'nestan', 'give')).said).toContain('the onions'); expect(await bag(page)).toEqual({ pie: 2, churchkhela: 3 });
+    await itIs(page, { hour: 12, day: 11 }); expect((await give(page, 'merab', 'keep')).said).toContain('at the window'); expect((await bag(page)).pie).toBe(2);
+  });
+
   test('is asked about, and given, and each of them does something for it', async ({ page }) => {
     await inTheStreet(page, { ...four, bag: { cakes: 2, wine: 1, loaf: 1 }, tales: { ...four.tales, zhuzhuna: tale(99, { at: { fault: 3 }, gossip: 9 }) } });
     const price = () => page.evaluate(() => bazaarPrice('tomato'));
@@ -708,7 +723,7 @@ test.describe('What somebody is waiting for', () => {
       ];
       // What there has to be for each of them to come up at all.
       const pieces = { tales: { gela: { part: 1, on: 10, at: {}, seek: { belt: 0, hinge: 0, plug: 0 } } } };
-      const so = { starts: { weekday: 0 }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, gifthoney: { bag: { honey: 1 } }, giftsocks: { bag: { socks: 1 } }, giftball: { bag: { ball: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, yarn: { tales: { merab: { part: 99, on: 10, at: { help: 20 } } } }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
+      const so = { starts: { weekday: 0 }, giftcooked: { bag: { soup: 1 } }, giftcakes: { bag: { cakes: 1 } }, giftflowers: { bag: { flowers: 1 } }, giftbook: { bag: { book: 1 } }, gifthoney: { bag: { honey: 1 } }, giftsocks: { bag: { socks: 1 } }, giftball: { bag: { ball: 1 } }, giftwine: { bag: { wine: 1 } }, giftoldwine: { bag: { oldwine: 1 } }, giftseventh: { bag: { oldwine: 1 }, tales: { shalva: { part: 0, on: 1000, at: {}, praise: 13 } } }, evening: { hour: 19 }, bottle: { hour: 10 }, grapes: { season: 'autumn' }, yarn: { tales: { merab: { part: 99, on: 10, at: { help: 20 } } } }, table: { hour: 19 }, noise: { loud: true }, belt: pieces, hinge: pieces };
       const say = (id, now, ask) => {
         const w = speak(id, now, { met: 1, last: now.day, told: {} });
         const at = `${id} ${ask}`;
@@ -728,10 +743,16 @@ test.describe('What somebody is waiting for', () => {
         for (const [id, turns] of Object.entries(TURNS)) for (const [i, q] of turns.entries()) say(id, { ...now, ...so[q.ask], farm: { ...farm, ripe: 6 }, tales: { [NEIGHBOURS[id].home]: { part: 99, on: 10, at: {}, ...(turns[i - 1]?.ask === q.ask && { praise: 5 }), ...(id === 'nestan' && { away: { from: 19, to: 21 } }) }, ...so[q.ask]?.tales } }, q.ask);
       }
       const faults = [{ rotten: 1, pigs: 1 }, { pigs: 1, hens: 2 }, { hens: 2, dogs: 1 }, { dogs: 1 }, {}].map((farm) => faultWith({ farm }));
-      return { wrong, n, deeds: [...deeds].sort(), faults };
+      // And each of them has something of their own to say to every dish there is.
+      const { RECIPES } = await import('./recipes.js'); const cooked = []; const heard = new Set();
+      for (const id of Object.keys(TURNS).filter((who) => TURNS[who].some((q) => q.ask === 'giftcooked'))) for (const { id: dish } of RECIPES) {
+        const w = speak(id, { hour: 15, weekday: 2, rain: 0, season: 'summer', day: 20, farm: farms[1], has: {}, bag: { [dish]: 1 }, tales: { [NEIGHBOURS[id].home]: { part: 99, on: 10, at: {} } } }, { met: 1, last: 20, told: {} });
+        if (w.ask !== 'giftcooked' || !(w.en?.length > 12) || heard.has(w.en)) cooked.push(`${id} ${dish}: ${w.ask} ${w.en}`); heard.add(w.en);
+      }
+      return { wrong, n, deeds: [...deeds].sort(), faults, cooked };
     });
     expect(r.wrong).toEqual([]);
-    expect(r.n).toBeGreaterThan(30);
+    expect(r.n).toBeGreaterThan(30); expect(r.cooked).toEqual([]);
     expect(r.faults).toEqual(['rot', 'pig', 'hens', 'dog', 'light']);
     // Everything an answer can do is something script.js knows how to.
     for (const deed of r.deeds) expect(['part', 'want', 'give', 'take', 'guard', 'away', 'gossip', 'pick', 'quiet', 'tune', 'seek', 'found', 'hush', 'spend', 'until', 'wine', 'jar', 'gift', 'unsaid', 'praise', 'heard', 'after']).toContain(deed);

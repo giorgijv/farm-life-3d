@@ -32,7 +32,8 @@ other, and a hall at each end, the one behind with a bed under its window and sh
 a half basement, 50 cm in the ground, with a door of its own at the front and one at the back: the kitchen,
 which is the only one and has the only fire in the house; a room to sit in with a television, straight in from the
 garden; what is put by for the winter, and the wine in the floor before it; and the firewood in the hall. There is
-no stair inside; the way from one to the other is outside. When it is late, *Home to bed* takes her to her own bed, and any other is slept in by going
+no stair inside; the way from one to the other is outside. At the oven down there she cooks what she has grown: corn bread,
+khachapuri, soup, ajapsandali, pkhali, aubergine rolls and a pumpkin pie, to eat, to give to a neighbour, or to sell at the bazaar after the harvest (`docs/COOKING_PLAN.md`). When it is late, *Home to bed* takes her to her own bed, and any other is slept in by going
 up to it. `docs/HOUSE_PLAN.md` has the plan.
 
 **What's 3D:** the yard is, and you walk the farmer around it —
@@ -858,6 +859,9 @@ offline once loaded.
 - `piano.js`, `piano.css`, `tunes.js` — the black piano upstairs, which can be played: the strings
   (worked out, not recorded), the keys along the bottom of the picture, where her hands go, and
   seven tunes written down as notes. They come when somebody is first by it
+- `cook.js`, `cook.css`, `recipes.js` — cooking in the half basement out of what has been grown: the dishes and their steps, the
+  table, the pan and the pot, and what they sound like. They come when somebody is first by the oven. `reach.js`
+  puts the simpler figure's hands where they belong, there and at the piano
 - `hair.js` — what of anybody's hair hangs free, and how it swings
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,
   boots, roses, the bank, the post, a candle, a name for the farm
@@ -1097,6 +1101,8 @@ asks for every file the game is made of.
 
 `tests/piano.spec.js` plays the piano: that every bar of every tune is as long as a bar
 is, that each string is in tune, that she sits at it with her hands on the keys, and that what was learnt is kept.
+`tests/kitchen.spec.js` cooks: that every dish is made of what there is, that it is golden in time, black when it is forgotten and
+nothing is gone when it is put back, and that she stands to it with her hands on the board.
 `tests/hair.spec.js` has people walk, run, turn and stop, and looks where the ends of their hair are.
 
 `tests/graphics.spec.js` covers the picture: that the sun reddens and the sky is

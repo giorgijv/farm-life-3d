@@ -1,0 +1,71 @@
+/* Cooking (cook.js): along the bottom of the picture, and one button as wide as a hand. */
+.cook {
+  position: absolute;
+  z-index: 9;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  width: min(820px, 100%);
+  margin-inline: auto;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: #fff8ea;
+  color: #2e2115;
+  box-shadow: 0 -8px 28px rgb(0 0 0 / 0.4);
+  text-align: left;
+  animation: cook-in 0.28s cubic-bezier(.2, .9, .3, 1);
+}
+.cook[hidden], .cook [hidden] { display: none !important; }
+.cook:focus { outline: none; }
+@keyframes cook-in { from { transform: translateY(60%); } }
+.cook button { font: inherit; color: inherit; cursor: pointer; }
+.cook button:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 2px; }
+.cook-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.cook-says { flex: 1; margin: 0 0 0 2px; font-size: 1rem; line-height: 1.35; }
+.cook-up { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #3b2c1e; color: #fff8ea !important; font-weight: 800 !important; }
+.cook-dishes { display: flex; gap: 8px; margin: 8px -12px 0; padding: 2px 12px 4px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.cook-dishes::-webkit-scrollbar { display: none; }
+.cook-dish { display: grid; flex: none; grid-template-columns: auto 1fr; gap: 0 9px; width: 184px; min-height: 84px; padding: 9px 11px; border: 1.5px solid #d9c49c; border-radius: 14px; background: #fff; text-align: left; align-content: center; }
+.cook-emoji { grid-row: 1 / 3; align-self: center; font-size: 1.75rem; line-height: 1; }
+.cook-dish b { font-size: 0.95rem; line-height: 1.2; }
+.cook-dish small { font-size: 0.8rem; line-height: 1.3; color: #6a5640; }
+.cook-dish .cook-needs { grid-column: 1 / -1; margin-top: 4px; color: #2f6b26; font-weight: 700; }
+.cook-dish.cant { background: #f5ead4; }
+.cook-dish.cant .cook-emoji { filter: grayscale(0.8); opacity: 0.65; }
+.cook-dish.cant .cook-needs { color: #9a3412; }
+.cook-name { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 2px 2px 8px; font-size: 0.95rem; }
+.cook-dots { flex: none; color: #a5742b; font-size: 0.9rem; letter-spacing: 1px; }
+.cook-bar { position: relative; height: 20px; margin-bottom: 10px; overflow: hidden; border-radius: 10px; background: #e9d9b8; }
+.cook-bar.fry { background: linear-gradient(90deg, #f3e7c8, #eacb82 50%, #8a5a2a 84%, #3a2415); }
+.cook-zone { position: absolute; top: 0; bottom: 0; background: #d08a24; }
+.cook-bar.fry .cook-zone { box-sizing: border-box; border: 3px solid #2f6b26; border-radius: 6px; background: #ffd24d; }
+.cook-mark { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; border-radius: 3px; background: #1d140c; box-shadow: 0 0 0 2px #fff8ea; }
+.cook-do { display: block; width: 100%; min-height: 68px; border: 0; border-radius: 16px; background: #b4551a; color: #fff !important; font-size: 1.2rem !important; font-weight: 800 !important; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cook-do:active { transform: translateY(2px); }
+.cook-do:disabled { background: #cdbb9a; color: #55452f !important; }
+.cook-do[data-stage="soon"] { background: #7a6242; }
+.cook-do[data-stage="now"] { background: #2f7a26; }
+.cook-do[data-stage="late"] { background: #a32a12; }
+.cook-plate { margin: 4px 0 10px; font-size: 2.4rem; line-height: 1.1; text-align: center; letter-spacing: 6px; }
+.cook-row { display: flex; gap: 10px; }
+.cook-row button { flex: 1; min-height: 52px; border: 0; border-radius: 14px; background: #3b2c1e; color: #fff8ea !important; font-weight: 800 !important; }
+.cook-row .cook-eat { background: #2f7a26; }
+
+/* She is at it: there is nothing to walk with, and nothing else to press. */
+body.at-stove .farm-scene > :is(.action-prompt, .seed-hand, .answers, .first-steps, .drive-stick, .town-map), body.at-stove :is(.menu-btn, .town-map, .seed-bar) { visibility: hidden; }
+body.at-stove.whole #farmTab .farmer-strip { visibility: hidden; }
+body.at-stove .toast { top: calc(env(safe-area-inset-top) + 88px); bottom: auto; }
+@media (max-width: 619px), (max-height: 520px) { .cook { position: fixed; } }
+/* As high for three lines as for one, or the picture would jump with what it says. */
+@media (max-width: 480px) and (min-height: 521px) { .cook[data-view="work"] .cook-head { min-height: 4.1rem; } .cook-says { font-size: 0.95rem; } }
+/* Held sideways: what it says and what there is to press beside each other. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .cook { width: 100%; padding-top: 6px; padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); border-radius: 0; }
+  .cook-dishes { margin-top: 4px; }
+  .cook-dish { min-height: 72px; padding-block: 6px; }
+  .cook-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; align-items: center; }
+  .cook-work .cook-do { grid-column: 2; grid-row: 1 / 3; min-height: 60px; }
+  .cook-name, .cook-bar { margin-bottom: 4px; }
+  .cook-done { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; align-items: center; }
+  .cook-plate { margin: 0; font-size: 1.9rem; }
+}
+@media (prefers-reduced-motion: reduce) { .cook { animation: none; } .cook-do:active { transform: none; } }
