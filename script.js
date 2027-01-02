@@ -447,6 +447,7 @@ const BAG = {
   pomegranate: { emoji: '🔴', name: 'pomegranate', feeds: 0.3 },
   persimmon: { emoji: '🟠', name: 'persimmon', feeds: 0.4 },
   honey: { emoji: '🍯', name: 'jar of honey' },
+  rocket: { emoji: '🎆', name: 'rocket' },
   cakes: { emoji: '🎁', name: 'box of cakes' },
   wine: { emoji: '🏺', name: 'jug of wine' },
   oldwine: { emoji: '🍾', name: 'bottle from before' },
@@ -3890,6 +3891,14 @@ window.Farm3DBridge = {
   /** Hair, boots, and the roses by the path: whatever of it is to be seen. */
   kept: () => state.kept,
   holiday: () => holidayOn(),
+  /** The night that there are rockets: 'eve' until twelve, 'night' after it, or null; and for how many hours it goes on, which is a minute and a half or twelve. */
+  eve: () => { const h = holidayOn(); return h === 0 || h === 13 ? 'eve' : h === 1 || h === (state.clock === 'khoni' ? 14 : 19) ? 'night' : null; },
+  untilWhen: () => (state.clock === 'khoni' ? 0.2 : 1.6),
+  rockets: {
+    left: () => state.bag.rocket ?? 0,
+    /** One of them, and it is not coming back. */
+    light() { if (!(state.bag.rocket > 0)) return false; state.bag.rocket -= 1; if (!state.bag.rocket) delete state.bag.rocket; saveState(); render(); return true; },
+  },
   /** What is played on (piano.js) is heard whatever else is on or off, but for the one button that is for all of it. */
   sound: () => { const volume = masterVolume(); return { volume, music: musicTimer !== null, ctx: touched && volume > 0 && !document.hidden ? getAudioCtx() : null, on: () => { touched = true; setVolume(state.volume || 0.7); } }; },
   piano: {

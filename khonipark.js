@@ -441,5 +441,6 @@ export function buildPark(town) {
   }
   thrown(roll, 1);
   const fir = blocks.grove?.plant('pine', [FIR.x, FIR.z], { h: FIR.h, yaw: 0.6, seed: 24 }) ?? null; if (fir) fir.reach = 0; // newyear.js
-  return { fir: { ...FIR, tree: fir }, x: M[0], z: M[1], gates: GATES.map(({ x, z, yaw, w }) => ({ x, z, yaw, w })), legs: LEGS, round: ROUND, trodden, seeds: stand, basin: BASIN, play: [PLAYGROUND, SWINGS], wall: long, trees: grown.map(({ kind, x, z, h }) => ({ kind, x, z, h })) };
+  return { fir: { ...FIR, tree: () => fir }, // asked for, and not told: the rest of this is where things are, which is the same with a card and without one
+    x: M[0], z: M[1], gates: GATES.map(({ x, z, yaw, w }) => ({ x, z, yaw, w })), legs: LEGS, round: ROUND, trodden, seeds: stand, basin: BASIN, play: [PLAYGROUND, SWINGS], wall: long, trees: grown.map(({ kind, x, z, h }) => ({ kind, x, z, h })) };
 }

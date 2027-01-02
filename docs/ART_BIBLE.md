@@ -10296,6 +10296,29 @@ now is up from the twentieth of December to the nineteenth of January, and on th
   what it is in the good one, as there is nothing there that keeps it from running to white.
 - It costs four draws and five thousand triangles at the most, all of it, and the first picture nothing.
 
+## 157. Midnight
+
+Step 2 of `docs/NEWYEAR_PLAN.md`: `midnight.js`, which is when they go up, from where, and the ones that are hers; and `fireworks.js`, which is what they look like.
+
+- **When.** From six on New Year’s Eve there is one now and then out of somebody’s yard, and oftener towards twelve. At twelve everybody at once; then a steady show, a finale of it in which they
+  come three times as thick, and until three somebody who has found another one. The same on the night of the thirteenth of January, by the old calendar. On Khoni’s clock the show is twelve minutes
+  long, on the quick one a minute and a half.
+- **From where.** From behind houses thirty to a hundred and twenty metres off, and from four places on the grass of the park where no path goes. Four in five of them are where the picture is looking.
+- **What one is.** Settled the moment that it is lit: where it bursts, and where each spark is at any time after that, which is a sum the card does. There are five sorts of them: round, weeping, a ring, a palm,
+  and the one that crackles. All of them that are up at once are one thing to draw, and 0.007 milliseconds of work in a picture.
+- **Seen, and then heard:** a third of a second for every hundred metres. A dog that is near it has its opinion.
+- **The snow is lit by it**, and the houses, in its colour. At the end of the show there are three of them in a second and now and then five, and a whole picture that goes light and dark as often as that is dangerous for
+  some people. So whatever goes up, the light on the ground changes no oftener than twice in a second; and where the device has been asked for less movement there is none of it, and the camera stays where it is.
+- **Nobody goes home.** On the eve the streets stay as full as at half past eight until the show is over, the windows stay lit, and whoever is near her at twelve puts a hand up.
+- **Hers.** Three in a box from Zaur’s kiosk for thirty. After dark and with nothing else in reach there is *Light a rocket*. She stands it up, gets down to it, lights it at arm’s length, and then she goes:
+  three and a half metres back, turns round, and the picture goes up with it. Not in the road, not under a roof or a tree, not with somebody standing there, and not where there is no way back from it;
+  and it is said which it was. Until the match is at it she can walk off, and has it still.
+- **What was wrong first.** They were put into the farm’s picture instead of the town’s: the snow was red and green, and there was nothing in the sky. Of several lit between two pictures the card was told of the last.
+  The sparks were smaller than a dot of the screen and fell between the dots. She had the thing going up while she was still turning round, so the fuse is a second longer. And in simple graphics she was down and up
+  again in half a second, as she is for a carrot.
+- It costs the first picture nothing: both files are sent for on the evening that they are wanted, or when she has one in her bag.
+- **Not done:** whether it sounds right has been worked out and not listened to. And what there really is over Khoni at twelve was nowhere to be read: that there are fireworks at New Year, and again at the old one, was.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

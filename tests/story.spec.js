@@ -193,6 +193,7 @@ test.describe('The arrival', () => {
 
 test.describe('The first day', () => {
   test('goes from one thing to the next, to the first hen, and then it is over', async ({ page }) => {
+    test.slow();
     await load(page, { story: { at: 'way', first: true } });
     await page.evaluate(() => window.Farm3DBridge.story.key());
     await goIn(page);

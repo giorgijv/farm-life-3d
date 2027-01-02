@@ -864,6 +864,7 @@ offline once loaded.
   table, the pan and the pot, and what they sound like. They come when somebody is first by the oven. `reach.js`
   puts the simpler figure's hands where they belong, there and at the piano
 - `newyear.js`, `chichilaki.js` — New Year in Khoni: the fir in the park, the lights over the main road, and the shaved tree in her room
+- `midnight.js`, `fireworks.js` — what goes up at New Year: when, from where and what it looks like, and the rockets that she lights herself
 - `orchard.js`, `larder.js` — picking fruit off the trees in the yard, and the shelf with the jars that were made of it
 - `hair.js` — what of anybody's hair hangs free, and how it swings
 - `deeds.js` — what comes of having something done there, from one day to the next: hair,
@@ -1107,6 +1108,7 @@ is, that each string is in tune, that she sits at it with her hands on the keys,
 `tests/kitchen.spec.js` cooks: that every dish is made of what there is, that it is golden in time, black when it is forgotten and
 nothing is gone when it is put back, and that she stands to it with her hands on the board.
 `tests/newyear.spec.js` has New Year up when it is and down when it is over, by both clocks; one walks round the fir, and a bus goes under the lights.
+`tests/midnight.spec.js` has the rockets on the two evenings that there are any, seen before they are heard, never more than two flashes in a second, and hers lit, walked away from and looked at.
 
 `tests/jars.spec.js` picks fruit, each in its season, and puts it by: that it is on the shelf afterwards and nowhere else, and what the winter pays for it.
 `tests/hair.spec.js` has people walk, run, turn and stop, and looks where the ends of their hair are.

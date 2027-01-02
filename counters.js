@@ -367,6 +367,7 @@ export const COUNTERS = {
       { id: 'paper', emoji: '📰', name: 'The paper', price: 8, does: { tells: 'wish' }, tells: 'What everybody at the bazaar will be after tomorrow is at the back, under the stars.' },
       { id: 'card', emoji: '💌', name: 'A card, for your grandmother', price: 5, does: { parcel: 'card' }, tells: 'With the fountain on it, and a stamp. She writes back in three days, and has something put in with it.' },
       seedOfTheDay({ ...now, day: now.day + 6 }, 2, 'In a paper bag, with a picture on it of how it is meant to come out.'),
+      ...(atNewYear(now) ? [{ id: 'rockets', emoji: '🎆', name: 'Three rockets, in a box', price: 30, does: { bag: { rocket: 3 } }, tells: 'For after dark, and out of doors. Stand it up, light it at arm’s length, and then you go. He says it twice, and the second time he means it.' }] : []),
     ],
   },
   'p-seeds': {

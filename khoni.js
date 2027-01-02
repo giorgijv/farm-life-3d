@@ -987,7 +987,7 @@ export function buildKhoni({ groundColour, season, anisotropy = 1, hours, look: 
     grove,
     turf,
     her,
-    streets,
+    streets, far, // and how far off there is anything to see
     solids,
     views,
     blocks,

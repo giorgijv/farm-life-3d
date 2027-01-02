@@ -259,6 +259,12 @@ export function buildSounds(ctx, out = ctx.destination) {
       const f = range(290, 380); const throat = filter('lowpass', 1500, 1.1, to); let at = now;
       for (let k = 0, n = 2 + Math.floor(range(0, 3)); k < n; k += 1) { burst(throat, at, ['bandpass', 950, 0.8, 0.22, 0.07]); note(throat, at, [[f, 0], [f * 1.5, 0.035], [f * 0.72, 0.09]], { level: 0.50, attack: 0.008, tail: 0.035, rough: [47, 0.5] }); at += range(0.24, 0.40); }
     },
+    boom(to, now) { // a rocket, bursting: in the chest first, and then off the houses, and once more off the hills
+      thud(to, now, [58, 2.6, 0.55]); thud(to, now, [120, 1.3, 0.2]); burst(to, now, ['lowpass', 900, 0.5, 1.9, 0.5], 1, 0.003); burst(to, now + range(0.1, 0.2), ['lowpass', 420, 0.5, 0.7, 0.8], 1, 0.04); burst(to, now + range(0.9, 1.5), ['lowpass', 210, 0.5, 0.5, 1.6], 1, 0.3);
+    },
+    crackle(to, now) { thud(to, now, [66, 1.7, 0.4]); burst(to, now, ['lowpass', 800, 0.5, 1.2, 0.4], 1, 0.003); for (let k = 0; k < 46; k += 1) burst(to, now + 0.35 + 1.5 * Math.random() ** 0.8, ['bandpass', range(1900, 5200), 1.1, range(0.25, 0.9), 0.014]); },
+    whoosh(to, now) { burst(to, now, ['bandpass', 1500, 0.8, 0.7, 1.1], 1, 0.03); burst(to, now, ['highpass', 3600, 0.5, 0.2, 0.7], 1, 0.02); if (Math.random() < 0.4) note(to, now + 0.1, [[700, 0], [2300, 0.75], [2000, 0.35]], { type: 'sine', level: 0.12, attack: 0.05, tail: 0.1 }); },
+    match(to, now) { burst(to, now, ['highpass', 2600, 0.6, 0.5, 0.22], 1, 0.03); for (let k = 0; k < 9; k += 1) burst(to, now + 0.25 + k * 0.45, ['highpass', range(3800, 5200), 0.5, range(0.10, 0.2), 0.42], 1, 0.06); },
     pant(to, now) { // a dog that is made a fuss of
       let at = now + 0.1; for (let k = 0; k < 14; k += 1) { burst(to, at, ['bandpass', k % 2 ? 1250 : 2100, 1.3, (k % 2 ? 0.20 : 0.12) * range(0.7, 1), 0.10], 1, 0.03); at += range(0.12, 0.16); }
     },
@@ -281,11 +287,13 @@ export function buildSounds(ctx, out = ctx.destination) {
     baa(to, now) { const f = range(255, 330); const throat = filter('bandpass', 950, 0.8, to); note(throat, now, [[f, 0], [f * 1.08, 0.12], [f * 0.94, range(0.45, 0.8)]], { level: 0.46, attack: 0.04, tail: 0.09, rough: [range(7.5, 9.5), 0.75] }); },
   };
   /** Something cries out, from where it is. */
-  function call(what, where, how = 1) {
+  /* What is not for the one street only; and it comes `later`, by as much as it is further off. */
+  const ALOFT = new Set(['boom', 'crackle', 'whoosh']);
+  function call(what, where, how = 1, later = 0) {
     if (!CRIES[what] || said < 0) return false; // nobody is listening
-    const { d, pan, much, dull } = from(where); told.calls[what] = (told.calls[what] ?? 0) + 1; told.lastCall = { what, d, pan };
+    const { d, pan, much: near, dull: air } = from(where); const aloft = ALOFT.has(what); const much = aloft ? 1 / (1 + d / 45) : near; const dull = aloft ? 900 + 9000 / (1 + d / 40) : air; told.calls[what] = (told.calls[what] ?? 0) + 1; told.lastCall = { what, d, pan, later };
     const loud = how * 0.20 * Math.max(much, 0.02 * (d < 80 ? 1 : 0)); if (loud < 0.002) return true;
-    const s = side(IN_HERE.has(what) ? feet : outside); if (s.pan) s.pan.value = pan; CRIES[what](filter('lowpass', dull, 0.3, gain(loud, s.node)), at0() + 0.01); return true;
+    const s = side(IN_HERE.has(what) ? feet : outside); if (s.pan) s.pan.value = pan; CRIES[what](filter('lowpass', dull, 0.3, gain(loud, s.node)), at0() + 0.01 + later); return true;
   }
 
   return { frame, step, call, state: () => JSON.parse(JSON.stringify(told)), 

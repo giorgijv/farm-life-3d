@@ -389,6 +389,13 @@ function startScene(bridge) {
     return 1 - proximity * (0.55 + drift * 0.25);
   }
 
+  /** What is in the sky for a moment is on everything under it for as long. */
+  let litUp = 0;
+  function lightUp() {
+    litUp = 0; const f = town && !inside && !reducedMotion() ? rockets?.sky.flash : null; if (!(f?.much > 0.01)) return;
+    const more = litUp = 1.5 * f.much; hemi.color.lerp(f.ink, more / (more + hemi.intensity)); hemi.groundColor.lerp(f.ink, 0.25 * more / (more + hemi.intensity)); hemi.intensity += more;
+  }
+
   function syncSky(now) {
     const { nightFactor, drift, heaven } = bridge.daySkyState();
     skyNight = nightFactor;
@@ -2126,6 +2133,7 @@ ${shader.fragmentShader.replace(
     return sendOut(tried + 1);
   });
   let orchard = null; // what is to be had off the trees in the yard (orchard.js)
+  let rockets = null; // and what goes up at New Year (midnight.js)
   const mapOpened = firstPicture.then(() => sendOut()).then((made) => {
     outThere = made; orchard = made.buildOrchard({ bridge, wears: () => farmer });
     camera.layers.enable(made.DISPLAY_LAYER); // a shop's window display is on a layer of its own (interiors.js)
@@ -5474,6 +5482,13 @@ ${lit}`;
     if (inCar) { halt(); onFoot.still(); return; }
     if (seat) { sitStep(dt); onFoot.still(); return; }
     if (fond) { petStep(dt); if (fond) { onFoot.still(); return; } }
+    if (rockets?.setting()) {
+      const is = rockets.down(dt, driving() || going.is()); stance = is === 'down' ? 'crouching' : 'idle'; onFoot.still();
+      if (is === 'lit') { bridge.rockets.light(); const to = rockets.back(); if (to) goTo(to.x, to.z, null, { keep: true }); }
+      return;
+    }
+    // And when she has got away from it, she turns round to it.
+    if (rockets?.busy() && !driving() && !going.is()) { const to = rockets.face(at); if (to !== null) { turnTo = null; facing = onFoot.face(facing, to, dt); } }
     if (orchard?.on()) { const to = orchard.step(dt, driving() || going.is()); if (to !== null) { stance = 'idle'; facing = onFoot.face(facing, to, dt); onFoot.still(); return; } }
     if (privyStep(dt)) { onFoot.still(); return; }
     const world = bridge.getState();
@@ -6317,7 +6332,7 @@ ${lit}`;
     if (going.far()) return { type: 'halt', distance: 0 };
     if (round) return { type: 'halt', distance: 0, left: bridge.roundOf(round)?.can ?? 0 };
 
-    if (fond || orchard?.on() || bridge.counter.open()) return null; // the list is all there is to press
+    if (fond || orchard?.on() || rockets?.setting() || bridge.counter.open()) return null; // the list is all there is to press
     if (inside?.house) return inReachIndoors();
     /* In a shop there is one thing to do, and it is to leave — offered on
        the mat inside the door. */
@@ -6372,7 +6387,7 @@ ${lit}`;
           if (far <= DOOR_REACH && Math.abs(raised() - d.up) < 0.3 && (!best || far < best.distance)) best = { type: 'enter', id: d.id, label: d.floor === 'up' ? '🚪 Go in' : d.side > 0 ? '🚪 Down to the kitchen' : '🚪 Down to the living room', distance: far };
         }
       }
-      return best ?? townTarget();
+      return best ?? townTarget() ?? (rockets && !rockets.busy() && !inCar && !armsFull() && skyNight > 0.6 && bridge.holiday() !== null && bridge.rockets.left() ? inTown('rocket', '🎆 Light a rocket') : null);
     }
 
     /* A shop's door, from the pavement in front of it. */
@@ -6585,6 +6600,15 @@ ${lit}`;
     }
     controls.maxPolarAngle = lowest(controls.target.y, reach3().away);
   }
+  /* Up, at what she has lit, and at midnight for as long as she stands still. */
+  const gaze = { up: 0, still: 0 };
+  function lookUp(dt, out) {
+    gaze.still = driving() || going.is() || hands.pace > 0.3 || draggingCamera ? 0 : gaze.still + dt; const hers = rockets?.state().mine?.up; let want = 0; if (reducedMotion()) return;
+    if (out && hers) want = Math.max(0, Math.min(0.66, Math.atan2(hers.y - camera.position.y, Math.hypot(hers.x - camera.position.x, hers.z - camera.position.z)) - (camera.fov * Math.PI) / 180 * 0.2));
+    else if (out && rockets && gaze.still > 1.2 && bridge.eve() === 'night' && bridge.daySkyState().hour < bridge.untilWhen()) want = 0.3;
+    gaze.up += (want - gaze.up) * (1 - Math.exp(-(want > gaze.up ? 2.6 : 1.9) * Math.min(dt, 0.25))); if (!out || (gaze.up < 0.002 && !want)) gaze.up = 0;
+    if (gaze.up) camera.rotateX(gaze.up);
+  }
   /** And after them: how much is taken in, and the hands it is in. */
   function inHand(now, dt) {
     if (!hands.want) return;
@@ -6600,6 +6624,7 @@ ${lit}`;
       const h = handsOf(now / 1000, figure ? figure.b.phase : hands.walked / 1.44, hands.pace, hands.near);
       camera.rotateX(h.pitch); camera.rotateY(h.yaw); camera.rotateZ(h.roll);
     }
+    lookUp(dt, out);
     camera.updateMatrixWorld();
     chaseTmp.set(at.x, 1.15 + raised(), at.z).applyMatrix4(camera.matrixWorldInverse);
     HER.value.set(chaseTmp.x, chaseTmp.y, chaseTmp.z, hands.near);
@@ -8382,6 +8407,10 @@ ${lit}`;
     }
     if (target.what === 'sell') return bridge.khoni.sell(target.by) > 0;
     if (target.what === 'dishes') return bridge.khoni.dishes(true) > 0;
+    if (target.what === 'rocket') {
+      halt(); turnTo = null; const no = rockets.whyNot(at, facing); if (no) { bridge.announce(`🎆 ${no}`); return true; }
+      return rockets.begin(at, facing);
+    }
     if (target.what === 'fruit') { halt(); turnTo = null; return orchard.start(target.sort, Math.atan2(target.at[0] - at.x, target.at[1] - at.z), at); }
     if (target.what === 'far') { bridge.announce('🚗 It is too far to carry from there. Bring the car nearer.'); return true; }
     if (target.what === 'away') { bridge.announce(target.says ?? '🧺 Nobody is behind this one just now. Try the next stall.'); return true; }
@@ -8902,10 +8931,12 @@ ${lit}`;
     const d = town && inside && !inside.house ? doorOf(inside.report.id) : null;
     return d ? { x: d.x - d.out.x * 1.2, z: d.z - d.out.z * 1.2, turn: Math.atan2(d.out.x, d.out.z) } : { x: at.x, z: at.z, turn: 0 };
   }
+  /* On the eve nobody goes in: it is half past eight to all of them, until the last rocket is up. */
+  const upLate = (hour) => { const eve = town ? bridge.eve() : null; return (eve === 'eve' && hour > 20.5) || (eve === 'night' && hour < bridge.untilWhen() * 1.4) ? 20.5 : hour; };
   const lifeNow = () => {
     const { hour, heaven } = bridge.daySkyState();
     const now = {
-      hour,
+      hour: upLate(hour),
       sunAlt: heaven.sun.alt,
       season: bridge.currentSeason(),
       ...bridge.neighbours.about(), // the day, and how things stand with the neighbours
@@ -8940,6 +8971,24 @@ ${lit}`;
     picked += dt;
     if (picked > 1.4) { picked = 0; bridge.neighbours.helpPicks(); }
   }
+  /* New Year, and the old one: rockets over the roofs, and hers (midnight.js). Sent for on
+     the evening that there are any, or as soon as she has one in her bag. */
+  const twelve = { sent: false, struck: -1 };
+  function midnight(dt, now) {
+    const eve = bridge.eve(); const { hour } = bridge.daySkyState(); const long = bridge.untilWhen();
+    if (!rockets && !twelve.sent && ((eve === 'eve' && hour > 17.5) || (eve === 'night' && hour < 3) || (now.holiday !== null && bridge.rockets.left()))) {
+      twelve.sent = true; const call = (what, where, how, later) => { hearing.sounds?.call(what, where, how * (inside ? 0.7 : 1), later); if (what !== 'whoosh' && what !== 'match' && Math.random() < 0.3) { let dog = null; town.strays?.each((b) => { if (b.kind === 'dog' && Math.hypot(b.x - at.x, b.z - at.z) < 60) dog = b; }); if (dog) hearing.sounds?.call('bark', dog, 1, later + 0.5); } };
+      import('./midnight.js').then((m) => { rockets = m.buildMidnight({ town, call, far: town.far }); town.scene.add(rockets.group); }, () => { setTimeout(() => { twelve.sent = false; }, 9000); });
+    }
+    if (!rockets) return;
+    camera.getWorldDirection(chaseTmp); const flat = Math.hypot(chaseTmp.x, chaseTmp.z) || 1;
+    rockets.update(dt, { eve, hour, long, her: { x: now.her.x, z: now.her.z }, way: { x: chaseTmp.x / flat, z: chaseTmp.z / flat }, sparing }); rockets.group.visible = !inside;
+    if (eve === 'night' && hour < long && twelve.struck !== now.day) {
+      twelve.struck = now.day; const old = now.holiday !== 1;
+      bridge.announce(`🎆 Twelve o’clock${old ? ', and by the old calendar it is New Year once more' : ''}. ${old ? 'გილოცავთ ძველით ახალ წელს!' : 'გილოცავთ ახალ წელს! Happy New Year!'}${inside ? ' Everybody is outside.' : ''}`);
+      for (const p of town.people.people) if (!p.gone && Math.hypot(p.x - at.x, p.z - at.z) < 26) p.hello = 1.2 + Math.random() * 1.6;
+    }
+  }
   function townLife(dt) {
     herCar.waited = herCar.wants && herCar.speed < 0.3 ? herCar.waited + dt : 0; herCar.stopped = herCar.waited > 0.4; // as the others' do (traffic.js)
     const now = lifeNow();
@@ -8947,7 +8996,7 @@ ${lit}`;
     town.nino7.update(dt, now.her, herCar, shutOut(), town.people.visitors());
     const table = bridge.neighbours.table(); town.nino7.lay(table); town.people.offer('nino7.front0', !!table);
     const { roses, name, stall, hive, coat, bulbs } = bridge.kept();
-    town.keepNewYear({ holiday: now.holiday, hers: !!bulbs, her: now.her });
+    town.keepNewYear({ holiday: now.holiday, hers: !!bulbs, her: now.her }); midnight(dt, now);
     town.nino7.plant(roses, now.day); town.nino7.keep(!!hive, now, dt); town.nino7.dress(coat >= now.day, now, dt); town.nino7.call(name, stall ? theirStall() : null);
     lendAHand(dt);
     town.traffic.update(dt, now);
@@ -8974,7 +9023,7 @@ ${lit}`;
     // Indoors none of it is to be seen, so it waits; but she is still on the map.
     if (!inside) town.update({
       season: bridge.currentSeason(),
-      hour: bridge.daySkyState().hour,
+      hour: upLate(bridge.daySkyState().hour),
       night: skyNight,
       sunAlt: bridge.daySkyState().heaven.sun.alt,
       moonlight,
@@ -9101,7 +9150,7 @@ ${lit}`;
     }
 
     const moving = stance === 'walking' || stance === 'returning';
-    if (stance === 'crouching') playClip(FARMER_CLIP.crouching, { once: true, seconds: CROUCH_MS / 1000 });
+    if (stance === 'crouching') playClip(FARMER_CLIP.crouching, { once: true, seconds: rockets?.setting() ? 1.7 : CROUCH_MS / 1000 });
     else if (stance === 'petting') playClip(FARMER_CLIP.crouching, { once: true, seconds: 5 });
     else if (seat && !seat.leaving && !seat.spot.stands) playClip(FARMER_CLIP.sitting);
     // Her own crates before whatever somebody in Khoni has given her to take.
@@ -9539,14 +9588,16 @@ ${lit}`;
     herLooks: () => ({ figure: figure && { cut: figure.as.wear, hair: figure.as.inks[1], beard: figure.as.beard ?? 0, boots: figure.as.boots }, doll: (() => { const out = {}; body?.object.traverse(({ material: m }) => { if (m?.name?.startsWith('farmer-')) out[m.name] = m.color.getHexString(); }); return out; })() }),
     nino7Hive: () => town?.nino7.hive() ?? null,
     newYear: () => town?.newYear()?.state() ?? null,
+    rockets: () => (rockets ? { ...rockets.state(), up: gaze.up, light: litUp } : null),
+    rocketsRun: (seconds, dt = 0.05) => { const now = lifeNow(); for (let t = 0; t < seconds; t += dt) midnight(dt, now); return rockets?.state() ?? null; },
     newYearLights: () => town?.newYear()?.lights() ?? [],
     chichilaki: () => inside?.chichilaki?.() ?? false,
     nino7Coat: () => town?.nino7.coat() ?? null,
     nino7At: (x, z) => khoniBuilt().nino7.world(x, z),
     inNino7: (x, z) => khoniBuilt().nino7.inside(x, z),
     khoniCentre: () => {
-      const { places, shops, seats, lamps, stalls, counters, park, stop, corner, station: { board, ...station } } = khoniBuilt().centre;
-      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, counters, park, stop, corner, station: { ...station, board: board.shows() } }));
+      const { places, shops, seats, lamps, stalls, counters, park, pitch, stop, corner, station: { board, ...station } } = khoniBuilt().centre;
+      return JSON.parse(JSON.stringify({ places, shops, seats, lamps, stalls, counters, park, pitch, stop, corner, station: { ...station, board: board.shows() } }));
     },
     /* What stands at a point, if anything does, for something `r` across. */
     khoniHit: (x, z, r = BODY_RADIUS, up = false) => khoniBuilt().solids.hit(x, z, r, up ? UP_THERE : null) || null, // `up`: for somebody on a balcony, whom what holds it up is not in the way of
@@ -10536,6 +10587,7 @@ ${lit}`;
     onShow = true;
     syncSeason();
     syncSky(now);
+    lightUp();
     syncWeather(now);
     syncWind(now);
     /* The pond is in the country, and the yard is behind number 7: whichever

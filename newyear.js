@@ -83,11 +83,11 @@ const FRAG = /* glsl */`
 export function buildNewYear({ town, materials, uniforms, far = 110 }) {
   const group = new THREE.Group(); group.name = 'new year'; group.visible = false;
   const lights = []; const wires = []; const roll = dice(2412);
-  const { fir } = town.centre.park; const { x: X, z: Z, h: H } = fir;
+  const { fir } = town.centre.park; const { x: X, z: Z, h: H } = fir; const grown = fir.tree?.() ?? null;
 
   /* ---- The fir ---- */
   const blocks = new Blocks(900); const pen = blocks.at(X, Z, 0.35).on('solid');
-  if (!fir.tree) { pen.of(1).drum(0, 0, 0, 0.17, 0.12, H * 0.3, '#5d4a3a', 6, false); SKIRTS.forEach(([y, r, tall], i) => pen.drum(0, H * y, 0, H * r, 0, H * tall, i % 2 ? '#3c6b47' : '#35613f', 11)); }
+  if (!grown) { pen.of(1).drum(0, 0, 0, 0.17, 0.12, H * 0.3, '#5d4a3a', 6, false); SKIRTS.forEach(([y, r, tall], i) => pen.drum(0, H * y, 0, H * r, 0, H * tall, i % 2 ? '#3c6b47' : '#35613f', 11)); }
   // What it stands in: a box with a white lath round the top of it, and what has been put down by it.
   pen.made('painted'); pen.box(0, 0, 0, 1.3, 0.62, 1.3, '#a5382c', 'B').box(0, 0.54, 0, 1.38, 0.09, 1.38, '#f1ece0', 'B');
   for (const t of [0, 1, 2, 3]) { const side = pen.from(0, 0, (t * Math.PI) / 2); for (const u of [-0.42, 0, 0.42]) side.box(u, 0.06, 0.66, 0.08, 0.48, 0.02, '#f1ece0', 'B'); }
@@ -97,12 +97,12 @@ export function buildNewYear({ town, materials, uniforms, far = 110 }) {
   }
   // Glass balls on it, and the star.
   pen.made('plain');
-  const turns = 7.5; const [low, top] = fir.tree ? [0.2, 0.95] : [0.14, 0.95];
-  for (let i = 0; i < 46; i += 1) { const f = low + (top - low - 0.06) * (i / 46) ** 0.92; const a = i * 2.39996; const q = reach(H, f, !!fir.tree) * 0.93; pen.ball(Math.cos(a) * q, f * H - 0.12, Math.sin(a) * q, 0.085, 0.085, 0.085, [RED, GOLD, '#dfe6ee', '#c03a6a'][i % 4]); }
+  const turns = 7.5; const [low, top] = grown ? [0.2, 0.95] : [0.14, 0.95];
+  for (let i = 0; i < 46; i += 1) { const f = low + (top - low - 0.06) * (i / 46) ** 0.92; const a = i * 2.39996; const q = reach(H, f, !!grown) * 0.93; pen.ball(Math.cos(a) * q, f * H - 0.12, Math.sin(a) * q, 0.085, 0.085, 0.085, [RED, GOLD, '#dfe6ee', '#c03a6a'][i % 4]); }
   const N = 176; const [s0, c0] = [Math.sin(0.35), Math.cos(0.35)];
   for (let i = 0; i < N; i += 1) {
     // As many to a metre at the top as at the bottom.
-    const f = low + (top - low) * (1 - Math.sqrt(1 - (i / N) * 0.985)); const a = (1 - Math.sqrt(1 - (i / N) * 0.985)) * turns * TAU; const q = reach(H, f, !!fir.tree) * 1.02 + 0.03; const [u, w] = [Math.cos(a) * q, Math.sin(a) * q];
+    const f = low + (top - low) * (1 - Math.sqrt(1 - (i / N) * 0.985)); const a = (1 - Math.sqrt(1 - (i / N) * 0.985)) * turns * TAU; const q = reach(H, f, !!grown) * 1.02 + 0.03; const [u, w] = [Math.cos(a) * q, Math.sin(a) * q];
     lights.push({ at: [X + u * c0 + w * s0, f * H, Z - u * s0 + w * c0], hex: MIXED[i % MIXED.length], size: 0.045, beat: 0.4, when: (i % 4) * 1.57 });
   }
   for (const turn of [0, Math.PI / 2]) {
@@ -144,7 +144,7 @@ export function buildNewYear({ town, materials, uniforms, far = 110 }) {
   const high = { value: 900 };
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     name: 'new-year-lights', vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, toneMapped: false, fog: false,
-    uniforms: { uHigh: high, uTime: uniforms.uTime, uLamp: uniforms.uLamp, uFar: { value: far }, uAir: { value: fir.tree ? 0.42 : 0.2 } },
+    uniforms: { uHigh: high, uTime: uniforms.uTime, uLamp: uniforms.uLamp, uFar: { value: far }, uAir: { value: grown ? 0.42 : 0.2 } },
     // What is glass hides what is behind it, and what is light is added to it.
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }));
@@ -181,7 +181,7 @@ export function buildNewYear({ town, materials, uniforms, far = 110 }) {
   /* ---- There, or not ---- */
   let there = false; let solid = [];
   function put(on) {
-    if (on === there) return; there = on; group.visible = on; if (fir.tree) fir.tree.reach = on ? 1e9 : 0;
+    if (on === there) return; there = on; group.visible = on; if (grown) grown.reach = on ? 1e9 : 0;
     solid.forEach((s) => town.solids.drop(s)); solid = [];
     if (on) solid = [town.solids.post(X, Z, 1.25, H, 'fir'), ...sold.map(({ x, z, k }) => town.solids.post(x, z, 0.2 * k, 1.5 * k, 'chichilaki'))];
   }
@@ -193,7 +193,7 @@ export function buildNewYear({ town, materials, uniforms, far = 110 }) {
       geo.setDrawRange(0, hers ? lights.length : theirs); thread.setDrawRange(0, hers ? wires.length / 3 : theirWires);
       if (rack) rack.visible = Math.hypot(her.x - shop.x, her.z - shop.z) < 45;
     },
-    state: () => ({ there: group.visible, lights: geo.drawRange.count, hers: lights.length - theirs, strings: hung, stars: posts.length, eaves, fir: { x: X, z: Z, h: H, grown: !!fir.tree, reach: fir.tree?.reach ?? null }, sold: sold.length, own: lights.slice(theirs).map((l) => l.at) }),
+    state: () => ({ there: group.visible, lights: geo.drawRange.count, hers: lights.length - theirs, strings: hung, stars: posts.length, eaves, fir: { x: X, z: Z, h: H, grown: !!grown, reach: grown?.reach ?? null }, sold: sold.length, own: lights.slice(theirs).map((l) => l.at) }),
     /** Where each of them is that is up. */
     lights: () => lights.slice(0, geo.drawRange.count).map((l) => l.at),
   };

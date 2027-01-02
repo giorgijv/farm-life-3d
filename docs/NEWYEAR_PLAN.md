@@ -32,13 +32,14 @@ chichilaki, mekvle and gozinaki. That what is in the park in Khoni looks like th
 
 1. ✅ **It is to be seen** (v150). A tall fir in the park with lights and a star on it, a lamp-lit string over the main road from post to post, stars on
    the lamps, chichilakis for sale and one in her room. By day as well as after dark, and nothing of it there the rest of the year.
-2. **Midnight.** People in the park, the town's fireworks over it, seen from everywhere and heard after they are seen. And rockets of her own, out of
-   a box, on any evening while it lasts.
+2. ✅ **Midnight** (v151). Nobody goes home on the eve, and at twelve the whole town lets off what it has: over the park and from behind the houses, seen from
+   everywhere and heard after it is seen. And rockets of her own, out of a box from Zaur, on any evening while it lasts.
 3. **From house to house.** Gozinaki in her own kitchen; first over the neighbours' doorsteps, with them in her hand; somebody first over hers; Grandfather
    Snow in the park; and at the end the chichilaki in the yard, and a match.
 
 ## What it must not do
 
 - Cost the first picture anything, or be there in July.
-- Frighten anybody: rockets are lit at arm's length and stood back from, no child lights one, and the dog is let in first.
+- Frighten anybody: rockets are lit at arm's length and stood back from, no child lights one,
+  and what it throws on the snow comes and goes no oftener than twice in a second, and not at all for whoever has asked their device for less of that.
 - Pour anybody a glass who has not been asked.

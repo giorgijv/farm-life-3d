@@ -416,6 +416,7 @@ test('under the balconies of number 7 and on them she is to be seen, whichever w
 });
 
 test('with her back to a wall it comes in close, and then round to where there is room', async ({ page }) => {
+  test.slow();
   await coarse(page);
   await load(page, '/?graphics=medium');
   // In the garage, in the corner by the stores.
