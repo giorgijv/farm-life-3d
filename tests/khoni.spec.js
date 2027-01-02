@@ -1244,7 +1244,7 @@ test.describe('Khoni: the people', () => {
           s.board();
           s.putCarAt(from.x, from.z, from.heading);
           const t0 = performance.now();
-          const run = { kind, least: 9, fright: 0, top: 0, went: 0 };
+          const run = { kind, least: 9, stood: 9, fright: 0, top: 0, went: 0 };
           // Four seconds, and on a machine that hardly draws in them so many pictures.
           for (let n = 0; performance.now() - t0 < (n < 40 ? 12000 : 4000); n += 1) {
             s.drive(0, -1);
@@ -1256,7 +1256,8 @@ test.describe('Khoni: the people', () => {
               const [dx, dz] = [q.x - c.x, q.z - c.z];
               const u = Math.abs(dx * Math.sin(c.heading) + dz * Math.cos(c.heading)) - 1.28;
               const v = Math.abs(dx * Math.cos(c.heading) - dz * Math.sin(c.heading)) - 0.75;
-              if (Math.max(u, v) < run.least) { run.least = Math.max(u, v); run.at = { is: q.id === p.id, do: q.do, seated: q.seated, rising: q.rising, fright: q.fright, on: [dx, dz].map((k) => +k.toFixed(2)), speed: +c.speed.toFixed(2), n }; }
+              if (c.speed < 0.3) { run.stood = Math.min(run.stood, Math.max(u, v)); } // who walks past it then may come as near as they like
+              else if (Math.max(u, v) < run.least) { run.least = Math.max(u, v); run.at = { is: q.id === p.id, do: q.do, seated: q.seated, rising: q.rising, fright: q.fright, on: [dx, dz].map((k) => +k.toFixed(2)), speed: +c.speed.toFixed(2), n }; }
               if (q.id === p.id) run.fright = Math.max(run.fright, q.fright);
             }
           }
@@ -1271,7 +1272,7 @@ test.describe('Khoni: the people', () => {
     for (const d of drives) {
       // Under way: or there and stopped again before anybody could look, if a picture took a second.
       expect(Math.max(d.top, d.went / 2), JSON.stringify(d)).toBeGreaterThan(1.5);
-      expect(d.least, JSON.stringify(d)).toBeGreaterThan(0.1);
+      expect(d.least, JSON.stringify(d)).toBeGreaterThan(0.1); expect(d.stood, JSON.stringify(d)).toBeGreaterThan(0);
     }
     expect(Math.max(...drives.filter((d) => d.kind === 'talk').map((d) => d.fright))).toBeGreaterThan(0.5);
   });

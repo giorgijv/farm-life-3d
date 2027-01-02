@@ -34,3 +34,4 @@ export { reply, speak } from './sayings.js';
 export { CALLS } from './yarns.js';
 export { buildSpeech } from './speech.js';
 export { buildSounds, footOn } from './sounds.js';
+export { buildTread } from './steps.js';

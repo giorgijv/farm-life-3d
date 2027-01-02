@@ -779,6 +779,7 @@ offline once loaded.
 - `raiders.js` — the crows and the wolf: how a crow is made, how it flies, and what each does
 - `gale.js` — what a hurricane has in the air with it
 - `sounds.js` — what there is to hear of where she is: steps, engines, wind, rain, the bazaar, and what the animals say
+- `steps.js` — one foot coming down, on each kind of ground, and when
 - `shoulder.js` — how the camera follows her: how near, how high, how steady, how focused
 - `behind.js` — the rooms behind Khoni's windows, worked out as they are looked into
 - `wares.js` — what is on the bazaar's stalls and outside the grocers', by the season

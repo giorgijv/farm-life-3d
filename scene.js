@@ -8931,7 +8931,7 @@ ${lit}`;
 
   /* sounds.js makes it, and this tells it how things are: as they are where she
      is, and to whichever side of the picture they are on. */
-  const hearing = { sounds: null, ctx: null, is: null, phase: 0, x: 0, z: 0, crowd: null, crowdAt: 0, roundAt: 0, built: 0, leaves: 0, next: {}, on: '' };
+  const hearing = { sounds: null, ctx: null, is: null, phase: 0, stood: true, tread: null, x: 0, z: 0, crowd: null, crowdAt: 0, roundAt: 0, built: 0, leaves: 0, next: {}, on: '' };
   const looksTo = new THREE.Vector3();
   const underRoof = () => { const who = me(); return !!town && (town.roofed(who.x, who.z) > 0.1 || (atHome(at) && (insideGarage(who.x, who.z) || insideLong(who.x, who.z)))); };
   /** What her foot is on, as a foot knows it. */
@@ -9013,15 +9013,13 @@ ${lit}`;
     /* Her feet: as each comes down in the picture, where it is her figure that is
        walking, and as often as it would, where it is not. */
     const went = Math.hypot(at.x - hearing.x, at.z - hearing.z); hearing.x = at.x; hearing.z = at.z;
-    if (inCar || seat || went > 3 || (went < 0.002 && !(figure?.b.stride > 0.3)) || dt <= 0) return; // the last step is heard too
-    const speed = Math.min(7, went / dt); const was = hearing.phase;
-    hearing.phase = figure ? figure.b.phase : (was + went / strideOf(speed, 1.7)) % 1;
-    const crossed = (at) => (was <= hearing.phase ? was < at && hearing.phase >= at : was < at || hearing.phase >= at);
-    const foot = crossed(0.5) ? 1 : was > hearing.phase ? 0 : null;
-    if (foot === null) return;
+    const b = figure?.b; const stood = hearing.stood; hearing.stood = b ? b.stride < 0.05 : went < 0.002;
+    if (inCar || seat || went > 3 || (went < 0.002 && !(b?.stride > 0.3)) || dt <= 0) { hearing.stood = true; return; } // the last step is heard too
+    const speed = Math.min(7, went / dt); hearing.phase = b ? b.phase : (hearing.phase + went / strideOf(speed, 1.7)) % 1;
+    const down = (hearing.tread ??= outThere.buildTread())(hearing.phase, dt, stood); if (!down) return;
     hearing.on = underfoot();
     const wet = inside || underRoof() ? 0 : Math.max(rain, paints.surfaces?.wet?.wetHow?.value.x ?? 0) * ({ grass: 0.45, straw: 0, snow: 0.2 }[hearing.on] ?? 0.9);
-    hearing.sounds.step({ on: hearing.on, speed, foot, wet });
+    hearing.sounds.step({ on: hearing.on, speed, wet, run: b?.run, climb: b?.climb, ...down });
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) hearing.sounds?.hush(); });
 

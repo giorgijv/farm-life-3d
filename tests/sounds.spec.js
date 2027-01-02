@@ -63,6 +63,69 @@ test('by its sound alone, one can tell what she is walking on', async ({ page })
   expect(got.wrong.length, got.wrong.join(', ')).toBeLessThanOrEqual(got.steps * 0.12);
 });
 
+test('a step is a heel, and then the ball of the foot, and no two of them are the same', async ({ page }) => {
+  await booth(page);
+  const got = await page.evaluate(async () => {
+    const S = await import('/steps.js'); const R = S.RATE; const N = 10; const out = {};
+    for (const on of Object.keys(S.UNDERFOOT)) {
+      const of = (gait) => Array.from({ length: N }, () => S.footfall(on, gait));
+      // How loud, every four thousandths of a second, over ten of them, with what is too low for a telephone left out.
+      const course = (all) => { const e = Array.from({ length: 80 }, () => 0); for (const a of all) for (let i = 1; i < 80 * 0.004 * R; i += 1) e[Math.floor(i / (0.004 * R))] += (a[i] - 0.95 * a[i - 1]) ** 2; return e.map((v) => Math.sqrt(v / N)); };
+      const walk = of('walk'); const run = of('run'); const e = course(walk); const q = course(run); const top = (c, a, b) => { const l = c.slice(a / 4, b / 4); const m = Math.max(...l); return [a + l.indexOf(m) * 4, m]; };
+      const alike = (a, b) => { let [x, y, z] = [0, 0, 0]; for (let i = 0; i < a.length; i += 1) { x += a[i] * b[i]; y += a[i] ** 2; z += b[i] ** 2; } return x / Math.sqrt(y * z); };
+      const s = window.spectrum(walk[0]); const share = (lo, hi) => s.of((lo * window.rate) / R, (hi * window.rate) / R); // it reckons by the booth's rate
+      out[on] = { heel: top(e, 0, 48), dip: Math.min(...e.slice(12, 22)), ball: top(e, 80, 160), later: e.slice(40, 75).reduce((a, v) => a + v, 0) / e.slice(0, 40).reduce((a, v) => a + v, 0), second: top(q, 24, 100), high: share(2000, 12000) / share(60, 12000), alike: Math.max(...walk.slice(1).map((a) => Math.abs(alike(a, walk[0])))), most: Math.max(...walk.concat(run).map((a) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0))), ends: Math.max(...walk.map((a) => Math.max(Math.abs(a[0]), Math.abs(a.at(-1))))), odd: walk.some((a) => a.some((v) => !Number.isFinite(v))) };
+    }
+    return out;
+  });
+  const FIRM = ['asphalt', 'paving', 'tile', 'wood', 'earth', 'carpet']; // and in grass or on gravel it goes on from the one to the other
+  for (const on of FIRM) {
+    const k = got[on]; expect.soft(k.heel[0], `${on}: the heel, at once`).toBeLessThan(40);
+    expect.soft(k.ball[0], `${on}: and the rest a tenth of a second later`).toBeGreaterThan(84); expect.soft(k.ball[0], on).toBeLessThan(150);
+    expect.soft(k.dip, `${on}: with less between the two`).toBeLessThan(0.75 * k.ball[1]); expect.soft(k.ball[1], `${on}: and not as loud as the heel`).toBeLessThan(k.heel[1]);
+  }
+  for (const [on, k] of Object.entries(got)) {
+    expect.soft(k.alike, `${on}: no two alike`).toBeLessThan(0.97); expect.soft(k.most, `${on}: nothing is cut off at the top`).toBeLessThan(1); expect.soft(k.ends, `${on}: nor clicks`).toBeLessThan(0.02); expect.soft(k.odd).toBe(false);
+  }
+  // A shoe on a street is a low thing. What hisses is what is loose.
+  for (const on of FIRM) expect.soft(got[on].high, on).toBeLessThan(0.12);
+  expect(got.gravel.high).toBeGreaterThan(5 * got.earth.high); expect(got.snow.later).toBeGreaterThan(3 * got.tile.later);
+  // At a run the rest of the foot is there almost with the heel.
+  for (const on of FIRM) expect.soft(got[on].second[0], on).toBeLessThan(70);
+});
+
+test('each foot is heard as it gets there, once, however long a picture takes', async ({ page }) => {
+  await booth(page);
+  const got = await page.evaluate(async () => {
+    const S = await import('/steps.js'); const out = [];
+    for (const [lo, hi] of [[0.016, 0.017], [0.03, 0.05], [0.05, 0.15]]) {
+      const next = S.buildTread(); let [t, gone, rate] = [0, 0.3, 0.95]; const truth = []; const said = []; next(gone, 0.03, true);
+      while (t < 40) {
+        const dt = lo + Math.random() * (hi - lo); rate += (0.95 + 0.15 * Math.sin(t) - rate) * 0.5; const was = gone; gone += rate * dt;
+        for (let n = Math.floor(was * 2) + 1; n <= Math.floor(gone * 2); n += 1) truth.push([t + (n / 2 - was) / rate, n % 2]);
+        t += dt; const down = next(gone % 1, dt); if (down) said.push([t + down.soon, down.foot]);
+      }
+      // One may be said already, at the end, that has not come.
+      const off = truth.map(([at, foot], i) => (said[i]?.[1] === foot ? Math.abs(said[i][0] - at) : 9)); out.push({ truth: truth.length, said: said.length, off: Math.sqrt(off.reduce((a, v) => a + v * v, 0) / off.length), worst: Math.max(...off) });
+    }
+    // She stands, and is off again from the middle of a step: that is no step yet.
+    const next = S.buildTread(); next(0.9, 0.03, true); const stood = [next(0.3, 0.03, true), next(0.3, 0.03), next(0.33, 0.03)]; const first = []; for (let p = 0.36; p < 0.56; p += 0.03) first.push(next(p, 0.03)?.foot ?? null);
+    return { out, stood, first: first.filter((f) => f !== null) };
+  });
+  for (const k of got.out) { expect(k.said - k.truth).toBeGreaterThanOrEqual(0); expect(k.said - k.truth).toBeLessThanOrEqual(1); }
+  expect(got.out[0].worst).toBeLessThan(0.003); expect(got.out[1].off).toBeLessThan(0.006); expect(got.out[2].off).toBeLessThan(0.03);
+  expect(got.stood).toEqual([null, null, null]); expect(got.first).toEqual([1]);
+});
+
+test('of her steps less comes back than there was: hardly anything in a street, more in a room', async ({ page }) => {
+  await booth(page);
+  const got = await page.evaluate(async () => {
+    const loud = async (is) => { const { l, r } = await window.hear(4, { wind: 0, ...is }, Array.from({ length: 6 }, (_, i) => [0.5 + i * 0.5, (s) => s.step({ on: 'tile', speed: 1.4, foot: i % 2 })])); const m = l.map((v, i) => (v + r[i]) / 2); let [first, after] = [0, 0]; for (let i = 0; i < 6; i += 1) { first += 10 ** (window.dB(m, 0.5 + i * 0.5, 0.58 + i * 0.5) / 10) * 0.08; after += 10 ** (window.dB(m, 0.66 + i * 0.5, 0.95 + i * 0.5) / 10) * 0.29; } return after / first; };
+    return { yard: await loud({ among: 0 }), room: await loud({ among: 0, under: 'shop' }), tin: await loud({ among: 0, under: 'tin' }) };
+  });
+  expect(got.room).toBeGreaterThan(1.3 * got.yard); expect(got.tin).toBeGreaterThan(1.05 * got.yard); expect(got.room).toBeLessThan(0.045);
+});
+
 test('what is to her left is heard on the left, and farther off it is less, and duller', async ({ page }) => {
   await booth(page);
   const got = await page.evaluate(async () => {

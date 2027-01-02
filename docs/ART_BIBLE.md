@@ -10209,6 +10209,28 @@ table. They are touched with as many fingers as one likes, or played with the le
 - None of it is in the first picture: it comes when somebody is first within a metre of the stool, and where it cannot, she sits
   there and is told.
 
+## 153. A step, and not a click
+
+She clicked along the street, and it was said to us. Measured, it was so: each step was a knock of a hundred and thirty hertz and a
+hiss at thirteen hundred over in a thirtieth of a second, more than a quarter of all there was of it lay above two thousand hertz, and a
+room gave back four times as much as she had made in it.
+
+- **What a step is** (`steps.js`). A heel on a sole that gives, short and low and with hardly a note to it; the rest of the
+  sole a tenth of a second later, softer; the rub along the ground between the two; and, where the ground is loose, so many
+  stones, stalks or crumbs giving way as the weight comes on them, most too small to hear by themselves. The tenth of a second
+  is from a study of steps in buildings. The rest is measured against what it ought to be, octave by octave, and not by ear:
+  nobody here could listen to it.
+- **Eleven grounds**, each with its own numbers. On asphalt two hundredths of it are now above two thousand hertz, and on gravel a quarter, for
+  there it is the stones. What is left for a telephone, which has nothing below four hundred, is enough to tell them apart by.
+- **Walking, running, stairs.** At a run the rest of the foot is there almost with the heel; on a stair it is the ball
+  of the foot that comes first. Put down softly it is not only less, it is duller. Six of each are worked out, one at a time
+  while she walks, and never the same one twice running.
+- **When.** It was heard with the picture after the foot was down, which at fifteen pictures a second is anything up to seven
+  hundredths of a second late, and never equally so: an even walk limped. Now it is looked ahead as far as the next picture,
+  and said how soon it will be. In the street, at sixteen pictures a second, one step followed the other to within a hundredth of a second of its time.
+- **What comes back** is a good deal less: in a room between half as much and as much again, and in a street a quarter of what it was.
+- Ten faults were put in on purpose. Nine were noticed at once, and the tenth, the echo of a church, after its test had been made stricter.
+
 ## Verified, not assumed
 
 Everything above was checked before it was written:

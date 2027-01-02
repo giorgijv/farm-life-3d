@@ -12,6 +12,10 @@
  * when a foot comes down (`step`) or something cries out (`call`). If it stops saying,
  * because the tab was changed or the telephone put away, it goes quiet by itself.
  */
+import { RATE, UNDERFOOT, footfall, gaitOf, splash } from './steps.js';
+
+export { UNDERFOOT };
+
 const TAU = Math.PI * 2;
 const range = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -20,22 +24,6 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /* Feet                                                                   */
 /* -------------------------------------------------------------------- */
 
-/* Each is a thud (how low, how loud, how long), a body of noise (what is let
-   through of it, how loud, how long), and grains: so many little ones, how high,
-   how loud, over how long. `toe` is how much of it there is again as the foot rolls. */
-export const UNDERFOOT = {
-  asphalt: { thud: [130, 0.040, 0.05], body: ['bandpass', 1300, 0.7, 0.190, 0.034], grains: [3, 3200, 0.045, 0.05], toe: 0.45 },
-  paving: { thud: [150, 0.045, 0.05], body: ['bandpass', 2100, 1.2, 0.260, 0.026], grains: null, toe: 0.40 },
-  tile: { thud: [190, 0.036, 0.04], body: ['bandpass', 3000, 1.8, 0.270, 0.022], grains: null, toe: 0.45 },
-  wood: { thud: [210, 0.080, 0.08], body: ['bandpass', 720, 1.2, 0.270, 0.050], grains: null, toe: 0.50 },
-  gravel: { thud: [95, 0.030, 0.05], body: ['bandpass', 2400, 0.6, 0.030, 0.090], grains: [13, 3600, 0.095, 0.16], toe: 0.60 },
-  earth: { thud: [95, 0.045, 0.07], body: ['bandpass', 760, 0.6, 0.150, 0.055], grains: [4, 2600, 0.030, 0.08], toe: 0.40 },
-  soil: { thud: [80, 0.045, 0.08], body: ['bandpass', 480, 0.6, 0.150, 0.095], grains: [3, 1500, 0.026, 0.09], toe: 0.50 },
-  grass: { thud: [80, 0.018, 0.06], body: ['bandpass', 3100, 0.35, 0.046, 0.130], grains: [5, 5200, 0.018, 0.15], toe: 0.70 },
-  straw: { thud: [85, 0.030, 0.06], body: ['bandpass', 4300, 0.5, 0.036, 0.120], grains: [9, 5600, 0.050, 0.17], toe: 0.70 },
-  carpet: { thud: [90, 0.036, 0.07], body: ['bandpass', 420, 0.7, 0.110, 0.055], grains: null, toe: 0.40 },
-  snow: { thud: [85, 0.020, 0.08], body: ['bandpass', 1300, 1.8, 0.110, 0.170], grains: [10, 2100, 0.050, 0.19], toe: 0.55 },
-};
 const LIKE = {
   line: 'asphalt', concrete: 'paving', ashlar: 'paving', rock: 'paving', rubble: 'paving', brick: 'paving', slate: 'paving', plaster: 'paving', iron: 'paving', sheet: 'paving',
   boards: 'wood', painted: 'wood', bark: 'wood', leaf: 'grass', cloth: 'carpet',
@@ -174,7 +162,7 @@ export function buildSounds(ctx, out = ctx.destination) {
 
     const gust = clamp(0.62 + 0.30 * Math.sin(t * 0.53) + 0.22 * Math.sin(t * 0.91 + 1.3) + 0.12 * Math.sin(t * 2.3 + 0.4), 0.1, 1.2); const blows = wind * gust * (1 - 0.45 * among);
     const air = { low: 0.017 * blows ** 1.45, high: 0.010 * Math.max(0, blows - 0.9) ** 1.5, leaves: 0.011 * blows ** 1.4 * (is.leaves ?? 0), hum: 0, rain: under === 'tin' ? 0.022 * rain : 0.045 * rain ** 1.2, roof: under && under !== 'shop' ? 0.24 * rain ** 1.1 : under === 'shop' ? 0.05 * rain : 0 };
-    ease(back.gain, under === 'shop' ? 1.3 : under === 'tin' ? 0.55 : 0.75 * among, 0.15);
+    ease(back.gain, under === 'shop' ? 0.50 : under === 'tin' ? 0.36 : 0.20 * among, 0.15);
     ease(low.gain, air.low, 0.25); ease(lowAt.frequency, 260 + 170 * blows, 0.3); ease(high.gain, air.high, 0.25); ease(leaves.gain, air.leaves, 0.2); ease(falls.gain, air.rain, 0.3);
     if (air.roof > 0 || tin) { const r = roofed(); ease(r.g.gain, air.roof, 0.2); ease(r.f.frequency, under === 'car' ? 800 : under === 'shop' ? 600 : 1700, 0.1); }
 
@@ -213,23 +201,29 @@ export function buildSounds(ctx, out = ctx.destination) {
     const g = ctx.createGain(); g.connect(to); g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(level * how, when + attack); g.gain.exponentialRampToValueAtTime(0.0001, when + attack + long);
     const s = ctx.createBufferSource(); s.buffer = white; s.connect(filter(type, f, Q, g)); s.start(when, Math.random() * 2, attack + long + 0.05); return s;
   }
-  function grains(to, when, [n, f, level, over], how = 1) { // one lot of noise, let through in little pieces
-    const g = ctx.createGain(); g.connect(to); g.gain.setValueAtTime(0, when); let at = when;
-    for (let k = 0; k < n; k += 1) { at += (over / n) * range(0.35, 1.5); const long = range(0.003, 0.009); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(level * how * range(0.25, 1), at + 0.0012); g.gain.linearRampToValueAtTime(0, at + long); }
-    const s = ctx.createBufferSource(); s.buffer = white; s.connect(filter('bandpass', f * range(0.85, 1.2), 0.7, g)); s.start(when, Math.random(), at - when + 0.05);
-  }
   function thud(to, when, [f, level, long], how = 1) {
     const g = ctx.createGain(); g.connect(to); g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(level * how, when + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, when + long + 0.004);
     const o = ctx.createOscillator(); o.frequency.setValueAtTime(f * range(1.1, 1.35), when); o.frequency.exponentialRampToValueAtTime(f * 0.62, when + long); o.connect(g); o.start(when); o.stop(when + long + 0.03);
   }
-  /** A foot comes down: on what, at how many metres a second, which foot, and how wet it is. */
-  function step({ on = 'grass', speed = 1.4, foot = 0, wet = 0 } = {}) {
-    const k = UNDERFOOT[on] ?? UNDERFOOT.grass; const now = at0() + 0.005; const hard = range(0.82, 1.1) * (0.62 + 0.24 * Math.min(3.2, speed)); const { node, pan } = side(feet); if (pan) pan.value = foot ? 0.12 : -0.12;
-    const [type, f, Q, level, long] = k.body; const [f1, roll] = [f * range(0.88, 1.14), range(0.085, 0.11) / Math.max(1, speed / 1.7)];
-    thud(node, now, k.thud, hard); burst(node, now, [type, f1, Q, level, long], hard); burst(node, now + roll, [type, f1 * 1.18, Q, level, long * 1.1], hard * k.toe);
-    if (k.grains) grains(node, now + 0.004, k.grains, hard);
-    if (wet > 0.15) { burst(node, now + 0.01, ['bandpass', range(2300, 3300), 0.9, 0.045 * wet, 0.10], hard, 0.012); burst(node, now + roll + 0.03, ['bandpass', range(900, 1400), 2.2, 0.040 * wet, 0.07], hard, 0.02); }
-    told.steps[on] = (told.steps[on] ?? 0) + 1; told.last = { on, wet, foot };
+  /* So many of each, and never the same one twice running. The first is worked out as it
+     is wanted, and the others one at a time after that, while she walks. */
+  const MANY = 6; const lots = new Map();
+  function one(key, make) {
+    const lot = lots.get(key) ?? { all: [], last: -1, busy: false }; lots.set(key, lot);
+    const more = () => { const d = make(); const b = ctx.createBuffer(1, d.length, RATE); b.getChannelData(0).set(d); lot.all.push(b); };
+    if (!lot.all.length) more(); else if (lot.all.length < MANY && !lot.busy) { lot.busy = true; setTimeout(() => { lot.busy = false; more(); }, 60); }
+    const n = lot.all.length; let i = Math.floor(Math.random() * n); if (i === lot.last) i = (i + 1) % n; lot.last = i; return lot.all[i];
+  }
+  /** A foot comes down in `soon` seconds: on what, at how many metres a second, which foot, how
+      wet it is, how much of a run it is, and whether it is on a stair, and up or down. */
+  function step({ on = 'grass', speed = 1.4, foot = 0, wet = 0, run = speed > 2.2 ? 1 : 0, climb = 0, soon = 0 } = {}) {
+    const ground = UNDERFOOT[on] ? on : 'grass'; const gait = gaitOf(run, climb); const when = at0() + 0.005 + soon; const hard = range(0.84, 1.14) * (0.58 + 0.29 * Math.min(3.6, speed));
+    const { node, pan } = side(feet); if (pan) pan.value = foot ? 0.09 : -0.09;
+    const play = (buffer, loud, to) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.playbackRate.value = range(0.95, 1.05); s.connect(gain(loud, to)); s.start(when); };
+    // Put down softly it is not only less of it, it is duller.
+    play(one(`${ground} ${gait}`, () => footfall(ground, gait)), 0.27 * hard, filter('lowpass', 2400 + 4600 * hard, 0.3, node));
+    if (wet > 0.15) play(one('wet', splash), 0.27 * hard * wet, node);
+    told.steps[on] = (told.steps[on] ?? 0) + 1; told.last = { on, wet, foot, gait, soon };
   }
 
   /** One note that slides: [frequency, seconds to get there], ... */

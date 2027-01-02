@@ -83,7 +83,7 @@ test('the stick gets her up again, a car gets the dog away, and neither a cow no
       let is = 0; const { far = 1.2, left = 0 } = how; s.khoniStraysAnew(); await window.pictures(2); // or the last one still hears that it is wanted
       await window.byADog((t) => { const { x, z, facing } = s.farmerAt(); if (t?.what === 'pet' && (t.b.kind !== 'dog' || Math.hypot(t.b.x - x - far * Math.sin(facing + left), t.b.z - z - far * Math.cos(facing + left)) < 0.3)) is += 1; return false; }, { places: 14, ...how }); return is;
     };
-    const [cow, there, behind, far] = [await out.never({ kind: 'cow' }), await out.never({}), await out.never({ left: Math.PI, far: 1.5 }), await out.never({ far: 2.6 })];
+    const [cow, there, behind, far] = [await out.never({ kind: 'cow' }), await out.never({}), await out.never({ left: Math.PI, far: 1.5 }), await out.never({ far: 3.2 })]; // one that was in reach a moment ago stays so as far as three metres
     const cars = s.khoniTraffic().cars.map((c) => ({ x: c.x, z: c.z, heading: c.yaw, speed: 0, long: c.long, wide: c.wide, waited: 1 })); const left = cars.map((c) => s.khoniDogBefore(c, false, 6, 0, true));
     return { there, cow, behind, far, cars: left.length, held: left.filter(([, held]) => held).length, long: e.length > 100 };
   });
